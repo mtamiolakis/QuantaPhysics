@@ -1,7 +1,0 @@
-<Solution>
-  <Configurations>
-    <Platform Name="x64" />
-  </Configurations>
-  <Project Path="Quanta/Quanta.vcxproj" Id="c7330b1d-71bc-4f48-aaa5-7e51668ff4a8" />
-  <Project Path="Sandbox/Sandbox.vcxproj" Id="0c948da3-b9b2-49bd-b28f-6409f5a8dd34" />
-</Solution>
