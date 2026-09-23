@@ -2,4 +2,9 @@
 
 // Used from external apps
 
-#include "Quanta/Application.h"
+// Math types
+
+// Solvers
+#include "Quanta/SolverDescription.h"
+#include "Quanta/SolverBase.h"
+#include "Quanta/XPBDSolver.h"
