@@ -1,0 +1,21 @@
+#pragma once
+#include "Core.h"
+#include "SolverDescription.h"
+
+namespace Quanta
+{
+	class QUANTA_API SolverBase
+	{
+	private:
+		SolverDescription solverDescription;
+
+	public:
+		SolverBase();
+		virtual ~SolverBase();
+
+		virtual void Step() = 0;
+		void SetDescription(SolverDescription);
+		SolverDescription GetDescription();
+
+	};
+};

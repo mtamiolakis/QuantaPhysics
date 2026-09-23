@@ -1,0 +1,3 @@
+[submodule "Quanta/vendor/glm"]
+	path = Quanta/vendor/glm
+	url = https://github.com/g-truc/glm
