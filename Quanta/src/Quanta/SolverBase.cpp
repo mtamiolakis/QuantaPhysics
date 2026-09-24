@@ -1,3 +1,4 @@
+#include "qtpch.h"
 #include "SolverBase.h"
 
 Quanta::SolverBase::SolverBase()
