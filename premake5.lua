@@ -10,7 +10,56 @@ workspace "Quanta"
 
 	startproject "Sandbox"
 
-outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.arhcitecture}"
+outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
+
+RAYLIB = "Sandbox/vendor/raylib/src"
+
+project "Raylib"
+    kind "StaticLib"
+    language "C"
+    cdialect "C99"
+    staticruntime "on"
+
+	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
+	objdir ("obj/" .. outputdir .. "/%{prj.name}")
+
+    files {
+		RAYLIB .. "/rcore.c",
+        RAYLIB .. "/rshapes.c",
+        RAYLIB .. "/rtextures.c",
+        RAYLIB .. "/rtext.c",
+        RAYLIB .. "/rmodels.c",
+        RAYLIB .. "/raudio.c",
+        RAYLIB .. "/rglfw.c"
+    }
+
+    includedirs {
+        RAYLIB,
+        RAYLIB .. "/external/glfw/include",
+    }
+
+    defines { "PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33" }
+
+    filter "system:windows"
+        defines { "_CRT_SECURE_NO_WARNINGS", "_WINSOCK_DEPRECATED_NO_WARNINGS" }
+
+    -- On macOS, GLFW must be compiled as Objective-C
+    -- filter { "system:macosx", "files:**/rglfw.c" }
+       -- compileas "Objective-C"
+
+    filter "configurations:Debug"
+        runtime "Debug"
+        symbols "On"
+
+    filter "configurations:Release"
+        runtime "Release"
+        optimize "On"
+		symbols "Off"
+
+	filter "configurations:Distrib"
+		runtime "Release"
+		optimize "On"
+		symbols "Off"
 
 project "Quanta"
 	location "Quanta"
@@ -20,6 +69,9 @@ project "Quanta"
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
 	
+	pchheader "qtpch.h"
+	pchsource "Quanta/src/qtpch.cpp"
+
 	files
 	{
 		"%{prj.name}/src/**.h",
@@ -29,7 +81,6 @@ project "Quanta"
 	includedirs
 	{
 		"%{prj.name}/src",
-		"%{prj.name}/vendor/glm"
 	}
 
 	filter "system:windows"
@@ -76,9 +127,6 @@ project "Sandbox"
 
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
-	
-	pchheader "qtpch.h"
-	pchsource "Quanta/src/qtpch.cpp"
 
 	files
 	{
@@ -88,19 +136,28 @@ project "Sandbox"
 
 	includedirs
 	{
-		"Quanta/vendor/glm",
-		"Quanta/src"
+		"Quanta/src",
+		RAYLIB
 	}
 
 	links
 	{
-		"Quanta"
+		"Quanta",
+		"Raylib"
 	}
+
+	implicitlink "Off"
 
 	filter "system:windows"
 		cppdialect "C++17"
 		staticruntime "On"
 		systemversion "latest"
+		links  -- needed by raylib
+		{ 
+			"winmm",
+			"gdi32",
+			"opengl32"
+		}  
 
 		defines
 		{
