@@ -1,6 +1,5 @@
 #include "qtpch.h"
 #include "XPBDSolver.h"
-#include <stdio.h>
 
 Quanta::XPBDSolver::XPBDSolver()
 {
