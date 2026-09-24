@@ -8,6 +8,8 @@ workspace "Quanta"
 		"Distrib"
 	}
 
+	startproject "Sandbox"
+
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.arhcitecture}"
 
 project "Quanta"
@@ -26,6 +28,7 @@ project "Quanta"
 
 	includedirs
 	{
+		"%{prj.name}/src",
 		"%{prj.name}/vendor/glm"
 	}
 
@@ -74,6 +77,9 @@ project "Sandbox"
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
 	
+	pchheader "qtpch.h"
+	pchsource "Quanta/src/qtpch.cpp"
+
 	files
 	{
 		"%{prj.name}/src/**.h",
