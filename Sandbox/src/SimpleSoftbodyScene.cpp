@@ -1,6 +1,11 @@
 #include "SimpleSoftbodyScene.h"
 #include <stdio.h>
 
+std::string Quanta::Rendering::SimpleSoftbodyScene::GetSceneName()
+{
+	return "Simple Softbody Scene";
+}
+
 void Quanta::Rendering::SimpleSoftbodyScene::Load()
 {
 	printf("loading scene");

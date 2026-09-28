@@ -16,6 +16,8 @@ public:
 
 	}
 
+	std::string GetSceneName() override;
+
 	void Load() override;
 	void Unload() override;
 	void Start() override;

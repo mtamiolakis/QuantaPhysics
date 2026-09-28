@@ -1,4 +1,7 @@
 #pragma once
+
+#include <string>
+
 namespace Quanta::Rendering
 {
 
@@ -7,6 +10,8 @@ namespace Quanta::Rendering
 	public:
 		SceneBase();
 		~SceneBase();
+
+		virtual std::string GetSceneName();
 
 		virtual void Load() {};
 		virtual void Unload() {};

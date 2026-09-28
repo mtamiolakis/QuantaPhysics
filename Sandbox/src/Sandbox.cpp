@@ -5,16 +5,35 @@
 #include <stdlib.h>
 #include <vector>
 
+#include <string>
+#include <sstream>
+#include <iostream>
+
 #include "SceneBase.h"
 #include "SimpleSoftbodyScene.h"
 
 int main()
 {
+    // Scenes data
     std::vector<Quanta::Rendering::SceneBase*> scenes{};
-
+    
+    // All scenes added here:
     scenes.push_back(new Quanta::Rendering::SimpleSoftbodyScene());
 
+    if (scenes.size() < 1)
+    {
+        return EXIT_FAILURE;
+    }
+
     int  sceneIndex = 0;
+    std::stringstream sceneNames{};
+    sceneNames << scenes[0]->GetSceneName();
+    for (int i = 1; i<scenes.size(); i++)
+    {
+        sceneNames << ";" << scenes[i]->GetSceneName();
+    }
+
+    // UI data
     bool dropdownOpen = false;
     float stiffness = 0;
 
@@ -26,6 +45,7 @@ int main()
     camera.up = { 0.0f, 1.0f, 0.0f };
     camera.fovy = 45.0f;
     camera.projection = CAMERA_PERSPECTIVE;
+
 
     while (!WindowShouldClose())
     {
@@ -48,12 +68,12 @@ int main()
         GuiUnlock();
 
         // Dropdown for scene selection, drawn last to appear above all ui
-        if (GuiDropdownBox({ 10, 10, 180, 30 }, "Simple Softbody;Cloth;Rope",
+        if (GuiDropdownBox({ 10, 10, 180, 30 }, sceneNames.str().c_str(),
             &sceneIndex, dropdownOpen))
             dropdownOpen = !dropdownOpen;
 
 
-        DrawText("Physics Properties", 10, 10, 20, DARKGRAY);
+        DrawText(sceneNames.str().c_str(), 10, 10, 20, DARKGRAY);
 
         EndDrawing();
     }
