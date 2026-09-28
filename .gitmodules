@@ -1,3 +1,6 @@
 [submodule "Sandbox/vendor/raylib"]
 	path = Sandbox/vendor/raylib
 	url = https://github.com/raysan5/raylib
+[submodule "Sandbox/vendor/raygui"]
+	path = Sandbox/vendor/raygui
+	url = https://github.com/raysan5/raygui
