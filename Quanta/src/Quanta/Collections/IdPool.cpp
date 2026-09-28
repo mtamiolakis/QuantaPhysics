@@ -7,7 +7,7 @@ IdPool::IdPool()
 	availableIds = {};
 }
 
-int IdPool::Get()
+inline int IdPool::Get()
 {
 	// We always return the oldest available id to reduce the possibility
 	// of the user having identical stale ids.
@@ -21,7 +21,7 @@ int IdPool::Get()
 	return currId++;
 }
 
-void IdPool::Release(int id)
+inline void IdPool::Release(int id)
 {
 	availableIds.push(id);
 }
