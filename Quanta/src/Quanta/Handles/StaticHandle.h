@@ -1,17 +1,20 @@
 #pragma once
 
-#include <qtpch.h>
+#include "QUANTA_API.h"
 
-class StaticHandle
+namespace Quanta 
 {
-public:
-	int value;
+	class QUANTA_API StaticHandle
+	{
+	public:
+		int value;
 
-	StaticHandle(int);
-	~StaticHandle();
+		StaticHandle(int);
+		~StaticHandle();
 
 
-	operator int() const;
-	bool operator==(const StaticHandle&);
-	bool operator!=(const StaticHandle&);
-};
+		operator int() const;
+		bool operator==(const StaticHandle&);
+		bool operator!=(const StaticHandle&);
+	};
+}

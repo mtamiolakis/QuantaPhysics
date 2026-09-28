@@ -1,17 +1,19 @@
 #pragma once
 
-#include <qtpch.h>
+#include "QUANTA_API.h"
 
-class RigidbodyHandle
-{
-public:
-	int value;
+namespace Quanta {
+	struct QUANTA_API RigidbodyHandle
+	{
+	public:
+		int value;
 
-	RigidbodyHandle(int);
-	~RigidbodyHandle();
+		RigidbodyHandle(int);
+		~RigidbodyHandle();
 
 
-	operator int() const;
-	bool operator==(const RigidbodyHandle&);
-	bool operator!=(const RigidbodyHandle&);
-};
+		operator int() const;
+		bool operator==(const RigidbodyHandle&);
+		bool operator!=(const RigidbodyHandle&);
+	};
+}

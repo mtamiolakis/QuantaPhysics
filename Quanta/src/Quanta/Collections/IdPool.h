@@ -1,18 +1,24 @@
 #pragma once
+
+#include "QUANTA_API.h"
+
 #include <queue>
 
-class IdPool
-{
-private:
-	int currId;
-	std::queue<int> availableIds;
+namespace Quanta::Collections{
+	class QUANTA_API IdPool
+	{
+	private:
+		int currId;
+		std::queue<int> availableIds;
 
-public:
-	IdPool();
+	public:
+		IdPool();
+		~IdPool();
 
-	int Get();
+		int Get();
 
-	void Release(int);
+		void Release(int);
 
-	void Clear();
-};
+		void Clear();
+	};
+}

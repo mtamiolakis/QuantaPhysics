@@ -1,25 +1,25 @@
 #include "qtpch.h"
 #include "RigidbodyHandle.h"
 
-RigidbodyHandle::RigidbodyHandle(int val)
+Quanta::RigidbodyHandle::RigidbodyHandle(int val)
 {
 	this->value = val;
 }
 
-RigidbodyHandle::~RigidbodyHandle()
+Quanta::RigidbodyHandle::~RigidbodyHandle()
 {}
 
-RigidbodyHandle::operator int() const
+Quanta::RigidbodyHandle::operator int() const
 {
 	return this->value;
 }
 
-inline bool RigidbodyHandle::operator==(const RigidbodyHandle& other)
+inline bool Quanta::RigidbodyHandle::operator==(const RigidbodyHandle& other)
 {
 	return this->value == other.value;
 }
 
-bool RigidbodyHandle::operator!=(const RigidbodyHandle& other)
+bool Quanta::RigidbodyHandle::operator!=(const RigidbodyHandle& other)
 {
 	return this->value != other.value;
 }
