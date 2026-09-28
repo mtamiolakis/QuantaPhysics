@@ -137,7 +137,8 @@ project "Sandbox"
 	includedirs
 	{
 		"Quanta/src",
-		RAYLIB
+		RAYLIB,
+		"%{prj.name}/vendor/raygui/src"
 	}
 
 	links
