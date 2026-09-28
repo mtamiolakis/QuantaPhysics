@@ -1,13 +1,17 @@
 #include "qtpch.h"
 #include "IdPool.h"
 
-IdPool::IdPool()
+Quanta::Collections::IdPool::IdPool()
 {
 	currId = 0;
 	availableIds = {};
 }
 
-inline int IdPool::Get()
+Quanta::Collections::IdPool::~IdPool()
+{
+}
+
+inline int Quanta::Collections::IdPool::Get()
 {
 	// We always return the oldest available id to reduce the possibility
 	// of the user having identical stale ids.
@@ -21,12 +25,12 @@ inline int IdPool::Get()
 	return currId++;
 }
 
-inline void IdPool::Release(int id)
+inline void Quanta::Collections::IdPool::Release(int id)
 {
 	availableIds.push(id);
 }
 
-void IdPool::Clear()
+void Quanta::Collections::IdPool::Clear()
 {
 	std::queue<int> empty;
 	std::swap(availableIds, empty);

@@ -1,25 +1,25 @@
 #include "qtpch.h"
 #include "SoftbodyHandle.h"
 
-SoftBodyHandle::SoftBodyHandle(int val)
+Quanta::SoftBodyHandle::SoftBodyHandle(int val)
 {
 	this->value = val;
 }
 
-SoftBodyHandle::~SoftBodyHandle()
+Quanta::SoftBodyHandle::~SoftBodyHandle()
 {}
 
-inline SoftBodyHandle::operator int() const
+inline Quanta::SoftBodyHandle::operator int() const
 {
 	return this->value;
 }
 
-inline bool SoftBodyHandle::operator==(const SoftBodyHandle& other)
+inline bool Quanta::SoftBodyHandle::operator==(const SoftBodyHandle& other)
 {
 	return this->value == other.value;
 }
 
-bool SoftBodyHandle::operator!=(const SoftBodyHandle& other)
+bool Quanta::SoftBodyHandle::operator!=(const SoftBodyHandle& other)
 {
 	return this->value != other.value;
 }

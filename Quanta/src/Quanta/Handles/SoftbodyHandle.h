@@ -1,17 +1,19 @@
 #pragma once
 
-#include <qtpch.h>
+#include "QUANTA_API.h"
 
-struct SoftBodyHandle
-{
-public:
-	int value;
+namespace Quanta {
 
-	SoftBodyHandle(int);
-	~SoftBodyHandle();
+	struct QUANTA_API SoftBodyHandle
+	{
+	public:
+		int value;
 
-	operator int() const;
-	bool operator==(const SoftBodyHandle&);
-	bool operator!=(const SoftBodyHandle&);
-};
+		SoftBodyHandle(int);
+		~SoftBodyHandle();
 
+		operator int() const;
+		bool operator==(const SoftBodyHandle&);
+		bool operator!=(const SoftBodyHandle&);
+	};
+}

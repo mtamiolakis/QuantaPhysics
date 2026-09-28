@@ -2,25 +2,25 @@
 #include "StaticHandle.h"
 
 
-StaticHandle::StaticHandle(int val)
+Quanta::StaticHandle::StaticHandle(int val)
 {
 	this->value = val;
 }
 
-StaticHandle::~StaticHandle()
+Quanta::StaticHandle::~StaticHandle()
 {}
 
-StaticHandle::operator int() const
+Quanta::StaticHandle::operator int() const
 {
 	return this->value;
 }
 
-inline bool StaticHandle::operator==(const StaticHandle& other)
+inline bool Quanta::StaticHandle::operator==(const StaticHandle& other)
 {
 	return this->value == other.value;
 }
 
-bool StaticHandle::operator!=(const StaticHandle& other)
+bool Quanta::StaticHandle::operator!=(const StaticHandle& other)
 {
 	return this->value != other.value;
 }
