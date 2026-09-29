@@ -12,6 +12,10 @@
 #include <unordered_map>
 #include <unordered_set>
 
+// Math SIMD
+#include <xmmintrin.h>
+#include <immintrin.h>
+
 #ifdef QT_PLATFORM_WINDOWS
 	#include <Windows.h>
 #endif

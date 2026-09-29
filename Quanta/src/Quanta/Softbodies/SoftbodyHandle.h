@@ -10,10 +10,9 @@ namespace Quanta {
 		int value;
 
 		SoftbodyHandle(int);
-		~SoftbodyHandle();
 
 		operator int() const;
-		bool operator==(const SoftbodyHandle&);
-		bool operator!=(const SoftbodyHandle&);
+		bool operator==(const SoftbodyHandle&) const;
+		bool operator!=(const SoftbodyHandle&) const;
 	};
 }

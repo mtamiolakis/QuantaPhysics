@@ -14,14 +14,16 @@ namespace Quanta {
 		/// </summary>
 		/// <param name="setIndex">The set this body belongs to.</param>
 		/// <param name="index">The index of this body in the specified body set.</param>
-		SoftbodyMemoryLocation(int setIndex, int index);
+		SoftbodyMemoryLocation(int setIndex, int index)
+			:packedValue((unsigned int)((setIndex << 24) | index | (1 << 31)))
+		{}
 
-		unsigned int GetRawValue();
+		unsigned int GetRawValue() const { return this->packedValue; }
 
-		int GetSetIndex();
+		inline int GetSetIndex() const { return (int)((packedValue & 0x7F000000) >> 24); }
 
-		int GetIndex();
+		inline int GetIndex() const { return (int)(packedValue & 0x00FFFFFF); }
 
-		bool IsValid();
+		inline bool IsValid() const { return (packedValue & (1 << 31)) > 0; } // Use this to make sure that the index is valid. We set the MSB with 1 when the TypedIndex is valid.
 	};
 }

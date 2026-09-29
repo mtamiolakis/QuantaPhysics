@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core.h"
+#include "QUANTA_API.h"
 
 struct QUANTA_API SolverDescription
 {

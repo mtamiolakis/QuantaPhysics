@@ -1,5 +1,5 @@
 #pragma once
-#include "Core.h"
+#include "QUANTA_API.h"
 #include "SolverDescription.h"
 
 namespace Quanta
