@@ -9,8 +9,12 @@ namespace Quanta::Math
 	public:
 		float x, y, z;
 
-		Vector3(float x, float y, float z);
+		Vector3(float x, float y, float z) :
+			x(x), y(y), z(z) {}
 
-		Vector3 operator+(const Vector3& v);
+		inline Vector3 operator+(const Vector3& v) const
+		{
+			return Vector3(this->x + v.x, this->y + v.y, this->z + v.z);
+		}
 	};
 }

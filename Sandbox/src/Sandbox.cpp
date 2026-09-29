@@ -15,10 +15,10 @@
 int main()
 {
     // Scenes data
-    std::vector<Quanta::Rendering::SceneBase*> scenes{};
+    std::vector<std::shared_ptr<Quanta::Rendering::SceneBase>> scenes{};
     
     // All scenes added here:
-    scenes.push_back(new Quanta::Rendering::SimpleSoftbodyScene());
+    scenes.push_back(std::shared_ptr<Quanta::Rendering::SimpleSoftbodyScene>(new Quanta::Rendering::SimpleSoftbodyScene()));
 
     if (scenes.size() < 1)
     {
