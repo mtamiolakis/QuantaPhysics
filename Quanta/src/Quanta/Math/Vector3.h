@@ -12,6 +12,9 @@ namespace Quanta::Math
 		Vector3() :
 			x(.0f), y(.0f), z(.0f) {}
 
+		Vector3(int val)
+			: x(val), y(val), z(val) {}
+
 		Vector3(float x, float y, float z) :
 			x(x), y(y), z(z) {}
 
