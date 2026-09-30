@@ -1,6 +1,6 @@
 #include "qtpch.h"
-#include "SoftbodyDescription.h"
 
+#include "SoftbodyDescription.h"
 
 Quanta::SoftbodyDescription::SoftbodyDescription() {
 	this->particles = {};

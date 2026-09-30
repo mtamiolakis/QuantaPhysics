@@ -2,13 +2,11 @@
 
 #include "QUANTA_API.h"
 
-#include <qtpch.h>
-#include "Base.h"
-
-#include "SoftbodyMemoryLocation.h"
-#include "SoftbodySet.h"
-#include "SoftbodyHandle.h"
-#include "SoftbodyDescription.h"
+#include <Quanta/Collections/IdPool.h>
+#include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
+#include <Quanta/Softbodies/SoftbodySet.h>
+#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Softbodies/SoftbodyDescription.h>
 
 namespace Quanta {
 

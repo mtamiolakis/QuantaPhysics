@@ -1,6 +1,5 @@
 #pragma once
 
-#include <Base.h>
 #include <QUANTA_API.h>
 
 namespace Quanta {

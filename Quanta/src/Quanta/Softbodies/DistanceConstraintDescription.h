@@ -1,7 +1,5 @@
 #pragma once
 
-#include <Base.h>
-
 namespace Quanta {
 	struct DistanceConstraintDescription
 	{
