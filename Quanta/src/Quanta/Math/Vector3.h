@@ -9,19 +9,11 @@ namespace Quanta::Math
 	public:
 		float x, y, z;
 
-		Vector3() :
-			x(.0f), y(.0f), z(.0f) {}
+		Vector3();
 
-		Vector3(int val)
-			: x(val), y(val), z(val) {}
+		Vector3(int val);
 
-		Vector3(float x, float y, float z) :
-			x(x), y(y), z(z) {}
-
-		inline Vector3 operator+(const Vector3& v) const
-		{
-			return Vector3(this->x + v.x, this->y + v.y, this->z + v.z);
-		}
+		Vector3(float x, float y, float z);
 
 		static Vector3 Zero()
 		{
@@ -33,4 +25,9 @@ namespace Quanta::Math
 			return Vector3(1.0f, 1.0f, 1.0f);
 		}
 	};
+
+	Vector3 QUANTA_API operator+(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	Vector3 QUANTA_API operator-(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	Vector3 QUANTA_API operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	Vector3 QUANTA_API operator*(float lhs, const Quanta::Math::Vector3& rhs);
 }

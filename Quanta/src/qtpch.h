@@ -16,7 +16,3 @@
 // Math SIMD
 #include <xmmintrin.h>
 #include <immintrin.h>
-
-#ifdef QT_PLATFORM_WINDOWS
-	#include <Windows.h>
-#endif

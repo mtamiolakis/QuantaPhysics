@@ -23,7 +23,7 @@ namespace Quanta {
 
 		SoftbodyCollection(int expectedBodyCount);
 
-		const SoftbodySet& GetActiveSet() const;
+		SoftbodySet& GetActiveSet();
 
 		SoftbodyHandle Add(const SoftbodyDescription& desc);
 	

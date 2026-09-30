@@ -12,7 +12,7 @@ Quanta::SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
 	bodySets.push_back(Quanta::SoftbodySet(expectedBodyCount));
 }
 
-const Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet() const
+Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet()
 {
 	return bodySets[0];
 }

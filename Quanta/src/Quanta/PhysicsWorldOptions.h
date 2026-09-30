@@ -26,12 +26,27 @@ namespace Quanta
 
 			pw.maxVelocity = 10.0f;
 			pw.sleepVelocityThreshold = 0.01f;
+
+			return pw;
 		}
 	};
 
 	struct PhysicsWorldMemoryAllocationOptions
 	{
-		int initialSoftbodyAllocationSize;
+		// RigidbodyOptions
 		int initialRigidbodyAllocationSize;
+		
+		// Softbody Options
+		int initialSoftbodyAllocationSize;
+
+		static PhysicsWorldMemoryAllocationOptions Default()
+		{
+			PhysicsWorldMemoryAllocationOptions allocOptions;
+			allocOptions.initialRigidbodyAllocationSize = 2048;
+			
+			allocOptions.initialSoftbodyAllocationSize = 16;
+
+			return allocOptions;
+		}
 	};
 }
