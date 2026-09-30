@@ -1,14 +1,25 @@
 #include "SceneBase.h"
 
-Quanta::Rendering::SceneBase::SceneBase()
+Quanta::Sandbox::SceneBase::SceneBase()
+	:isLoaded(false)
 {
 
 }
 
-Quanta::Rendering::SceneBase::~SceneBase()
+Quanta::Sandbox::SceneBase::~SceneBase()
 {}
 
-std::string Quanta::Rendering::SceneBase::GetSceneName()
+std::string Quanta::Sandbox::SceneBase::GetSceneName()
 {
 	return "Untitled";
+}
+
+inline void Quanta::Sandbox::SceneBase::Load()
+{
+	isLoaded = true;
+}
+
+inline void Quanta::Sandbox::SceneBase::Unload()
+{
+	isLoaded = false;
 }

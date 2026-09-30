@@ -30,7 +30,7 @@ namespace Quanta::Math
 		return Vector3(lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z);
 	}
 
-	Vector3 QUANTA_API operator*(float lhs, const Quanta::Math::Vector3& rhs)
+	Vector3 QUANTA_API operator*(const float& lhs, const Quanta::Math::Vector3& rhs)
 	{
 		return Vector3(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
 	}
