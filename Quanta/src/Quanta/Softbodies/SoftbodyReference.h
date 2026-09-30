@@ -2,10 +2,8 @@
 
 #include <QUANTA_API.h>
 
-#include "Base.h"
-
-#include "SoftbodyHandle.h"
-#include "SoftbodyCollection.h"
+#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Softbodies/SoftbodyCollection.h>
 
 namespace Quanta {
 	/// <summary>

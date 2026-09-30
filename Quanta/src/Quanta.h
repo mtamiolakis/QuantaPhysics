@@ -5,9 +5,7 @@
 // Math types
 
 // Collections 
-#include "Quanta/Collections/IdPool.h"
+#include <Quanta/Collections/IdPool.h>
 
 // Solvers
-#include "Quanta/SolverDescription.h"
-#include "Quanta/SolverBase.h"
-#include "Quanta/XPBDSolver.h"
+#include <Quanta/Solver/SolverDescription.h>

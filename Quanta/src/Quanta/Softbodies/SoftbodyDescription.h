@@ -1,14 +1,10 @@
 #pragma once
 
-#include<qtpch.h>
+#include <Quanta/Softbodies/ParticleDescription.h>
+#include <Quanta/Softbodies/DistanceConstraintDescription.h>
+#include <Quanta/Softbodies/VolumeConstraintDescription.h>
 
-#include <Base.h>
-
-#include "ParticleDescription.h"
-#include "DistanceConstraintDescription.h"
-#include "VolumeConstraintDescription.h"
-
-#include "SoftPhysicsMaterialDescription.h"
+#include <Quanta/Softbodies/SoftPhysicsMaterialDescription.h>
 
 namespace Quanta {
 
