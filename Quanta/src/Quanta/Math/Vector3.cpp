@@ -1,0 +1,37 @@
+#include <qtpch.h>
+
+#include "Vector3.h"
+
+namespace Quanta::Math 
+{
+
+	inline Vector3::Vector3() :
+		x(.0f), y(.0f), z(.0f) {}
+
+	inline Vector3::Vector3(int val)
+		: x(val), y(val), z(val) {}
+
+	inline Vector3::Vector3(float x, float y, float z) :
+		x(x), y(y), z(z) {}
+
+
+	Vector3 QUANTA_API Quanta::Math::operator+(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs)
+	{
+		return Quanta::Math::Vector3(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z);
+	}
+
+	Vector3 QUANTA_API Quanta::Math::operator-(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs)
+	{
+		return Quanta::Math::Vector3(lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z);
+	}
+
+	Vector3 QUANTA_API operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs)
+	{
+		return Vector3(lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z);
+	}
+
+	Vector3 QUANTA_API operator*(float lhs, const Quanta::Math::Vector3& rhs)
+	{
+		return Vector3(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
+	}
+}
