@@ -29,5 +29,5 @@ namespace Quanta::Math
 	Vector3 QUANTA_API operator+(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
 	Vector3 QUANTA_API operator-(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
 	Vector3 QUANTA_API operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
-	Vector3 QUANTA_API operator*(float lhs, const Quanta::Math::Vector3& rhs);
+	Vector3 QUANTA_API operator*(const float& lhs, const Quanta::Math::Vector3& rhs);
 }
