@@ -10,8 +10,17 @@ namespace Quanta::Sandbox
 class BunnyScene : public SceneBase
 {
 private:
+	// Orbital camera variables
+	float radius = 10.0f;       // Distance from target
+	float alpha = 0.0f;         // Horizontal angle (yaw)
+	float beta = 0.5f;          // Vertical angle (pitch)
+
+	float sensitivity = 0.005f; // Mouse sensitivity
+	float zoomSpeed = 0.5f;     // Mouse wheel zoom speed
+	
 	Camera camera;
 	
+
 	Quanta::PhysicsWorld* physicsWorld;
 
 

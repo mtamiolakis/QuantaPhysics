@@ -17,3 +17,13 @@
 
 // Solvers
 #include <Quanta/Solver/SolverDescription.h>
+
+// Bodies
+#include <Quanta/Softbodies/SoftbodyDescription.h>
+#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Softbodies/ParticleDescription.h>
+#include <Quanta/Softbodies/DistanceConstraintDescription.h>
+#include <Quanta/Softbodies/VolumeConstraintDescription.h>
+
+// Utilities
+#include <Quanta/Utilities/TetrahedralMesh.h>

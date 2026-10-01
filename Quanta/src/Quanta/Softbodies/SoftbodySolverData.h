@@ -53,7 +53,20 @@ namespace Quanta
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			volumeConstraints.reserve(desc.volumeConstraints.size());
 
+			// Add data from description
+			
+			// Particles
+			for (int i = 0; i < desc.particles.size(); i++)
+			{
+				const ParticleDescription& pDesc = desc.particles[i];
 
+				// TODO: Apply spawnPose
+				pos.push_back(pDesc.position);
+				predictedPos.push_back({ pDesc.position, pDesc.inverseMass });
+				vel.push_back(Math::Vector3::Zero());
+			}
+
+			// TODO: Distance & Volume Constraints
 		}
 	};
 }

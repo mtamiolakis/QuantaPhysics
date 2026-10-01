@@ -19,7 +19,16 @@ Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet()
 
 Quanta::SoftbodyHandle Quanta::SoftbodyCollection::Add(const SoftbodyDescription& desc)
 {
-	return SoftbodyHandle(0);
+	SoftbodyHandle handle(idPool.Get());
+
+	// Add to active bodies for now.
+	// TODO: Add option to add sleeping body
+	int index = GetActiveSet().Add(desc, handle);
+
+	SoftbodyMemoryLocation memLoc(0, index);
+	handleToMemoryLocation.push_back(memLoc);
+
+	return handle;
 }
 
 void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle& handle)

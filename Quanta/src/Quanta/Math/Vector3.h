@@ -15,6 +15,8 @@ namespace Quanta::Math
 
 		Vector3(float x, float y, float z);
 
+		float Length();
+
 		static Vector3 Zero()
 		{
 			return Vector3(0.0f, 0.0f, 0.0f);
@@ -26,8 +28,10 @@ namespace Quanta::Math
 		}
 	};
 
-	Vector3 QUANTA_API operator+(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
-	Vector3 QUANTA_API operator-(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
-	Vector3 QUANTA_API operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
-	Vector3 QUANTA_API operator*(const float& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3 operator+(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3& operator+=(Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3 operator-(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3 operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3 operator*(const float& lhs, const Quanta::Math::Vector3& rhs);
+	QUANTA_API Vector3 operator/(const Quanta::Math::Vector3& lhs, const float& rhs);
 }

@@ -5,7 +5,6 @@
 #define RAYGUI_IMPLEMENTATION
 #include <raygui.h>
 
-#include <Quanta.h>
 #include <stdlib.h>
 #include <vector>
 
