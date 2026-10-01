@@ -2,14 +2,19 @@
 #include "SceneBase.h"
 #include <Quanta.h>
 
+#include <raylib.h>
+
 namespace Quanta::Sandbox
 {
 
 class BunnyScene : public SceneBase
 {
 private:
+	Camera camera;
+	
 	Quanta::PhysicsWorld* physicsWorld;
-	int test;
+
+
 
 public:
 	BunnyScene();
