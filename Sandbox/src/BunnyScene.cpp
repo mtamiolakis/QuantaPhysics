@@ -127,7 +127,7 @@ namespace Quanta::Sandbox
 
 			for (int j = 0; j < body.pos.size(); j++)
 			{
-				DrawSphere(*pos++, 0.01f, RED);
+				DrawSphereEx(*pos++, 0.01f, 3, 5, RED);
 			}
 
 			//printf("[%s] Particles: %d\n", GetSceneName().c_str(), body.pos.size());
