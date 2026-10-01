@@ -44,12 +44,7 @@ int main()
 	InitWindow(1920, 1080, "Quanta Sandbox");
     MaximizeWindow();
 
-    Camera3D camera{};
-    camera.position = {0.0f, 4.0f, 12.0f};
-    camera.target = { 0.0f, 2.0f, 0.0f };
-    camera.up = { 0.0f, 1.0f, 0.0f };
-    camera.fovy = 45.0f;
-    camera.projection = CAMERA_PERSPECTIVE;
+    SetTargetFPS(60);
     
     while (!WindowShouldClose())
     {
@@ -73,8 +68,6 @@ int main()
             prevSceneIndex = sceneIndex;
         }
 
-        UpdateCamera(&camera, CAMERA_FREE);
-
         scenes[sceneIndex]->Update(dt);
 
         BeginDrawing();
@@ -91,11 +84,13 @@ int main()
         GuiUnlock();
 
         // Dropdown for scene selection, drawn last to appear above all ui
-        if (GuiDropdownBox({ 10, 10, 180, 30 }, sceneNames.str().c_str(),
+        if (GuiDropdownBox({ 10, 10, 200, 20 }, sceneNames.str().c_str(),
             &sceneIndex, dropdownOpen))
         {
             dropdownOpen = !dropdownOpen;
         }
+
+        DrawFPS(GetScreenWidth() - 100, 10);
 
         EndDrawing();
     }

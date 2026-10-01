@@ -27,6 +27,8 @@ namespace Quanta
 			pw.maxVelocity = 10.0f;
 			pw.sleepVelocityThreshold = 0.01f;
 
+			pw.solverSubsteps = 4;
+
 			return pw;
 		}
 	};
