@@ -44,8 +44,6 @@ int main()
 	InitWindow(1920, 1080, "Quanta Sandbox");
     MaximizeWindow();
 
-    SetTargetFPS(60);
-
     // Fixed time step: physics runs at a constant rate, independent of the frame rate
     const float fixedDt = 0.02f;
     // Longest frame time fed to the simulation, so a slow frame can't trigger an ever-growing number of catch-up steps
