@@ -35,6 +35,7 @@ public:
 	void Load() override;
 	void Unload() override;
 	void Start() override;
+	void FixedUpdate(float fixedDt) override;
 	void Update(float dt) override;
 	void Render(float dt) override;
 	void RenderGUI(float dt) override;

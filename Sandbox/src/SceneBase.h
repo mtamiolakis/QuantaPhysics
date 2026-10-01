@@ -19,6 +19,9 @@ namespace Quanta::Sandbox
 		virtual void Load();;
 		virtual void Unload();;
 		virtual void Start() {};
+		// Called zero or more times per frame with a constant time step (physics)
+		virtual void FixedUpdate(float fixedDt) {};
+		// Called once per frame (input, camera)
 		virtual void Update(float dt) {};
 		virtual void Render(float dt) {};
 		virtual void RenderGUI(float dt) {};

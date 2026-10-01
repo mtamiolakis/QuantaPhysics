@@ -81,6 +81,11 @@ namespace Quanta::Sandbox
 
 	}
 
+	void BunnyScene::FixedUpdate(float fixedDt)
+	{
+		physicsWorld->TimeStep(fixedDt);
+	}
+
 	void BunnyScene::Update(float dt)
 	{
 		if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
@@ -102,9 +107,6 @@ namespace Quanta::Sandbox
 		camera.position.x = camera.target.x + radius * cosf(beta) * sinf(alpha);
 		camera.position.y = camera.target.y + radius * sinf(beta);
 		camera.position.z = camera.target.z + radius * cosf(beta) * cosf(alpha);
-
-
-		physicsWorld->TimeStep(dt);
 	}
 
 	void BunnyScene::Render(float dt)

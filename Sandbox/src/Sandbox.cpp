@@ -6,6 +6,7 @@
 #include <raygui.h>
 
 #include <stdlib.h>
+#include <algorithm>
 #include <vector>
 
 #include <string>
@@ -44,10 +45,16 @@ int main()
     MaximizeWindow();
 
     SetTargetFPS(60);
-    
+
+    // Fixed time step: physics runs at a constant rate, independent of the frame rate
+    const float fixedDt = 0.02f;
+    // Longest frame time fed to the simulation, so a slow frame can't trigger an ever-growing number of catch-up steps
+    const float maxFrameTime = 0.25f;
+    float accumulator = 0.0f;
+
     while (!WindowShouldClose())
     {
-        float dt = GetFrameTime();
+        float dt = std::min(GetFrameTime(), maxFrameTime);
 
         // Check for scene change
         if (prevSceneIndex != sceneIndex)
@@ -65,9 +72,20 @@ int main()
             scenes[sceneIndex]->Start();
 
             prevSceneIndex = sceneIndex;
+
+            // Don't carry leftover time (or the load time) into the new scene
+            accumulator = 0.0f;
         }
 
         scenes[sceneIndex]->Update(dt);
+
+        // Run as many fixed steps as needed to catch up with real time
+        accumulator += dt;
+        while (accumulator >= fixedDt)
+        {
+            scenes[sceneIndex]->FixedUpdate(fixedDt);
+            accumulator -= fixedDt;
+        }
 
         BeginDrawing();
 
