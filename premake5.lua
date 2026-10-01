@@ -165,6 +165,11 @@ project "Sandbox"
 			"QT_PLATFORM_WINDOWS"
 		}
 
+		postbuildcommands
+		{
+			("{COPYDIR} %{wks.location}/%{prj.name}/resources %{cfg.targetdir}/resources")
+		}
+
 	filter "configurations:Debug"
 		defines
 		{
