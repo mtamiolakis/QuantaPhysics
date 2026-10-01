@@ -28,9 +28,9 @@ namespace Quanta
 	{
 		for (int p = 0; p < body.pos.size(); p++)
 		{
-			body.vel[p] = body.vel[p] + dt * worldOptions.gravity;
+			body.vel[p] += dt * worldOptions.gravity;
 			body.pos[p] = body.predictedPos[p].predPos;
-			body.predictedPos[p].predPos = body.predictedPos[p].predPos + dt * body.vel[p];
+			body.predictedPos[p].predPos += dt * body.vel[p];
 		}
 	}
 
@@ -48,7 +48,7 @@ namespace Quanta
 	{
 		for (int p = 0; p < body.pos.size(); p++)
 		{
-			body.vel[p] = body.predictedPos[p].predPos - body.pos[p];
+			body.vel[p] = (body.predictedPos[p].predPos - body.pos[p]) / dt;
 		}
 	}
 

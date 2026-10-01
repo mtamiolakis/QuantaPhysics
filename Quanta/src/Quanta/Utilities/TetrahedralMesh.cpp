@@ -11,7 +11,7 @@ namespace Quanta::Utilities
 
 	size_t TetrahedralMesh::TetrahedraCount() const
 	{
-		return tetrahedra.size();
+		return tetrahedra.size() / 4;
 	}
 
 	size_t TetrahedralMesh::SubMeshCount() const
@@ -53,8 +53,6 @@ namespace Quanta::Utilities
 		std::ifstream file(filePath);
 		if (!file.is_open())
 			return fail("Could not open file: " + filePath);
-
-		const double scale = (double)options.scaleFactor * (options.convertUnits ? 0.01 : 1.0);
 
 		std::vector<Math::Vector3> vertices;
 		std::unordered_map<long long, int> nodeIdToIndex;   // file node ID -> index in vertices
@@ -134,7 +132,7 @@ namespace Quanta::Utilities
 					if (!nodeIdToIndex.emplace(id, (int)vertices.size()).second)
 						return failAtLine("Duplicate node id " + std::to_string(id));
 
-					vertices.emplace_back((float)(x * scale), (float)(y * scale), (float)(z * scale));
+					vertices.emplace_back((float)(x), (float)(y), (float)(z));
 				}
 
 				hasNodes = true;
@@ -239,6 +237,23 @@ namespace Quanta::Utilities
 			mesh.SetSubMesh(i, subMeshes[i]);
 
 		outMesh = std::move(mesh);
+		return true;
+	}
+
+	bool ConvertTetrahedralMeshToSoftbody(const TetrahedralMesh& tetMesh, SoftbodyDescription& outSoftbody, const SoftbodyConversionOptions& options)
+	{
+		// Create Particles
+		float particleInvMass = 1.0f / tetMesh.VertexCount();
+
+		for (int i = 0; i < tetMesh.VertexCount(); i++)
+		{
+			outSoftbody.particles.push_back(ParticleDescription{ tetMesh.vertices[i], particleInvMass });
+		}
+
+		// Create Distance Constraints
+
+		// Create Volume Constraints
+
 		return true;
 	}
 }

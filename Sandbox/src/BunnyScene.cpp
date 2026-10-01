@@ -6,6 +6,8 @@
 
 #include "GUIUtilities.h"
 
+#include <Quanta.h>
+
 namespace Quanta::Sandbox
 {
 	BunnyScene::BunnyScene()
@@ -26,42 +28,81 @@ namespace Quanta::Sandbox
 
 	void BunnyScene::Load()
 	{
-		printf("Loading Scene: %s\n", GetSceneName().c_str());
+		printf("[%s] Loading Scene...\n", GetSceneName().c_str());
 
 		SceneBase::Load();
 
 		// Setup camera object
 		this->camera = {};
-		this->camera.position = { 0.0f, 4.0f, 12.0f };
-		this->camera.target = { 0.0f, 2.0f, 0.0f };
+		this->camera.position = { 0.0f, 2.0f, 5.0f };
 		this->camera.up = { 0.0f, 1.0f, 0.0f };
+		this->camera.target = { 0.0f, 0.0f, 0.0f };
 		this->camera.fovy = 45.0f;
 		this->camera.projection = CAMERA_PERSPECTIVE;
 
-		// Load Model from file
-		
-		
 		// Load physics
 		physicsWorld = new PhysicsWorld();
+		physicsWorld->options.gravity = Math::Vector3(0.0f, 0.0f, 0.0f);
 
+		// Load Model from file
+		printf("[%s] Importing Models...\n", GetSceneName().c_str());
+		Quanta::Utilities::TetrahedralMesh tetMesh = {};
+		std::string meshFilePath = "./resources/Torus.msh";
+		Quanta::Utilities::MshImportOptions options = {};
+		if (Quanta::Utilities::ImportTetrahedralMeshFromMshFile(meshFilePath, options, tetMesh, nullptr))
+		{
+			printf("[%s] Model import successful {Vertices, Tetrahedra}{%d, %d}\n", GetSceneName().c_str(), tetMesh.VertexCount(), tetMesh.TetrahedraCount());
+		
+			// Convert tet mesh to softbody description
+			printf("[%s] Converting Model to Softbody...\n", GetSceneName().c_str());
+			SoftbodyDescription desc = {};
+			Quanta::Utilities::SoftbodyConversionOptions opts = {};
+			if (Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(tetMesh, desc, opts))
+			{
+				printf("[%s] Conversion successful {Particles, DistanceConstraints, VolumeConstraints}{%d, %d, %d}\n", GetSceneName().c_str(), desc.particles.size(), desc.distanceConstraints.size(), desc.volumeConstraints.size());
+
+				// Add body to physics world
+				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
+				physicsWorld->softbodies.Add(desc);
+			}
+		}
 	}
 
 	void BunnyScene::Unload()
 	{
-		printf("Unloading Scene: %s\n", GetSceneName().c_str());
+		printf("[%s] Unloading Scene...\n", GetSceneName().c_str());
 
 		delete physicsWorld;
 	}
 
 	void BunnyScene::Start()
 	{
-		printf("Start Scene: %s\n", GetSceneName().c_str());
+		printf("[%s] Scene Start\n", GetSceneName().c_str());
 
 	}
 
 	void BunnyScene::Update(float dt)
 	{
-		UpdateCamera(&this->camera, CAMERA_FREE);
+		if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
+		{
+			Vector2 mouseDelta = GetMouseDelta();
+			alpha -= mouseDelta.x * sensitivity;
+			beta += mouseDelta.y * sensitivity;
+
+			// Restrict beta so the camera doesn't flip upside down
+			if (beta > 1.5f) beta = 1.5f;
+			if (beta < 0.1f) beta = 0.1f;
+		}
+
+		// Zoom camera with Mouse Wheel
+		radius -= GetMouseWheelMove() * zoomSpeed;
+		if (radius < 2.0f) radius = 2.0f; // Minimum zoom
+
+		// Calculate new camera position using spherical coordinates
+		camera.position.x = camera.target.x + radius * cosf(beta) * sinf(alpha);
+		camera.position.y = camera.target.y + radius * sinf(beta);
+		camera.position.z = camera.target.z + radius * cosf(beta) * cosf(alpha);
+
 
 		physicsWorld->TimeStep(dt);
 	}
@@ -74,16 +115,23 @@ namespace Quanta::Sandbox
 
 		// Render particles
 		SoftbodySet& activeSet = physicsWorld->softbodies.GetActiveSet();
+
+
 		for (int i = 0; i < activeSet.Size(); i++)
 		{
 			Softbody& body = activeSet.bodies[i];
 
+			Vector3* pos = reinterpret_cast<::Vector3*>(&body.pos[0]);
+
 			for (int j = 0; j < body.pos.size(); j++)
 			{
-				Vector3* pos = reinterpret_cast<::Vector3*>(& body.pos[i]);
-				DrawSphere(*pos, 0.1f, RED);
+				DrawSphere(*pos++, 0.01f, RED);
 			}
+
+			//printf("[%s] Particles: %d\n", GetSceneName().c_str(), body.pos.size());
 		}
+
+
 
 		DrawGrid(200, 1.0f);
 
@@ -101,9 +149,13 @@ namespace Quanta::Sandbox
 
 		GUIUtilities::GUIElements::GuiSliderBarInt(layout, "Substeps", &physicsWorld->options.solverSubsteps, 0, 32);
 		GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Max Velocity", &physicsWorld->options.maxVelocity, 0.0f, 10.0f);
-		
+		GUIUtilities::GUIElements::GuiVector3(layout, "Gravity", reinterpret_cast<::Vector3*>(&physicsWorld->options.gravity));
 
-		GUIUtilities::GUIElements::GuiButton(layout, "Reset");
+		if (GUIUtilities::GUIElements::GuiButton(layout, "Reset"))
+		{
+			this->Unload();
+			this->Load();
+		}
 
 		// Outline box
 		GuiGroupBox(layout.GetLayoutRect(), "Solver Properties");

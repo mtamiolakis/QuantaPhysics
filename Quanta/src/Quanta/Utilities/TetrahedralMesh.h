@@ -3,6 +3,7 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Vector3.h>
+#include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <vector>
 #include <assert.h>
@@ -31,12 +32,12 @@ namespace Quanta::Utilities
 	struct QUANTA_API TetrahedralMesh
 	{
 	private:
-		std::vector<TetrahedralSubMeshDescriptor> subMeshDescriptors;
+		std::vector<TetrahedralSubMeshDescriptor> subMeshDescriptors = {};
 
 	public:
-		std::vector<Quanta::Math::Vector3> vertices;
+		std::vector<Quanta::Math::Vector3> vertices = {};
 
-		std::vector<int> tetrahedra;
+		std::vector<int> tetrahedra = {};
 
 		size_t VertexCount() const;
 
@@ -56,9 +57,6 @@ namespace Quanta::Utilities
 		/// Scale to be applied to the mesh.
 		float scaleFactor = 1.0f;
 
-		/// Convert file units (cm) to meters.
-		bool convertUnits = true;
-
 		/// Group tetrahedra into submeshes by elementary entity.
 		/// If disabled, all tetrahedra end up in a single submesh.
 		bool importSubMeshes = true;
@@ -73,7 +71,14 @@ namespace Quanta::Utilities
 		long long nodeIds[4] = {};            // node IDs as written in the file
 	};
 
+	struct SoftbodyConversionOptions
+	{
+		float mass = 1.0f;
+	};
+
 	constexpr int kMshTetrahedronType = 4;
 
 	bool QUANTA_API ImportTetrahedralMeshFromMshFile(const std::string& filePath, const MshImportOptions& options, TetrahedralMesh& outMesh, std::string* outError);
+
+	bool QUANTA_API ConvertTetrahedralMeshToSoftbody(const TetrahedralMesh& tetMesh, SoftbodyDescription& outSoftbody, const SoftbodyConversionOptions& options);
 }
