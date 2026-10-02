@@ -1,10 +1,10 @@
 #pragma once
 
 #include <string>
+#include <Quanta.h>
 
 namespace Quanta::Sandbox
 {
-
 	class SceneBase
 	{
 	protected:
@@ -25,5 +25,7 @@ namespace Quanta::Sandbox
 		virtual void Update(float dt) {};
 		virtual void Render(float dt) {};
 		virtual void RenderGUI(float dt) {};
+
+		void DrawSoftbodyParticles(const SoftbodyRef& body) const;
 	};
 }
