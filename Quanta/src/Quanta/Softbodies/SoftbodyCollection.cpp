@@ -1,4 +1,5 @@
 #include "qtpch.h"
+
 #include "SoftbodyCollection.h"
 
 Quanta::SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
@@ -34,4 +35,15 @@ Quanta::SoftbodyHandle Quanta::SoftbodyCollection::Add(const SoftbodyDescription
 void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle& handle)
 {
 
+}
+
+Quanta::SoftbodyRef Quanta::SoftbodyCollection::GetSoftbodyReference(const SoftbodyHandle& handle)
+{
+	assert(SoftbodyExists(handle));
+
+	return SoftbodyRef(handle, *this);
+}
+
+bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle& handle) const {
+	return handle.value < handleToMemoryLocation.size() && handleToMemoryLocation[handle.value].IsValid();
 }

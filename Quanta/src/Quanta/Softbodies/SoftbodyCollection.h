@@ -7,6 +7,9 @@
 #include <Quanta/Softbodies/SoftbodySet.h>
 #include <Quanta/Softbodies/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
+#include <Quanta/Softbodies/SoftbodyRef.h>
+
+#include <assert.h>
 
 namespace Quanta {
 
@@ -29,9 +32,9 @@ namespace Quanta {
 	
 		void Remove(const SoftbodyHandle& handle);
 
-		bool SoftbodyExists(const SoftbodyHandle& handle) const {
-			return handle.value < handleToMemoryLocation.size() && handleToMemoryLocation[handle.value].IsValid();
-		}
+		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle& handle);
+
+		bool SoftbodyExists(const SoftbodyHandle& handle) const;
 	};
 
 

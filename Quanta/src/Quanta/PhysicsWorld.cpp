@@ -23,6 +23,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 
 	float subStepDt = dt / options.solverSubsteps;
 
+
 	for (int n = 0; n < options.solverSubsteps; n++)
 	{
 		// Start with integrating particles
