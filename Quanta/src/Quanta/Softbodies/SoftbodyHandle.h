@@ -6,10 +6,13 @@ namespace Quanta {
 
 	struct QUANTA_API SoftbodyHandle
 	{
+	private: 
+		uint32_t value;
 	public:
-		int value;
 
 		SoftbodyHandle(int);
+
+		int GetIndex() const;
 
 		operator int() const;
 		bool operator==(const SoftbodyHandle&) const;

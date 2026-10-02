@@ -45,5 +45,5 @@ Quanta::SoftbodyRef Quanta::SoftbodyCollection::GetSoftbodyReference(const Softb
 }
 
 bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle& handle) const {
-	return handle.value < handleToMemoryLocation.size() && handleToMemoryLocation[handle.value].IsValid();
+	return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 }

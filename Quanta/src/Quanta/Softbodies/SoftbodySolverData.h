@@ -68,5 +68,20 @@ namespace Quanta
 
 			// TODO: Distance & Volume Constraints
 		}
+
+		inline int ParticleCount() const
+		{
+			return pos.size();
+		}
+
+		inline int DistanceConstraintCount() const
+		{
+			return distanceConstraints.size();
+		}
+
+		inline int VolumeConstraintCount() const
+		{
+			return volumeConstraints.size();
+		}
 	};
 }
