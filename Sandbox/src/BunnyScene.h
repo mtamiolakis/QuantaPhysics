@@ -22,8 +22,7 @@ private:
 	
 
 	Quanta::PhysicsWorld* physicsWorld;
-
-
+	SoftbodyRef spawnedBody;
 
 public:
 	BunnyScene();

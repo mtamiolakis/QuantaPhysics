@@ -63,7 +63,8 @@ namespace Quanta::Sandbox
 
 				// Add body to physics world
 				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
-				physicsWorld->softbodies.Add(desc);
+				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc);
+				spawnedBody = physicsWorld->softbodies.GetSoftbodyReference(handle);
 			}
 		}
 	}
@@ -118,19 +119,17 @@ namespace Quanta::Sandbox
 		// Render particles
 		SoftbodySet& activeSet = physicsWorld->softbodies.GetActiveSet();
 
-
-		for (int i = 0; i < activeSet.Size(); i++)
+		// Draw softbody.
+		if (spawnedBody.IsValid())
 		{
-			Softbody& body = activeSet.bodies[i];
+			int particleCount = spawnedBody.ParticleCount();
 
-			Vector3* pos = reinterpret_cast<::Vector3*>(&body.pos[0]);
+			Vector3* it = reinterpret_cast<::Vector3*>(spawnedBody.GetInternalParticlePositions());
 
-			for (int j = 0; j < body.pos.size(); j++)
+			for (int i = 0; i < particleCount; i++)
 			{
-				DrawSphereEx(*pos++, 0.01f, 3, 5, RED);
+				DrawSphereEx(*it++, 0.01f, 3, 5, RED);
 			}
-
-			//printf("[%s] Particles: %d\n", GetSceneName().c_str(), body.pos.size());
 		}
 
 

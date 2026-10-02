@@ -7,9 +7,16 @@ Quanta::SoftbodyHandle::SoftbodyHandle(int val)
 {
 }
 
+int Quanta::SoftbodyHandle::GetIndex() const
+{
+	// TODO: If needed implement generation counter
+	// to identify stale handles belonging to removed bodies.
+	return (int)value;
+}
+
 inline Quanta::SoftbodyHandle::operator int() const
 {
-	return this->value;
+	return this->GetIndex();
 }
 
 inline bool Quanta::SoftbodyHandle::operator==(const SoftbodyHandle& other) const
