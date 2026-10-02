@@ -40,6 +40,9 @@ namespace Quanta::Sandbox
 		this->camera.fovy = 45.0f;
 		this->camera.projection = CAMERA_PERSPECTIVE;
 
+		// reset variables
+		spawnedBody = {};
+
 		// Load physics
 		physicsWorld = new PhysicsWorld();
 		physicsWorld->options.gravity = Math::Vector3(0.0f, 0.0f, 0.0f);
@@ -116,23 +119,11 @@ namespace Quanta::Sandbox
 
 		BeginMode3D(camera);
 
-		// Render particles
-		SoftbodySet& activeSet = physicsWorld->softbodies.GetActiveSet();
-
 		// Draw softbody.
 		if (spawnedBody.IsValid())
 		{
-			int particleCount = spawnedBody.ParticleCount();
-
-			Vector3* it = reinterpret_cast<::Vector3*>(spawnedBody.GetInternalParticlePositions());
-
-			for (int i = 0; i < particleCount; i++)
-			{
-				DrawSphereEx(*it++, 0.01f, 3, 5, RED);
-			}
+			SceneBase::DrawSoftbodyParticles(spawnedBody);
 		}
-
-
 
 		DrawGrid(200, 1.0f);
 
