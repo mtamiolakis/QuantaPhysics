@@ -37,3 +37,18 @@ void Quanta::Sandbox::SceneBase::DrawSoftbodyParticles(const SoftbodyRef& body) 
 		DrawSphereEx(*it++, 0.01f, 3, 5, RED);
 	}
 }
+
+void Quanta::Sandbox::SceneBase::DrawSoftbodyWireframe(const SoftbodyRef& body) const
+{
+	int distanceConstraintCount = body.DistanceConstraintCount();
+
+	DistanceConstraint* it = body.GetInternalDistanceConstraints();
+	Vector3* partIt = reinterpret_cast<::Vector3*>(body.GetInternalParticlePositions());
+
+	for (int i = 0; i < distanceConstraintCount; i++)
+	{
+		DrawLine3D(partIt[it->a], partIt[it->b], RED);
+		it++;
+	}
+
+}

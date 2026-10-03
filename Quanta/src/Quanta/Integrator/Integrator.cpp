@@ -26,9 +26,25 @@ namespace Quanta
 
 	void Integrator::IntegrateSoftbody(Softbody& body, const PhysicsWorldOptions& worldOptions, float dt)
 	{
+		float velSqr;
+		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
 		for (int p = 0; p < body.pos.size(); p++)
 		{
 			body.vel[p] += dt * worldOptions.gravity;
+			
+			// Apply sleeping
+			velSqr = body.vel[p].SqrLength();
+			if (velSqr < worldOptions.sleepVelocityThreshold)
+			{
+				body.predictedPos[p].predPos = body.pos[p];
+			}
+			
+			// Apply velocity clamping
+			if (maxVelSqr < velSqr)
+			{
+				body.vel[p] = sqrt(maxVelSqr) / sqrt(velSqr) * body.vel[p];
+			}
+
 			body.pos[p] = body.predictedPos[p].predPos;
 			body.predictedPos[p].predPos += dt * body.vel[p];
 

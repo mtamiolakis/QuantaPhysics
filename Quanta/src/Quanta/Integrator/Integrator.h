@@ -4,6 +4,7 @@
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/PhysicsWorldOptions.h>
+#include <cmath>
 
 namespace Quanta
 {

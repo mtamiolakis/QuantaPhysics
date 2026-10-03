@@ -27,5 +27,6 @@ namespace Quanta::Sandbox
 		virtual void RenderGUI(float dt) {};
 
 		void DrawSoftbodyParticles(const SoftbodyRef& body) const;
+		void DrawSoftbodyWireframe(const SoftbodyRef& body) const;
 	};
 }
