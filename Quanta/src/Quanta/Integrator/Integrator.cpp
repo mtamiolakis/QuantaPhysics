@@ -31,6 +31,11 @@ namespace Quanta
 			body.vel[p] += dt * worldOptions.gravity;
 			body.pos[p] = body.predictedPos[p].predPos;
 			body.predictedPos[p].predPos += dt * body.vel[p];
+
+			if (body.predictedPos[p].predPos.y < 0.0f)
+			{
+				body.predictedPos[p].predPos.y = 0.0f;
+			}
 		}
 	}
 

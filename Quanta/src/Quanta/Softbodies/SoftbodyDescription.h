@@ -15,10 +15,6 @@ namespace Quanta {
 	struct QUANTA_API SoftbodyDescription
 	{
 	public:
-		//Math::Pose spawnPose;
-		//Quanta::Math::Vector3 position;
-		//Quanta::Math::quater
-
 		std::vector<ParticleDescription> particles;
 
 		std::vector<DistanceConstraintDescription> distanceConstraints;
