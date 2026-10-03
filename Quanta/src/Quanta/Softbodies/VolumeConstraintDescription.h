@@ -6,6 +6,7 @@ namespace Quanta {
 		int particleAIndex = 0;
 		int particleBIndex = 0;
 		int particleCIndex = 0;
+		int particleDIndex = 0;
 
 		float restVolume = 0;
 

@@ -19,8 +19,8 @@ private:
 	float zoomSpeed = 0.5f;     // Mouse wheel zoom speed
 	
 	Camera camera;
-	
 
+	bool paused = true;
 	Quanta::PhysicsWorld* physicsWorld;
 	SoftbodyRef spawnedBody;
 

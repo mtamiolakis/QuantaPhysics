@@ -31,6 +31,29 @@ namespace Quanta
 		float compliance;
 	};
 
+	struct ConstraintSet
+	{
+		int solveMethod; // 0: cocnurrent solve possible, 1: sequential solve or jacobbi.
+		int startIndex;
+		int count;
+	};
+
+	struct ConstraintMemoryLocation
+	{
+		int index;
+
+		ConstraintMemoryLocation(int index)
+			: index(index)
+		{
+		}
+
+		int GetIndex() const 
+		{
+			return index;
+		}
+
+	};
+
 	struct Softbody
 	{
 		// Particle positions
@@ -41,10 +64,20 @@ namespace Quanta
 		std::vector<Quanta::Math::Vector3> vel;
 
 		// Constraints
+		std::vector<ConstraintSet> distanceConstraintSets;
+		std::vector<ConstraintMemoryLocation> distanceConstraintHandleToMemoryLocation;
 		std::vector<DistanceConstraint> distanceConstraints;
+
+		std::vector<ConstraintSet> volumeConstraintSets;
+		std::vector<ConstraintMemoryLocation> volumeConstraintHandleToMemoryLocation;
 		std::vector<VolumeConstraint> volumeConstraints;
 
-		Softbody(const SoftbodyDescription& desc)
+		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
+			: Softbody(desc, pose, true, 64)
+		{
+		}
+
+		Softbody(const SoftbodyDescription& desc, const Quanta::Math::Pose& pose, bool optimize, int minConstraintsPerSet)
 		{
 			// Reserve memory
 			pos.reserve(desc.particles.size());
@@ -54,19 +87,43 @@ namespace Quanta
 			volumeConstraints.reserve(desc.volumeConstraints.size());
 
 			// Add data from description
-			
+
+			// The rotation must be unit length to rotate without scaling the body.
+			const Quanta::Math::Pose spawnPose(pose.position, pose.rotation.Normalized());
+
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)
 			{
 				const ParticleDescription& pDesc = desc.particles[i];
 
-				// TODO: Apply spawnPose
-				pos.push_back(pDesc.position);
-				predictedPos.push_back({ pDesc.position, pDesc.inverseMass });
+				// Description positions are in the body's local space: move them to where the body spawns.
+				const Math::Vector3 worldPosition = spawnPose.TransformPoint(pDesc.position);
+
+				pos.push_back(worldPosition);
+				predictedPos.push_back({ worldPosition, pDesc.inverseMass });
 				vel.push_back(Math::Vector3::Zero());
 			}
 
 			// TODO: Distance & Volume Constraints
+
+			{
+				int index = 0;
+				const DistanceConstraintDescription* distDesc = nullptr;
+
+				// Add constraints into one big set.
+				for (int i = 0; i < desc.distanceConstraints.size(); i++)
+				{
+					index = distanceConstraints.size();
+					distDesc = &desc.distanceConstraints[i];
+					distanceConstraintHandleToMemoryLocation.push_back(index);
+
+					// TODO: When we add physics materials pass it to the constraint.
+					distanceConstraints.push_back(DistanceConstraint{ (uint32_t)distDesc->particleAIndex, (uint32_t)distDesc->particleBIndex, distDesc->restDistance, 0.0001f });
+				}
+
+				// Optimize if option is selected.
+				OptimizeDistanceConstraints(minConstraintsPerSet);
+			}
 		}
 
 		inline int ParticleCount() const
@@ -82,6 +139,98 @@ namespace Quanta
 		inline int VolumeConstraintCount() const
 		{
 			return volumeConstraints.size();
+		}
+
+	private:
+		void OptimizeDistanceConstraints(int minSetSize)
+		{
+			// Use graph coloring to sort constraints:
+			// constraints in the same set never share a particle, so a set can be solved in parallel.
+
+			const uint32_t constraintCount = (uint32_t)distanceConstraints.size();
+
+			distanceConstraintSets.clear();
+			if (constraintCount == 0)
+				return;
+
+			// particleMark[p] == s means particle p is already used by a constraint of set s.
+			// Comparing against the set number means the marks never have to be cleared.
+			std::vector<uint32_t> particleMark(pos.size(), UINT32_MAX);
+
+			std::vector<uint32_t> remaining(constraintCount);
+			for (uint32_t i = 0; i < constraintCount; i++)
+				remaining[i] = i;
+
+			std::vector<uint32_t> newOrder;
+			newOrder.reserve(constraintCount);
+
+			uint32_t remainingCount = constraintCount;
+			uint32_t setIndex = 0;                    
+			uint32_t lastSetStart = constraintCount;  
+
+			while (remainingCount > 0)
+			{
+				const uint32_t setStart = (uint32_t)newOrder.size();
+				uint32_t stillUnmarked = 0;
+
+				for (uint32_t i = 0; i < remainingCount; i++)
+				{
+					const uint32_t c = remaining[i];
+					const DistanceConstraint& constraint = distanceConstraints[c];
+
+					if (particleMark[constraint.a] != setIndex && particleMark[constraint.b] != setIndex)
+					{
+						newOrder.push_back(c);                    
+						particleMark[constraint.a] = setIndex;    
+						particleMark[constraint.b] = setIndex;
+					}
+					else
+					{
+						remaining[stillUnmarked++] = c;
+					}
+				}
+
+				const uint32_t setCount = (uint32_t)newOrder.size() - setStart;
+				remainingCount = stillUnmarked;
+				setIndex++;
+
+				// Too small: stop coloring.
+				if (setCount < minSetSize)
+				{
+					lastSetStart = setStart;
+					break;
+				}
+
+				distanceConstraintSets.push_back(ConstraintSet{ 0, (int)setStart, (int)setCount });
+			}
+
+			// Last set: the small set plus everything that was never colored.
+			if (lastSetStart < constraintCount)
+			{
+				const int solveMethod = (remainingCount > 0) ? 1 : 0;
+
+				newOrder.insert(newOrder.end(), remaining.begin(), remaining.begin() + remainingCount);
+				distanceConstraintSets.push_back(ConstraintSet{ solveMethod, (int)lastSetStart, (int)(constraintCount - lastSetStart) });
+			}
+
+			// Reorder the storage so that every set is contiguous.
+			std::vector<DistanceConstraint> sorted(constraintCount);
+			std::vector<uint32_t> oldToNew(constraintCount);
+			for (uint32_t i = 0; i < constraintCount; i++)
+			{
+				sorted[i] = distanceConstraints[newOrder[i]];
+				oldToNew[newOrder[i]] = i;
+			}
+			distanceConstraints.swap(sorted);
+
+			// Public constraint index -> new storage index.
+			for (ConstraintMemoryLocation& location : distanceConstraintHandleToMemoryLocation)
+				location.index = (int)oldToNew[location.index];
+		}
+
+		void OptimizeVolumeConstraints()
+		{
+
 		}
 	};
 }

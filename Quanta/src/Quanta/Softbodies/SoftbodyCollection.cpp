@@ -2,6 +2,10 @@
 
 #include "SoftbodyCollection.h"
 
+#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Softbodies/SoftbodyRef.h>
+#include <Quanta/Math/Pose.h>
+
 Quanta::SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
 {
 	idPool = {};
@@ -18,13 +22,13 @@ Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet()
 	return bodySets[0];
 }
 
-Quanta::SoftbodyHandle Quanta::SoftbodyCollection::Add(const SoftbodyDescription& desc)
+Quanta::SoftbodyHandle Quanta::SoftbodyCollection::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 {
 	SoftbodyHandle handle(idPool.Get());
 
 	// Add to active bodies for now.
 	// TODO: Add option to add sleeping body
-	int index = GetActiveSet().Add(desc, handle);
+	int index = GetActiveSet().Add(desc, spawnPose, handle);
 
 	SoftbodyMemoryLocation memLoc(0, index);
 	handleToMemoryLocation.push_back(memLoc);

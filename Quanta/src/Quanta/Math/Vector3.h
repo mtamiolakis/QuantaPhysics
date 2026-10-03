@@ -2,6 +2,8 @@
 
 #include <QUANTA_API.h>
 
+#include <cmath>
+
 namespace Quanta::Math
 {
 	struct QUANTA_API Vector3
@@ -34,4 +36,9 @@ namespace Quanta::Math
 	QUANTA_API Vector3 operator*(const Quanta::Math::Vector3& lhs, const Quanta::Math::Vector3& rhs);
 	QUANTA_API Vector3 operator*(const float& lhs, const Quanta::Math::Vector3& rhs);
 	QUANTA_API Vector3 operator/(const Quanta::Math::Vector3& lhs, const float& rhs);
+
+	// Common operations
+	QUANTA_API float Distance(const Vector3& a, const Vector3& b);
+
+	QUANTA_API float DistanceSquared(const Vector3& a, const Vector3& b);
 }

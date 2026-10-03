@@ -8,6 +8,7 @@
 #include <Quanta/Softbodies/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Softbodies/SoftbodyRef.h>
+#include <Quanta/Math/Pose.h>
 
 #include <assert.h>
 
@@ -28,7 +29,7 @@ namespace Quanta {
 
 		SoftbodySet& GetActiveSet();
 
-		SoftbodyHandle Add(const SoftbodyDescription& desc);
+		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
 		void Remove(const SoftbodyHandle& handle);
 

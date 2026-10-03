@@ -13,7 +13,7 @@ namespace Quanta
 		SolverBase();
 		virtual ~SolverBase();
 
-		virtual void Step() = 0;
+		virtual void Solve(float dt) = 0;
 		void SetDescription(SolverDescription);
 		SolverDescription GetDescription();
 

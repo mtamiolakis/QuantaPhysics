@@ -45,7 +45,7 @@ namespace Quanta::Sandbox
 
 		// Load physics
 		physicsWorld = new PhysicsWorld();
-		physicsWorld->options.gravity = Math::Vector3(0.0f, 0.0f, 0.0f);
+		physicsWorld->options.gravity = Math::Vector3(0.0f, -9.81f, 0.0f);
 
 		// Load Model from file
 		printf("[%s] Importing Models...\n", GetSceneName().c_str());
@@ -59,14 +59,21 @@ namespace Quanta::Sandbox
 			// Convert tet mesh to softbody description
 			printf("[%s] Converting Model to Softbody...\n", GetSceneName().c_str());
 			SoftbodyDescription desc = {};
-			Quanta::Utilities::SoftbodyConversionOptions opts = {};
+			Quanta::Utilities::SoftbodyConversionOptions opts
+			{
+				std::vector<float>{1.0f},
+				Quanta::Utilities::SoftbodyConversionOptions::MassDistribution::Uniform,
+				Quanta::Utilities::SoftbodyConversionOptions::SubMeshConnection::Weld
+			};
+
 			if (Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(tetMesh, desc, opts))
 			{
 				printf("[%s] Conversion successful {Particles, DistanceConstraints, VolumeConstraints}{%d, %d, %d}\n", GetSceneName().c_str(), desc.particles.size(), desc.distanceConstraints.size(), desc.volumeConstraints.size());
 
 				// Add body to physics world
 				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
-				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc);
+				Quanta::Math::Pose spawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 2.0f, 0.0f), Quanta::Math::Quaternion::Identity());
+				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc, spawnPose);
 				spawnedBody = physicsWorld->softbodies.GetSoftbodyReference(handle);
 			}
 		}
@@ -87,7 +94,10 @@ namespace Quanta::Sandbox
 
 	void BunnyScene::FixedUpdate(float fixedDt)
 	{
-		physicsWorld->TimeStep(fixedDt);
+		if (!paused)
+		{
+			physicsWorld->TimeStep(fixedDt);
+		}
 	}
 
 	void BunnyScene::Update(float dt)
@@ -143,8 +153,16 @@ namespace Quanta::Sandbox
 		GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Max Velocity", &physicsWorld->options.maxVelocity, 0.0f, 10.0f);
 		GUIUtilities::GUIElements::GuiVector3(layout, "Gravity", reinterpret_cast<::Vector3*>(&physicsWorld->options.gravity));
 
+		if (GUIUtilities::GUIElements::GuiButton(layout, paused ? "Simulate" : "Pause"))
+		{
+			this->paused = !this->paused;
+		}
+
+		layout.Space(10.0f);
+
 		if (GUIUtilities::GUIElements::GuiButton(layout, "Reset"))
 		{
+			this->paused = true;
 			this->Unload();
 			this->Load();
 		}

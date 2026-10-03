@@ -5,6 +5,7 @@
 #include <Quanta/Integrator/Integrator.h>
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Solver/SolverBase.h>
+#include <Quanta/Solver/XPBDSolver.h>
 #include <Quanta/PhysicsWorldOptions.h>
 
 namespace Quanta
@@ -16,19 +17,22 @@ namespace Quanta
 
 	public:
 		PhysicsWorldOptions options;
-		
-		Integrator integrator;
+
+		// Body Collections
 		SoftbodyCollection softbodies;
+
+		// Collisions
+		// TODO:
+		// * Add broad phase
+		// * Add narrow phase
 		
+		// Integration & Solving
+		Integrator integrator;
+		XPBDSolver solver;
+
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options);
 
-		// TODO:
-		// * Add integrator
-		// * Add broad phase
-		// * Add narrow phase
-
-		std::unique_ptr<SolverBase> solver;
 
 		// Step the simulation forward.
 		void TimeStep(float dt);

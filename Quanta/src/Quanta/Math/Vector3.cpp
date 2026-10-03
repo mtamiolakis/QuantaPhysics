@@ -52,4 +52,17 @@ namespace Quanta::Math
 	{
 		return Vector3(lhs.x / rhs, lhs.y / rhs, lhs.z / rhs);
 	}
+
+	// Common operations
+	QUANTA_API inline float Distance(const Vector3& a, const Vector3& b)
+	{
+		return std::sqrt(DistanceSquared(a, b));
+	}
+	QUANTA_API inline float DistanceSquared(const Vector3& a, const Vector3& b)
+	{
+		const float dx = a.x - b.x;
+		const float dy = a.y - b.y;
+		const float dz = a.z - b.z;
+		return dx * dx + dy * dy + dz * dz;
+	}
 }

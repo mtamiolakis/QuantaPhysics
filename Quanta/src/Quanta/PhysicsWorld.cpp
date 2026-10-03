@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), integrator(softbodies), options(options)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), integrator(softbodies), options(options), solver(softbodies)
 {
 }
 
@@ -30,6 +30,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		integrator.PreSolve(options, subStepDt);
 
 		// Solve
+		solver.Solve(subStepDt);
 
 		// Post Solve
 		integrator.PostSolve(subStepDt);
