@@ -72,7 +72,7 @@ namespace Quanta::Sandbox
 
 				// Add body to physics world
 				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
-				Quanta::Math::Pose spawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 2.0f, 0.0f), Quanta::Math::Quaternion::Identity());
+				Quanta::Math::Pose spawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 4.0f, 0.0f), Quanta::Math::Quaternion::Identity());
 				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc, spawnPose);
 				spawnedBody = physicsWorld->softbodies.GetSoftbodyReference(handle);
 			}
@@ -132,7 +132,7 @@ namespace Quanta::Sandbox
 		// Draw softbody.
 		if (spawnedBody.IsValid())
 		{
-			SceneBase::DrawSoftbodyParticles(spawnedBody);
+			SceneBase::DrawSoftbodyWireframe(spawnedBody);
 		}
 
 		DrawGrid(200, 1.0f);
@@ -151,6 +151,8 @@ namespace Quanta::Sandbox
 
 		GUIUtilities::GUIElements::GuiSliderBarInt(layout, "Substeps", &physicsWorld->options.solverSubsteps, 0, 32);
 		GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Max Velocity", &physicsWorld->options.maxVelocity, 0.0f, 10.0f);
+		GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Sleep Threshold", &physicsWorld->options.sleepVelocityThreshold, 0.0f, 2.0f);
+
 		GUIUtilities::GUIElements::GuiVector3(layout, "Gravity", reinterpret_cast<::Vector3*>(&physicsWorld->options.gravity));
 
 		if (GUIUtilities::GUIElements::GuiButton(layout, paused ? "Simulate" : "Pause"))

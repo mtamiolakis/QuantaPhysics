@@ -17,7 +17,9 @@ namespace Quanta::Math
 
 		Vector3(float x, float y, float z);
 
-		float Length();
+		float Length() const;
+
+		float SqrLength() const;
 
 		static Vector3 Zero()
 		{

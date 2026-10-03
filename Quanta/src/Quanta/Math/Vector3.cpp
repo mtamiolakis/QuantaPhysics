@@ -14,9 +14,14 @@ namespace Quanta::Math
 	inline Vector3::Vector3(float x, float y, float z) :
 		x(x), y(y), z(z) {}
 
-	float Vector3::Length()
+	float Vector3::Length() const
 	{
 		return sqrt(x*x + y*y + z*z);
+	}
+
+	float Vector3::SqrLength() const
+	{
+		return x * x + y * y + z * z;
 	}
 
 
