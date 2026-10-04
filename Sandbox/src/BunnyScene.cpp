@@ -46,6 +46,7 @@ namespace Quanta::Sandbox
 		// Load physics
 		physicsWorld = new PhysicsWorld();
 		physicsWorld->options.gravity = Math::Vector3(0.0f, -9.81f, 0.0f);
+		paused = true;
 
 		// Load Model from file
 		printf("[%s] Importing Models...\n", GetSceneName().c_str());
