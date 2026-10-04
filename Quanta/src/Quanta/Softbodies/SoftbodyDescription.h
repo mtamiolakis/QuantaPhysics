@@ -2,7 +2,7 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Math/Pose.h>
+#include <Quanta/Math/Math.h>
 
 #include <Quanta/Softbodies/ParticleDescription.h>
 #include <Quanta/Softbodies/DistanceConstraintDescription.h>

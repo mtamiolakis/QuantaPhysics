@@ -2,7 +2,7 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Math/Vector3.h>
+#include <Quanta/Math/Math.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <vector>

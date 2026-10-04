@@ -5,7 +5,7 @@
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 
-#include <Quanta/Math/Vector3.h>
+#include <Quanta/Math/Math.h>
 
 Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& collection)
 	: collection(collection)
@@ -32,40 +32,59 @@ void Quanta::XPBDSolver::SolveSoftbodies(float dt)
 
 		body = &activeSet.bodies[sbi];
 
-		// Solve Distance Constraints
-
 		// TODO: When we add multithreading, take constraint sets into consideration
 
-		DistanceConstraint* dc = nullptr;
-		int a, b; // Particle indices
-		float w, c, s, deltaLength;
-		float dtSqr = dt * dt;
-		Math::Vector3 gradient;
 
-		for (int i=0; i<body->distanceConstraints.size(); i++)
+		// Solve Distance Constraints
 		{
-			dc = &body->distanceConstraints[i];
-			
-			w = body->predictedPos[dc->a].invMass + body->predictedPos[dc->b].invMass;
+			DistanceConstraint* dc = nullptr;
+			int a, b; // Particle indices
+			float w, c, s, deltaLength;
+			float dtSqr = dt * dt;
+			Math::Vector3 gradient;
 
-			if (w < 0.000001f)
+			for (int i = 0; i < body->distanceConstraints.size(); i++)
 			{
-				continue;
+				dc = &body->distanceConstraints[i];
+
+				w = body->predictedPos[dc->a].invMass + body->predictedPos[dc->b].invMass;
+
+				if (w < 0.000001f)
+				{
+					continue;
+				}
+
+				gradient = body->predictedPos[dc->a].predPos - body->predictedPos[dc->b].predPos;
+
+				deltaLength = gradient.Length();
+
+				gradient = (1.0f / deltaLength) * gradient;
+
+				c = deltaLength - dc->restDistance;
+
+				s = -c / (w + (dc->compliance / dtSqr));
+
+				// Apply corrections
+				body->predictedPos[dc->a].predPos += s * body->predictedPos[dc->a].invMass * gradient;
+				body->predictedPos[dc->b].predPos += -s * body->predictedPos[dc->b].invMass * gradient;
 			}
+		}
 
-			gradient = body->predictedPos[dc->a].predPos - body->predictedPos[dc->b].predPos;
+		// Solve Volume Constraints
+		{
+			//VolumeConstraint* vc = nullptr;
+			//int a, b, c, d; // Particle indices
+			//float w, c, s, deltaVolume;
+			//Math::Vector3 gradient;
+			//for (int i = 0; i < body->volumeConstraints.size(); i++)
+			//{
+			//	vc = &body->volumeConstraints[i];
 
-			deltaLength = gradient.Length();
+			//	w = body->predictedPos[vc->a].invMass + body->predictedPos[vc->b].invMass + body->predictedPos[vc->c].invMass + body->predictedPos[vc->d].invMass;
 
-			gradient = (1.0f / deltaLength) * gradient;
+			//	c = 
+			//}
 
-			c = deltaLength - dc->restDistance;
-
-			s = -c / (w + (dc->compliance / dtSqr));
-
-			// Apply corrections
-			body->predictedPos[dc->a].predPos += s * body->predictedPos[dc->a].invMass * gradient;
-			body->predictedPos[dc->b].predPos += -s * body->predictedPos[dc->b].invMass * gradient;
 		}
 	}
 }

@@ -4,7 +4,7 @@
 
 #include <Quanta/Softbodies/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
-#include <Quanta/Math/Vector3.h>
+#include <Quanta/Math/Math.h>
 
 namespace Quanta
 {

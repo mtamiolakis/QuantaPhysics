@@ -2,7 +2,7 @@
 
 #include "TetrahedralMesh.h"
 
-#include <Quanta/Math/Vector3.h>
+#include <Quanta/Math/Math.h>
 
 namespace Quanta::Utilities
 {
@@ -465,7 +465,7 @@ namespace Quanta::Utilities
 					DistanceConstraintDescription distance;
 					distance.particleAIndex = (int)a;
 					distance.particleBIndex = (int)b;
-					distance.restDistance = Math::Distance(particlePositions[a], particlePositions[b]);
+					distance.restDistance = Math::Vector3::Distance(particlePositions[a], particlePositions[b]);
 					distance.physicsMaterialIndex = materialIndex;
 
 					outSoftbody.distanceConstraints.push_back(distance);
