@@ -8,7 +8,7 @@ namespace Quanta::Math
 	Vector3::Vector3() :
 		x(.0f), y(.0f), z(.0f) {}
 
-	Vector3::Vector3(int val)
+	Vector3::Vector3(float val)
 		: x(val), y(val), z(val) {}
 
 	Vector3::Vector3(float x, float y, float z) :
@@ -312,5 +312,16 @@ namespace Quanta::Math
 	}
 
 #pragma endregion
+
+#pragma region Generic
+
+	float TetrahedronVolume(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
+	{
+		// V = 1/6((c-a) x (b-a)) . (d-a)
+		return Vector3::Dot(Vector3::Cross(c - a, b - a), d - a) / 6.0f;
+	}
+
+#pragma endregion
+
 
 }

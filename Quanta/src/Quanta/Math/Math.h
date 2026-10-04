@@ -12,7 +12,7 @@ namespace Quanta::Math
 
 		Vector3();
 
-		Vector3(int val);
+		Vector3(float val);
 
 		Vector3(float x, float y, float z);
 
@@ -138,6 +138,10 @@ namespace Quanta::Math
 		bool Encapsulate(const Vector3& p);
 	};
 
+#pragma endregion
+
+#pragma region Generic
+	float TetrahedronVolume(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d);
 #pragma endregion
 
 }

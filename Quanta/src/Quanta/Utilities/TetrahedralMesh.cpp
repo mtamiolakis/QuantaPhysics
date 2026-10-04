@@ -375,7 +375,11 @@ namespace Quanta::Utilities
 			const int end = subMeshes[s].indexStart + subMeshes[s].indexCount;
 			for (int t = subMeshes[s].indexStart; t < end; t += 4)
 			{
-				const float volume = signedVolume(&cornerParticle[t]);
+				const float volume = Math::TetrahedronVolume(
+					particlePositions[cornerParticle[t]],
+					particlePositions[cornerParticle[t + 1]],
+					particlePositions[cornerParticle[t + 2]],
+					particlePositions[cornerParticle[t + 3]]);
 				tetVolume[t / 4] = volume;
 				subMeshVolume[s] += std::abs(volume);
 
