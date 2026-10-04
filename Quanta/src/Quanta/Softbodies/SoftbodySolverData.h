@@ -2,7 +2,7 @@
 
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
-#include <Quanta/Math/Vector3.h>
+#include <Quanta/Math/Math.h>
 
 namespace Quanta
 {

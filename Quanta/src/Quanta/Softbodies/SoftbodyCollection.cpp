@@ -4,7 +4,7 @@
 
 #include <Quanta/Softbodies/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyRef.h>
-#include <Quanta/Math/Pose.h>
+#include <Quanta/Math/Math.h>
 
 Quanta::SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
 {

@@ -13,6 +13,7 @@
 #include <unordered_set>
 #include <queue>
 
-// Math SIMD
+// Math & SIMD
+#include <cmath>
 #include <xmmintrin.h>
 #include <immintrin.h>
