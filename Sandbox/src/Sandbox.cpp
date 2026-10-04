@@ -1,5 +1,6 @@
 #include "SceneBase.h"
 #include "BunnyScene.h"
+#include "BenchmarkScene.h"
 
 #include <raylib.h>
 #define RAYGUI_IMPLEMENTATION
@@ -20,7 +21,9 @@ int main()
     std::vector<std::shared_ptr<Quanta::Sandbox::SceneBase>> scenes{};
     
     // All scenes added here:
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::BenchmarkScene>(new Quanta::Sandbox::BenchmarkScene()));
     scenes.push_back(std::shared_ptr<Quanta::Sandbox::BunnyScene>(new Quanta::Sandbox::BunnyScene()));
+
 
     if (scenes.size() < 1)
     {
