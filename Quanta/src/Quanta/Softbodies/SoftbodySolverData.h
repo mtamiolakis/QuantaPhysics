@@ -104,8 +104,8 @@ namespace Quanta
 				vel.push_back(Math::Vector3::Zero());
 			}
 
-			// TODO: Distance & Volume Constraints
 
+			// Distance Constraints
 			{
 				int index = 0;
 				const DistanceConstraintDescription* distDesc = nullptr;
@@ -123,6 +123,26 @@ namespace Quanta
 
 				// Optimize if option is selected.
 				OptimizeDistanceConstraints(minConstraintsPerSet);
+			}
+
+			// Volume Constraints
+			{
+				int index = 0;
+				const VolumeConstraintDescription* volDesc = nullptr;
+
+				// Add constraints into one big set.
+				for (int i = 0; i < desc.volumeConstraints.size(); i++)
+				{
+					index = volumeConstraints.size();
+					volDesc = &desc.volumeConstraints[i];
+					volumeConstraintHandleToMemoryLocation.push_back(index);
+
+					// TODO: When we add physics materials pass it to the constraint.
+					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, volDesc->restVolume, 0.00001f });
+				}
+
+				// Optimize if option is selected.
+				OptimizeVolumeConstraints(minConstraintsPerSet);
 			}
 		}
 
@@ -223,14 +243,99 @@ namespace Quanta
 			}
 			distanceConstraints.swap(sorted);
 
-			// Public constraint index -> new storage index.
+			// Fix constraint indices.
 			for (ConstraintMemoryLocation& location : distanceConstraintHandleToMemoryLocation)
 				location.index = (int)oldToNew[location.index];
 		}
 
-		void OptimizeVolumeConstraints()
+		void OptimizeVolumeConstraints(float minSetSize)
 		{
+			// Use graph coloring to sort constraints:
+			// constraints in the same set never share a particle, so a set can be solved in parallel.
 
+			const uint32_t constraintCount = (uint32_t)volumeConstraints.size();
+			const uint32_t minimumSetSize = minSetSize > 0 ? (uint32_t)minSetSize : 0;
+
+			volumeConstraintSets.clear();
+			if (constraintCount == 0)
+				return;
+
+			// particleMark[p] == s means particle p is already used by a constraint of set s.
+			// Comparing against the set number means the marks never have to be cleared.
+			std::vector<uint32_t> particleMark(pos.size(), UINT32_MAX);
+
+			std::vector<uint32_t> remaining(constraintCount);
+			for (uint32_t i = 0; i < constraintCount; i++)
+				remaining[i] = i;
+
+			std::vector<uint32_t> newOrder;
+			newOrder.reserve(constraintCount);
+
+			uint32_t remainingCount = constraintCount;
+			uint32_t setIndex = 0;
+			uint32_t lastSetStart = constraintCount;
+
+			while (remainingCount > 0)
+			{
+				const uint32_t setStart = (uint32_t)newOrder.size();
+				uint32_t stillUnmarked = 0;
+
+				for (uint32_t i = 0; i < remainingCount; i++)
+				{
+					const uint32_t c = remaining[i];
+					const VolumeConstraint& constraint = volumeConstraints[c];
+
+					// A tetrahedron fits in the set only if none of its 4 particles is used yet.
+					if (particleMark[constraint.a] != setIndex && particleMark[constraint.b] != setIndex &&
+						particleMark[constraint.c] != setIndex && particleMark[constraint.d] != setIndex)
+					{
+						newOrder.push_back(c);
+						particleMark[constraint.a] = setIndex;
+						particleMark[constraint.b] = setIndex;
+						particleMark[constraint.c] = setIndex;
+						particleMark[constraint.d] = setIndex;
+					}
+					else
+					{
+						remaining[stillUnmarked++] = c;
+					}
+				}
+
+				const uint32_t setCount = (uint32_t)newOrder.size() - setStart;
+				remainingCount = stillUnmarked;
+				setIndex++;
+
+				if (setCount < minimumSetSize)
+				{
+					lastSetStart = setStart;
+					break;
+				}
+
+				volumeConstraintSets.push_back(ConstraintSet{ 0, (int)setStart, (int)setCount });
+			}
+
+			// Last set: the small set plus everything that was never colored.
+			if (lastSetStart < constraintCount)
+			{
+				const int solveMethod = (remainingCount > 0) ? 1 : 0;
+
+				newOrder.insert(newOrder.end(), remaining.begin(), remaining.begin() + remainingCount);
+				volumeConstraintSets.push_back(ConstraintSet{ solveMethod, (int)lastSetStart, (int)(constraintCount - lastSetStart) });
+			}
+
+			// Reorder the storage so that every set is contiguous.
+			std::vector<VolumeConstraint> sorted(constraintCount);
+			std::vector<uint32_t> oldToNew(constraintCount);
+			for (uint32_t i = 0; i < constraintCount; i++)
+			{
+				sorted[i] = volumeConstraints[newOrder[i]];
+				oldToNew[newOrder[i]] = i;
+			}
+			volumeConstraints.swap(sorted);
+
+			// Fix constraint indices.
+			for (ConstraintMemoryLocation& location : volumeConstraintHandleToMemoryLocation)
+				location.index = (int)oldToNew[location.index];
 		}
 	};
 }
