@@ -205,7 +205,8 @@ namespace Quanta::Sandbox
 			this->Load();
 		}
 
-		DrawText(TextFormat("Physics: %.1f ms", currAvgTimeStep), GetScreenWidth() - 180, 30, 20, BLACK);
+		DrawRectangle(GetScreenWidth() - 190, 5, 200, 50, BLACK);
+		SceneBase::DrawSolverTimeStep(currAvgTimeStep, 16.67); // 20 ms optimal
 
 		// Outline box
 		GuiGroupBox(layout.GetLayoutRect(), "Solver Properties");

@@ -28,5 +28,8 @@ namespace Quanta::Sandbox
 
 		void DrawSoftbodyParticles(const SoftbodyRef& body) const;
 		void DrawSoftbodyWireframe(const SoftbodyRef& body) const;
+		
+		// Draws a label with the time step (value in ms)
+		void DrawSolverTimeStep(const float currTimeStep, const float targetTimeStep) const;
 	};
 }
