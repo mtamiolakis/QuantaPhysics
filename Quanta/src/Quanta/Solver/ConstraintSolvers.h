@@ -7,7 +7,7 @@ namespace Quanta::ConstraintSolvers
 	// ------------------ Particle - Particle constraints ---------------
 
 	// Solves one distance constraint.
-	inline void SolveDistanceConstraint(Quanta::Particle& a, Quanta::Particle& b, float restDistance, float compliance, float dtSqr)
+	inline void SolveDistanceConstraint(Quanta::Particle& a, Quanta::Particle& b, float restDistance, float compliance, float invDtSqr)
 	{
 		const float w = a.invMass + b.invMass;
 		if (w < 1e-6f)
@@ -21,14 +21,14 @@ namespace Quanta::ConstraintSolvers
 		gradient = (1.0f / length) * gradient;
 
 		const float c = length - restDistance;
-		const float s = -c / (w + compliance / dtSqr);
+		const float s = -c / (w + compliance * invDtSqr);
 
 		a.predPos += s * a.invMass * gradient;
 		b.predPos += -s * b.invMass * gradient;
 	}
 
 	// Solves one volume constraint.
-	inline void SolveVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume, float compliance, float dtSqr)
+	inline void SolveVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume, float compliance, float invDtSqr)
 	{
 		// C = 6(V - Vrest)
 		// Gradients =
@@ -58,7 +58,7 @@ namespace Quanta::ConstraintSolvers
 		const float volume = Vector3::Dot(gD, pd - pa);
 		const float error = volume - restVolume;
 
-		const float lambda = -error / (w + compliance / dtSqr);
+		const float lambda = -error / (w + compliance * invDtSqr);
 
 		a.predPos += lambda * a.invMass * gA;
 		b.predPos += lambda * b.invMass * gB;

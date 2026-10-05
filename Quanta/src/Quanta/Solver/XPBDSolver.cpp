@@ -26,7 +26,7 @@ void Quanta::XPBDSolver::SolveSoftbodies(float dt)
 {
 	SoftbodySet& activeSet = collection.GetActiveSet();
 	Softbody* body = nullptr;
-	float dtSqr = dt * dt;
+	float invDtSqr = 1.0f / (dt * dt);
 	int sbi, i;
 	for (sbi = 0; sbi < activeSet.Size(); sbi++)
 	{
@@ -39,33 +39,33 @@ void Quanta::XPBDSolver::SolveSoftbodies(float dt)
 		// Solve Distance Constraints
 		for (i = 0; i < body->distanceConstraintSets.size(); i++)
 		{
-			SolveDistanceConstraintSet(*body, body->distanceConstraintSets[i], dtSqr);
+			SolveDistanceConstraintSet(*body, body->distanceConstraintSets[i], invDtSqr);
 		}
 
 		// Solve Volume Constraints
 		for (int i = 0; i < body->volumeConstraintSets.size(); i++)
 		{
-			SolveVolumeConstraintSet(*body, body->volumeConstraintSets[i], dtSqr);
+			SolveVolumeConstraintSet(*body, body->volumeConstraintSets[i], invDtSqr);
 		}
 	}
 }
 
-void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float dtSqr)
+void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invDtSqr)
 {
 	DistanceConstraint dc;
 	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 	{
 		dc = body.distanceConstraints[i];
-		Quanta::ConstraintSolvers::SolveDistanceConstraint(body.predictedPos[dc.a], body.predictedPos[dc.b], dc.restDistance, dc.compliance, dtSqr);
+		Quanta::ConstraintSolvers::SolveDistanceConstraint(body.predictedPos[dc.a], body.predictedPos[dc.b], dc.restDistance, dc.compliance, invDtSqr);
 	}
 }
 
-void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float dtSqr)
+void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invDtSqr)
 {
 	VolumeConstraint vc;
 	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 	{
 		vc = body.volumeConstraints[i];
-		Quanta::ConstraintSolvers::SolveVolumeConstraint(body.predictedPos[vc.a], body.predictedPos[vc.b], body.predictedPos[vc.c], body.predictedPos[vc.d], vc.restVolume, vc.compliance, dtSqr);
+		Quanta::ConstraintSolvers::SolveVolumeConstraint(body.predictedPos[vc.a], body.predictedPos[vc.b], body.predictedPos[vc.c], body.predictedPos[vc.d], vc.restVolume, vc.compliance, invDtSqr);
 	}
 }
