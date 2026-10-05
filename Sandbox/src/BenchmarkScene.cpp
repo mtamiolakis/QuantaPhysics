@@ -42,6 +42,9 @@ namespace Quanta::Sandbox
 
 		// reset variables
 		spawnedBodies = {};
+		timeStepTimeAccumulator = 0;
+		currAvgTimeStep = 0;
+		currTimestepSamples = 0;
 
 		// Load physics
 		paused = true;
@@ -115,7 +118,18 @@ namespace Quanta::Sandbox
 	{
 		if (!paused)
 		{
+			const double start = GetTime();
 			physicsWorld->TimeStep(fixedDt);
+			timeStepTimeAccumulator += (GetTime() - start) * 1000.0;
+			currTimestepSamples++;
+
+
+			if (currTimestepSamples >= kTimestepSamples)
+			{
+				currAvgTimeStep = timeStepTimeAccumulator / currTimestepSamples;
+				currTimestepSamples = 0;
+				timeStepTimeAccumulator = 0;
+			}
 		}
 	}
 
@@ -190,6 +204,8 @@ namespace Quanta::Sandbox
 			this->Unload();
 			this->Load();
 		}
+
+		DrawText(TextFormat("Physics: %.1f ms", currAvgTimeStep), GetScreenWidth() - 180, 30, 20, BLACK);
 
 		// Outline box
 		GuiGroupBox(layout.GetLayoutRect(), "Solver Properties");

@@ -25,6 +25,12 @@ namespace Quanta::Sandbox
 		Quanta::PhysicsWorld* physicsWorld;
 		std::vector<SoftbodyRef> spawnedBodies;
 
+		// Timer for metrics
+		const int kTimestepSamples = 10;
+		double currAvgTimeStep = 0;
+		int currTimestepSamples = 0;
+		double timeStepTimeAccumulator = 0;
+
 	public:
 		BenchmarkScene();
 

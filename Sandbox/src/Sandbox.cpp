@@ -108,7 +108,7 @@ int main()
             dropdownOpen = !dropdownOpen;
         }
 
-        DrawFPS(GetScreenWidth() - 100, 10);
+        DrawFPS(GetScreenWidth() - 180, 10);
 
         EndDrawing();
     }
