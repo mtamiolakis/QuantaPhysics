@@ -52,3 +52,17 @@ void Quanta::Sandbox::SceneBase::DrawSoftbodyWireframe(const SoftbodyRef& body) 
 	}
 
 }
+
+void Quanta::Sandbox::SceneBase::DrawSolverTimeStep(const float currTimeStep, const float targetTimeStep) const
+{
+	const float load = currTimeStep / targetTimeStep;
+
+	Color c;
+	if (load < 0.25f) c = LIME;
+	else if (load < 0.50f) c = YELLOW;
+	else if (load < 0.80f) c = ORANGE;
+	else if (load < 1.00f) c = RED;
+	else c = MAROON;
+
+	DrawText(TextFormat("Physics: %.1f ms", currTimeStep), GetScreenWidth() - 180, 30, 20, c);
+}
