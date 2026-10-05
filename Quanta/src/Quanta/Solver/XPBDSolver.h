@@ -13,6 +13,10 @@ namespace Quanta
 	{
 	private:
 		SoftbodyCollection& collection;
+
+		void SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float dtSqr);
+		void SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float dtSqr);
+
 	public:
 		XPBDSolver(SoftbodyCollection& collection);
 		~XPBDSolver();
