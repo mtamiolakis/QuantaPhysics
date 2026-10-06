@@ -16,7 +16,7 @@ namespace Quanta
 
 		void IntegrateSoftbody(Softbody& body, const PhysicsWorldOptions& worldOptions, float dt);
 
-		void Integrator::PostSolveSoftbody(Softbody& body, float dt);
+		void PostSolveSoftbody(Softbody& body, const PhysicsWorldOptions& worldOptions, float dt);
 
 		// Moves objects forward in time
 		void IntegrateSoftbodies(const PhysicsWorldOptions& worldOptions, float dt);
@@ -28,7 +28,7 @@ namespace Quanta
 
 		void PreSolve(const PhysicsWorldOptions& worldOptions, float dt);
 
-		void PostSolve(float dt);
+		void PostSolve(const PhysicsWorldOptions& worldOptions, float dt);
 	};
 
 }

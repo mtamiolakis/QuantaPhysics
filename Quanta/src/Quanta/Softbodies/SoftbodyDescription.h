@@ -4,13 +4,55 @@
 
 #include <Quanta/Math/Math.h>
 
-#include <Quanta/Softbodies/ParticleDescription.h>
-#include <Quanta/Softbodies/DistanceConstraintDescription.h>
-#include <Quanta/Softbodies/VolumeConstraintDescription.h>
-
-#include <Quanta/Softbodies/SoftPhysicsMaterialDescription.h>
-
 namespace Quanta {
+
+	struct ParticleDescription
+	{
+		Math::Vector3 position;
+
+		float inverseMass;
+	};
+
+	struct DistanceConstraintDescription
+	{
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+
+		float restDistance = 0;
+
+		int physicsMaterialIndex = 0;
+	};
+
+	struct VolumeConstraintDescription
+	{
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+		int particleCIndex = 0;
+		int particleDIndex = 0;
+
+		float restVolume = 0;
+
+		int physicsMaterialIndex = 0;
+	};
+
+	struct QUANTA_API SoftPhysicsMaterialDescription {
+
+		float volumeConstraintCompliance;
+		float distanceConstraintCompliance;
+
+		//float particleStaticFriction;
+		//float particleKineticFriction;
+
+		static SoftPhysicsMaterialDescription Default()
+		{
+			SoftPhysicsMaterialDescription m;
+
+			m.volumeConstraintCompliance = 0.001f;
+			m.distanceConstraintCompliance = 0.001f;
+
+			return m;
+		}
+	};
 
 	struct QUANTA_API SoftbodyDescription
 	{
@@ -23,6 +65,13 @@ namespace Quanta {
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
-		SoftbodyDescription();
+		SoftbodyDescription() {
+			this->particles = {};
+			this->distanceConstraints = {};
+			this->volumeConstraints = {};
+
+			this->physicsMaterials = {};
+			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
+		}
 	};
 }

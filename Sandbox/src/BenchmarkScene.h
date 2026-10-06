@@ -24,6 +24,7 @@ namespace Quanta::Sandbox
 		bool paused = true;
 		Quanta::PhysicsWorld* physicsWorld;
 		std::vector<SoftbodyRef> spawnedBodies;
+		SoftPhysicsMaterialDescription physicsMat;
 
 		// Timer for metrics
 		const int kTimestepSamples = 10;

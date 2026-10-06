@@ -47,29 +47,28 @@ namespace Quanta
 
 			body.pos[p] = body.predictedPos[p].predPos;
 			body.predictedPos[p].predPos += dt * body.vel[p];
-
-			if (body.predictedPos[p].predPos.y < 0.0f)
-			{
-				body.predictedPos[p].predPos.y = 0.0f;
-			}
 		}
 	}
 
-	inline void Integrator::PostSolve(float dt)
+	void Integrator::PostSolve(const PhysicsWorldOptions& worldOptions, float dt)
 	{
 		// Only non-sleeping bodies will be updated
 		SoftbodySet& active = softbodies.GetActiveSet();
 		for (int sbi = 0; sbi < active.Size(); sbi++)
 		{
-			PostSolveSoftbody(active.bodies[sbi], dt);
+			PostSolveSoftbody(active.bodies[sbi], worldOptions, dt);
 		}
 	}
 
-	inline void Integrator::PostSolveSoftbody(Softbody& body, float dt)
+	void Integrator::PostSolveSoftbody(Softbody& body, const PhysicsWorldOptions& worldOptions, float dt)
 	{
 		for (int p = 0; p < body.pos.size(); p++)
 		{
 			body.vel[p] = (body.predictedPos[p].predPos - body.pos[p]) / dt;
+
+			body.predictedPos[p].predPos.x = std::clamp(body.predictedPos[p].predPos.x, worldOptions.worldBounds.min.x, worldOptions.worldBounds.max.x);
+			body.predictedPos[p].predPos.y = std::clamp(body.predictedPos[p].predPos.y, worldOptions.worldBounds.min.y, worldOptions.worldBounds.max.y);
+			body.predictedPos[p].predPos.z = std::clamp(body.predictedPos[p].predPos.z, worldOptions.worldBounds.min.z, worldOptions.worldBounds.max.z);
 		}
 	}
 

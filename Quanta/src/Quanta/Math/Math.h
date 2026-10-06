@@ -258,8 +258,8 @@ namespace Quanta::Math
 		Bounds()
 			:min(0), max(0) {}
 
-		Bounds(const Vector3& min, const Vector3& max)
-			: min(min), max(max) {}
+		Bounds(const Vector3& center, const Vector3& extents)
+			: min(center - extents/2.0f), max(center + extents/2.0f) {}
 
 		Vector3 Center() const
 		{

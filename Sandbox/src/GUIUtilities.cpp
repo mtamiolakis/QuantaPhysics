@@ -44,7 +44,7 @@ namespace Quanta::Sandbox::GUIUtilities
 		static std::unordered_map<const float*, State> states;
 		State& s = states[value];
 
-		const int oldValue = *value;
+		const float oldValue = *value;
 
 		// Split the row: [label][slider][gap][box]
 		Rectangle labelBounds = { rect.x, rect.y, layout.GetLabelWidth(), rect.height };
