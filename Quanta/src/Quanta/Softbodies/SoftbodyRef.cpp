@@ -61,7 +61,7 @@ namespace Quanta
 
 	Math::Vector3* SoftbodyRef::GetInternalParticlePositions() const
 	{
-		return GetInternalBody().pos.data();
+		return GetInternalBody().prevPos.data();
 	}
 
 	DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
@@ -111,7 +111,7 @@ namespace Quanta
 	Particle& ParticleRef::GetInternalParticle() const
 	{
 		Softbody& body = GetParticleBody();
-		return body.predictedPos[body.distanceConstraintHandleToMaterialIndex[index]];
+		return body.particles[body.distanceConstraintHandleToMaterialIndex[index]];
 	}
 
 	ParticleRef::ParticleRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection)

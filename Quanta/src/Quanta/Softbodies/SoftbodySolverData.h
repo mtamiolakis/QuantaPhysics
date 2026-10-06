@@ -9,7 +9,7 @@ namespace Quanta
 	struct alignas(16) Particle
 	{
 		// Predicted Position
-		Quanta::Math::Vector3 predPos;
+		Quanta::Math::Vector3 pos;
 
 		// Inverse mass
 		float invMass;
@@ -57,9 +57,12 @@ namespace Quanta
 
 	struct Softbody
 	{
+		// General
+		float particleDamping;
+
 		// Particles
-		std::vector<Quanta::Math::Vector3> pos; // Curr position
-		std::vector<Particle> predictedPos; // Predicted position with invMass
+		std::vector<Quanta::Math::Vector3> prevPos; // Curr position
+		std::vector<Particle> particles; // Predicted position with invMass
 		std::vector<Quanta::Math::Vector3> vel; // Velocity
 		std::vector<uint32_t> particleMaterialIndex; // The physics material for each particle.
 
@@ -89,8 +92,8 @@ namespace Quanta
 		Softbody(const SoftbodyDescription& desc, const Quanta::Math::Pose& pose, bool optimize, int minConstraintsPerSet)
 		{
 			// Reserve memory
-			pos.reserve(desc.particles.size());
-			predictedPos.reserve(desc.particles.size());
+			prevPos.reserve(desc.particles.size());
+			particles.reserve(desc.particles.size());
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			volumeConstraints.reserve(desc.volumeConstraints.size());
@@ -106,6 +109,8 @@ namespace Quanta
 				physicsMaterials.push_back(desc.physicsMaterials[i]);
 			}
 
+			particleDamping = desc.particleDamping;
+
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)
 			{
@@ -114,8 +119,8 @@ namespace Quanta
 				// Description positions are in the body's local space: move them to where the body spawns.
 				const Math::Vector3 worldPosition = spawnPose.TransformPoint(pDesc.position);
 
-				pos.push_back(worldPosition);
-				predictedPos.push_back({ worldPosition, pDesc.inverseMass });
+				prevPos.push_back(worldPosition);
+				particles.push_back({ worldPosition, pDesc.inverseMass });
 				vel.push_back(Math::Vector3::Zero());
 			}
 
@@ -163,7 +168,7 @@ namespace Quanta
 
 		inline int ParticleCount() const
 		{
-			return pos.size();
+			return prevPos.size();
 		}
 
 		inline int DistanceConstraintCount() const
@@ -219,7 +224,7 @@ namespace Quanta
 
 			// particleMark[p] == s means particle p is already used by a constraint of set s.
 			// Comparing against the set number means the marks never have to be cleared.
-			std::vector<uint32_t> particleMark(pos.size(), UINT32_MAX);
+			std::vector<uint32_t> particleMark(prevPos.size(), UINT32_MAX);
 
 			std::vector<uint32_t> remaining(constraintCount);
 			for (uint32_t i = 0; i < constraintCount; i++)
@@ -306,7 +311,7 @@ namespace Quanta
 
 			// particleMark[p] == s means particle p is already used by a constraint of set s.
 			// Comparing against the set number means the marks never have to be cleared.
-			std::vector<uint32_t> particleMark(pos.size(), UINT32_MAX);
+			std::vector<uint32_t> particleMark(prevPos.size(), UINT32_MAX);
 
 			std::vector<uint32_t> remaining(constraintCount);
 			for (uint32_t i = 0; i < constraintCount; i++)

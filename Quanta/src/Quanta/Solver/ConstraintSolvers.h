@@ -15,7 +15,7 @@ namespace Quanta::ConstraintSolvers
 		if (w < 1e-6f)
 			return;
 
-		Vector3 gradient = a.predPos - b.predPos;
+		Vector3 gradient = a.pos - b.pos;
 		const float length = gradient.Length();
 		if (length < 1e-5f)
 			return;
@@ -25,8 +25,8 @@ namespace Quanta::ConstraintSolvers
 		const float c = length - restDistance;
 		const float s = -c / (w + compliance * invDtSqr);
 
-		a.predPos += s * a.invMass * gradient;
-		b.predPos += -s * b.invMass * gradient;
+		a.pos += s * a.invMass * gradient;
+		b.pos += -s * b.invMass * gradient;
 	}
 
 	// Solves one volume constraint.
@@ -41,10 +41,10 @@ namespace Quanta::ConstraintSolvers
 
 		using Quanta::Math::Vector3;
 
-		const Vector3 pa = a.predPos;
-		const Vector3 pb = b.predPos;
-		const Vector3 pc = c.predPos;
-		const Vector3 pd = d.predPos;
+		const Vector3 pa = a.pos;
+		const Vector3 pb = b.pos;
+		const Vector3 pc = c.pos;
+		const Vector3 pd = d.pos;
 
 		const Vector3 gA = Vector3::Cross(pc - pb, pd - pb);
 		const Vector3 gB = Vector3::Cross(pd - pa, pc - pa);
@@ -62,9 +62,9 @@ namespace Quanta::ConstraintSolvers
 
 		const float lambda = -error / (w + compliance * invDtSqr);
 
-		a.predPos += lambda * a.invMass * gA;
-		b.predPos += lambda * b.invMass * gB;
-		c.predPos += lambda * c.invMass * gC;
-		d.predPos += lambda * d.invMass * gD;
+		a.pos += lambda * a.invMass * gA;
+		b.pos += lambda * b.invMass * gB;
+		c.pos += lambda * c.invMass * gC;
+		d.pos += lambda * d.invMass * gD;
 	}
 }

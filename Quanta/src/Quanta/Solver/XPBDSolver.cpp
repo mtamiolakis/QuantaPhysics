@@ -5,67 +5,158 @@
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 
+#include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Math/Math.h>
 
 
-Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& collection)
-	: collection(collection)
+Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies)
+	: softbodyCollection(softbodies)
 {
 }
 
 Quanta::XPBDSolver::~XPBDSolver()
 {}
 
-void Quanta::XPBDSolver::Solve(float dt)
+
+void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
 {
-	SolveSoftbodies(dt);
+	// Solver loop
+	int subSteps = std::max(worldOptions.solverSubsteps, 1);
+	float h = dt / subSteps;
+
+	for (int n = 0; n < subSteps; n++)
+	{
+		Predict(worldOptions, h);
+		SolveConstraints(worldOptions, h);
+		SolveCollisions(worldOptions, h);
+		UpdateVelocities(worldOptions, h);
+	}
 }
 
-void Quanta::XPBDSolver::SolveSoftbodies(float dt)
+
+void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
 {
-	SoftbodySet& activeSet = collection.GetActiveSet();
-	Softbody* body = nullptr;
-	float invDtSqr = 1.0f / (dt * dt);
-	int sbi, i;
-	for (sbi = 0; sbi < activeSet.Size(); sbi++)
+	// Predict Softbodies.
+	// Only non-sleeping bodies will move
+	SoftbodySet& active = softbodyCollection.GetActiveSet();
+	for (int sbi = 0; sbi < active.Size(); sbi++)
+	{
+		Predict(active.bodies[sbi], worldOptions, h);
+	}
+
+	// TODO: Predict Rigidbodies.
+}
+
+void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
+{
+	float velSqr;
+	float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+	for (int p = 0; p < body.particles.size(); p++)
+	{
+		if (body.particles[p].invMass == 0)
+			continue;
+
+		body.vel[p] += h * worldOptions.gravity;
+
+		// Apply velocity clamping
+		if (maxVelSqr < velSqr)
+		{
+			body.vel[p] = sqrt(maxVelSqr) / sqrt(velSqr) * body.vel[p];
+		}
+
+		// Store current position
+		body.prevPos[p] = body.particles[p].pos;
+
+		body.particles[p].pos += h * body.vel[p];
+	}
+}
+
+
+void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
+{
+	// Solve internal softbody constraints
+	SoftbodySet& activeSet = softbodyCollection.GetActiveSet();
+	float invHSqr = 1.0f / (h * h);
+	for (int i = 0; i < activeSet.Size(); i++)
 	{
 		// Solve the constraints of each body
 		// Solve only active bodies, non active bodies
 		// are static, so no need to solve.
+		SolveSoftbodyConstraints(activeSet.bodies[i], invHSqr);
+	}
 
-		body = &activeSet.bodies[sbi];
+	// TODO: Solve world constraints (body-body constraints or world-body constraints)
+}
 
-		// Solve Distance Constraints
-		for (i = 0; i < body->distanceConstraintSets.size(); i++)
-		{
-			SolveDistanceConstraintSet(*body, body->distanceConstraintSets[i], invDtSqr);
-		}
+void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
+{
+	// Solve Distance Constraints
+	for (int i = 0; i < body.distanceConstraintSets.size(); i++)
+	{
+		SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
+	}
 
-		// Solve Volume Constraints
-		for (int i = 0; i < body->volumeConstraintSets.size(); i++)
-		{
-			SolveVolumeConstraintSet(*body, body->volumeConstraintSets[i], invDtSqr);
-		}
+	// Solve Volume Constraints
+	for (int i = 0; i < body.volumeConstraintSets.size(); i++)
+	{
+		SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
 	}
 }
 
-void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invDtSqr)
+void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 {
 	DistanceConstraint* dc = nullptr;
 	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 	{
 		dc = &body.distanceConstraints[i];
-		Quanta::ConstraintSolvers::SolveDistanceConstraint(body.predictedPos[dc->a], body.predictedPos[dc->b], dc->restDistance, dc->compliance, invDtSqr);
+		Quanta::ConstraintSolvers::SolveDistanceConstraint(body.particles[dc->a], body.particles[dc->b], dc->restDistance, dc->compliance, invHSqr);
 	}
 }
 
-void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invDtSqr)
+void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 {
 	VolumeConstraint* vc = nullptr;
 	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 	{
 		vc = &body.volumeConstraints[i];
-		Quanta::ConstraintSolvers::SolveVolumeConstraint(body.predictedPos[vc->a], body.predictedPos[vc->b], body.predictedPos[vc->c], body.predictedPos[vc->d], vc->restVolume6, vc->compliance, invDtSqr);
+		Quanta::ConstraintSolvers::SolveVolumeConstraint(body.particles[vc->a], body.particles[vc->b], body.particles[vc->c], body.particles[vc->d], vc->restVolume6, vc->compliance, invHSqr);
+	}
+}
+
+
+void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions, float h)
+{
+	// TODO: Solve collisions.
+
+	// For now only solve softbody-world bounds
+	SoftbodySet& active = softbodyCollection.GetActiveSet();
+	for (int i = 0; i < active.Size(); i++)
+	{
+		for (Particle& particle : active.bodies[i].particles)
+		{
+			Math::Vector3 p = particle.pos;
+
+			particle.pos = worldOptions.worldBounds.Clamp(p);
+		}
+	}
+}
+
+
+void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
+{
+	SoftbodySet& active = softbodyCollection.GetActiveSet();
+	for (int sbi = 0; sbi < active.Size(); sbi++)
+	{
+		UpdateVelocities(active.bodies[sbi], worldOptions, h);
+	}
+}
+
+void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
+{
+	for (int p = 0; p < body.particles.size(); p++)
+	{
+		body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
+		body.vel[p] = body.vel[p] * std::max(0.0f,  1.0f - body.particleDamping * h); // Apply damping
 	}
 }

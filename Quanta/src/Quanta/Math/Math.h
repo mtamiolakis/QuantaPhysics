@@ -369,6 +369,19 @@ namespace Quanta::Math
 
 			return changed;
 		}
+	
+		/// <summary>
+		/// Clamps a point in the bounds.
+		/// </summary>
+		/// <param name="point">The point</param>
+		/// <returns>The clamped point.</returns>
+		Vector3 Clamp(const Vector3& point) const
+		{
+			return Vector3(
+				std::clamp(point.x, min.x, max.x),
+				std::clamp(point.y, min.y, max.y),
+				std::clamp(point.z, min.z, max.z));
+		}
 	};
 
 #pragma endregion

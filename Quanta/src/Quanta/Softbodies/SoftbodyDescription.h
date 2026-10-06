@@ -65,6 +65,8 @@ namespace Quanta {
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
+		float particleDamping;
+
 		SoftbodyDescription() {
 			this->particles = {};
 			this->distanceConstraints = {};
@@ -72,6 +74,8 @@ namespace Quanta {
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
+
+			this->particleDamping = 0.01f;
 		}
 	};
 }
