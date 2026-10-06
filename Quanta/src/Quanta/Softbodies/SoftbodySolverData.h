@@ -99,6 +99,7 @@ namespace Quanta
 			volumeConstraints.reserve(desc.volumeConstraints.size());
 
 			// Add data from description
+			particleDamping = desc.particleDamping;
 
 			// The rotation must be unit length to rotate without scaling the body.
 			const Quanta::Math::Pose spawnPose(pose.position, pose.rotation.Normalized());
@@ -108,8 +109,6 @@ namespace Quanta
 			{
 				physicsMaterials.push_back(desc.physicsMaterials[i]);
 			}
-
-			particleDamping = desc.particleDamping;
 
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)

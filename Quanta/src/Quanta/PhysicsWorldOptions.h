@@ -19,7 +19,7 @@ namespace Quanta
 		{
 			PhysicsWorldOptions pw;
 
-			pw.worldBounds = Math::Bounds(Math::Vector3(0), Math::Vector3(50.0f, 50.0f, 50.0f));
+			pw.worldBounds = Math::Bounds(Math::Vector3::Zero(), Math::Vector3(50.0f, 50.0f, 50.0f));
 
 			pw.gravity = Quanta::Math::Vector3(0.0f, -9.81f, 0.0f);
 
