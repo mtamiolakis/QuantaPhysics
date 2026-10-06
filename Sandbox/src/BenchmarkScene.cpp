@@ -111,6 +111,7 @@ namespace Quanta::Sandbox
 		if (physicsWorld != nullptr)
 		{
 			delete physicsWorld;
+			physicsWorld = nullptr;
 		}
 	}
 
