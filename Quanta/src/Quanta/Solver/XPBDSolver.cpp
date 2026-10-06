@@ -63,7 +63,7 @@ void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worl
 		const float velSqr = body.vel[p].SqrLength();
 		if (maxVelSqr < velSqr)
 		{
-			body.vel[p] = sqrt(maxVelSqr) / sqrt(velSqr) * body.vel[p];
+			body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
 		}
 
 		// Store current position
@@ -78,14 +78,15 @@ void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOption
 {
 	// Solve internal softbody constraints
 	SoftbodySet& activeSet = softbodyCollection.GetActiveSet();
-	float invHSqr = 1.0f / (h * h);
-	for (int i = 0; i < activeSet.Size(); i++)
-	{
-		// Solve the constraints of each body
-		// Solve only active bodies, non active bodies
-		// are static, so no need to solve.
-		SolveSoftbodyConstraints(activeSet.bodies[i], invHSqr);
-	}
+	const float invHSqr = 1.0f / (h * h);
+
+	// Solve each body in another thread.
+	// Only active bodies: non active bodies are static, so no need to solve.
+	std::for_each(std::execution::par, activeSet.bodies.begin(), activeSet.bodies.end(),
+		[this, invHSqr](Softbody& body)
+		{
+			SolveSoftbodyConstraints(body, invHSqr);
+		});
 
 	// TODO: Solve world constraints (body-body constraints or world-body constraints)
 }
