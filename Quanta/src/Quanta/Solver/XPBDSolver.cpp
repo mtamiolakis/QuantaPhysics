@@ -130,15 +130,44 @@ void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions
 {
 	// TODO: Solve collisions.
 
+	const float staticFriction = 0.6f;
+	const float kineticFriction = 0.5f;
+
 	// For now only solve softbody-world bounds
 	SoftbodySet& active = softbodyCollection.GetActiveSet();
 	for (int i = 0; i < active.Size(); i++)
 	{
-		for (Particle& particle : active.bodies[i].particles)
-		{
-			Math::Vector3 p = particle.pos;
+		Softbody& body = active.bodies[i];
 
-			particle.pos = worldOptions.worldBounds.Clamp(p);
+		for (int j=0; j<body.ParticleCount(); j++)
+		{
+			Math::Vector3& p = body.particles[j].pos;
+			const Math::Vector3& start = body.prevPos[j];
+
+			if (p.y < worldOptions.worldBounds.min.y)
+			{
+				const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
+				p.y = worldOptions.worldBounds.min.y;
+
+				// Movement along the floor during this substep
+				const float dx = p.x - start.x;
+				const float dz = p.z - start.z;
+				const float slide = std::sqrt(dx * dx + dz * dz);
+
+				if (slide <= staticFriction * penetration)
+				{
+					// Sticks: cancel the sliding completely
+					p.x = start.x;
+					p.z = start.z;
+				}
+				else if (slide > 0.0f)
+				{
+					// Slides: remove part of the movement
+					const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
+					p.x = start.x + dx * keep;
+					p.z = start.z + dz * keep;
+				}
+			}
 		}
 	}
 }
@@ -160,6 +189,5 @@ void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOpti
 		body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
 
 		body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
-		//printf("%f\n", std::max(0.0f, body.particleDamping));
 	}
 }
