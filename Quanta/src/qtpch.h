@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include <execution>
 #include <functional>
 
 #include <string>
