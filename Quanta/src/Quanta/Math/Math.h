@@ -13,9 +13,6 @@ namespace Quanta::Math
 		Vector3():
 			x(.0f), y(.0f), z(.0f) {}
 
-		Vector3(float val)
-			: x(val), y(val), z(val) {}
-
 		Vector3(float x, float y, float z) :
 			x(x), y(y), z(z) {}
 
@@ -256,7 +253,7 @@ namespace Quanta::Math
 		Vector3 max;
 
 		Bounds()
-			:min(0), max(0) {}
+			:min(Vector3::Zero()), max(Vector3::Zero()) {}
 
 		Bounds(const Vector3& center, const Vector3& extents)
 			: min(center - extents/2.0f), max(center + extents/2.0f) {}

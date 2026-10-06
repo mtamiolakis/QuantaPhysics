@@ -50,7 +50,6 @@ void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float 
 
 void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 {
-	float velSqr;
 	float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
 	for (int p = 0; p < body.particles.size(); p++)
 	{
@@ -59,7 +58,9 @@ void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worl
 
 		body.vel[p] += h * worldOptions.gravity;
 
+
 		// Apply velocity clamping
+		const float velSqr = body.vel[p].SqrLength();
 		if (maxVelSqr < velSqr)
 		{
 			body.vel[p] = sqrt(maxVelSqr) / sqrt(velSqr) * body.vel[p];
@@ -157,6 +158,8 @@ void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOpti
 	for (int p = 0; p < body.particles.size(); p++)
 	{
 		body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
-		body.vel[p] = body.vel[p] * std::max(0.0f,  1.0f - body.particleDamping * h); // Apply damping
+
+		body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
+		//printf("%f\n", std::max(0.0f, body.particleDamping));
 	}
 }
