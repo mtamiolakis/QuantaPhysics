@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), integrator(softbodies), options(options), solver(softbodies)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), options(options), solver(softbodies)
 {
 }
 
@@ -21,20 +21,17 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		return;
 	}
 
-	// Apply body updates
+	// Before solving do bookeeping:
+	// - Apply body updates
 	softbodies.ApplyPendingChanges();
 
+	// TODO: Detect Collisions
+	// Build contact lists
 
-	float subStepDt = dt / options.solverSubsteps;
-	for (int n = 0; n < options.solverSubsteps; n++)
-	{
-		// Start with integrating particles
-		integrator.PreSolve(options, subStepDt);
+	// Solve
+	solver.Step(options, dt);
 
-		// Solve
-		solver.Solve(subStepDt);
+	// TODO: Update body bounds
 
-		// Post Solve
-		integrator.PostSolve(options, subStepDt);
-	}
+	// TODO: Sleep bodies
 }

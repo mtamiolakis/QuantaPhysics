@@ -4,6 +4,8 @@
 
 namespace Quanta
 {
+	struct PhysicsWorldOptions;
+
 	class QUANTA_API SolverBase
 	{
 	private:
@@ -13,9 +15,9 @@ namespace Quanta
 		SolverBase();
 		virtual ~SolverBase();
 
-		virtual void Solve(float dt) = 0;
+		virtual void Step(const PhysicsWorldOptions& options, float dt) = 0;
+
 		void SetDescription(SolverDescription);
 		SolverDescription GetDescription();
-
 	};
-};
+}

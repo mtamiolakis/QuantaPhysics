@@ -2,7 +2,6 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Integrator/Integrator.h>
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Solver/SolverBase.h>
 #include <Quanta/Solver/XPBDSolver.h>
@@ -27,7 +26,6 @@ namespace Quanta
 		// * Add narrow phase
 		
 		// Integration & Solving
-		Integrator integrator;
 		XPBDSolver solver;
 
 		PhysicsWorld();
