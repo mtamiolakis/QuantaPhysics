@@ -16,14 +16,16 @@ Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& al
 // Step the simulation forward.
 inline void Quanta::PhysicsWorld::TimeStep(float dt)
 {
-	if (dt == 0)
+	if (dt <= 0)
 	{
 		return;
 	}
 
+	// Apply body updates
+	softbodies.ApplyPendingChanges();
+
+
 	float subStepDt = dt / options.solverSubsteps;
-
-
 	for (int n = 0; n < options.solverSubsteps; n++)
 	{
 		// Start with integrating particles
@@ -33,6 +35,6 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		solver.Solve(subStepDt);
 
 		// Post Solve
-		integrator.PostSolve(subStepDt);
+		integrator.PostSolve(options, subStepDt);
 	}
 }

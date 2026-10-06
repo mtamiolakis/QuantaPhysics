@@ -36,6 +36,8 @@ namespace Quanta {
 		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle& handle);
 
 		bool SoftbodyExists(const SoftbodyHandle& handle) const;
+
+		void ApplyPendingChanges();
 	};
 
 

@@ -51,3 +51,19 @@ Quanta::SoftbodyRef Quanta::SoftbodyCollection::GetSoftbodyReference(const Softb
 bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle& handle) const {
 	return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 }
+
+void Quanta::SoftbodyCollection::ApplyPendingChanges()
+{
+	// Apply material changes to bodies in active set.
+	// The material changes in bodies of other sets will be applied
+	// when they get active.
+	SoftbodySet& activeSet = GetActiveSet();
+	for (int sbi = 0; sbi < activeSet.Size(); sbi++)
+	{
+		if (activeSet.bodies[sbi].materialsChanged)
+		{
+			activeSet.bodies[sbi].materialsChanged = false;
+			activeSet.bodies[sbi].ApplyMaterialProperties();
+		}
+	}
+}

@@ -21,14 +21,15 @@ namespace Quanta
 
 		float restDistance;
 		float compliance;
+
 	};
 
 	struct VolumeConstraint
 	{
 		uint32_t a, b, c, d; // Particle indices
 
-		float restVolume;
-		float compliance;
+		float restVolume6; // 6 * restVolume
+		float compliance; // Compliance here is divided by 36 (That's because we use the volume constraint as C = 6(V-Vrest) to avoid extra divisions in the solving loop)
 	};
 
 	struct ConstraintSet
@@ -56,21 +57,29 @@ namespace Quanta
 
 	struct Softbody
 	{
-		// Particle positions
-		std::vector<Quanta::Math::Vector3> pos;
-		std::vector<Particle> predictedPos;
+		// Particles
+		std::vector<Quanta::Math::Vector3> pos; // Curr position
+		std::vector<Particle> predictedPos; // Predicted position with invMass
+		std::vector<Quanta::Math::Vector3> vel; // Velocity
+		std::vector<uint32_t> particleMaterialIndex; // The physics material for each particle.
 
-		// Velocity
-		std::vector<Quanta::Math::Vector3> vel;
-
-		// Constraints
-		std::vector<ConstraintSet> distanceConstraintSets;
+		// Distance Constraints
 		std::vector<ConstraintMemoryLocation> distanceConstraintHandleToMemoryLocation;
+		std::vector<uint32_t> distanceConstraintHandleToMaterialIndex; // The physics material for each distance constraint.
+
+		std::vector<ConstraintSet> distanceConstraintSets;
 		std::vector<DistanceConstraint> distanceConstraints;
 
-		std::vector<ConstraintSet> volumeConstraintSets;
+		// Volume Constraints
 		std::vector<ConstraintMemoryLocation> volumeConstraintHandleToMemoryLocation;
+		std::vector<uint32_t> volumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
+
+		std::vector<ConstraintSet> volumeConstraintSets;
 		std::vector<VolumeConstraint> volumeConstraints;
+
+		// Physics Materials
+		bool materialsChanged = false;
+		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
 			: Softbody(desc, pose, true, 64)
@@ -90,6 +99,12 @@ namespace Quanta
 
 			// The rotation must be unit length to rotate without scaling the body.
 			const Quanta::Math::Pose spawnPose(pose.position, pose.rotation.Normalized());
+
+			// Physics Materials
+			for (int i = 0; i < desc.physicsMaterials.size(); i++)
+			{
+				physicsMaterials.push_back(desc.physicsMaterials[i]);
+			}
 
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)
@@ -117,8 +132,8 @@ namespace Quanta
 					distDesc = &desc.distanceConstraints[i];
 					distanceConstraintHandleToMemoryLocation.push_back(index);
 
-					// TODO: When we add physics materials pass it to the constraint.
-					distanceConstraints.push_back(DistanceConstraint{ (uint32_t)distDesc->particleAIndex, (uint32_t)distDesc->particleBIndex, distDesc->restDistance, 0.0001f });
+					distanceConstraints.push_back(DistanceConstraint{ (uint32_t)distDesc->particleAIndex, (uint32_t)distDesc->particleBIndex, distDesc->restDistance, physicsMaterials[distDesc->physicsMaterialIndex].distanceConstraintCompliance});
+					distanceConstraintHandleToMaterialIndex.push_back(distDesc->physicsMaterialIndex);
 				}
 
 				// Optimize if option is selected.
@@ -137,8 +152,8 @@ namespace Quanta
 					volDesc = &desc.volumeConstraints[i];
 					volumeConstraintHandleToMemoryLocation.push_back(index);
 
-					// TODO: When we add physics materials pass it to the constraint.
-					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, volDesc->restVolume, 0.00001f });
+					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance / 36.0f });
+					volumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
 				}
 
 				// Optimize if option is selected.
@@ -159,6 +174,35 @@ namespace Quanta
 		inline int VolumeConstraintCount() const
 		{
 			return volumeConstraints.size();
+		}
+
+		/// <summary>
+		/// Applies the material properties on each particle and constraint that is associated with them.
+		/// </summary>
+		void ApplyMaterialProperties()
+		{
+			const SoftPhysicsMaterialDescription* mat = nullptr;
+			const ConstraintMemoryLocation* memLoc = nullptr;
+
+			// TODO: Apply materials in particles
+
+			// Apply materials in distance constraints
+			for (int distHandle = 0; distHandle < DistanceConstraintCount(); distHandle++)
+			{
+				memLoc = &distanceConstraintHandleToMemoryLocation[distHandle];
+				mat = &physicsMaterials[distanceConstraintHandleToMaterialIndex[distHandle]];
+
+				distanceConstraints[memLoc->GetIndex()].compliance = mat->distanceConstraintCompliance;
+			}
+
+			// Apply materials in volume constraints
+			for (int volHandle = 0; volHandle < VolumeConstraintCount(); volHandle++)
+			{
+				memLoc = &volumeConstraintHandleToMemoryLocation[volHandle];
+				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
+
+				volumeConstraints[memLoc->GetIndex()].compliance = mat->volumeConstraintCompliance / 36.0f; // Compliance is divided by 36 here to avoid hot method divisions later.
+			}
 		}
 
 	private:

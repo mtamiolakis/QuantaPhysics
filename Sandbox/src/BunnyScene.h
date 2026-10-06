@@ -22,6 +22,8 @@ private:
 
 	bool paused = true;
 	Quanta::PhysicsWorld* physicsWorld;
+
+	SoftPhysicsMaterialDescription physicsMat;
 	SoftbodyRef spawnedBody;
 
 public:

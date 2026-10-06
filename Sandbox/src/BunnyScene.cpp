@@ -42,11 +42,14 @@ namespace Quanta::Sandbox
 
 		// reset variables
 		spawnedBody = {};
+		physicsMat = SoftPhysicsMaterialDescription::Default();
+		paused = true;
 
 		// Load physics
 		physicsWorld = new PhysicsWorld();
 		physicsWorld->options.gravity = Math::Vector3(0.0f, -9.81f, 0.0f);
-		paused = true;
+		physicsWorld->options.worldBounds.min = Math::Vector3(-20.0f, 0.0f, -20.0f);
+		physicsWorld->options.worldBounds.max = Math::Vector3(20.0f, 20.0f, 20.0f);
 
 		// Load Model from file
 		printf("[%s] Importing Models...\n", GetSceneName().c_str());
@@ -74,6 +77,8 @@ namespace Quanta::Sandbox
 				// Add body to physics world
 				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
 				Quanta::Math::Pose spawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 4.0f, 0.0f), Quanta::Math::Quaternion::Identity());
+				physicsMat = desc.physicsMaterials[0];
+				printf("Default mat: %f, %f", physicsMat.distanceConstraintCompliance, physicsMat.volumeConstraintCompliance);
 				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc, spawnPose);
 				spawnedBody = physicsWorld->softbodies.GetSoftbodyReference(handle);
 			}
@@ -84,7 +89,10 @@ namespace Quanta::Sandbox
 	{
 		printf("[%s] Unloading Scene...\n", GetSceneName().c_str());
 
-		delete physicsWorld;
+		if (physicsWorld != nullptr)
+		{
+			delete physicsWorld;
+		}
 	}
 
 	void BunnyScene::Start()
@@ -155,6 +163,20 @@ namespace Quanta::Sandbox
 		GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Sleep Threshold", &physicsWorld->options.sleepVelocityThreshold, 0.0f, 2.0f);
 
 		GUIUtilities::GUIElements::GuiVector3(layout, "Gravity", reinterpret_cast<::Vector3*>(&physicsWorld->options.gravity));
+
+		layout.Space(10.0f);
+
+		if (GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Dist Compliance", &physicsMat.distanceConstraintCompliance, 0.0f, .5f))
+		{
+			printf("[%s] Applying material changes...\n", GetSceneName().c_str());
+			spawnedBody.SetMaterial(0, physicsMat);
+		}
+		
+		if (GUIUtilities::GUIElements::GuiSliderBarFloat(layout, "Vol Compliance", &physicsMat.volumeConstraintCompliance, 0.0f, .5f))
+		{
+			printf("[%s] Applying material changes...\n", GetSceneName().c_str());
+			spawnedBody.SetMaterial(0, physicsMat);
+		}
 
 		if (GUIUtilities::GUIElements::GuiButton(layout, paused ? "Simulate" : "Pause"))
 		{
