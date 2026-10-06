@@ -152,7 +152,7 @@ namespace Quanta
 					volDesc = &desc.volumeConstraints[i];
 					volumeConstraintHandleToMemoryLocation.push_back(index);
 
-					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance / 36.0f });
+					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance * 36.0f });
 					volumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
 				}
 
@@ -201,7 +201,7 @@ namespace Quanta
 				memLoc = &volumeConstraintHandleToMemoryLocation[volHandle];
 				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
 
-				volumeConstraints[memLoc->GetIndex()].compliance = mat->volumeConstraintCompliance / 36.0f; // Compliance is divided by 36 here to avoid hot method divisions later.
+				volumeConstraints[memLoc->GetIndex()].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
 			}
 		}
 

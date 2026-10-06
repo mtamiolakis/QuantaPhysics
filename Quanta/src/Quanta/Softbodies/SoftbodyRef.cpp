@@ -232,7 +232,7 @@ namespace Quanta
 		Softbody& body = GetConstraintBody();
 
 		body.volumeConstraintHandleToMaterialIndex[index] = newMaterialIndex;
-		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance / 36.0f; // The internal compliance is divided by 36 to avoid hot divisions later.
+		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance * 36.0f; // The internal compliance is multiplied by 36 to avoid hot divisions later.
 	}
 
 	int VolumeConstraintRef::GetParticleAIndex() const
