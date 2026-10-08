@@ -14,7 +14,7 @@ namespace Quanta::Sandbox
 		SceneBase();
 		~SceneBase();
 
-		virtual std::string GetSceneName();
+		virtual std::string GetSceneName() const;
 
 		virtual void Load();;
 		virtual void Unload();;
@@ -31,5 +31,8 @@ namespace Quanta::Sandbox
 		
 		// Draws a label with the time step (value in ms)
 		void DrawSolverTimeStep(const float currTimeStep, const float targetTimeStep) const;
+
+		Quanta::Utilities::TetrahedralMesh ImportTetMesh(const std::string& modelPath, const Quanta::Utilities::MshImportOptions& importOptions) const;
+		SoftbodyDescription ConvertToSoftbody(const Quanta::Utilities::TetrahedralMesh& tetMesh, Quanta::Utilities::SoftbodyConversionOptions softbodyOptions) const;
 	};
 }

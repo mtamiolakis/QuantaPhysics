@@ -31,7 +31,7 @@ public:
 
 	~BunnyScene();
 
-	std::string GetSceneName() override;
+	std::string GetSceneName() const override;
 
 	void Load() override;
 	void Unload() override;

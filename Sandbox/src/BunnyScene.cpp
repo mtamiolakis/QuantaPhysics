@@ -21,7 +21,7 @@ namespace Quanta::Sandbox
 			Unload();
 		}
 	}
-	std::string BunnyScene::GetSceneName()
+	std::string BunnyScene::GetSceneName() const
 	{
 		return "Bunny";
 	}
