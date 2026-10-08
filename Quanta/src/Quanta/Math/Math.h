@@ -263,6 +263,11 @@ namespace Quanta::Math
 			return Vector3((min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f);
 		}
 
+		Vector3 Extents() const
+		{
+			return Vector3((max.x - min.x) / 2.0f, (max.y - min.y) / 2.0f, (max.z - min.z) / 2.0f);
+		}
+
 		/// <summary>
 		/// Grow to encapsulate another bounds.
 		/// </summary>

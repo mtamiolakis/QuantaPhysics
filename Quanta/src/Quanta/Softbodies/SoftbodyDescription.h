@@ -77,5 +77,17 @@ namespace Quanta {
 
 			this->particleDamping = 0.01f;
 		}
+
+		Math::Bounds ComputeBounds() const
+		{
+			Math::Bounds b = {};
+
+			for(int i=0; i<particles.size(); i++)
+			{
+				b.Encapsulate(particles[i].position);
+			}
+
+			return b;
+		}
 	};
 }

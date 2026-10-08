@@ -21,7 +21,8 @@ namespace Quanta::Sandbox
 			Unload();
 		}
 	}
-	std::string BenchmarkScene::GetSceneName()
+
+	std::string BenchmarkScene::GetSceneName() const
 	{
 		return "Benchmark";
 	}
@@ -56,6 +57,7 @@ namespace Quanta::Sandbox
 		// Load and add all bodies
 		
 		Quanta::Utilities::MshImportOptions importOptions = {}; // Import options 
+		importOptions.scaleFactor = 1.0f;
 		Quanta::Utilities::SoftbodyConversionOptions convertOptions // Convert options
 		{
 			std::vector<float>{1.0f},
@@ -64,44 +66,41 @@ namespace Quanta::Sandbox
 		};
 
 		physicsWorld->options.solverSubsteps = 28;
-		Math::Vector3 spawnPosition = Math::Vector3(-5.0f, 2.0f, 1.0f);
-		for (int i = 0; i < 5; i++)
+
+		// Specify models to spawn.
+		const std::string modelsPath = "./resources/";
+		const std::vector<std::string> models = { "Torus.msh", "Jelly.msh", "Ball.msh", "Liver.msh" };
+		Math::Pose spawnPose = Math::Pose(Math::Vector3(-1.0f, 2.0f, 0.0f), Math::Quaternion::Identity());
+		float horizontalSpacing = 0.5f;
+
+		float nextLeftEdge = spawnPose.position.x;
+
+		// Load and spawn all specified models.
+		for (int i = 0; i < models.size(); i++)
 		{
-			LoadAndAddModel("./resources/Torus.msh", importOptions, convertOptions, Math::Pose(spawnPosition, Math::Quaternion::Identity()));
-			spawnPosition.x += 3.0f;
+			const std::string fullPath = modelsPath + models[i];
+
+			const Utilities::TetrahedralMesh mesh = SceneBase::ImportTetMesh(fullPath, importOptions);
+
+			// Invalid mesh, don't add to world.
+			if (mesh.VertexCount() <= 0)
+				continue;
+
+			const SoftbodyDescription desc = SceneBase::ConvertToSoftbody(mesh, convertOptions);
+
+			// Invalid description, don't add to world.
+			if (desc.particles.size() <= 0)
+				continue;
+
+			const Math::Bounds softbodyBounds = desc.ComputeBounds();
+
+			spawnPose.position.x = nextLeftEdge - softbodyBounds.min.x;
+
+			SoftbodyHandle handle = physicsWorld->softbodies.Add(desc, spawnPose);
+			spawnedBodies.push_back(physicsWorld->softbodies.GetSoftbodyReference(handle));
+
+			nextLeftEdge += (softbodyBounds.max.x - softbodyBounds.min.x) + horizontalSpacing;
 		}
-	}
-
-	bool BenchmarkScene::LoadAndAddModel(const std::string& modelPath, const Quanta::Utilities::MshImportOptions& importOptions, Quanta::Utilities::SoftbodyConversionOptions softbodyOptions, Math::Pose spawnPose)
-	{
-		// Load Model from file
-		printf("[%s] Importing Model: %s\n", GetSceneName().c_str(), modelPath.c_str());
-		Quanta::Utilities::TetrahedralMesh tetMesh = {};
-
-		if (Quanta::Utilities::ImportTetrahedralMeshFromMshFile(modelPath, importOptions, tetMesh, nullptr))
-		{
-			printf("[%s] Model import successful {Vertices, Tetrahedra}{%d, %d}\n", GetSceneName().c_str(), tetMesh.VertexCount(), tetMesh.TetrahedraCount());
-
-			// Convert tet mesh to softbody description
-			printf("[%s] Converting Model to Softbody...\n", GetSceneName().c_str());
-			SoftbodyDescription desc = {};
-			
-
-			if (Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(tetMesh, desc, softbodyOptions))
-			{
-				printf("[%s] Conversion successful {Particles, DistanceConstraints, VolumeConstraints}{%d, %d, %d}\n", GetSceneName().c_str(), desc.particles.size(), desc.distanceConstraints.size(), desc.volumeConstraints.size());
-
-				// Add body to physics world
-				printf("[%s] Adding Softbody to physics world...\n", GetSceneName().c_str());
-				physicsMat = desc.physicsMaterials[0];
-				SoftbodyHandle handle = physicsWorld->softbodies.Add(desc, spawnPose);
-				spawnedBodies.push_back(physicsWorld->softbodies.GetSoftbodyReference(handle));
-			
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	void BenchmarkScene::Unload()

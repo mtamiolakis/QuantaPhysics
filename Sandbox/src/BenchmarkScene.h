@@ -37,7 +37,7 @@ namespace Quanta::Sandbox
 
 		~BenchmarkScene();
 
-		std::string GetSceneName() override;
+		std::string GetSceneName() const override;
 
 		void Load() override;
 		void Unload() override;
@@ -47,7 +47,6 @@ namespace Quanta::Sandbox
 		void Render(float dt) override;
 		void RenderGUI(float dt) override;
 
-		bool LoadAndAddModel(const std::string& modelPath, const Quanta::Utilities::MshImportOptions& importOptions, Quanta::Utilities::SoftbodyConversionOptions softbodyOptions, Math::Pose spawnPose);
 	};
 
 };

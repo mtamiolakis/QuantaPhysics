@@ -56,6 +56,9 @@ namespace Quanta::Utilities
 		if (!file.is_open())
 			return fail("Could not open file: " + filePath);
 
+		// Scale applied to every vertex position.
+		const double scale = (double)options.scaleFactor;
+
 		std::vector<Math::Vector3> vertices;
 		std::unordered_map<long long, int> nodeIdToIndex;   // file node ID -> index in vertices
 		std::vector<TetrahedronData> tets;
@@ -134,7 +137,8 @@ namespace Quanta::Utilities
 					if (!nodeIdToIndex.emplace(id, (int)vertices.size()).second)
 						return failAtLine("Duplicate node id " + std::to_string(id));
 
-					vertices.emplace_back((float)(x), (float)(y), (float)(z));
+					//vertices.emplace_back((float)(x), (float)(y), (float)(z));
+					vertices.emplace_back((float)(x * scale), (float)(y * scale), (float)(z * scale));
 				}
 
 				hasNodes = true;
