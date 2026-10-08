@@ -2,7 +2,7 @@
 
 #include "SoftbodyCollection.h"
 
-#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyRef.h>
 #include <Quanta/Math/Math.h>
 

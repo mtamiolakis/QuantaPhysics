@@ -17,7 +17,9 @@
 
 // Bodies
 #include <Quanta/Softbodies/SoftbodyDescription.h>
-#include <Quanta/Softbodies/SoftbodyHandle.h>
+
+// Handles
+#include <Quanta/Handles/SoftbodyHandle.h>
 
 // Utilities
 #include <Quanta/Utilities/TetrahedralMesh.h>

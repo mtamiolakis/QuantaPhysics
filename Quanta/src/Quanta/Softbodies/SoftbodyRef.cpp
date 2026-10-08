@@ -6,6 +6,7 @@
 
 #include <Quanta//Softbodies/SoftbodySolverData.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
 
 namespace Quanta
 {

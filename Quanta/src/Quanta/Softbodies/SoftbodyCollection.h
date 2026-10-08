@@ -6,13 +6,14 @@
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
-#include <Quanta/Softbodies/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Softbodies/SoftbodyRef.h>
 
 #include <assert.h>
 
 namespace Quanta {
+
+	struct SoftbodyHandle;
 
 	class QUANTA_API SoftbodyCollection
 	{
