@@ -2,7 +2,7 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Softbodies/SoftbodyHandle.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Math/Math.h>
 
@@ -16,6 +16,7 @@ namespace Quanta
 	struct Particle;
 	struct DistanceConstraint;
 	struct VolumeConstraint;
+
 
 	class QUANTA_API ParticleRef
 	{
