@@ -8,15 +8,16 @@
 
 namespace Quanta
 {
-	enum class LinkJointType
-	{
-		RigidWorld, SoftWorld, RigidRigid, SoftSoft, SoftRigid
-	};
-
 	struct LinkJointDescription
 	{
+	public:
+		enum class LinkJointType
+		{
+			RigidWorld, SoftWorld, RigidRigid, SoftSoft, SoftRigid
+		};
+
 	private:
-		LinkJointType jointType;
+		LinkJointDescription::LinkJointType jointType;
 
 		SoftbodyHandle softbody;
 		int softbodyParticleIndex;
@@ -31,7 +32,10 @@ namespace Quanta
 
 	
 	public:
+		
+	
 		float length = 1.0f;
+		float compliance = 0.0f;
 
 		/// <summary>
 		/// Creates a link between a rigidbody and a world position.

@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), options(options), solver(softbodies)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), options(options), joints(), solver(softbodies, joints)
 {
 }
 

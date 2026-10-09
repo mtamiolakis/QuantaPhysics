@@ -39,6 +39,8 @@ namespace Quanta {
 		bool SoftbodyExists(const SoftbodyHandle& handle) const;
 
 		void ApplyPendingChanges();
+
+		void Clear();
 	};
 
 

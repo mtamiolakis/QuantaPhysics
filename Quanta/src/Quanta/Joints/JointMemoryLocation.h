@@ -18,7 +18,7 @@ namespace Quanta
 			/// <param name="typeIndex">The type of this joint.</param>
 			/// <param name="setIndex">The set this joint belongs to.</param>
 			/// <param name="index">The index of this joint in the specified joint set.</param>
-			JointMemoryLocation(int typeIndex, int setIndex, int index)
+			JointMemoryLocation(int setIndex, int typeIndex, int index)
 				:packedValue((unsigned int)((typeIndex << 27) | (setIndex << 20) | index | (1u << 31)))
 			{}
 

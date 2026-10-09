@@ -5,13 +5,17 @@
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 
+#include <Quanta/Joints/Joint.h>
+#include <Quanta/Joints/JointCollection.h>
+#include <Quanta/Joints/JointSet.h>
+
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Math/Math.h>
 
 
-Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies)
-	: softbodyCollection(softbodies)
+Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, JointCollection& joints)
+	: softbodyCollection(softbodies), jointCollection(joints)
 {
 }
 
@@ -33,6 +37,7 @@ void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
 		UpdateVelocities(worldOptions, h);
 	}
 }
+
 
 
 void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
@@ -77,18 +82,19 @@ void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worl
 void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
 {
 	// Solve internal softbody constraints
-	SoftbodySet& activeSet = softbodyCollection.GetActiveSet();
+	SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 	const float invHSqr = 1.0f / (h * h);
 
 	// Solve each body in another thread.
 	// Only active bodies: non active bodies are static, so no need to solve.
-	std::for_each(std::execution::par, activeSet.bodies.begin(), activeSet.bodies.end(),
+	std::for_each(std::execution::par, activeSoftbodySet.bodies.begin(), activeSoftbodySet.bodies.end(),
 		[this, invHSqr](Softbody& body)
 		{
 			SolveSoftbodyConstraints(body, invHSqr);
 		});
 
-	// TODO: Solve world constraints (body-body constraints or world-body constraints)
+	// Solve Joints
+	SolveJoints(worldOptions, h);
 }
 
 void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
@@ -126,6 +132,30 @@ void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const Constrai
 	}
 }
 
+void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
+{
+	float invHSqr = 1.0f / (h * h);
+
+	// Solve Joints
+	JointSet& activeJointSet = jointCollection.GetActiveSet();
+
+	// LinkJoint - SoftWorld
+	JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
+	LinkJoint_SoftWorld* joint;
+	Particle* pA;
+	SoftbodyMemoryLocation* bodyMemLoc;
+	Softbody* body;
+
+	for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
+	{
+		joint = &linkJoints_SoftWorld.joints[i];
+		bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
+		body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+		pA = &body->particles[joint->pIndex];
+
+		Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+	}
+}
 
 void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions, float h)
 {

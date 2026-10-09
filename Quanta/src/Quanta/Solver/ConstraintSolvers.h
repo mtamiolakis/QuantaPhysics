@@ -67,4 +67,26 @@ namespace Quanta::ConstraintSolvers
 		c.pos += lambda * c.invMass * gC;
 		d.pos += lambda * d.invMass * gD;
 	}
+
+	// Solves a link joint between a softbody particle and a world anchor.
+	inline void SolveLinkJoint_SoftWorld(Quanta::Particle& a, const Math::Vector3& worldAnchor, float length, float compliance, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+
+		const float w = a.invMass;
+		if (w < 1e-6f)
+			return;
+
+		Vector3 gradient = a.pos - worldAnchor;
+		const float currLength = gradient.Length();
+		if (currLength < 1e-5f)
+			return;
+
+		gradient = (1.0f / currLength) * gradient;
+
+		const float c = currLength - length;
+		const float s = -c / (w + compliance * invDtSqr);
+
+		a.pos += s * a.invMass * gradient;
+	}
 }
