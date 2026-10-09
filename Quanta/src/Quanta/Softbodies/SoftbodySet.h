@@ -27,6 +27,12 @@ namespace Quanta {
 
 			return index;
 		}
+
+		void Clear()
+		{
+			bodies.clear();
+			indexToHandle.clear();
+		}
 	};
 
 }

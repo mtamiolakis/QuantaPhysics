@@ -67,3 +67,17 @@ void Quanta::SoftbodyCollection::ApplyPendingChanges()
 		}
 	}
 }
+
+void Quanta::SoftbodyCollection::Clear()
+{
+	for (int i = 0; i < bodySets.size(); i++)
+	{
+		SoftbodySet& set = bodySets[i];
+		set.Clear();
+	}
+	
+	bodySets.clear();
+	bodySets.push_back(Quanta::SoftbodySet(1)); // TODO: Check later if correct.
+
+	idPool.Clear();
+}
