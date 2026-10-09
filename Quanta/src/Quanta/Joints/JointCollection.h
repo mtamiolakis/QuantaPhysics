@@ -62,7 +62,7 @@ namespace Quanta
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint);
 
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftSoft, indexInTypeSet);
+					JointMemoryLocation memLoc = JointMemoryLocation((int)JointType::LinkSoftSoft, 0, indexInTypeSet);
 
 					handleToMemoryLocation.push_back(memLoc);
 				}

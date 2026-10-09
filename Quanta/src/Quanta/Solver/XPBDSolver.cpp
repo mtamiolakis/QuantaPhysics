@@ -140,20 +140,47 @@ void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, fl
 	JointSet& activeJointSet = jointCollection.GetActiveSet();
 
 	// LinkJoint - SoftWorld
-	JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
-	LinkJoint_SoftWorld* joint;
-	Particle* pA;
-	SoftbodyMemoryLocation* bodyMemLoc;
-	Softbody* body;
-
-	for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
 	{
-		joint = &linkJoints_SoftWorld.joints[i];
-		bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
-		body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-		pA = &body->particles[joint->pIndex];
+		JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
+		LinkJoint_SoftWorld* joint;
+		Particle* pA;
+		SoftbodyMemoryLocation* bodyMemLoc;
+		Softbody* body;
 
-		Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+		for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
+		{
+			joint = &linkJoints_SoftWorld.joints[i];
+			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
+			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+			pA = &body->particles[joint->pIndex];
+
+			Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+		}
+	}
+
+	// LinkJoint - SoftSoft
+	{
+		JointTypeSet<LinkJoint_SoftSoft>& linkJoints_SoftSoft = activeJointSet.GetTypeSet<LinkJoint_SoftSoft>();
+		LinkJoint_SoftSoft* jointSoftSoft;
+		Softbody* body;
+		SoftbodyMemoryLocation* bodyMemLoc;
+		Particle* pA;
+		Particle* pB;
+
+		for (int i = 0; i < linkJoints_SoftSoft.joints.size(); i++)
+		{
+			jointSoftSoft = &linkJoints_SoftSoft.joints[i];
+
+			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyA];
+			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+			pA = &body->particles[jointSoftSoft->pIndexA];
+
+			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyB];
+			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+			pB = &body->particles[jointSoftSoft->pIndexB];
+
+			Quanta::ConstraintSolvers::SolveLinkJoint_SoftSoft(*pA, *pB, jointSoftSoft->length, jointSoftSoft->compliance, invHSqr);
+		}
 	}
 }
 

@@ -89,4 +89,10 @@ namespace Quanta::ConstraintSolvers
 
 		a.pos += s * a.invMass * gradient;
 	}
+
+	// Solves a link joint between two softbody particles.
+	inline void SolveLinkJoint_SoftSoft(Quanta::Particle& a, Quanta::Particle& b, float length, float compliance, float invDtSqr)
+	{
+		SolveDistanceConstraint(a, b, length, compliance, invDtSqr);
+	}
 }
