@@ -6,6 +6,7 @@
 #include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Rigidbodies/RigidbodySet.h>
+#include <Quanta/Rigidbodies/RigidbodyRef.h>
 
 namespace Quanta {
 
@@ -53,6 +54,11 @@ namespace Quanta {
 		void Remove(const RigidbodyHandle& handle)
 		{
 
+		}
+
+		RigidbodyRef GetRigidbodyReference(const RigidbodyHandle& handle)
+		{
+			return RigidbodyRef(handle, *this);
 		}
 
 		bool RigidbodyExists(const RigidbodyHandle& handle) const

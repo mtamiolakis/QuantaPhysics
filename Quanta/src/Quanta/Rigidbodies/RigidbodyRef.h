@@ -5,11 +5,12 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Handles/RigidbodyHandle.h>
-#include <Quanta/Rigidbodies/RigidbodyCollection.h>
+#include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
 
 namespace Quanta
 {
+	class RigidbodyCollection;
 
 	class QUANTA_API RigidbodyRef
 	{

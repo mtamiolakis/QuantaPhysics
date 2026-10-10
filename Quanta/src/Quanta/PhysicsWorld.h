@@ -14,6 +14,7 @@
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
+#include <Quanta/Rigidbodies/RigidbodyRef.h>
 
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Joints/JointDescription.h>
@@ -77,6 +78,11 @@ namespace Quanta
 		void Remove(const RigidbodyHandle& handle)
 		{
 			rigidbodies.Remove(handle);
+		}
+
+		RigidbodyRef GetReference(const RigidbodyHandle handle)
+		{
+			return rigidbodies.GetRigidbodyReference(handle);
 		}
 
 		// ------ Constraints -------
