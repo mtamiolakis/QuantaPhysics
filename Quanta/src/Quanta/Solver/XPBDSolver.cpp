@@ -5,6 +5,10 @@
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 
+#include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/RigidbodyCollection.h>
+#include <Quanta/Rigidbodies/RigidbodySet.h>
+
 #include <Quanta/Joints/Joint.h>
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Joints/JointSet.h>
@@ -14,8 +18,8 @@
 #include <Quanta/Math/Math.h>
 
 
-Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, JointCollection& joints)
-	: softbodyCollection(softbodies), jointCollection(joints)
+Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints)
+	: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints)
 {
 }
 
@@ -44,13 +48,55 @@ void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float 
 {
 	// Predict Softbodies.
 	// Only non-sleeping bodies will move
-	SoftbodySet& active = softbodyCollection.GetActiveSet();
-	for (int sbi = 0; sbi < active.Size(); sbi++)
 	{
-		Predict(active.bodies[sbi], worldOptions, h);
+		SoftbodySet& active = softbodyCollection.GetActiveSet();
+		for (int sbi = 0; sbi < active.Size(); sbi++)
+		{
+			Predict(active.bodies[sbi], worldOptions, h);
+		}
 	}
 
-	// TODO: Predict Rigidbodies.
+	{
+		RigidbodySet& active = rigidbodyCollection.GetActiveSet();
+		const float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+		const float halfH = 0.5f * h;
+
+		for (int rbi = 0; rbi < active.Size(); rbi++)
+		{
+			RigidbodyState& state = active.currState[rbi];
+			RigidbodyVelocity& velocity = active.vel[rbi];
+
+			// Gravity only acts on dynamic bodies.
+			// Kinematic bodies (infinite mass) just follow the velocity they were given.
+			if (state.invMass != 0)
+			{
+				velocity.linearVel += h * worldOptions.gravity;
+
+				// Apply velocity clamping
+				const float velSqr = velocity.linearVel.LengthSqr();
+				if (maxVelSqr < velSqr)
+				{
+					velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
+				}
+			}
+
+			// Store current pose
+			active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
+
+			// Integrate position
+			state.position += h * velocity.linearVel;
+
+			// Integrate rotation: q += h/2 * (angularVel, 0) * q
+			const Math::Quaternion q = state.rotation;
+			const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
+
+			state.rotation = Math::Quaternion(
+				q.x + halfH * dq.x,
+				q.y + halfH * dq.y,
+				q.z + halfH * dq.z,
+				q.w + halfH * dq.w).Normalized();
+		}
+	}
 }
 
 void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
@@ -233,10 +279,41 @@ void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions
 
 void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
 {
-	SoftbodySet& active = softbodyCollection.GetActiveSet();
-	for (int sbi = 0; sbi < active.Size(); sbi++)
+	// Softbodies.
 	{
-		UpdateVelocities(active.bodies[sbi], worldOptions, h);
+		SoftbodySet& active = softbodyCollection.GetActiveSet();
+		for (int sbi = 0; sbi < active.Size(); sbi++)
+		{
+			UpdateVelocities(active.bodies[sbi], worldOptions, h);
+		}
+	}
+
+	// Rigidbodies.
+	{
+		RigidbodySet& active = rigidbodyCollection.GetActiveSet();
+		const float invH = 1.0f / h;
+
+		for (int rbi = 0; rbi < active.Size(); rbi++)
+		{
+			const RigidbodyState& state = active.currState[rbi];
+
+			// Kinematic bodies keep the velocity they were given.
+			if (state.invMass == 0)
+				continue;
+
+			const Math::Pose& prev = active.prevPose[rbi];
+			RigidbodyVelocity& velocity = active.vel[rbi];
+
+			// Linear velocity: how far the center of mass moved during this substep.
+			velocity.linearVel = invH * (state.position - prev.position);
+
+			// Angular velocity: from the rotation that takes the previous orientation to the current one.
+			const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+
+			// dq and -dq are the same rotation; pick the one that describes the shorter turn.
+			const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
+			velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+		}
 	}
 }
 

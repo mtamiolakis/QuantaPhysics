@@ -2,21 +2,23 @@
 
 #include <QUANTA_API.h>
 
-
-#include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Solver/SolverBase.h>
 #include <Quanta/Solver/XPBDSolver.h>
 #include <Quanta/PhysicsWorldOptions.h>
 
-#include <Quanta/Joints/JointCollection.h>
-#include <Quanta/Handles/JointHandle.h>
-#include <Quanta/Handles/SoftbodyHandle.h>
-
-#include <Quanta/Softbodies/SoftbodyRef.h>
-#include <Quanta/Joints/LinkJointRef.h>
-
-#include <Quanta/Joints/JointDescription.h>
+#include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Softbodies/SoftbodyRef.h>
+
+#include <Quanta/Rigidbodies/RigidbodyCollection.h>
+#include <Quanta/Rigidbodies/RigidbodyDescription.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
+
+#include <Quanta/Joints/JointCollection.h>
+#include <Quanta/Joints/JointDescription.h>
+#include <Quanta/Handles/JointHandle.h>
+#include <Quanta/Joints/LinkJointRef.h>
 
 namespace Quanta
 {
@@ -30,6 +32,7 @@ namespace Quanta
 
 		// Body Collections
 		SoftbodyCollection softbodies;
+		RigidbodyCollection rigidbodies;
 
 		// Joint Collection
 		JointCollection joints;
@@ -44,7 +47,6 @@ namespace Quanta
 
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options);
-
 
 		// Step the simulation forward.
 		void TimeStep(float dt);
@@ -64,6 +66,17 @@ namespace Quanta
 		SoftbodyRef GetReference(const SoftbodyHandle handle)
 		{
 			return softbodies.GetSoftbodyReference(handle);
+		}
+
+		// ------ Rigidbodies -------
+		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
+		{
+			return rigidbodies.Add(desc, spawnPose);
+		}
+
+		void Remove(const RigidbodyHandle& handle)
+		{
+			rigidbodies.Remove(handle);
 		}
 
 		// ------ Constraints -------
