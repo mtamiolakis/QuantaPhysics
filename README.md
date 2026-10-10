@@ -4,13 +4,13 @@ An XPBD Physics Engine written in C++
 
 RoadMap:
 
-- [ ] Softbodies
-- [ ] Rigidbodies
+- [x] Softbodies
+- [x] Rigidbodies
 - Joints:
   -  Link Joint
-    - [ ] Softbody - Softbody
+    - [x] Softbody - Softbody
     - [ ] Softbody - Rigidbody
-    - [ ] Softbody - World Anchor
+    - [x] Softbody - World Anchor
     - [ ] Rigidbody - World Anchor
 - Collsions:
   -  [ ] Broad Phase
