@@ -3,6 +3,9 @@
 #include "QUANTA_API.h"
 
 #include <Quanta/Collections/IdPool.h>
+#include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
+#include <Quanta/Rigidbodies/RigidbodyDescription.h>
+#include <Quanta/Rigidbodies/RigidbodySet.h>
 
 namespace Quanta {
 
@@ -11,5 +14,64 @@ namespace Quanta {
 	{
 	private:
 		Quanta::Collections::IdPool idPool;
+
+	public:
+		std::vector<RigidbodyMemoryLocation> handleToMemoryLocation;
+		
+		std::vector<RigidbodySet> bodySets;
+
+		RigidbodyCollection(int expectedBodyCount)
+		{
+			idPool = {};
+			handleToMemoryLocation = {};
+			handleToMemoryLocation.reserve(expectedBodyCount);
+			bodySets = {};
+
+			// For now we only have 1 set. When sleeping is added we will use more.
+			bodySets.push_back(RigidbodySet(expectedBodyCount));
+		}
+
+		RigidbodySet& GetActiveSet()
+		{
+			return bodySets[0];
+		}
+
+		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
+		{
+			RigidbodyHandle handle(idPool.Get());
+
+			// Add to active bodies for now.
+			// TODO: Add option to add sleeping body
+			int index = GetActiveSet().Add(desc, spawnPose, handle);
+
+			RigidbodyMemoryLocation memLoc(0, index);
+			handleToMemoryLocation.push_back(memLoc);
+
+			return handle;
+		}
+
+		void Remove(const RigidbodyHandle& handle)
+		{
+
+		}
+
+		bool RigidbodyExists(const RigidbodyHandle& handle) const
+		{
+			return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
+		}
+
+		void Clear()
+		{
+			for (int i = 0; i < bodySets.size(); i++)
+			{
+				RigidbodySet& set = bodySets[i];
+				set.Clear();
+			}
+
+			bodySets.clear();
+			bodySets.push_back(Quanta::RigidbodySet(1)); // TODO: Check later if correct.
+
+			idPool.Clear();
+		}
 	};
 }

@@ -18,21 +18,9 @@ namespace Quanta {
 
 		uint32_t Size();
 
-		uint32_t Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle)
-		{
-			uint32_t index = indexToHandle.size();
+		uint32_t Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle);
 
-			bodies.push_back(Softbody(desc, pose));
-			indexToHandle.push_back(handle);
-
-			return index;
-		}
-
-		void Clear()
-		{
-			bodies.clear();
-			indexToHandle.clear();
-		}
+		void Clear();
 	};
 
 }

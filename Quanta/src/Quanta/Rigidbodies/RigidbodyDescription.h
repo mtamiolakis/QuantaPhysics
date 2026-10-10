@@ -14,9 +14,10 @@ namespace Quanta
 	struct QUANTA_API RigidbodyDescription
 	{
 		friend class RigidbodyCollection;
+		friend class RigidbodySet;
 
 	private:
-		float invMass = 1.0f;
+		float mass = 1.0f;
 
 		bool isKinematic = false;
 
@@ -45,8 +46,7 @@ namespace Quanta
 
 		void SetMass(float mass)
 		{
-			assert(mass >= 1e-6f);
-			invMass = 1.0f / mass;
+			this->mass = mass;
 		}
 
 		void SetAutomaticCenterOfMass()

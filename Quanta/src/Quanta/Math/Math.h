@@ -16,34 +16,40 @@ namespace Quanta::Math
 		Vector3(float x, float y, float z) :
 			x(x), y(y), z(z) {}
 
-		float Length() const
-		{
-			return sqrt(x * x + y * y + z * z);
-		}
-
-		float SqrLength() const
-		{
-			return x * x + y * y + z * z;
-		}
-
 		static Vector3 Zero()
 		{
-			return Vector3(0.0f, 0.0f, 0.0f);
+			return Vector3();
 		}
 
 		static Vector3 One()
 		{
 			return Vector3(1.0f, 1.0f, 1.0f);
 		}
-	
+
+		// Initializes all values with the given number.
+		static Vector3 FromNumber(float number)
+		{
+			return Vector3(number, number, number);
+		}
+
+		float Length() const
+		{
+			return sqrt(x * x + y * y + z * z);
+		}
+
+		float LengthSqr() const
+		{
+			return x * x + y * y + z * z;
+		}
+
 		// Static Methods
 		// Common operations
 		static float Distance(const Vector3& a, const Vector3& b)
 		{
-			return std::sqrt(Vector3::DistanceSquared(a, b));
+			return std::sqrt(Vector3::DistanceSqr(a, b));
 		}
 
-		static float DistanceSquared(const Vector3& a, const Vector3& b)
+		static float DistanceSqr(const Vector3& a, const Vector3& b)
 		{
 			const float dx = a.x - b.x;
 			const float dy = a.y - b.y;
@@ -133,66 +139,15 @@ namespace Quanta::Math
 
 		static Quaternion Identity()
 		{
-			return Quaternion(0.0f, 0.0f, 0.0f, 1.0f);
+			return Quaternion();
 		}
 
-		// Returns this quaternion scaled to unit length (identity if it has no length).
-		// Returns this quaternion scaled to unit length (identity if it has no length).
-		Quaternion Normalized() const
-		{
-			const float lengthSq = x * x + y * y + z * z + w * w;
-			if (lengthSq < 1e-12f)
-				return Quaternion();
-
-			const float invLength = 1.0f / std::sqrt(lengthSq);
-			return Quaternion(x * invLength, y * invLength, z * invLength, w * invLength);
-		}
-
-		// Rotates a vector by this quaternion. The quaternion must be unit length.
-		// Rotates a vector by this quaternion. The quaternion must be unit length.
-		Vector3 Rotate(const Vector3& v) const
-		{
-			// t = 2 * cross(q.xyz, v)
-			const float tx = 2.0f * (y * v.z - z * v.y);
-			const float ty = 2.0f * (z * v.x - x * v.z);
-			const float tz = 2.0f * (x * v.y - y * v.x);
-
-			// v' = v + w * t + cross(q.xyz, t)
-			return Vector3(
-				v.x + w * tx + (y * tz - z * ty),
-				v.y + w * ty + (z * tx - x * tz),
-				v.z + w * tz + (x * ty - y * tx));
-		}
-
-		// Static Methods
-		// Static Methods
-		static float Dot(const Quaternion& lhs, const Quaternion& rhs)
-		{
-			return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
-		}
-
-		// Returns the inverse of the given rotation.
-		// Returns the inverse of the given rotation.
-		static Quaternion Inverse(const Quaternion& rotation)
-		{
-			const float lengthSq = rotation.x * rotation.x + rotation.y * rotation.y +
-				rotation.z * rotation.z + rotation.w * rotation.w;
-			if (lengthSq < 1e-12f)
-				return Quaternion();      // no valid inverse, return identity
-
-			const float invLengthSq = 1.0f / lengthSq;
-			return Quaternion(-rotation.x * invLengthSq, -rotation.y * invLengthSq,
-				-rotation.z * invLengthSq, rotation.w * invLengthSq);
-		}
-
-		// Creates a quaternion from given euler angles.
 		// Creates a quaternion from given euler angles.
 		static Quaternion Euler(const Vector3& angles)
 		{
 			return Euler(angles.x, angles.y, angles.z);
 		}
 
-		// Creates a quaternion from given euler angles.
 		// Creates a quaternion from given euler angles.
 		static Quaternion Euler(const float x, const float y, const float z)
 		{
@@ -210,6 +165,60 @@ namespace Quanta::Math
 				cx * cy * cz + sx * sy * sz);
 		}
 
+
+		// Returns this quaternion scaled to unit length (identity if it has no length).
+		Quaternion Normalized() const
+		{
+			const float lengthSq = x * x + y * y + z * z + w * w;
+			if (lengthSq < 1e-12f)
+				return Quaternion();
+
+			const float invLength = 1.0f / std::sqrt(lengthSq);
+			return Quaternion(x * invLength, y * invLength, z * invLength, w * invLength);
+		}
+
+		// Rotates a vector by this quaternion. The quaternion must be unit length.
+		Vector3 Rotate(const Vector3& v) const
+		{
+			// t = 2 * cross(q.xyz, v)
+			const float tx = 2.0f * (y * v.z - z * v.y);
+			const float ty = 2.0f * (z * v.x - x * v.z);
+			const float tz = 2.0f * (x * v.y - y * v.x);
+
+			// v' = v + w * t + cross(q.xyz, t)
+			return Vector3(
+				v.x + w * tx + (y * tz - z * ty),
+				v.y + w * ty + (z * tx - x * tz),
+				v.z + w * tz + (x * ty - y * tx));
+		}
+
+		float Length() const
+		{
+			return sqrt(x * x + y * y + z * z + w * w);
+		}
+
+		float LengthSqr() const
+		{
+			return x * x + y * y + z * z + w * w;
+		}
+
+		// Returns the inverse
+		Quaternion Inverse() const
+		{
+			const float lengthSq = LengthSqr();
+			if (lengthSq < 1e-12f)
+				return Quaternion();      // no valid inverse, return identity
+
+			const float invLengthSq = 1.0f / lengthSq;
+			return Quaternion(-x * invLengthSq, -y * invLengthSq,
+				-z * invLengthSq, w * invLengthSq);
+		}
+
+		// Static Methods
+		static float Dot(const Quaternion& lhs, const Quaternion& rhs)
+		{
+			return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
+		}
 	};
 
 	inline bool operator==(const Quaternion& lhs, const Quaternion& rhs)
@@ -247,11 +256,29 @@ namespace Quanta::Math
 		}
 
 		// Transforms a point from local space to world space.
-		// Transforms a point from local space to world space.
-		Vector3 TransformPoint(const Vector3& point) const
+		Vector3 LocalToWorld(const Vector3& point) const
 		{
 			const Vector3 rotated = rotation.Rotate(point);
 			return Vector3(rotated.x + position.x, rotated.y + position.y, rotated.z + position.z);
+		}
+
+		// Transforms a point from world space to local space.
+		Vector3 WorldToLocal(const Vector3& point) const
+		{
+			const Vector3 relative(point.x - position.x, point.y - position.y, point.z - position.z);
+			return rotation.Inverse().Rotate(relative);
+		}
+
+		// Rotates a direction from local space to world space (no translation).
+		Vector3 DirectionLocalToWorld(const Vector3& direction) const
+		{
+			return rotation.Rotate(direction);
+		}
+
+		// Rotates a direction from world space to local space (no translation).
+		Vector3 DirectionWorldToLocal(const Vector3& direction) const
+		{
+			return rotation.Inverse().Rotate(direction);
 		}
 	};
 #pragma endregion
@@ -397,6 +424,16 @@ namespace Quanta::Math
 				std::clamp(point.x, min.x, max.x),
 				std::clamp(point.y, min.y, max.y),
 				std::clamp(point.z, min.z, max.z));
+		}
+
+		// Creates a bounding box that encapsulates both given bounds.
+		static Bounds Combine(const Bounds& a, const Bounds& b)
+		{
+			return
+			{
+				Vector3(std::min(a.min.x, b.min.x), std::min(a.min.y, b.min.y), std::min(a.min.z, b.min.z)),
+				Vector3(std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z))
+			};
 		}
 	};
 

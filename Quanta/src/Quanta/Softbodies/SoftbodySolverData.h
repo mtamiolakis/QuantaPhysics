@@ -116,7 +116,7 @@ namespace Quanta
 				const ParticleDescription& pDesc = desc.particles[i];
 
 				// Description positions are in the body's local space: move them to where the body spawns.
-				const Math::Vector3 worldPosition = spawnPose.TransformPoint(pDesc.position);
+				const Math::Vector3 worldPosition = spawnPose.LocalToWorld(pDesc.position);
 
 				prevPos.push_back(worldPosition);
 				particles.push_back({ worldPosition, pDesc.inverseMass });

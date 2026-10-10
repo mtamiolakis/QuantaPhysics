@@ -51,8 +51,8 @@ namespace Quanta::ConstraintSolvers
 		const Vector3 gC = Vector3::Cross(pb - pa, pd - pa);
 		const Vector3 gD = Vector3::Cross(pc - pa, pb - pa);
 
-		const float w = a.invMass * gA.SqrLength() + b.invMass * gB.SqrLength() +
-			c.invMass * gC.SqrLength() + d.invMass * gD.SqrLength();
+		const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() +
+			c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();
 
 		if (w < 1e-20f)
 			return;
