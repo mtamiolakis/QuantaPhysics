@@ -65,7 +65,7 @@ void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worl
 
 
 		// Apply velocity clamping
-		const float velSqr = body.vel[p].SqrLength();
+		const float velSqr = body.vel[p].LengthSqr();
 		if (maxVelSqr < velSqr)
 		{
 			body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];

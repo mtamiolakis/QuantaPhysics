@@ -117,8 +117,8 @@ namespace Quanta::Sandbox
 			const SoftbodyHandle handle = physicsWorld->Add(desc, spawnPose);
 			spawnedBodies.push_back(physicsWorld->GetReference(handle));
 
-			const Math::Vector3 top = spawnPose.TransformPoint(desc.particles[topParticleIndex].position);
-			const Math::Vector3 bottom = spawnPose.TransformPoint(desc.particles[bottomParticleIndex].position);
+			const Math::Vector3 top = spawnPose.LocalToWorld(desc.particles[topParticleIndex].position);
+			const Math::Vector3 bottom = spawnPose.LocalToWorld(desc.particles[bottomParticleIndex].position);
 
 			if (i == 0)
 			{
