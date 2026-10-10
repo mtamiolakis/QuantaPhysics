@@ -8,10 +8,6 @@
 
 namespace Quanta {
 
-	using Quanta::Math::Vector3;
-	using Quanta::Math::Quaternion;
-	using Quanta::Math::Pose;
-
 	struct QUANTA_API RigidbodySet
 	{
 		// --- Hot data ---
@@ -20,12 +16,12 @@ namespace Quanta {
 		std::vector<RigidbodyState> currState;
 		std::vector<RigidbodyVelocity> vel;
 
-		std::vector<Pose> prevPose;
+		std::vector<Math::Pose> prevPose;
 
 		// --- Cold data for each body ---
 
 		// The mass frame relative to the body frame, needed to convert back when the user asks for the body's pose.
-		std::vector<Pose> localMassPose;
+		std::vector<Math::Pose> localMassPose;
 
 		RigidbodySet(int expectedBodyCount)
 		{
@@ -45,13 +41,13 @@ namespace Quanta {
 			localMassPose.reserve(expectedBodyCount);
 		}
 
-		uint32_t Add(const RigidbodyDescription& desc, Pose spawnPose, RigidbodyHandle handle)
+		uint32_t Add(const RigidbodyDescription& desc, Math::Pose spawnPose, RigidbodyHandle handle)
 		{
 			const uint32_t index = (uint32_t)indexToHandle.size();
 
 			// Kinematic bodies have infinite mass and inertia: the solver can never move them.
 			float invMass = 0.0f;
-			Vector3 invInertia = Vector3::Zero();
+			Math::Vector3 invInertia = Math::Vector3::Zero();
 
 			if (!desc.isKinematic)
 			{
@@ -59,21 +55,21 @@ namespace Quanta {
 				assert(desc.inertiaTensor.x > 0.0f && desc.inertiaTensor.y > 0.0f && desc.inertiaTensor.z > 0.0f);
 
 				invMass = 1.0f / desc.mass;
-				invInertia = Vector3(1.0f / desc.inertiaTensor.x, 1.0f / desc.inertiaTensor.y, 1.0f / desc.inertiaTensor.z);
+				invInertia = Math::Vector3(1.0f / desc.inertiaTensor.x, 1.0f / desc.inertiaTensor.y, 1.0f / desc.inertiaTensor.z);
 			}
 
 			// The solver works in the mass frame: origin at the center of mass, axes along the principal axes of inertia.
 			// The description gives both relative to the body's own frame, so move them to world space.
-			const Quaternion bodyRotation = spawnPose.rotation.Normalized();
+			const Math::Quaternion bodyRotation = spawnPose.rotation.Normalized();
 
-			const Vector3 massPosition = Pose(spawnPose.position, bodyRotation).LocalToWorld(desc.centerOfMass);
-			const Quaternion massRotation = (bodyRotation * desc.inertiaTensorRotation).Normalized();
+			const Math::Vector3 massPosition = Math::Pose(spawnPose.position, bodyRotation).LocalToWorld(desc.centerOfMass);
+			const Math::Quaternion massRotation = (bodyRotation * desc.inertiaTensorRotation).Normalized();
 
 			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
-			prevPose.push_back(Pose(massPosition, massRotation));
+			prevPose.push_back(Math::Pose(massPosition, massRotation));
 
-			localMassPose.push_back(Pose(desc.centerOfMass, desc.inertiaTensorRotation));
+			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
 
 			indexToHandle.push_back(handle);
 

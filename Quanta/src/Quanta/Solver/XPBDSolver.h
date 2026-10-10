@@ -5,6 +5,7 @@
 namespace Quanta
 {
 	class SoftbodyCollection;
+	class RigidbodyCollection;
 	class JointCollection;
 	struct Softbody;
 	struct ConstraintSet;
@@ -14,6 +15,7 @@ namespace Quanta
 	{
 	private:
 		SoftbodyCollection& softbodyCollection;
+		RigidbodyCollection& rigidbodyCollection;
 		JointCollection& jointCollection;
 		
 		// Softbody Methods
@@ -39,7 +41,7 @@ namespace Quanta
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 	public:
-		XPBDSolver(SoftbodyCollection& softbodies, JointCollection& joints);
+		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints);
 		~XPBDSolver();
 	
 		/// <summary>

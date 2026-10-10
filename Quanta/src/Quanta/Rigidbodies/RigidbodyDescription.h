@@ -6,9 +6,6 @@
 
 #include <cassert>
 
-using Quanta::Math::Vector3;
-using Quanta::Math::Quaternion;
-
 namespace Quanta
 {
 	struct QUANTA_API RigidbodyDescription
@@ -22,15 +19,15 @@ namespace Quanta
 		bool isKinematic = false;
 
 		bool automaticCenterOfMass = true;
-		Vector3 centerOfMass = Vector3::Zero(); // The center of mass relative to the object's origin pose.
+		Math::Vector3 centerOfMass = Math::Vector3::Zero(); // The center of mass relative to the object's origin pose.
 
 		bool automaticInertiaTensor = true;
-		Quaternion inertiaTensorRotation = Quaternion::Identity(); // The rotation of the inertia tensor
-		Vector3 inertiaTensor = Vector3::One(); // The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation
+		Math::Quaternion inertiaTensorRotation = Math::Quaternion::Identity(); // The rotation of the inertia tensor
+		Math::Vector3 inertiaTensor = Math::Vector3::One(); // The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation
 
 	public:
-		Vector3 linearVelocity = Vector3::Zero(); // Linear Velocity at spawn.
-		Vector3 angularVelocity = Vector3::Zero(); // Angular Velocity at spawn.
+		Math::Vector3 linearVelocity = Math::Vector3::Zero(); // Linear Velocity at spawn.
+		Math::Vector3 angularVelocity = Math::Vector3::Zero(); // Angular Velocity at spawn.
 
 		RigidbodyDescription()
 		{
@@ -76,7 +73,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="inertiaTensor">The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation</param>
 		/// <param name="inertiaTensorRotation">The rotation of the inertia tensor</param>
-		void SetInertiaTensor(Vector3 inertiaTensor, Quaternion inertiaTensorRotation)
+		void SetInertiaTensor(Math::Vector3 inertiaTensor, Math::Quaternion inertiaTensorRotation)
 		{
 			assert(inertiaTensor > 0);
 			this->inertiaTensor = inertiaTensor;
