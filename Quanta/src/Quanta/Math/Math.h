@@ -70,6 +70,21 @@ namespace Quanta::Math
 		return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z;
 	}
 
+	inline bool operator==(const Vector3& lhs, const float rhs)
+	{
+		return lhs.x == rhs && lhs.y == rhs && lhs.z == rhs;
+	}
+
+	inline bool operator<(const Vector3& lhs, const float rhs)
+	{
+		return lhs.x < rhs && lhs.y < rhs && lhs.z < rhs;
+	}
+
+	inline bool operator>(const Vector3& lhs, const float rhs)
+	{
+		return lhs.x > rhs && lhs.y > rhs && lhs.z > rhs;
+	}
+
 	inline Vector3 operator+(const Vector3& lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z);
@@ -102,7 +117,6 @@ namespace Quanta::Math
 	{
 		return Vector3(lhs.x / rhs, lhs.y / rhs, lhs.z / rhs);
 	}
-
 #pragma endregion
 
 #pragma region Quaternion
