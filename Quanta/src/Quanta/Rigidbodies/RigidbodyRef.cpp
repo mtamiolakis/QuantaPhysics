@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "RigidbodyRef.h"
 
+#include <Quanta/Rigidbodies/RigidbodyCollection.h>
+
 namespace Quanta
 {
 	inline RigidbodyState& RigidbodyRef::GetInternalBodyState() const
@@ -8,24 +10,29 @@ namespace Quanta
 		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
 		return collection->bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
 	}
+
 	inline RigidbodyVelocity& RigidbodyRef::GetInternalVelocity() const
 	{
 		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
 		return collection->bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
 	}
+
 	inline Math::Pose& RigidbodyRef::GetInternalLocalMassPose() const
 	{
 		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
 		return collection->bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
 	}
+
 	inline bool RigidbodyRef::IsValid() const
 	{
 		return collection->RigidbodyExists(handle);
 	}
+
 	inline bool RigidbodyRef::IsKinematic() const
 	{
 		return GetInternalBodyState().invMass == 0;
 	}
+
 	inline float RigidbodyRef::GetMass() const
 	{
 		if (IsKinematic())
@@ -35,6 +42,7 @@ namespace Quanta
 
 		return 1.0f / GetInternalBodyState().invMass;
 	}
+
 	inline Math::Pose RigidbodyRef::GetPose() const
 	{
 		const RigidbodyState& state = GetInternalBodyState();
@@ -44,6 +52,7 @@ namespace Quanta
 		const Math::Quaternion rotation = state.rotation * local.rotation.Inverse();
 		return Math::Pose(state.position - rotation.Rotate(local.position), rotation);
 	}
+
 	inline void RigidbodyRef::SetPose(Math::Pose pose) const
 	{
 		const Math::Pose& local = GetInternalLocalMassPose();
@@ -53,10 +62,12 @@ namespace Quanta
 		state.position = Math::Pose(pose.position, bodyRotation).LocalToWorld(local.position);
 		state.rotation = (bodyRotation * local.rotation).Normalized();
 	}
+
 	inline void RigidbodyRef::SetPosition(Math::Vector3 pos) const
 	{
 		SetPose(Math::Pose(pos, GetRotation()));
 	}
+
 	inline Math::Vector3 RigidbodyRef::GetPosition() const
 	{
 		const RigidbodyState& state = GetInternalBodyState();
@@ -65,6 +76,7 @@ namespace Quanta
 		const Math::Quaternion rotation = state.rotation * local.rotation.Inverse();
 		return state.position - rotation.Rotate(local.position);
 	}
+
 	inline Math::Quaternion RigidbodyRef::GetRotation() const
 	{
 		const RigidbodyState& state = GetInternalBodyState();
@@ -72,23 +84,28 @@ namespace Quanta
 
 		return state.rotation * local.rotation.Inverse();
 	}
+
 	inline void RigidbodyRef::SetRotation(Math::Quaternion rot) const
 	{
 		SetPose(Math::Pose(GetPosition(), rot));
 	}
+
 	inline Math::Pose RigidbodyRef::GetRigidbodyPose() const
 	{
 		const RigidbodyState& state = GetInternalBodyState();
 		return Math::Pose(state.position, state.rotation);
 	}
+
 	inline Math::Quaternion RigidbodyRef::GetRigidbodyRotation()
 	{
 		return GetInternalBodyState().rotation;
 	}
+
 	inline void RigidbodyRef::SetRigidbodyRotation(const Math::Quaternion& rot) const
 	{
 		GetInternalBodyState().rotation = rot;
 	}
+
 	inline void RigidbodyRef::SetRigidbodyPose(const Math::Pose& pose) const
 	{
 		RigidbodyState& state = GetInternalBodyState();
@@ -96,26 +113,32 @@ namespace Quanta
 		state.position = pose.position;
 		state.rotation = pose.rotation;
 	}
+
 	inline Math::Vector3 RigidbodyRef::GetRigidbodyPosition() const
 	{
 		return GetInternalBodyState().position;
 	}
+
 	inline void RigidbodyRef::SetRigidbodyPosition(const Math::Vector3& pos) const
 	{
 		GetInternalBodyState().position = pos;
 	}
+
 	inline Math::Vector3 RigidbodyRef::GetLinearVelocity() const
 	{
 		return GetInternalVelocity().linearVel;
 	}
+
 	inline void RigidbodyRef::SetLinearVelocity(const Math::Vector3& vel) const
 	{
 		GetInternalVelocity().linearVel = vel;
 	}
+
 	inline Math::Vector3 RigidbodyRef::GetAngularVelocity() const
 	{
 		return GetInternalVelocity().angularVel;
 	}
+
 	inline void RigidbodyRef::SetAngularVelocity(const Math::Vector3& angVel) const
 	{
 		GetInternalVelocity().angularVel = angVel;
