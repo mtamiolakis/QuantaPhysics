@@ -8,6 +8,7 @@
 #include <Quanta/Joints/JointSet.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Joints/LinkJointRef.h>
+#include <Quanta/Joints/Joint.h>
 
 namespace Quanta
 {
@@ -45,6 +46,39 @@ namespace Quanta
 
 			switch (desc.GetJointType())
 			{
+			case LinkJointDescription::LinkJointType::RigidWorld:
+				{
+					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
+
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint);
+
+					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidWorld, indexInTypeSet);
+
+					handleToMemoryLocation.push_back(memLoc);
+				}
+				break;
+			case LinkJointDescription::LinkJointType::RigidRigid:
+				{
+					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
+
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint);
+
+					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidRigid, indexInTypeSet);
+
+					handleToMemoryLocation.push_back(memLoc);
+				}
+				break;
+			case LinkJointDescription::LinkJointType::SoftRigid:
+				{
+					LinkJoint_RigidSoft joint = { desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance };
+
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidSoft>().Add(joint);
+
+					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftRigid, indexInTypeSet);
+
+					handleToMemoryLocation.push_back(memLoc);
+				}
+				break;
 			case LinkJointDescription::LinkJointType::SoftWorld:
 				{
 					LinkJoint_SoftWorld joint = {desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
@@ -62,7 +96,7 @@ namespace Quanta
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint);
 
-					JointMemoryLocation memLoc = JointMemoryLocation((int)JointType::LinkSoftSoft, 0, indexInTypeSet);
+					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftSoft, indexInTypeSet);
 
 					handleToMemoryLocation.push_back(memLoc);
 				}

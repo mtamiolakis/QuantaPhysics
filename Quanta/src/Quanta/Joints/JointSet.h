@@ -17,7 +17,10 @@ namespace Quanta
 	public:
 		std::tuple<
 			JointTypeSet<LinkJoint_SoftWorld>,
-			JointTypeSet<LinkJoint_SoftSoft>
+			JointTypeSet<LinkJoint_SoftSoft>,
+			JointTypeSet<LinkJoint_RigidWorld>,
+			JointTypeSet<LinkJoint_RigidRigid>,
+			JointTypeSet<LinkJoint_RigidSoft>
 		> typeSets;
 
 		

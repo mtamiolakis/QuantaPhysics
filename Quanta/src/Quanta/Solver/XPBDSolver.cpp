@@ -228,6 +228,50 @@ void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, fl
 			Quanta::ConstraintSolvers::SolveLinkJoint_SoftSoft(*pA, *pB, jointSoftSoft->length, jointSoftSoft->compliance, invHSqr);
 		}
 	}
+
+	// LinkJoint - RigidWorld
+	{
+		JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
+		LinkJoint_RigidRigid* joint;
+		RigidbodyMemoryLocation* bodyMemLoc;
+		RigidbodyState* bodyA;
+		RigidbodyState* bodyB;
+
+		for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
+		{
+			joint = &linkJoints_RigidWorld.joints[i];
+
+			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyA];
+			bodyA = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyB];
+			bodyB = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+
+			Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyA, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
+		}
+	}
+
+	// LinkJoint - RigidSoft
+	{
+		JointTypeSet<LinkJoint_RigidSoft>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_RigidSoft>();
+		LinkJoint_RigidSoft* joint;
+		RigidbodyMemoryLocation* rbMemLoc;
+		RigidbodyState* rb;
+		SoftbodyMemoryLocation* sbMemLoc;
+		Softbody* sb;
+
+		for (int i = 0; i < linkJoints_RigidSoft.joints.size(); i++)
+		{
+			joint = &linkJoints_RigidSoft.joints[i];
+
+			rbMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->rb];
+			sbMemLoc = &softbodyCollection.handleToMemoryLocation[joint->sb];
+
+			rb = &rigidbodyCollection.bodySets[rbMemLoc->GetSetIndex()].currState[rbMemLoc->GetIndex()];
+			sb = &softbodyCollection.bodySets[sbMemLoc->GetSetIndex()].bodies[sbMemLoc->GetIndex()];
+
+			Quanta::ConstraintSolvers::SolveLinkJoint_RigidSoft(*rb, joint->localAnchorRb, sb->particles[joint->pIndexSb], joint->length, joint->compliance, invHSqr);
+		}
+	}
 }
 
 void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions, float h)
