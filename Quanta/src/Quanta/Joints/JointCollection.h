@@ -18,6 +18,55 @@ namespace Quanta
 	private:
 		Quanta::Collections::IdPool idPool;
 
+		void SaveHandleToMemoryLocationMapping(JointHandle& handle, JointMemoryLocation& memLoc)
+		{
+			const size_t index = (size_t)(int)handle;
+
+			// Ensure size
+			if (index >= handleToMemoryLocation.size())
+			{
+				handleToMemoryLocation.resize(index + 1, JointMemoryLocation());
+			}
+
+			handleToMemoryLocation[index] = memLoc;
+		}
+
+		template <typename T>
+		void RemoveSwapBack(JointHandle handle)
+		{
+			assert(handleToMemoryLocation[handle].IsValid());
+
+			JointMemoryLocation& memLoc = handleToMemoryLocation[handle];
+
+			JointTypeSet<T>& typeSet = jointSets[memLoc.GetSetIndex()].GetTypeSet<T>();
+
+			// If this is the last joint, simply remove
+			// otherwise we swap the last with this and then remove.
+			
+			const index = memLoc.GetIndex();
+			const lastIndex = (int)typeSet.joints.size() - 1;
+
+			// If not the last one, we swap the last element to the removed element pos.
+			if (index != last)
+			{
+				const JointHandle movedHandle = typeSet.indexToHandle[last];
+
+				typeSet.joints[index] = typeSet.joints[last];
+				typeSet.indexToHandle[index] = movedHandle;
+
+				// The moved joint now lives where the removed one was.
+				handleToMemoryLocation[movedHandle] = memLoc;
+			}
+
+			typeSet.joints.pop_back();
+			typeSet.indexToHandle.pop_back();
+
+			// Invalidate the removed joint's handle.
+			handleToMemoryLocation[handle] = JointMemoryLocation();
+			idPool.Release(handle);
+		}
+
+
 	public:
 		std::vector<JointMemoryLocation> handleToMemoryLocation;
 
@@ -50,55 +99,55 @@ namespace Quanta
 				{
 					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
 
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint, handle);
 
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidWorld, indexInTypeSet);
 
-					handleToMemoryLocation.push_back(memLoc);
+					SaveHandleToMemoryLocationMapping(handle, memLoc);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::RigidRigid:
 				{
 					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
 
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint, handle);
 
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidRigid, indexInTypeSet);
 
-					handleToMemoryLocation.push_back(memLoc);
+					SaveHandleToMemoryLocationMapping(handle, memLoc);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftRigid:
 				{
 					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
 
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint, handle);
 
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftRigid, indexInTypeSet);
 
-					handleToMemoryLocation.push_back(memLoc);
+					SaveHandleToMemoryLocationMapping(handle, memLoc);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftWorld:
 				{
 					LinkJoint_SoftWorld joint = {desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
 				
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftWorld>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftWorld>().Add(joint, handle);
 					
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftWorld, indexInTypeSet);
 
-					handleToMemoryLocation.push_back(memLoc);
+					SaveHandleToMemoryLocationMapping(handle, memLoc);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftSoft:
 				{
 					LinkJoint_SoftSoft joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance };
 
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint, handle);
 
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftSoft, indexInTypeSet);
 
-					handleToMemoryLocation.push_back(memLoc);
+					SaveHandleToMemoryLocationMapping(handle, memLoc);
 				}
 				break;
 			}
@@ -106,9 +155,30 @@ namespace Quanta
 			return handle;
 		}
 
-		void Remove(const JointHandle joint)
+		void Remove(const JointHandle handle)
 		{
-			// TODO
+			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+			
+			assert(memLoc.IsValid());
+
+			switch (memLoc.GetJointType())
+			{
+			case (int)JointType::LinkRigidWorld:
+				RemoveSwapBack<LinkJoint_RigidWorld>(handle);
+				break;
+			case (int)JointType::LinkRigidRigid:
+				RemoveSwapBack<LinkJoint_RigidRigid>(handle);
+				break;
+			case (int)JointType::LinkSoftRigid:
+				RemoveSwapBack<LinkJoint_SoftRigid>(handle);
+				break;
+			case (int)JointType::LinkSoftWorld:
+				RemoveSwapBack<LinkJoint_SoftWorld>(handle);
+				break;
+			case (int)JointType::LinkSoftSoft:
+				RemoveSwapBack<LinkJoint_SoftSoft>(handle);
+				break;
+			}
 		}
 
 		/// <summary>
