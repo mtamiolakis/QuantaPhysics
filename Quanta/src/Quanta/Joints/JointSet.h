@@ -38,13 +38,19 @@ namespace Quanta
 		{
 			return
 				GetTypeSet<LinkJoint_SoftWorld>().joints.size() +
-				GetTypeSet<LinkJoint_SoftSoft>().joints.size();
+				GetTypeSet<LinkJoint_SoftSoft>().joints.size() +
+				GetTypeSet<LinkJoint_RigidWorld>().joints.size() +
+				GetTypeSet<LinkJoint_RigidRigid>().joints.size() +
+				GetTypeSet<LinkJoint_SoftRigid>().joints.size();
 		}
 
 		void Clear()
 		{
 			GetTypeSet<LinkJoint_SoftWorld>().joints.clear();
 			GetTypeSet<LinkJoint_SoftSoft>().joints.clear();
+			GetTypeSet<LinkJoint_RigidWorld>().joints.clear();
+			GetTypeSet<LinkJoint_RigidRigid>().joints.clear();
+			GetTypeSet<LinkJoint_SoftRigid>().joints.clear();
 		}
 	};
 
