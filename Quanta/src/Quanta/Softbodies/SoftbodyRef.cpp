@@ -7,6 +7,7 @@
 #include <Quanta//Softbodies/Softbody.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Handles/JointHandle.h>
 
 namespace Quanta
 {
@@ -99,6 +100,11 @@ namespace Quanta
 	{
 		GetInternalBody().physicsMaterials[index] = material;
 		GetInternalBody().materialsChanged = true;
+	}
+
+	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
+	{
+		return collection->GetAttachedJoints(handle);
 	}
 
 	// ========= Particle Ref ===========
