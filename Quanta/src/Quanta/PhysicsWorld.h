@@ -60,12 +60,15 @@ namespace Quanta
 
 		void Remove(const SoftbodyHandle handle)
 		{
+			assert(softbodies.SoftbodyExists(handle));
+
 			// Before removing the body, remove all attached joints, if any.
 			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
 
 			for (int j = attachedJoints.size() - 1; j >= 0; j--)
 			{
-				joints.Remove(attachedJoints[j], softbodies, rigidbodies);
+				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
 			}
 
 			// Remove the body itself.
@@ -85,6 +88,18 @@ namespace Quanta
 
 		void Remove(const RigidbodyHandle& handle)
 		{
+			assert(rigidbodies.RigidbodyExists(handle));
+
+			// Before removing the body, remove all attached joints, if any.
+			std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
+
+			for (int j = attachedJoints.size() - 1; j >= 0; j--)
+			{
+				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
+			}
+
+			// Remove the body itself.
 			rigidbodies.Remove(handle);
 		}
 

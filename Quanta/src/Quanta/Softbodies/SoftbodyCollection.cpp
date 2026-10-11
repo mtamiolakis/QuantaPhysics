@@ -10,7 +10,6 @@
 namespace Quanta
 {
 
-
 	inline void Quanta::SoftbodyCollection::SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc)
 	{
 		const size_t index = (size_t)(int)handle;
@@ -99,7 +98,7 @@ namespace Quanta
 		SoftbodySet& set = bodySets[memLoc.GetSetIndex()];
 
 		const int index = memLoc.GetIndex();
-		const int lastIndex = (int)set.bodies.size() - 1;
+		const int lastIndex = (int)set.Size() - 1;
 
 		// If not the last one, we swap the last element to the removed element pos.
 		if (index != lastIndex)

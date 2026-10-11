@@ -16,6 +16,19 @@ namespace Quanta {
 	private:
 		Quanta::Collections::IdPool idPool;
 
+		void SaveHandleToMemoryLocationMapping(RigidbodyHandle handle, RigidbodyMemoryLocation memLoc)
+		{
+			const size_t index = (size_t)(int)handle;
+
+			// Ensure size
+			if (index >= handleToMemoryLocation.size())
+			{
+				handleToMemoryLocation.resize(index + 1);
+			}
+
+			handleToMemoryLocation[index] = memLoc;
+		}
+
 	public:
 		std::vector<RigidbodyMemoryLocation> handleToMemoryLocation;
 		
@@ -46,7 +59,7 @@ namespace Quanta {
 			int index = GetActiveSet().Add(desc, spawnPose, handle);
 
 			RigidbodyMemoryLocation memLoc(0, index);
-			handleToMemoryLocation.push_back(memLoc);
+			SaveHandleToMemoryLocationMapping(handle, memLoc);
 
 			return handle;
 		}
@@ -78,17 +91,57 @@ namespace Quanta {
 			}
 		}
 
-		void Remove(const RigidbodyHandle& handle)
+		// Gets a readonly list of the attached joints of this body.
+		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const RigidbodyHandle rbHandle) const
 		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
 
+			return bodySets[memLoc.GetSetIndex()].attachedJoints[memLoc.GetIndex()];
 		}
 
-		RigidbodyRef GetRigidbodyReference(const RigidbodyHandle& handle)
+		void Remove(const RigidbodyHandle handle)
+		{
+			// Remove Swap Back
+			RigidbodyMemoryLocation memLoc = handleToMemoryLocation[handle];
+
+			RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
+
+			const int index = memLoc.GetIndex();
+			const int lastIndex = (int)set.Size() - 1;
+
+			// If not the last one, we swap the last element to the removed element pos.
+			if (index != lastIndex)
+			{
+				const RigidbodyHandle movedHandle = set.indexToHandle[lastIndex];
+
+				set.currState[index] = std::move(set.currState[lastIndex]);
+				set.vel[index] = std::move(set.vel[lastIndex]);
+				set.localMassPose[index] = std::move(set.localMassPose[lastIndex]);
+				set.prevPose[index] = std::move(set.prevPose[lastIndex]);
+				set.attachedJoints[index] = std::move(set.attachedJoints[lastIndex]);
+				set.indexToHandle[index] = movedHandle;
+
+				handleToMemoryLocation[movedHandle] = memLoc;
+			}
+
+			set.currState.pop_back();
+			set.vel.pop_back();
+			set.localMassPose.pop_back();
+			set.prevPose.pop_back();
+			set.attachedJoints.pop_back();
+			set.indexToHandle.pop_back();
+
+			// Invalidate the removed joint's handle.
+			handleToMemoryLocation[handle].Invalidate();
+			idPool.Release(handle);
+		}
+
+		RigidbodyRef GetRigidbodyReference(const RigidbodyHandle handle)
 		{
 			return RigidbodyRef(handle, *this);
 		}
 
-		bool RigidbodyExists(const RigidbodyHandle& handle) const
+		bool RigidbodyExists(const RigidbodyHandle handle) const
 		{
 			return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 		}

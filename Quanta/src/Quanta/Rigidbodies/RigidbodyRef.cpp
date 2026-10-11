@@ -2,6 +2,7 @@
 #include "RigidbodyRef.h"
 
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
+#include <Quanta/Handles/JointHandle.h>
 
 namespace Quanta
 {
@@ -195,5 +196,10 @@ namespace Quanta
 
 		// The off-center part of the push acts as a twist: r x impulse.
 		ApplyAngularImpulse(Math::Vector3::Cross(worldPoint - state.position, impulse));
+	}
+
+	const std::vector<JointHandle>& RigidbodyRef::GetAttachedJoints() const
+	{
+		return collection->GetAttachedJoints(handle);
 	}
 }

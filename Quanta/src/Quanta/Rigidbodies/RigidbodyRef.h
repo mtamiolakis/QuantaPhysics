@@ -11,6 +11,8 @@
 namespace Quanta
 {
 	class RigidbodyCollection;
+	struct JointHandle;
+
 
 	class QUANTA_API RigidbodyRef
 	{
@@ -90,6 +92,8 @@ namespace Quanta
 
 		// Applies 'impulse' at 'worldPoint'.
 		void ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint) const;
+	
+		const std::vector<JointHandle>& GetAttachedJoints() const;
 	};
 
 }

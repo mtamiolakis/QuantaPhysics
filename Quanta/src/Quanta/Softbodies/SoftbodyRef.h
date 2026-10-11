@@ -6,6 +6,7 @@
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Math/Math.h>
 
+
 namespace Quanta
 {
 	class SoftbodyCollection;
@@ -17,6 +18,7 @@ namespace Quanta
 	struct DistanceConstraint;
 	struct VolumeConstraint;
 
+	struct JointHandle;
 
 	class QUANTA_API ParticleRef
 	{
@@ -186,5 +188,7 @@ namespace Quanta
 		/// <param name="index">The material index.</param>
 		/// <param name="material">The new material description.</param>
 		void SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const;
+	
+		const std::vector<JointHandle>& GetAttachedJoints() const;
 	};
 }
