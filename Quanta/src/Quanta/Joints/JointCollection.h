@@ -37,7 +37,7 @@ namespace Quanta
 		}
 
 		template <typename T>
-		void RemoveSwapBack(JointHandle handle, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
+		void RemoveSwapBack(JointHandle handle)
 		{
 			assert(handleToMemoryLocation[handle].IsValid());
 
@@ -56,7 +56,7 @@ namespace Quanta
 			{
 				const JointHandle movedHandle = typeSet.indexToHandle[lastIndex];
 
-				typeSet.joints[index] = typeSet.joints[lastIndex];
+				typeSet.joints[index] = std::move(typeSet.joints[lastIndex]);
 				typeSet.indexToHandle[index] = movedHandle;
 
 				handleToMemoryLocation[movedHandle] = memLoc;
@@ -188,19 +188,47 @@ namespace Quanta
 			switch (memLoc.GetJointType())
 			{
 			case (int)JointType::LinkRigidWorld:
-				RemoveSwapBack<LinkJoint_RigidWorld>(handle, softbodies, rigidbodies);
+			{
+				LinkJoint_RigidWorld& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_RigidWorld>().joints[memLoc.GetIndex()];
+				rigidbodies.RemoveAttachedJoint(joint.body, handle);
+
+				RemoveSwapBack<LinkJoint_RigidWorld>(handle);
+			}
 				break;
 			case (int)JointType::LinkRigidRigid:
-				RemoveSwapBack<LinkJoint_RigidRigid>(handle, softbodies, rigidbodies);
+			{
+				LinkJoint_RigidRigid& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_RigidRigid>().joints[memLoc.GetIndex()];
+				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
+				rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
+
+				RemoveSwapBack<LinkJoint_RigidRigid>(handle);
+			}
 				break;
 			case (int)JointType::LinkSoftRigid:
-				RemoveSwapBack<LinkJoint_SoftRigid>(handle, softbodies, rigidbodies);
+			{
+				LinkJoint_SoftRigid& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftRigid>().joints[memLoc.GetIndex()];
+				softbodies.RemoveAttachedJoint(joint.sb, handle);
+				rigidbodies.RemoveAttachedJoint(joint.rb, handle);
+
+				RemoveSwapBack<LinkJoint_SoftRigid>(handle);
+			}
 				break;
 			case (int)JointType::LinkSoftWorld:
-				RemoveSwapBack<LinkJoint_SoftWorld>(handle, softbodies, rigidbodies);
+			{
+				LinkJoint_SoftWorld& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftWorld>().joints[memLoc.GetIndex()];
+				softbodies.RemoveAttachedJoint(joint.body, handle);
+
+				RemoveSwapBack<LinkJoint_SoftWorld>(handle);
+			}
 				break;
 			case (int)JointType::LinkSoftSoft:
-				RemoveSwapBack<LinkJoint_SoftSoft>(handle, softbodies, rigidbodies);
+			{
+				LinkJoint_SoftSoft& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftSoft>().joints[memLoc.GetIndex()];
+				softbodies.RemoveAttachedJoint(joint.bodyA, handle);
+				softbodies.RemoveAttachedJoint(joint.bodyB, handle);
+
+				RemoveSwapBack<LinkJoint_SoftSoft>(handle);
+			}
 				break;
 			}
 		}
