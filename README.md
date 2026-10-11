@@ -9,9 +9,9 @@ RoadMap:
 - Joints:
   -  Link Joint
     - [x] Softbody - Softbody
-    - [ ] Softbody - Rigidbody
+    - [x] Softbody - Rigidbody
     - [x] Softbody - World Anchor
-    - [ ] Rigidbody - World Anchor
+    - [x] Rigidbody - World Anchor
 - Collsions:
   -  [ ] Broad Phase
   -  [ ] Narrow Phase
