@@ -3,7 +3,7 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Handles/SoftbodyHandle.h>
-#include <Quanta/Softbodies/SoftbodySolverData.h>
+#include <Quanta/Softbodies/Softbody.h>
 
 namespace Quanta {
 

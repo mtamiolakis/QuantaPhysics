@@ -51,6 +51,33 @@ namespace Quanta {
 			return handle;
 		}
 
+		// Adds the joint to the internal bookeeping arrays for the specified body.
+		void AddAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle)
+		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
+
+			bodySets[memLoc.GetSetIndex()].attachedJoints[memLoc.GetIndex()].push_back(jointHandle);
+		}
+
+		// Removes the joint from the internal bookeeping arrays for the specified body.
+		void RemoveAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle)
+		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
+
+			std::vector<JointHandle>& attachedJoints = bodySets[memLoc.GetSetIndex()].attachedJoints[memLoc.GetIndex()];
+
+			// Remove swap back from attached joints vector.
+			for (size_t i = 0; i < attachedJoints.size(); i++)
+			{
+				if (attachedJoints[i] == jointHandle)
+				{
+					attachedJoints[i] = std::move(attachedJoints.back());
+					attachedJoints.pop_back();
+					break;
+				}
+			}
+		}
+
 		void Remove(const RigidbodyHandle& handle)
 		{
 

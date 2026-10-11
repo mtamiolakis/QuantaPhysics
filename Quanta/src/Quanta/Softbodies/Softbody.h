@@ -3,6 +3,7 @@
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Handles/JointHandle.h>
 
 namespace Quanta
 {
@@ -80,9 +81,11 @@ namespace Quanta
 		std::vector<ConstraintSet> volumeConstraintSets;
 		std::vector<VolumeConstraint> volumeConstraints;
 
-		// Physics Materials
+		// Cold data
 		bool materialsChanged = false;
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
+
+		std::vector<JointHandle> attachedJoints; // All joints that use this body.
 
 		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
 			: Softbody(desc, pose, true, 64)
@@ -105,10 +108,14 @@ namespace Quanta
 			const Quanta::Math::Pose spawnPose(pose.position, pose.rotation.Normalized());
 
 			// Physics Materials
+			physicsMaterials.reserve(desc.physicsMaterials.size());
 			for (int i = 0; i < desc.physicsMaterials.size(); i++)
 			{
 				physicsMaterials.push_back(desc.physicsMaterials[i]);
 			}
+
+			// Attached joints.
+			attachedJoints = {};
 
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)
