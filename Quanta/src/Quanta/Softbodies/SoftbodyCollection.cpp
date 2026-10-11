@@ -49,7 +49,7 @@ namespace Quanta
 		int index = GetActiveSet().Add(desc, spawnPose, handle);
 
 		Quanta::SoftbodyMemoryLocation memLoc(0, index);
-		handleToMemoryLocation.push_back(memLoc);
+		SaveHandleToMemoryLocationMapping(handle, memLoc);
 
 		return handle;
 	}
@@ -106,7 +106,7 @@ namespace Quanta
 		{
 			const SoftbodyHandle movedHandle = set.indexToHandle[lastIndex];
 
-			set.bodies[index] = set.bodies[lastIndex];
+			set.bodies[index] = std::move(set.bodies[lastIndex]);
 			set.indexToHandle[index] = movedHandle;
 
 			handleToMemoryLocation[movedHandle] = memLoc;
