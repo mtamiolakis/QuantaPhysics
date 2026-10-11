@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Math/Math.h>
 
 namespace Quanta
@@ -32,6 +33,41 @@ namespace Quanta
 
 		SoftbodyHandle bodyB;
 		int pIndexB;
+
+		float length;
+		float compliance;
+	};
+
+	struct LinkJoint_RigidWorld
+	{
+		RigidbodyHandle body;
+		Math::Vector3 anchor;
+
+		Math::Vector3 worldAnchor;
+
+		float length;
+		float compliance;
+	};
+
+	struct LinkJoint_RigidRigid
+	{
+		RigidbodyHandle bodyA;
+		Math::Vector3 localAnchorA;
+
+		RigidbodyHandle bodyB;
+		Math::Vector3 localAnchorB;
+
+		float length;
+		float compliance;
+	};
+
+	struct LinkJoint_RigidSoft
+	{
+		RigidbodyHandle rb;
+		Math::Vector3 localAnchorRb;
+
+		SoftbodyHandle sb;
+		int pIndexSb;
 
 		float length;
 		float compliance;
