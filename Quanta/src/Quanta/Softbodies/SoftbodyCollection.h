@@ -32,6 +32,33 @@ namespace Quanta {
 
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
+		// Adds the joint to the internal bookeeping arrays for the specified body.
+		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+		{
+			const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+
+			bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints.push_back(jointHandle);
+		}
+
+		// Removes the joint from the internal bookeeping arrays for the specified body.
+		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+		{
+			const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+
+			std::vector<JointHandle>& attachedJoints = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints;
+
+			// Remove swap back from attached joints vector.
+			for (size_t i = 0; i < attachedJoints.size(); i++)
+			{
+				if (attachedJoints[i] == jointHandle)
+				{
+					attachedJoints[i] = std::move(attachedJoints.back());
+					attachedJoints.pop_back();
+					break;
+				}
+			}
+		}
+
 		void Remove(const SoftbodyHandle& handle);
 
 		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle& handle);

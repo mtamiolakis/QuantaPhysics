@@ -1,7 +1,7 @@
 #include "qtpch.h"
 #include "XPBDSolver.h"
 
-#include <Quanta/Softbodies/SoftbodySolverData.h>
+#include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 

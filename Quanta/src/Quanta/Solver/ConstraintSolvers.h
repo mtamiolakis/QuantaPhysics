@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Quanta/Softbodies/SoftbodySolverData.h>
+#include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
 
 namespace Quanta::ConstraintSolvers

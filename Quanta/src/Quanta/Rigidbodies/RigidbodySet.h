@@ -5,6 +5,7 @@
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
+#include <Quanta/Handles/JointHandle.h>
 
 namespace Quanta {
 
@@ -23,6 +24,8 @@ namespace Quanta {
 		// The mass frame relative to the body frame, needed to convert back when the user asks for the body's pose.
 		std::vector<Math::Pose> localMassPose;
 
+		std::vector<std::vector<JointHandle>> attachedJoints;
+
 		RigidbodySet(int expectedBodyCount)
 		{
 			indexToHandle = {};
@@ -39,6 +42,8 @@ namespace Quanta {
 
 			localMassPose = {};
 			localMassPose.reserve(expectedBodyCount);
+
+			attachedJoints = {};
 		}
 
 		uint32_t Add(const RigidbodyDescription& desc, Math::Pose spawnPose, RigidbodyHandle handle)
@@ -70,6 +75,8 @@ namespace Quanta {
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 
 			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
+
+			attachedJoints.push_back({});
 
 			indexToHandle.push_back(handle);
 

@@ -4,7 +4,7 @@
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 
-#include <Quanta//Softbodies/SoftbodySolverData.h>
+#include <Quanta//Softbodies/Softbody.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 

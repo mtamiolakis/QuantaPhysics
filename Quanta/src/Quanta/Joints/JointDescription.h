@@ -103,47 +103,47 @@ namespace Quanta
 		{
 		}
 
-		LinkJointType GetJointType()
+		LinkJointType GetJointType() const
 		{
 			return jointType;
 		}
 
-		SoftbodyHandle GetSoftbody()
+		SoftbodyHandle GetSoftbody() const
 		{
 			return softbody;
 		}
 
-		int GetParticleIndex()
+		int GetParticleIndex() const
 		{
 			return softbodyParticleIndex;
 		}
 
-		SoftbodyHandle GetConnectedSoftbody()
+		SoftbodyHandle GetConnectedSoftbody() const
 		{
 			return connectedSoftbody;
 		}
 
-		int GetConnectedParticleIndex()
+		int GetConnectedParticleIndex() const
 		{
 			return connectedSoftbodyParticleIndex;
 		}
 
-		RigidbodyHandle GetRigidbody()
+		RigidbodyHandle GetRigidbody() const
 		{
 			return rigidbody;
 		}
 
-		Math::Vector3 GetAnchor()
+		Math::Vector3 GetAnchor() const
 		{
 			return anchor;
 		}
 
-		RigidbodyHandle GetConnectedRigidbody()
+		RigidbodyHandle GetConnectedRigidbody() const
 		{
 			return connectedRigidbody;
 		}
 
-		Math::Vector3 GetConnectedAnchor()
+		Math::Vector3 GetConnectedAnchor() const
 		{
 			return connectedAnchor;
 		}

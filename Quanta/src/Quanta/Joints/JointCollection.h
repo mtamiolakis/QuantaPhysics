@@ -10,6 +10,11 @@
 #include <Quanta/Joints/LinkJointRef.h>
 #include <Quanta/Joints/Joint.h>
 
+#include <Quanta/Softbodies/SoftbodyCollection.h>
+#include <Quanta/Rigidbodies/RigidbodyCollection.h>
+
+#include <cassert>
+
 namespace Quanta
 {
 
@@ -32,29 +37,28 @@ namespace Quanta
 		}
 
 		template <typename T>
-		void RemoveSwapBack(JointHandle handle)
+		void RemoveSwapBack(JointHandle handle, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
 		{
 			assert(handleToMemoryLocation[handle].IsValid());
 
-			JointMemoryLocation& memLoc = handleToMemoryLocation[handle];
+			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 
 			JointTypeSet<T>& typeSet = jointSets[memLoc.GetSetIndex()].GetTypeSet<T>();
 
 			// If this is the last joint, simply remove
 			// otherwise we swap the last with this and then remove.
 			
-			const index = memLoc.GetIndex();
-			const lastIndex = (int)typeSet.joints.size() - 1;
+			const int index = memLoc.GetIndex();
+			const int lastIndex = (int)typeSet.joints.size() - 1;
 
 			// If not the last one, we swap the last element to the removed element pos.
-			if (index != last)
+			if (index != lastIndex)
 			{
-				const JointHandle movedHandle = typeSet.indexToHandle[last];
+				const JointHandle movedHandle = typeSet.indexToHandle[lastIndex];
 
-				typeSet.joints[index] = typeSet.joints[last];
+				typeSet.joints[index] = typeSet.joints[lastIndex];
 				typeSet.indexToHandle[index] = movedHandle;
 
-				// The moved joint now lives where the removed one was.
 				handleToMemoryLocation[movedHandle] = memLoc;
 			}
 
@@ -87,7 +91,8 @@ namespace Quanta
 			return jointSets[0];
 		}
 
-		JointHandle Add(LinkJointDescription desc)
+		// Adds the joint. Also adds the joint from the lookup arrays on each affected body.
+		JointHandle Add(LinkJointDescription desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
 		{
 			JointSet& activeSet = GetActiveSet();
 
@@ -104,6 +109,9 @@ namespace Quanta
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidWorld, indexInTypeSet);
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
+
+
+					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::RigidRigid:
@@ -115,6 +123,10 @@ namespace Quanta
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidRigid, indexInTypeSet);
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
+
+
+					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
+					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftRigid:
@@ -126,6 +138,10 @@ namespace Quanta
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftRigid, indexInTypeSet);
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
+
+
+					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
+					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftWorld:
@@ -137,6 +153,9 @@ namespace Quanta
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftWorld, indexInTypeSet);
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
+
+
+					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftSoft:
@@ -148,6 +167,10 @@ namespace Quanta
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftSoft, indexInTypeSet);
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
+				
+			
+					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
+					softbodies.AddAttachedJoint(desc.GetConnectedSoftbody(), handle);
 				}
 				break;
 			}
@@ -155,7 +178,8 @@ namespace Quanta
 			return handle;
 		}
 
-		void Remove(const JointHandle handle)
+		// Removes the joint. Also removes the joint from the lookup arrays on each affected body.
+		void Remove(const JointHandle handle, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
 		{
 			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 			
@@ -164,19 +188,19 @@ namespace Quanta
 			switch (memLoc.GetJointType())
 			{
 			case (int)JointType::LinkRigidWorld:
-				RemoveSwapBack<LinkJoint_RigidWorld>(handle);
+				RemoveSwapBack<LinkJoint_RigidWorld>(handle, softbodies, rigidbodies);
 				break;
 			case (int)JointType::LinkRigidRigid:
-				RemoveSwapBack<LinkJoint_RigidRigid>(handle);
+				RemoveSwapBack<LinkJoint_RigidRigid>(handle, softbodies, rigidbodies);
 				break;
 			case (int)JointType::LinkSoftRigid:
-				RemoveSwapBack<LinkJoint_SoftRigid>(handle);
+				RemoveSwapBack<LinkJoint_SoftRigid>(handle, softbodies, rigidbodies);
 				break;
 			case (int)JointType::LinkSoftWorld:
-				RemoveSwapBack<LinkJoint_SoftWorld>(handle);
+				RemoveSwapBack<LinkJoint_SoftWorld>(handle, softbodies, rigidbodies);
 				break;
 			case (int)JointType::LinkSoftSoft:
-				RemoveSwapBack<LinkJoint_SoftSoft>(handle);
+				RemoveSwapBack<LinkJoint_SoftSoft>(handle, softbodies, rigidbodies);
 				break;
 			}
 		}

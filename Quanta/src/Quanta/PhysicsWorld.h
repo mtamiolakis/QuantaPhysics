@@ -85,15 +85,16 @@ namespace Quanta
 			return rigidbodies.GetRigidbodyReference(handle);
 		}
 
-		// ------ Constraints -------
+		// ------ Joints -------
 		JointHandle Add(const LinkJointDescription& desc)
 		{
-			return joints.Add(desc);
+			return joints.Add(desc, softbodies, rigidbodies);
 		}
 
 		void Remove(const JointHandle handle)
 		{
-			joints.Remove(handle);
+			// Remove the actual joint and from to the internal lookup data of the bodies.
+			joints.Remove(handle, softbodies, rigidbodies);
 		}
 
 		LinkJointReference GetLinkJointReference(const JointHandle handle)
