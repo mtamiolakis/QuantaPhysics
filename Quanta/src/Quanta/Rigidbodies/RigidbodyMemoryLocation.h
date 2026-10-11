@@ -7,6 +7,10 @@ namespace Quanta {
 		unsigned int packedValue;
 
 	public:
+		RigidbodyMemoryLocation()
+			: packedValue(0u)
+		{}
+
 		/// <summary>
 		/// Creates a new memory location indexer.
 		/// </summary>

@@ -7,6 +7,11 @@ namespace Quanta {
 		unsigned int packedValue;
 
 	public:
+		SoftbodyMemoryLocation()
+			:packedValue(0u)
+		{
+		}
+
 		/// <summary>
 		/// Creates a new memory location indexer.
 		/// </summary>
@@ -23,5 +28,7 @@ namespace Quanta {
 		inline int GetIndex() const { return (int)(packedValue & 0x00FFFFFF); }
 
 		inline bool IsValid() const { return (packedValue & (1 << 31)) > 0; } // Use this to make sure that the index is valid. We set the MSB with 1 when the TypedIndex is valid.
+	
+		inline void Invalidate() { packedValue = 0u; }
 	};
 }

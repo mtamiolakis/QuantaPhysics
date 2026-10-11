@@ -14,11 +14,14 @@
 namespace Quanta {
 
 	struct SoftbodyHandle;
+	struct JointHandle;
 
 	class QUANTA_API SoftbodyCollection
 	{
 	private:
 		Quanta::Collections::IdPool idPool;
+
+		void SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc);
 
 	public:
 		// Softbody Handle (id) to memory location (set & index in the set)
@@ -33,37 +36,18 @@ namespace Quanta {
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
 		// Adds the joint to the internal bookeeping arrays for the specified body.
-		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
-		{
-			const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-			bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints.push_back(jointHandle);
-		}
+		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
 
 		// Removes the joint from the internal bookeeping arrays for the specified body.
-		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
-		{
-			const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
 
-			std::vector<JointHandle>& attachedJoints = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints;
+		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
 
-			// Remove swap back from attached joints vector.
-			for (size_t i = 0; i < attachedJoints.size(); i++)
-			{
-				if (attachedJoints[i] == jointHandle)
-				{
-					attachedJoints[i] = std::move(attachedJoints.back());
-					attachedJoints.pop_back();
-					break;
-				}
-			}
-		}
+		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
 
-		void Remove(const SoftbodyHandle& handle);
+		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle handle);
 
-		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle& handle);
-
-		bool SoftbodyExists(const SoftbodyHandle& handle) const;
+		bool SoftbodyExists(const SoftbodyHandle handle) const;
 
 		void ApplyPendingChanges();
 

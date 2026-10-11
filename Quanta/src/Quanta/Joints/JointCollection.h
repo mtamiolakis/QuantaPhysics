@@ -23,14 +23,14 @@ namespace Quanta
 	private:
 		Quanta::Collections::IdPool idPool;
 
-		void SaveHandleToMemoryLocationMapping(JointHandle& handle, JointMemoryLocation& memLoc)
+		void SaveHandleToMemoryLocationMapping(JointHandle handle, JointMemoryLocation memLoc)
 		{
 			const size_t index = (size_t)(int)handle;
 
 			// Ensure size
 			if (index >= handleToMemoryLocation.size())
 			{
-				handleToMemoryLocation.resize(index + 1, JointMemoryLocation());
+				handleToMemoryLocation.resize(index + 1);
 			}
 
 			handleToMemoryLocation[index] = memLoc;
@@ -66,7 +66,7 @@ namespace Quanta
 			typeSet.indexToHandle.pop_back();
 
 			// Invalidate the removed joint's handle.
-			handleToMemoryLocation[handle] = JointMemoryLocation();
+			handleToMemoryLocation[handle].Invalidate();
 			idPool.Release(handle);
 		}
 
