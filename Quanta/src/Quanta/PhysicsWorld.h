@@ -53,7 +53,6 @@ namespace Quanta
 		void TimeStep(float dt);
 
 		// ------ Softbodies -------
-
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 		{
 			return softbodies.Add(desc, spawnPose);
@@ -61,6 +60,15 @@ namespace Quanta
 
 		void Remove(const SoftbodyHandle handle)
 		{
+			// Before removing the body, remove all attached joints, if any.
+			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
+
+			for (int j = attachedJoints.size() - 1; j >= 0; j--)
+			{
+				joints.Remove(attachedJoints[j], softbodies, rigidbodies);
+			}
+
+			// Remove the body itself.
 			softbodies.Remove(handle);
 		}
 
