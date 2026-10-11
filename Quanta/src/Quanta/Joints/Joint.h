@@ -61,13 +61,13 @@ namespace Quanta
 		float compliance;
 	};
 
-	struct LinkJoint_RigidSoft
+	struct LinkJoint_SoftRigid
 	{
-		RigidbodyHandle rb;
-		Math::Vector3 localAnchorRb;
-
 		SoftbodyHandle sb;
 		int pIndexSb;
+
+		RigidbodyHandle rb;
+		Math::Vector3 localAnchorRb;
 
 		float length;
 		float compliance;

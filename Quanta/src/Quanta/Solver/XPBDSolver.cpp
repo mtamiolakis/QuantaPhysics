@@ -231,29 +231,47 @@ void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, fl
 
 	// LinkJoint - RigidWorld
 	{
-		JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
+		JointTypeSet<LinkJoint_RigidWorld>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidWorld>();
+		LinkJoint_RigidWorld* joint;
+		RigidbodyMemoryLocation* bodyMemLoc;
+		RigidbodyState* rb;
+
+		for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
+		{
+			joint = &linkJoints_RigidWorld.joints[i];
+
+			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->body];
+			rb = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+
+			Quanta::ConstraintSolvers::SolveLinkJoint_RigidWorld(*rb, joint->anchor, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+		}
+	}
+
+	// LinkJoint - RigidRigid
+	{
+		JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidRigid = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
 		LinkJoint_RigidRigid* joint;
 		RigidbodyMemoryLocation* bodyMemLoc;
 		RigidbodyState* bodyA;
 		RigidbodyState* bodyB;
 
-		for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
+		for (int i = 0; i < linkJoints_RigidRigid.joints.size(); i++)
 		{
-			joint = &linkJoints_RigidWorld.joints[i];
+			joint = &linkJoints_RigidRigid.joints[i];
 
 			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyA];
 			bodyA = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
 			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyB];
 			bodyB = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
 
-			Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyA, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
+			Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyB, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
 		}
 	}
 
 	// LinkJoint - RigidSoft
 	{
-		JointTypeSet<LinkJoint_RigidSoft>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_RigidSoft>();
-		LinkJoint_RigidSoft* joint;
+		JointTypeSet<LinkJoint_SoftRigid>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_SoftRigid>();
+		LinkJoint_SoftRigid* joint;
 		RigidbodyMemoryLocation* rbMemLoc;
 		RigidbodyState* rb;
 		SoftbodyMemoryLocation* sbMemLoc;

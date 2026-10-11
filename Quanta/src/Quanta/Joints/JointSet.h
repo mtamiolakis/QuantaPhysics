@@ -20,7 +20,7 @@ namespace Quanta
 			JointTypeSet<LinkJoint_SoftSoft>,
 			JointTypeSet<LinkJoint_RigidWorld>,
 			JointTypeSet<LinkJoint_RigidRigid>,
-			JointTypeSet<LinkJoint_RigidSoft>
+			JointTypeSet<LinkJoint_SoftRigid>
 		> typeSets;
 
 		

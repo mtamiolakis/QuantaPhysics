@@ -70,9 +70,9 @@ namespace Quanta
 				break;
 			case LinkJointDescription::LinkJointType::SoftRigid:
 				{
-					LinkJoint_RigidSoft joint = { desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance };
+					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
 
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidSoft>().Add(joint);
+					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint);
 
 					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftRigid, indexInTypeSet);
 
