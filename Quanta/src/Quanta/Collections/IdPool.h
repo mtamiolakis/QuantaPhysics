@@ -17,7 +17,10 @@ namespace Quanta::Collections{
 
 		int Get();
 
-		void Release(int);
+		void Release(const int);
+
+		// Gets if an id is used. Warning: Slow!
+		bool IsIdUsed(const int id) const;
 
 		void Clear();
 	};
