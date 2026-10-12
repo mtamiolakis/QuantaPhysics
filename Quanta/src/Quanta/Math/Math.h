@@ -10,8 +10,7 @@ namespace Quanta::Math
 	public:
 		float x, y, z;
 
-		Vector3():
-			x(.0f), y(.0f), z(.0f) {}
+		Vector3() = default;
 
 		Vector3(float x, float y, float z) :
 			x(x), y(y), z(z) {}
@@ -40,6 +39,25 @@ namespace Quanta::Math
 		float LengthSqr() const
 		{
 			return x * x + y * y + z * z;
+		}
+
+		Vector3 Normalized()
+		{
+			float l = Length();
+			return Vector3(x / l, y / l, z / l);
+		}
+
+		Vector3 NormalizedSafe()
+		{
+			float l = LengthSqr();
+
+			if (l == 0)
+			{
+				return Vector3(*this);
+			}
+
+			l = sqrt(l);
+			return Vector3(x / l, y / l, z / l);
 		}
 
 		// Static Methods
@@ -293,8 +311,7 @@ namespace Quanta::Math
 		Vector3 min;
 		Vector3 max;
 
-		Bounds()
-			:min(Vector3::Zero()), max(Vector3::Zero()) {}
+		Bounds() = default;
 
 		Bounds(const Vector3& center, const Vector3& extents)
 			: min(center - extents/2.0f), max(center + extents/2.0f) {}
@@ -434,6 +451,23 @@ namespace Quanta::Math
 				Vector3(std::min(a.min.x, b.min.x), std::min(a.min.y, b.min.y), std::min(a.min.z, b.min.z)),
 				Vector3(std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z))
 			};
+		}
+
+		static Bounds FromMinMax(const Vector3& min, const Vector3& max)
+		{
+			Bounds b;
+			b.min = min;
+			b.max = max;
+			return b;
+		}
+
+		static Bounds Zero()
+		{
+			Bounds b;
+			b.min = Vector3::Zero();
+			b.max = Vector3::Zero();
+
+			return b;
 		}
 	};
 
