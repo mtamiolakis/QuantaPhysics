@@ -10,7 +10,6 @@ namespace Quanta
 		int value;
 
 		StaticHandle(int);
-		~StaticHandle();
 
 
 		operator int() const;
