@@ -11,6 +11,8 @@ namespace Quanta
 
 	struct Sphere
 	{
+		static constexpr ShapeType Type = ShapeType::Sphere;
+
 		float radius;
 
 		// Computes the bounds.

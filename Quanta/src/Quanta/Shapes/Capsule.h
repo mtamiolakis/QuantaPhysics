@@ -11,6 +11,8 @@ namespace Quanta
 
 	struct Capsule
 	{
+		static constexpr ShapeType Type = ShapeType::Capsule;
+
 		float radius;
 		float halfHeight;
 

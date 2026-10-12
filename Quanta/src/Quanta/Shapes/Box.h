@@ -11,6 +11,8 @@ namespace Quanta
 
 	struct Box
 	{
+		static constexpr ShapeType Type = ShapeType::Box;
+
 		Math::Vector3 extents; // Half of the width, height, length
 
 		Box(const Math::Vector3& extents)

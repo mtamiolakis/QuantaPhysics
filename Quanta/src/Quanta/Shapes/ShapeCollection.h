@@ -1,0 +1,71 @@
+#pragma once
+
+#include <vector>
+#include <Quanta/Shapes/ShapeMemoryLocation.h>
+#include <Quanta/Handles/ShapeHandle.h>
+
+// Shapes
+#include <Quanta/Shapes/ShapeTypeSet.h>
+#include <Quanta/Shapes/Sphere.h>
+#include <Quanta/Shapes/Box.h>
+#include <Quanta/Shapes/Capsule.h>
+
+#include <tuple>
+
+namespace Quanta
+{
+	class ShapeCollection
+	{
+	private:
+		template <typename T>
+		ShapeTypeSet<T>& GetTypeSet()
+		{
+			return std::get<ShapeTypeSet<T>>(typeSets);
+		}
+
+		// We never iterate over shapes directly. So it is acceptable to allow empty slots
+		// within the shape arrays. This eliminates one extra lookup compared to the way we
+		// handle mapping on other collections
+
+		// Warning: The items in the tuple must match the ShapeType numbering.
+		std::tuple<
+			ShapeTypeSet<Sphere>,
+			ShapeTypeSet<Box>,
+			ShapeTypeSet<Capsule>
+		> typeSets;
+
+	public:
+		ShapeCollection()
+		{
+		}
+
+		template <typename T>
+		ShapeHandle Add(const T& shape)
+		{
+			const int index = GetTypeSet<T>().Add(shape);
+
+			return ShapeHandle(T::Type, index);
+		}
+
+		void Remove(const ShapeHandle handle)
+		{
+			assert(handle.GetShapeTypeIndex() < (int)ShapeType::Count);
+
+			const int shapeIndex = handle.GetIndex();
+
+			switch (handle.GetShapeType())
+			{
+				case ShapeType::Sphere:  
+					std::get<(size_t)ShapeType::Sphere>(typeSets).Remove(shapeIndex);
+					break;
+				case ShapeType::Box:     
+					std::get<(size_t)ShapeType::Box>(typeSets).Remove(shapeIndex);
+					break;
+				case ShapeType::Capsule:
+					std::get<(size_t)ShapeType::Capsule>(typeSets).Remove(shapeIndex);
+					break;
+				default: assert(false); break;
+			}
+		}
+	};
+}

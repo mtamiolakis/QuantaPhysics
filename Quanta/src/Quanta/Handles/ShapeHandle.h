@@ -11,7 +11,10 @@ namespace Quanta {
 		// Unlike other handles (SoftbodyHandle, RigidbodyHandle, ...) this handle directly stores the internal memory location of
 		// the shape. This is not a problem, since the shapes never change memory location, unlike bodies which may change for performance reasons.
 
-		unsigned int packedValue; // A packed value storing the shape type, the position in the shape collection and a validity bit.
+		// We use: 
+		// - 6 bits for shape type -> 64 shape types possible
+		// - 26 bits for shape index -> 67,108,863 shapes max
+		unsigned int packedValue;
 
 	public:
 		ShapeHandle();
@@ -37,9 +40,5 @@ namespace Quanta {
 		inline ShapeType GetShapeType() const;
 
 		inline int GetIndex() const;
-
-		inline bool IsValid() const; // Use this to make sure that the index is valid. We set the MSB with 1 when the memory location is valid.
-
-		inline void Invalidate();
 	};
 }

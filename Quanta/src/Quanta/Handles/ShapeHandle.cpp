@@ -14,7 +14,7 @@ namespace Quanta
 	/// <param name="typeIndex">The type of this shape.</param>
 	/// <param name="index">The index of this shape in the collection.</param>
 	inline ShapeHandle::ShapeHandle(int typeIndex, int index)
-		:packedValue((unsigned int)(((unsigned int)typeIndex << 24) | (unsigned int)index | (1u << 31)))
+		:packedValue((unsigned int)(((unsigned int)typeIndex << 26) | (unsigned int)index))
 	{}
 
 	/// <summary>
@@ -26,9 +26,7 @@ namespace Quanta
 		: ShapeHandle((int)type, index)
 	{}
 	inline unsigned int ShapeHandle::GetRawValue() const { return this->packedValue; }
-	inline int ShapeHandle::GetShapeTypeIndex() const { return (int)((packedValue & 0x7F000000) >> 24); }
+	inline int ShapeHandle::GetShapeTypeIndex() const { return (int)((packedValue & 0xFC000000) >> 26); }
 	inline ShapeType ShapeHandle::GetShapeType() const { return (ShapeType)GetShapeTypeIndex(); }
-	inline int ShapeHandle::GetIndex() const { return (int)(packedValue & 0x00FFFFFF); }
-	inline bool ShapeHandle::IsValid() const { return (packedValue & (1u << 31)) > 0; }
-	inline void ShapeHandle::Invalidate() { packedValue = 0u; }
+	inline int ShapeHandle::GetIndex() const { return (int)(packedValue & 0x03FFFFFF); }
 }
