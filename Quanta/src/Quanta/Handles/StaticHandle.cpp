@@ -7,9 +7,6 @@ Quanta::StaticHandle::StaticHandle(int val)
 	this->value = val;
 }
 
-Quanta::StaticHandle::~StaticHandle()
-{}
-
 Quanta::StaticHandle::operator int() const
 {
 	return this->value;

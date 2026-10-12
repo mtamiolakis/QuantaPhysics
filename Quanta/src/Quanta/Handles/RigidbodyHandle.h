@@ -9,11 +9,9 @@ namespace Quanta {
 		int value;
 
 		RigidbodyHandle(int);
-		~RigidbodyHandle();
-
 
 		operator int() const;
-		bool operator==(const RigidbodyHandle&);
-		bool operator!=(const RigidbodyHandle&);
+		bool operator==(const RigidbodyHandle&) const;
+		bool operator!=(const RigidbodyHandle&) const;
 	};
 }
