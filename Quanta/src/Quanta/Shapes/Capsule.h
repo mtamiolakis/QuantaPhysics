@@ -16,6 +16,8 @@ namespace Quanta
 		float radius;
 		float halfHeight;
 
+		Capsule() = default;
+
 		Capsule(const float radius, const float height)
 			: radius(radius), halfHeight(height/2.0f)
 		{

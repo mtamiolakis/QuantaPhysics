@@ -15,6 +15,12 @@ namespace Quanta
 
 		float radius;
 
+		Sphere() = default;
+
+		Sphere(const float radius)
+			: radius(radius)
+		{}
+
 		// Computes the bounds.
 		Math::Bounds ComputeBounds() const
 		{

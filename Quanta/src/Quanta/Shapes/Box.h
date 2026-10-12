@@ -15,6 +15,8 @@ namespace Quanta
 
 		Math::Vector3 extents; // Half of the width, height, length
 
+		Box() = default;
+
 		Box(const Math::Vector3& extents)
 			: extents(extents)
 		{}
