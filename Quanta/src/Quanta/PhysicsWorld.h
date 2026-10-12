@@ -21,6 +21,9 @@
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Joints/LinkJointRef.h>
 
+#include <Quanta/Shapes/ShapeCollection.h>
+#include <Quanta/Handles/ShapeHandle.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -39,6 +42,8 @@ namespace Quanta
 		JointCollection joints;
 
 		// Collisions
+		ShapeCollection shapes;
+
 		// TODO:
 		// * Add broad phase
 		// * Add narrow phase
@@ -123,6 +128,18 @@ namespace Quanta
 		LinkJointReference GetLinkJointReference(const JointHandle handle)
 		{
 			return joints.GetLinkJointReference(handle);
+		}
+
+		// ------ Shapes -------
+		template <typename T>
+		ShapeHandle Add(const T& shape)
+		{
+			shapes.Add<T>(shape);
+		}
+
+		void Remove(const ShapeHandle handle)
+		{
+			shapes.Remove(handle);
 		}
 
 		// Clears the simulation of all bodies.

@@ -13,9 +13,9 @@ namespace Quanta
 		std::vector<JointHandle> indexToHandle;
 		std::vector<T> joints;
 
-		uint32_t Add(T joint, JointHandle handle)
+		uint32_t Add(const T& joint, JointHandle handle)
 		{
-			int index = joints.size();
+			const int index = joints.size();
 
 			joints.push_back(joint);
 			indexToHandle.push_back(handle);
