@@ -68,6 +68,14 @@ namespace Quanta
 			}
 		}
 
+		template <typename T>
+		const T& Get(const ShapeHandle handle) const
+		{
+			assert(handle.GetShapeType() == T::Type);
+
+			return std::get<ShapeTypeSet<T>>(typeSets).shapes[handle.GetIndex()];
+		}
+
 		Math::Bounds ComputeBounds(const ShapeHandle handle, const Math::Pose& worldPose) const
 		{
 			assert(handle.GetShapeTypeIndex() < (int)ShapeType::Count);
