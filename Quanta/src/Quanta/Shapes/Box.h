@@ -27,9 +27,18 @@ namespace Quanta
 		}
 
 		// Computes the bounds.
-		Math::Bounds ComputeBounds() const
+		Math::Bounds ComputeBounds(const Math::Pose& worldPose) const
 		{
-			return Math::Bounds::FromMinMax(-extents, extents);
+			const Math::Vector3 ax = worldPose.rotation.Rotate(Math::Vector3(extents.x, 0.0f, 0.0f));
+			const Math::Vector3 ay = worldPose.rotation.Rotate(Math::Vector3(0.0f, extents.y, 0.0f));
+			const Math::Vector3 az = worldPose.rotation.Rotate(Math::Vector3(0.0f, 0.0f, extents.z));
+
+			const Math::Vector3 r(
+				std::abs(ax.x) + std::abs(ay.x) + std::abs(az.x),
+				std::abs(ax.y) + std::abs(ay.y) + std::abs(az.y),
+				std::abs(ax.z) + std::abs(ay.z) + std::abs(az.z));
+
+			return Math::Bounds::FromMinMax(worldPose.position - r, worldPose.position + r);
 		}
 
 		// Computes the inertia tensor for a mass of 1.
@@ -41,9 +50,5 @@ namespace Quanta
 
 			return Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f);
 		}
-	};
-
-	struct BoxWide
-	{
 	};
 }

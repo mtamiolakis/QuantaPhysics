@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), solver(softbodies, rigidbodies, joints), options(options)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), broadPhase(), solver(softbodies, rigidbodies, joints), options(options)
 {
 }
 
@@ -31,7 +31,9 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Solve
 	solver.Step(options, dt);
 
-	// TODO: Update body bounds
+	// Update colliders
+	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase);
+	colliders.UpdateSoftbodyColliders();
 
 	// TODO: Sleep bodies
 }

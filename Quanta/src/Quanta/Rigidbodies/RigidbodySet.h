@@ -6,6 +6,7 @@
 #include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Handles/JointHandle.h>
+#include <Quanta/Handles/ColliderHandle.h>
 
 namespace Quanta {
 
@@ -26,6 +27,8 @@ namespace Quanta {
 
 		std::vector<std::vector<JointHandle>> attachedJoints;
 
+		std::vector<std::vector<ColliderHandle>> attachedColliders;
+
 		RigidbodySet(int expectedBodyCount)
 		{
 			indexToHandle = {};
@@ -44,6 +47,7 @@ namespace Quanta {
 			localMassPose.reserve(expectedBodyCount);
 
 			attachedJoints = {};
+			attachedColliders = {};
 		}
 
 		uint32_t Add(const RigidbodyDescription& desc, Math::Pose spawnPose, RigidbodyHandle handle)
@@ -77,6 +81,7 @@ namespace Quanta {
 			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
 
 			attachedJoints.push_back({});
+			attachedColliders.push_back({});
 
 			indexToHandle.push_back(handle);
 
@@ -99,6 +104,9 @@ namespace Quanta {
 			prevPose.clear();
 
 			localMassPose.clear();
+
+			attachedJoints.clear();
+			attachedColliders.clear();
 		}
 	};
 }

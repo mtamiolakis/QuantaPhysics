@@ -50,6 +50,11 @@ namespace Quanta {
 			return bodySets[0];
 		}
 
+		const RigidbodySet& GetActiveSetReadOnly() const
+		{
+			return bodySets[0];
+		}
+
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 		{
 			RigidbodyHandle handle(idPool.Get());
@@ -91,12 +96,43 @@ namespace Quanta {
 			}
 		}
 
+		void AddAttachedCollider(const RigidbodyHandle rbHandle, const ColliderHandle collider)
+		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
+			bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()].push_back(collider);
+		}
+
+		void RemoveAttachedCollider(const RigidbodyHandle rbHandle, const ColliderHandle collider)
+		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
+
+			std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
+
+			// Remove swap back from attached joints vector.
+			for (size_t i = 0; i < attachedColliders.size(); i++)
+			{
+				if (attachedColliders[i] == collider)
+				{
+					attachedColliders[i] = std::move(attachedColliders.back());
+					attachedColliders.pop_back();
+					break;
+				}
+			}
+		}
+
 		// Gets a readonly list of the attached joints of this body.
 		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const RigidbodyHandle rbHandle) const
 		{
 			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
 
 			return bodySets[memLoc.GetSetIndex()].attachedJoints[memLoc.GetIndex()];
+		}
+
+		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle rbHandle) const
+		{
+			const RigidbodyMemoryLocation memLoc = handleToMemoryLocation[rbHandle];
+
+			return bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 		}
 
 		void Remove(const RigidbodyHandle handle)
@@ -119,6 +155,7 @@ namespace Quanta {
 				set.localMassPose[index] = std::move(set.localMassPose[lastIndex]);
 				set.prevPose[index] = std::move(set.prevPose[lastIndex]);
 				set.attachedJoints[index] = std::move(set.attachedJoints[lastIndex]);
+				set.attachedColliders[index] = std::move(set.attachedColliders[lastIndex]);
 				set.indexToHandle[index] = movedHandle;
 
 				handleToMemoryLocation[movedHandle] = memLoc;
@@ -129,6 +166,7 @@ namespace Quanta {
 			set.localMassPose.pop_back();
 			set.prevPose.pop_back();
 			set.attachedJoints.pop_back();
+			set.attachedColliders.pop_back();
 			set.indexToHandle.pop_back();
 
 			// Invalidate the removed joint's handle.
