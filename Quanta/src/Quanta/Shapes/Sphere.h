@@ -24,7 +24,7 @@ namespace Quanta
 		// Computes the bounds.
 		Math::Bounds ComputeBounds(const Math::Pose& worldPose) const
 		{
-			return Math::Bounds::FromMinMax({ -radius, -radius, -radius }, { radius, radius, radius });
+			return Math::Bounds::FromMinMax(worldPose.position - Math::Vector3(radius, radius, radius), worldPose.position + Math::Vector3(radius, radius, radius));
 		}
 
 		// Computes the inertia tensor for a mass of 1.
