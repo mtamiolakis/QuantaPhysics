@@ -1,0 +1,106 @@
+#pragma once
+
+#include <Quanta/Collections/IdPool.h>
+
+#include <Quanta/Math/Math.h>
+#include <Quanta/Collisions/BroadPhase/BroadPhaseProxyIndex.h>
+#include <Quanta/Handles/ColliderHandle.h>
+
+
+namespace Quanta
+{
+	class BroadPhase
+	{
+	private:
+		static const unsigned int kActiveIndex = 0;
+		static const unsigned int kStaticIndex = 1;
+
+		struct ProxyArray // TODO: Switch to tree later.
+		{
+			Collections::IdPool idPool;
+
+			std::vector<Math::Bounds> bounds;
+			std::vector<bool> isSlotUsed; // TODO: Later, pack any collider data into a common packedValue.
+			std::vector<ColliderHandle> collider;
+
+			ProxyArray() = default;
+		
+			int Add(const Math::Bounds& b, const ColliderHandle col)
+			{
+				const size_t index = idPool.Get();
+
+				// Ensure size
+				if (index >= bounds.size())
+				{
+					bounds.resize(index + 1);
+					collider.resize(index + 1);
+					isSlotUsed.resize(index + 1);
+				}
+
+				bounds[index] = b;
+				collider[index] = col;
+				isSlotUsed[index] = true;
+
+				return (int)index;
+			}
+
+			void Remove(int index)
+			{
+				idPool.Release(index);
+				isSlotUsed[index] = false;
+			}
+		};
+
+		std::vector<ProxyArray> proxies;
+
+	public:
+		BroadPhase()
+		{
+			proxies.push_back(ProxyArray()); // 0 Active proxies
+			proxies.push_back(ProxyArray()); // 1 Static proxies
+		}
+
+		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider)
+		{
+			return BroadPhaseProxyIndex(kActiveIndex, proxies[kActiveIndex].Add(bounds, collider));
+		}
+
+		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider)
+		{
+			return BroadPhaseProxyIndex(kStaticIndex, proxies[kStaticIndex].Add(bounds, collider));
+		}
+
+		BroadPhaseProxyIndex MoveToStatic(const BroadPhaseProxyIndex& index)
+		{
+			const int leaf = index.GetLeafIndex();
+			const BroadPhaseProxyIndex moved = AddStaticProxy(proxies[kActiveIndex].bounds[leaf], proxies[kActiveIndex].collider[leaf]);
+
+			proxies[kActiveIndex].Remove(leaf);
+
+			return moved;
+		}
+
+		BroadPhaseProxyIndex MoveToActive(const BroadPhaseProxyIndex index)
+		{
+			const int leaf = index.GetLeafIndex();
+			const BroadPhaseProxyIndex moved = AddActiveProxy(proxies[kStaticIndex].bounds[leaf], proxies[kStaticIndex].collider[leaf]);
+
+			proxies[kStaticIndex].Remove(leaf);
+
+			return moved;
+		}
+
+		void RemoveProxy(const BroadPhaseProxyIndex index)
+		{
+			proxies[index.GetTreeIndex()].Remove(index.GetLeafIndex());
+		}
+
+		void UpdateProxy(const BroadPhaseProxyIndex index, const Math::Bounds& b)
+		{
+			assert(index.GetTreeIndex() == kActiveIndex); // Only update active proxies.
+			assert(proxies[index.GetTreeIndex()].isSlotUsed[index.GetLeafIndex()]);
+
+			proxies[index.GetTreeIndex()].bounds[index.GetLeafIndex()] = b;
+		}
+	};
+}

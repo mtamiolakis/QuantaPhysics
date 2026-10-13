@@ -24,6 +24,10 @@
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
+#include <Quanta/Collisions/ColliderCollection.h>
+#include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Collisions/ColliderDescription.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -43,6 +47,8 @@ namespace Quanta
 
 		// Collisions
 		ShapeCollection shapes;
+		ColliderCollection colliders;
+		BroadPhase broadPhase;
 
 		// TODO:
 		// * Add broad phase
@@ -104,6 +110,13 @@ namespace Quanta
 					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
 			}
 
+			// Remove boy colliders if any.
+			std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
+			for (int c = attachedColliders.size() - 1; c >= 0; c--)
+			{
+				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase);
+			}
+
 			// Remove the body itself.
 			rigidbodies.Remove(handle);
 		}
@@ -134,12 +147,23 @@ namespace Quanta
 		template <typename T>
 		ShapeHandle Add(const T& shape)
 		{
-			shapes.Add<T>(shape);
+			return shapes.Add<T>(shape);
 		}
 
 		void Remove(const ShapeHandle handle)
 		{
 			shapes.Remove(handle);
+		}
+
+		// ------ Colliders -------
+		ColliderHandle Add(const ColliderDescription& desc)
+		{
+			return colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
+		}
+
+		void Remove(const ColliderHandle handle)
+		{
+			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase);
 		}
 
 		// Clears the simulation of all bodies.

@@ -312,6 +312,12 @@ namespace Quanta::Math
 			return rotation.Inverse().Rotate(direction);
 		}
 	};
+
+	// Combines two poses: 'rhs' is given in the space of 'lhs'. The result is 'rhs' in the space 'lhs' is in.
+	inline Pose operator*(const Pose& lhs, const Pose& rhs)
+	{
+		return Pose(lhs.LocalToWorld(rhs.position), lhs.rotation * rhs.rotation);
+	}
 #pragma endregion
 
 #pragma region Bounds
@@ -484,6 +490,20 @@ namespace Quanta::Math
 		}
 	};
 
+#pragma endregion
+
+#pragma region Ray
+	struct Ray
+	{
+		Math::Vector3 origin;
+		Math::Vector3 direction;
+
+		Ray() = default;
+
+		Ray(const Math::Vector3& origin, const Math::Vector3& direction)
+			:origin(origin), direction(direction)
+		{}
+	};
 #pragma endregion
 
 #pragma region Generic

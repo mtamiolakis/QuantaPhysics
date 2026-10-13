@@ -67,5 +67,23 @@ namespace Quanta
 				default: assert(false); break;
 			}
 		}
+
+		Math::Bounds ComputeBounds(const ShapeHandle handle, const Math::Pose& worldPose) const
+		{
+			assert(handle.GetShapeTypeIndex() < (int)ShapeType::Count);
+			
+			const int shapeIndex = handle.GetIndex();
+
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::Sphere:
+				return std::get<(size_t)ShapeType::Sphere>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::Box:
+				return 	std::get<(size_t)ShapeType::Box>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::Capsule:
+				return std::get<(size_t)ShapeType::Capsule>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+			default: assert(false); break;
+			}
+		}
 	};
 }

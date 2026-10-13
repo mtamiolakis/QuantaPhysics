@@ -41,12 +41,12 @@ namespace Quanta
 			: OwnerHandle(OwnerType::Softbody, handle)
 		{}
 
-		OwnerType GetOwnerType()
+		OwnerType GetOwnerType() const
 		{
 			return (OwnerType)((packedValue & 0xF0000000) >> 28);
 		}
 
-		int GetOwnerHandle()
+		int GetOwnerHandle() const
 		{
 			return (int)(packedValue & 0x0FFFFFFF);
 		}
