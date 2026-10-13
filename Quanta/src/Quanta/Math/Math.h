@@ -462,6 +462,19 @@ namespace Quanta::Math
 				std::clamp(point.z, min.z, max.z));
 		}
 
+
+		/// <summary>
+		/// Checks if the bounding box overlaps with another bounding box.
+		/// </summary>
+		/// <param name="other">The other bounding box to test against</param>
+		/// <returns>True if it overlaps</returns>
+		bool Overlaps(const Bounds& other) const
+		{
+			return min.x <= other.max.x && max.x >= other.min.x &&
+				min.y <= other.max.y && max.y >= other.min.y &&
+				min.z <= other.max.z && max.z >= other.min.z;
+		}
+
 		// Creates a bounding box that encapsulates both given bounds.
 		static Bounds Combine(const Bounds& a, const Bounds& b)
 		{

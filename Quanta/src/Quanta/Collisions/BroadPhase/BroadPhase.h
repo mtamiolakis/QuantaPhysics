@@ -5,7 +5,7 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhaseProxyIndex.h>
 #include <Quanta/Handles/ColliderHandle.h>
-
+#include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
 
 namespace Quanta
 {
@@ -101,6 +101,32 @@ namespace Quanta
 			assert(proxies[index.GetTreeIndex()].isSlotUsed[index.GetLeafIndex()]);
 
 			proxies[index.GetTreeIndex()].bounds[index.GetLeafIndex()] = b;
+		}
+	
+		void FindPairs(std::vector<BroadPhasePair>& outPairs) const
+		{
+			const ProxyArray& active = proxies[kActiveIndex];
+			const ProxyArray& statics = proxies[kStaticIndex];
+
+			for (size_t i = 0; i < active.bounds.size(); i++)
+			{
+				if (!active.isSlotUsed[i])
+					continue;
+
+				// Active against active. Starting at i + 1 reports each pair once.
+				for (size_t j = i + 1; j < active.bounds.size(); j++)
+				{
+					if (active.isSlotUsed[j] && active.bounds[i].Overlaps(active.bounds[j]))
+						outPairs.push_back({ active.collider[i], active.collider[j] });
+				}
+
+				// Active against static.
+				for (size_t j = 0; j < statics.bounds.size(); j++)
+				{
+					if (statics.isSlotUsed[j] && active.bounds[i].Overlaps(statics.bounds[j]))
+						outPairs.push_back({ active.collider[i], statics.collider[j] });
+				}
+			}
 		}
 	};
 }
