@@ -49,7 +49,7 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Corrects a rigidbody so that the error 'deltaP' between the world point 'p' and the 'worldAnchor' is removed.
-	inline void ApplyLinearCorrection(RigidbodyState& body,
+	inline float ApplyLinearCorrection(RigidbodyState& body,
 		const Math::Vector3& p, const Math::Vector3& worldAnchor,
 		const Math::Vector3& deltaP, float compliance, float invDtSqr)
 	{
@@ -58,7 +58,7 @@ namespace Quanta::ConstraintSolvers
 		// C = |dp|, n = dp / |dp|
 		const float c = deltaP.Length();
 		if (c < 1e-6f)
-			return;
+			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
 
@@ -69,17 +69,20 @@ namespace Quanta::ConstraintSolvers
 
 		const float w = w1 + compliance * invDtSqr;
 		if (w < 1e-12f)
-			return;                       // body is immovable
+			return 0.0f;                       // body is immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
 		const float lambda = -c / w;
 		const Vector3 ip = lambda * n;
 
 		ApplyPositionalImpulse(body, r1, ip);
+
+		return std::abs(lambda);
 	}
 
 	// Corrects two rigidbodies so that the error 'deltaP' between the world points p1 (on body 1) and p2 (on body 2) is removed.
-	inline void ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2,
+	// Returns the absolute value of the lambda of the correction.
+	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2,
 		const Math::Vector3& p1, const Math::Vector3& p2,
 		const Math::Vector3& deltaP, float compliance, float invDtSqr)
 	{
@@ -88,7 +91,7 @@ namespace Quanta::ConstraintSolvers
 		// C = |dp|, n = dp / |dp|
 		const float c = deltaP.Length();
 		if (c < 1e-6f)
-			return;
+			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
 
@@ -101,7 +104,7 @@ namespace Quanta::ConstraintSolvers
 
 		const float w = w1 + w2 + compliance * invDtSqr;
 		if (w < 1e-12f)
-			return;                       // both bodies are immovable
+			return 0.0f;                       // both bodies are immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
 		const float lambda = -c / w;
@@ -109,10 +112,13 @@ namespace Quanta::ConstraintSolvers
 
 		ApplyPositionalImpulse(body1, r1, p);
 		ApplyPositionalImpulse(body2, r2, Vector3(-p.x, -p.y, -p.z));
+
+		return std::abs(lambda);
 	}
 
 	// Corrects a rigidbody and a particle so that the error 'deltaP' between the world point 'p1' (on the body) and the particle is removed.
-	inline void ApplyLinearCorrection(RigidbodyState& body, Particle& particle,
+	// Returns the absolute value of the lambda of the correction.
+	inline float ApplyLinearCorrection(RigidbodyState& body, Particle& particle,
 		const Math::Vector3& p1,
 		const Math::Vector3& deltaP, float compliance, float invDtSqr)
 	{
@@ -121,7 +127,7 @@ namespace Quanta::ConstraintSolvers
 		// C = |dp|, n = dp / |dp|
 		const float c = deltaP.Length();
 		if (c < 1e-6f)
-			return;
+			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
 
@@ -134,7 +140,7 @@ namespace Quanta::ConstraintSolvers
 
 		const float w = w1 + w2 + compliance * invDtSqr;
 		if (w < 1e-12f)
-			return;                       // both are immovable
+			return 0.0f;                       // both are immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
 		const float lambda = -c / w;
@@ -142,8 +148,32 @@ namespace Quanta::ConstraintSolvers
 
 		ApplyPositionalImpulse(body, r1, impulse);
 		particle.pos += (-particle.invMass) * impulse;
+
+		return std::abs(lambda);
 	}
 
+
+	// Velocity of a body at a world point.
+	inline Math::Vector3 PointVelocity(const RigidbodyState& state, const RigidbodyVelocity& velocity, const Math::Vector3& point)
+	{
+		return velocity.linearVel + Math::Vector3::Cross(velocity.angularVel, point - state.position);
+	}
+
+	// Changes the velocities of both bodies by an impulse 'p' at the contact point: +p on A, -p on B.
+	inline void ApplyVelocityImpulse(RigidbodyState* stateA, RigidbodyVelocity* velA, const Math::Vector3& rA, RigidbodyState* stateB, RigidbodyVelocity* velB, const Math::Vector3& rB, const Math::Vector3& p)
+	{
+		if (stateA != nullptr)
+		{
+			velA->linearVel += stateA->invMass * p;
+			velA->angularVel += ConstraintSolvers::ApplyInverseInertia(*stateA, Math::Vector3::Cross(rA, p));
+		}
+
+		if (stateB != nullptr)
+		{
+			velB->linearVel -= stateB->invMass * p;
+			velB->angularVel -= ConstraintSolvers::ApplyInverseInertia(*stateB, Math::Vector3::Cross(rB, p));
+		}
+	}
 
 	// ------------------ Particle - Particle constraints ---------------
 

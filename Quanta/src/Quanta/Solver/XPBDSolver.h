@@ -50,11 +50,16 @@ namespace Quanta
 
 		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
+
+		// Solve Velocities
+		void SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
+
 		// Combined Methods
 		void Predict(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);

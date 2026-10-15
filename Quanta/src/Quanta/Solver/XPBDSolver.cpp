@@ -23,434 +23,534 @@
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Math/Math.h>
 
-Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
-	: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), narrowPhase(narrowPhase)
+namespace Quanta
 {
-}
-
-Quanta::XPBDSolver::~XPBDSolver()
-{}
-
-
-void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
-{
-	// Solver loop
-	int subSteps = std::max(worldOptions.solverSubsteps, 1);
-	float h = dt / subSteps;
-
-	for (int n = 0; n < subSteps; n++)
+	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
+		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), narrowPhase(narrowPhase)
 	{
-		Predict(worldOptions, h);
-		SolveConstraints(worldOptions, h);
-		SolveContacts(worldOptions, h);
-		UpdateVelocities(worldOptions, h);
 	}
-}
+
+	Quanta::XPBDSolver::~XPBDSolver()
+	{}
 
 
-void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
-{
-	// Predict Softbodies.
-	// Only non-sleeping bodies will move
+	void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
 	{
-		SoftbodySet& active = softbodyCollection.GetActiveSet();
-		for (int sbi = 0; sbi < active.Size(); sbi++)
+		// Solver loop
+		int subSteps = std::max(worldOptions.solverSubsteps, 1);
+		float h = dt / subSteps;
+
+		for (int n = 0; n < subSteps; n++)
 		{
-			Predict(active.bodies[sbi], worldOptions, h);
+			Predict(worldOptions, h);
+			SolveConstraints(worldOptions, h);
+			SolveContacts(worldOptions, h);
+			UpdateVelocities(worldOptions, h);
+			SolveVelocities(worldOptions, h);
 		}
 	}
 
+
+	void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		RigidbodySet& active = rigidbodyCollection.GetActiveSet();
-		const float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
-		const float halfH = 0.5f * h;
-
-		for (int rbi = 0; rbi < active.Size(); rbi++)
+		// Predict Softbodies.
+		// Only non-sleeping bodies will move
 		{
-			RigidbodyState& state = active.currState[rbi];
-			RigidbodyVelocity& velocity = active.vel[rbi];
-
-			// Gravity only acts on dynamic bodies.
-			// Kinematic bodies (infinite mass) just follow the velocity they were given.
-			if (state.invMass != 0)
+			SoftbodySet& active = softbodyCollection.GetActiveSet();
+			for (int sbi = 0; sbi < active.Size(); sbi++)
 			{
-				velocity.linearVel += h * worldOptions.gravity;
-
-				// Apply velocity clamping
-				const float velSqr = velocity.linearVel.LengthSqr();
-				if (maxVelSqr < velSqr)
-				{
-					velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
-				}
+				Predict(active.bodies[sbi], worldOptions, h);
 			}
-
-			// Store current pose
-			active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
-
-			// Integrate position
-			state.position += h * velocity.linearVel;
-
-			// Integrate rotation: q += h/2 * (angularVel, 0) * q
-			const Math::Quaternion q = state.rotation;
-			const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
-
-			state.rotation = Math::Quaternion(
-				q.x + halfH * dq.x,
-				q.y + halfH * dq.y,
-				q.z + halfH * dq.z,
-				q.w + halfH * dq.w).Normalized();
-		}
-	}
-}
-
-void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
-{
-	float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
-	for (int p = 0; p < body.particles.size(); p++)
-	{
-		if (body.particles[p].invMass == 0)
-			continue;
-
-		body.vel[p] += h * worldOptions.gravity;
-
-
-		// Apply velocity clamping
-		const float velSqr = body.vel[p].LengthSqr();
-		if (maxVelSqr < velSqr)
-		{
-			body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
 		}
 
-		// Store current position
-		body.prevPos[p] = body.particles[p].pos;
-
-		body.particles[p].pos += h * body.vel[p];
-	}
-}
-
-
-void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
-{
-	// Solve internal softbody constraints
-	SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
-	const float invHSqr = 1.0f / (h * h);
-
-	// Solve each body in another thread.
-	// Only active bodies: non active bodies are static, so no need to solve.
-	std::for_each(std::execution::par, activeSoftbodySet.bodies.begin(), activeSoftbodySet.bodies.end(),
-		[this, invHSqr](Softbody& body)
 		{
-			SolveSoftbodyConstraints(body, invHSqr);
-		});
+			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
+			const float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+			const float halfH = 0.5f * h;
 
-	// Solve Joints
-	SolveJoints(worldOptions, h);
-}
-
-void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
-{
-	// Solve Distance Constraints
-	for (int i = 0; i < body.distanceConstraintSets.size(); i++)
-	{
-		SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
-	}
-
-	// Solve Volume Constraints
-	for (int i = 0; i < body.volumeConstraintSets.size(); i++)
-	{
-		SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
-	}
-}
-
-void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
-{
-	DistanceConstraint* dc = nullptr;
-	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
-	{
-		dc = &body.distanceConstraints[i];
-		Quanta::ConstraintSolvers::SolveDistanceConstraint(body.particles[dc->a], body.particles[dc->b], dc->restDistance, dc->compliance, invHSqr);
-	}
-}
-
-void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
-{
-	VolumeConstraint* vc = nullptr;
-	for (int i = set.startIndex; i < set.startIndex + set.count; i++)
-	{
-		vc = &body.volumeConstraints[i];
-		Quanta::ConstraintSolvers::SolveVolumeConstraint(body.particles[vc->a], body.particles[vc->b], body.particles[vc->c], body.particles[vc->d], vc->restVolume6, vc->compliance, invHSqr);
-	}
-}
-
-void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
-{
-	float invHSqr = 1.0f / (h * h);
-
-	// Solve Joints
-	JointSet& activeJointSet = jointCollection.GetActiveSet();
-
-	// LinkJoint - SoftWorld
-	{
-		JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
-		LinkJoint_SoftWorld* joint;
-		Particle* pA;
-		SoftbodyMemoryLocation* bodyMemLoc;
-		Softbody* body;
-
-		for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
-		{
-			joint = &linkJoints_SoftWorld.joints[i];
-			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
-			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-			pA = &body->particles[joint->pIndex];
-
-			Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
-		}
-	}
-
-	// LinkJoint - SoftSoft
-	{
-		JointTypeSet<LinkJoint_SoftSoft>& linkJoints_SoftSoft = activeJointSet.GetTypeSet<LinkJoint_SoftSoft>();
-		LinkJoint_SoftSoft* jointSoftSoft;
-		Softbody* body;
-		SoftbodyMemoryLocation* bodyMemLoc;
-		Particle* pA;
-		Particle* pB;
-
-		for (int i = 0; i < linkJoints_SoftSoft.joints.size(); i++)
-		{
-			jointSoftSoft = &linkJoints_SoftSoft.joints[i];
-
-			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyA];
-			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-			pA = &body->particles[jointSoftSoft->pIndexA];
-
-			bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyB];
-			body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-			pB = &body->particles[jointSoftSoft->pIndexB];
-
-			Quanta::ConstraintSolvers::SolveLinkJoint_SoftSoft(*pA, *pB, jointSoftSoft->length, jointSoftSoft->compliance, invHSqr);
-		}
-	}
-
-	// LinkJoint - RigidWorld
-	{
-		JointTypeSet<LinkJoint_RigidWorld>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidWorld>();
-		LinkJoint_RigidWorld* joint;
-		RigidbodyMemoryLocation* bodyMemLoc;
-		RigidbodyState* rb;
-
-		for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
-		{
-			joint = &linkJoints_RigidWorld.joints[i];
-
-			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->body];
-			rb = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-
-			Quanta::ConstraintSolvers::SolveLinkJoint_RigidWorld(*rb, joint->anchor, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
-		}
-	}
-
-	// LinkJoint - RigidRigid
-	{
-		JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidRigid = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
-		LinkJoint_RigidRigid* joint;
-		RigidbodyMemoryLocation* bodyMemLoc;
-		RigidbodyState* bodyA;
-		RigidbodyState* bodyB;
-
-		for (int i = 0; i < linkJoints_RigidRigid.joints.size(); i++)
-		{
-			joint = &linkJoints_RigidRigid.joints[i];
-
-			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyA];
-			bodyA = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-			bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyB];
-			bodyB = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-
-			Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyB, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
-		}
-	}
-
-	// LinkJoint - RigidSoft
-	{
-		JointTypeSet<LinkJoint_SoftRigid>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_SoftRigid>();
-		LinkJoint_SoftRigid* joint;
-		RigidbodyMemoryLocation* rbMemLoc;
-		RigidbodyState* rb;
-		SoftbodyMemoryLocation* sbMemLoc;
-		Softbody* sb;
-
-		for (int i = 0; i < linkJoints_RigidSoft.joints.size(); i++)
-		{
-			joint = &linkJoints_RigidSoft.joints[i];
-
-			rbMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->rb];
-			sbMemLoc = &softbodyCollection.handleToMemoryLocation[joint->sb];
-
-			rb = &rigidbodyCollection.bodySets[rbMemLoc->GetSetIndex()].currState[rbMemLoc->GetIndex()];
-			sb = &softbodyCollection.bodySets[sbMemLoc->GetSetIndex()].bodies[sbMemLoc->GetIndex()];
-
-			Quanta::ConstraintSolvers::SolveLinkJoint_RigidSoft(*rb, joint->localAnchorRb, sb->particles[joint->pIndexSb], joint->length, joint->compliance, invHSqr);
-		}
-	}
-}
-
-
-void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
-{
-	float invHSqr = 1.0f / (h * h);
-
-	SolveRigidRigidContacts(worldOptions, invHSqr);
-
-	// TODO: Solve soft-soft and rigid-soft contacts
-
-	SolveWorldBoundsContacts(worldOptions, invHSqr);
-}
-
-void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-{
-	using Math::Vector3;
-
-	std::vector<RigidContactManifold>& contacts = narrowPhase.GetRigidContacts();
-
-	RigidbodyMemoryLocation* loc;
-
-	for (RigidContactManifold& contact : contacts)
-	{
-		// A static collider has no body: its points are already in world space.
-		RigidbodyState* bodyA = nullptr;
-		RigidbodyState* bodyB = nullptr;
-
-		// Find owners
-		if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
-		{
-			const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
-			bodyA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-		}
-
-		if (contact.ownerB.GetOwnerType() == OwnerType::Softbody)
-		{
-			const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
-			bodyB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-		}
-
-		for (int i = 0; i < contact.pointCount; i++)
-		{
-			RigidContactPoint& point = contact.points[i];
-
-			// Where the two points are now: the bodies have moved since the narrow phase.
-			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
-			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
-
-			// How far they overlap along the normal. A contact only pushes, never pulls.
-			const float depth = Vector3::Dot(pA - pB, contact.normal);
-			if (depth <= 0.0f)
-				continue;
-
-			const Vector3 error = depth * contact.normal;
-
-			// A moves against the normal, B along it, split by their generalized inverse masses.
-			if (bodyA != nullptr && bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, error, 0.0f, invHSqr);
-			else if (bodyA != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, error, 0.0f, invHSqr);
-			else if (bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
-		}
-	}
-}
-
-inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-{
-	const float staticFriction = 0.6f;
-	const float kineticFriction = 0.5f;
-
-	// For now only solve softbody-world bounds
-	SoftbodySet& active = softbodyCollection.GetActiveSet();
-	for (int i = 0; i < active.Size(); i++)
-	{
-		Softbody& body = active.bodies[i];
-
-		for (int j = 0; j < body.ParticleCount(); j++)
-		{
-			Math::Vector3& p = body.particles[j].pos;
-			const Math::Vector3& start = body.prevPos[j];
-
-			if (p.y < worldOptions.worldBounds.min.y)
+			for (int rbi = 0; rbi < active.Size(); rbi++)
 			{
-				const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
-				p.y = worldOptions.worldBounds.min.y;
+				RigidbodyState& state = active.currState[rbi];
+				RigidbodyVelocity& velocity = active.vel[rbi];
 
-				// Movement along the floor during this substep
-				const float dx = p.x - start.x;
-				const float dz = p.z - start.z;
-				const float slide = std::sqrt(dx * dx + dz * dz);
+				// Gravity only acts on dynamic bodies.
+				// Kinematic bodies (infinite mass) just follow the velocity they were given.
+				if (state.invMass != 0)
+				{
+					velocity.linearVel += h * worldOptions.gravity;
 
-				if (slide <= staticFriction * penetration)
-				{
-					// Sticks: cancel the sliding completely
-					p.x = start.x;
-					p.z = start.z;
+					// Apply velocity clamping
+					const float velSqr = velocity.linearVel.LengthSqr();
+					if (maxVelSqr < velSqr)
+					{
+						velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
+					}
 				}
-				else if (slide > 0.0f)
-				{
-					// Slides: remove part of the movement
-					const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
-					p.x = start.x + dx * keep;
-					p.z = start.z + dz * keep;
-				}
+
+				// Store current pose and velocity
+				active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
+				active.prevVel[rbi] = velocity;
+
+				// Integrate position
+				state.position += h * velocity.linearVel;
+
+				// Integrate rotation: q += h/2 * (angularVel, 0) * q
+				const Math::Quaternion q = state.rotation;
+				const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
+
+				state.rotation = Math::Quaternion(
+					q.x + halfH * dq.x,
+					q.y + halfH * dq.y,
+					q.z + halfH * dq.z,
+					q.w + halfH * dq.w).Normalized();
 			}
 		}
 	}
-}
 
-void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
-{
-	// Softbodies.
+	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
-		SoftbodySet& active = softbodyCollection.GetActiveSet();
-		for (int sbi = 0; sbi < active.Size(); sbi++)
+		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+		for (int p = 0; p < body.particles.size(); p++)
 		{
-			UpdateVelocities(active.bodies[sbi], worldOptions, h);
-		}
-	}
-
-	// Rigidbodies.
-	{
-		RigidbodySet& active = rigidbodyCollection.GetActiveSet();
-		const float invH = 1.0f / h;
-
-		for (int rbi = 0; rbi < active.Size(); rbi++)
-		{
-			const RigidbodyState& state = active.currState[rbi];
-
-			// Kinematic bodies keep the velocity they were given.
-			if (state.invMass == 0)
+			if (body.particles[p].invMass == 0)
 				continue;
 
-			const Math::Pose& prev = active.prevPose[rbi];
-			RigidbodyVelocity& velocity = active.vel[rbi];
+			body.vel[p] += h * worldOptions.gravity;
 
-			// Linear velocity: how far the center of mass moved during this substep.
-			velocity.linearVel = invH * (state.position - prev.position);
 
-			// Angular velocity: from the rotation that takes the previous orientation to the current one.
-			const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+			// Apply velocity clamping
+			const float velSqr = body.vel[p].LengthSqr();
+			if (maxVelSqr < velSqr)
+			{
+				body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
+			}
 
-			// dq and -dq are the same rotation; pick the one that describes the shorter turn.
-			const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
-			velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+			// Store current position
+			body.prevPos[p] = body.particles[p].pos;
+
+			body.particles[p].pos += h * body.vel[p];
 		}
 	}
-}
 
-void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
-{
-	for (int p = 0; p < body.particles.size(); p++)
+
+	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
+		// Solve internal softbody constraints
+		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
+		const float invHSqr = 1.0f / (h * h);
 
-		body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
+		// Solve each body in another thread.
+		// Only active bodies: non active bodies are static, so no need to solve.
+		std::for_each(std::execution::par, activeSoftbodySet.bodies.begin(), activeSoftbodySet.bodies.end(),
+			[this, invHSqr](Softbody& body)
+			{
+				SolveSoftbodyConstraints(body, invHSqr);
+			});
+
+		// Solve Joints
+		SolveJoints(worldOptions, h);
+	}
+
+	void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
+	{
+		// Solve Distance Constraints
+		for (int i = 0; i < body.distanceConstraintSets.size(); i++)
+		{
+			SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
+		}
+
+		// Solve Volume Constraints
+		for (int i = 0; i < body.volumeConstraintSets.size(); i++)
+		{
+			SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
+	{
+		DistanceConstraint* dc = nullptr;
+		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
+		{
+			dc = &body.distanceConstraints[i];
+			Quanta::ConstraintSolvers::SolveDistanceConstraint(body.particles[dc->a], body.particles[dc->b], dc->restDistance, dc->compliance, invHSqr);
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
+	{
+		VolumeConstraint* vc = nullptr;
+		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
+		{
+			vc = &body.volumeConstraints[i];
+			Quanta::ConstraintSolvers::SolveVolumeConstraint(body.particles[vc->a], body.particles[vc->b], body.particles[vc->c], body.particles[vc->d], vc->restVolume6, vc->compliance, invHSqr);
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		float invHSqr = 1.0f / (h * h);
+
+		// Solve Joints
+		JointSet& activeJointSet = jointCollection.GetActiveSet();
+
+		// LinkJoint - SoftWorld
+		{
+			JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
+			LinkJoint_SoftWorld* joint;
+			Particle* pA;
+			SoftbodyMemoryLocation* bodyMemLoc;
+			Softbody* body;
+
+			for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
+			{
+				joint = &linkJoints_SoftWorld.joints[i];
+				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
+				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+				pA = &body->particles[joint->pIndex];
+
+				Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+			}
+		}
+
+		// LinkJoint - SoftSoft
+		{
+			JointTypeSet<LinkJoint_SoftSoft>& linkJoints_SoftSoft = activeJointSet.GetTypeSet<LinkJoint_SoftSoft>();
+			LinkJoint_SoftSoft* jointSoftSoft;
+			Softbody* body;
+			SoftbodyMemoryLocation* bodyMemLoc;
+			Particle* pA;
+			Particle* pB;
+
+			for (int i = 0; i < linkJoints_SoftSoft.joints.size(); i++)
+			{
+				jointSoftSoft = &linkJoints_SoftSoft.joints[i];
+
+				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyA];
+				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+				pA = &body->particles[jointSoftSoft->pIndexA];
+
+				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyB];
+				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
+				pB = &body->particles[jointSoftSoft->pIndexB];
+
+				Quanta::ConstraintSolvers::SolveLinkJoint_SoftSoft(*pA, *pB, jointSoftSoft->length, jointSoftSoft->compliance, invHSqr);
+			}
+		}
+
+		// LinkJoint - RigidWorld
+		{
+			JointTypeSet<LinkJoint_RigidWorld>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidWorld>();
+			LinkJoint_RigidWorld* joint;
+			RigidbodyMemoryLocation* bodyMemLoc;
+			RigidbodyState* rb;
+
+			for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
+			{
+				joint = &linkJoints_RigidWorld.joints[i];
+
+				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->body];
+				rb = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+
+				Quanta::ConstraintSolvers::SolveLinkJoint_RigidWorld(*rb, joint->anchor, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
+			}
+		}
+
+		// LinkJoint - RigidRigid
+		{
+			JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidRigid = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
+			LinkJoint_RigidRigid* joint;
+			RigidbodyMemoryLocation* bodyMemLoc;
+			RigidbodyState* bodyA;
+			RigidbodyState* bodyB;
+
+			for (int i = 0; i < linkJoints_RigidRigid.joints.size(); i++)
+			{
+				joint = &linkJoints_RigidRigid.joints[i];
+
+				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyA];
+				bodyA = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyB];
+				bodyB = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
+
+				Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyB, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
+			}
+		}
+
+		// LinkJoint - RigidSoft
+		{
+			JointTypeSet<LinkJoint_SoftRigid>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_SoftRigid>();
+			LinkJoint_SoftRigid* joint;
+			RigidbodyMemoryLocation* rbMemLoc;
+			RigidbodyState* rb;
+			SoftbodyMemoryLocation* sbMemLoc;
+			Softbody* sb;
+
+			for (int i = 0; i < linkJoints_RigidSoft.joints.size(); i++)
+			{
+				joint = &linkJoints_RigidSoft.joints[i];
+
+				rbMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->rb];
+				sbMemLoc = &softbodyCollection.handleToMemoryLocation[joint->sb];
+
+				rb = &rigidbodyCollection.bodySets[rbMemLoc->GetSetIndex()].currState[rbMemLoc->GetIndex()];
+				sb = &softbodyCollection.bodySets[sbMemLoc->GetSetIndex()].bodies[sbMemLoc->GetIndex()];
+
+				Quanta::ConstraintSolvers::SolveLinkJoint_RigidSoft(*rb, joint->localAnchorRb, sb->particles[joint->pIndexSb], joint->length, joint->compliance, invHSqr);
+			}
+		}
+	}
+
+
+	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		float invHSqr = 1.0f / (h * h);
+
+		SolveRigidRigidContacts(worldOptions, invHSqr);
+
+		// TODO: Solve soft-soft and rigid-soft contacts
+
+		SolveWorldBoundsContacts(worldOptions, invHSqr);
+	}
+
+	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		std::vector<RigidContactManifold>& contacts = narrowPhase.GetRigidContacts();
+
+		RigidbodyMemoryLocation* loc;
+
+		for (RigidContactManifold& contact : contacts)
+		{
+			// A static collider has no body: its points are already in world space.
+			RigidbodyState* bodyA = nullptr;
+			RigidbodyState* bodyB = nullptr;
+
+			// Find owners
+			if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
+				bodyA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+			}
+
+			if (contact.ownerB.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerB.GetOwnerHandle()];
+				bodyB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+			}
+
+			for (int i = 0; i < contact.pointCount; i++)
+			{
+				RigidContactPoint& point = contact.points[i];
+
+				// Where the two points are now: the bodies have moved since the narrow phase.
+				const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
+				const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
+
+				// How far they overlap along the normal. A contact only pushes, never pulls.
+				const float depth = Vector3::Dot(pA - pB, contact.normal);
+				if (depth <= 0.0f)
+					continue;
+
+				const Vector3 error = depth * contact.normal;
+
+				// A moves against the normal, B along it, split by their generalized inverse masses.
+				if (bodyA != nullptr && bodyB != nullptr)
+					point.normalLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, error, 0.0f, invHSqr);
+				else if (bodyA != nullptr)
+					point.normalLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, error, 0.0f, invHSqr);
+				else if (bodyB != nullptr)
+					point.normalLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
+			}
+		}
+	}
+
+	inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		const float staticFriction = 0.6f;
+		const float kineticFriction = 0.5f;
+
+		// For now only solve softbody-world bounds
+		SoftbodySet& active = softbodyCollection.GetActiveSet();
+		for (int i = 0; i < active.Size(); i++)
+		{
+			Softbody& body = active.bodies[i];
+
+			for (int j = 0; j < body.ParticleCount(); j++)
+			{
+				Math::Vector3& p = body.particles[j].pos;
+				const Math::Vector3& start = body.prevPos[j];
+
+				if (p.y < worldOptions.worldBounds.min.y)
+				{
+					const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
+					p.y = worldOptions.worldBounds.min.y;
+
+					// Movement along the floor during this substep
+					const float dx = p.x - start.x;
+					const float dz = p.z - start.z;
+					const float slide = std::sqrt(dx * dx + dz * dz);
+
+					if (slide <= staticFriction * penetration)
+					{
+						// Sticks: cancel the sliding completely
+						p.x = start.x;
+						p.z = start.z;
+					}
+					else if (slide > 0.0f)
+					{
+						// Slides: remove part of the movement
+						const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
+						p.x = start.x + dx * keep;
+						p.z = start.z + dz * keep;
+					}
+				}
+			}
+		}
+	}
+
+	void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		// Softbodies.
+		{
+			SoftbodySet& active = softbodyCollection.GetActiveSet();
+			for (int sbi = 0; sbi < active.Size(); sbi++)
+			{
+				UpdateVelocities(active.bodies[sbi], worldOptions, h);
+			}
+		}
+
+		// Rigidbodies.
+		{
+			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
+			const float invH = 1.0f / h;
+
+			for (int rbi = 0; rbi < active.Size(); rbi++)
+			{
+				const RigidbodyState& state = active.currState[rbi];
+
+				// Kinematic bodies keep the velocity they were given.
+				if (state.invMass == 0)
+					continue;
+
+				const Math::Pose& prev = active.prevPose[rbi];
+				RigidbodyVelocity& velocity = active.vel[rbi];
+
+				// Linear velocity: how far the center of mass moved during this substep.
+				velocity.linearVel = invH * (state.position - prev.position);
+
+				// Angular velocity: from the rotation that takes the previous orientation to the current one.
+				const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+
+				// dq and -dq are the same rotation; pick the one that describes the shorter turn.
+				const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
+				velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+			}
+		}
+	}
+
+	void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
+	{
+		for (int p = 0; p < body.particles.size(); p++)
+		{
+			body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
+
+			body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		// Solve velocities for restitution and damping of joints.
+
+		// Solve contact velocities
+		SolveRigidRigidContactVelocities(worldOptions, h);
+	}
+
+	void Quanta::XPBDSolver::SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		using Math::Vector3;
+
+		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
+		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
+
+		for (RigidContactManifold& contact : narrowPhase.GetRigidContacts())
+		{
+			RigidbodyState* stateA = nullptr; RigidbodyVelocity* velA = nullptr; RigidbodyVelocity* prevVelA = nullptr;
+			RigidbodyState* stateB = nullptr; RigidbodyVelocity* velB = nullptr; RigidbodyVelocity* prevVelB = nullptr;
+
+
+			// Find the bodies
+			if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
+				stateA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+				velA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+				prevVelA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+			}
+
+			if (contact.ownerB.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerB.GetOwnerHandle()];
+				stateB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+				velB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+				prevVelB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+			}
+
+			const Vector3& n = contact.normal;
+
+			for (int i = 0; i < contact.pointCount; i++)
+			{
+				RigidContactPoint& point = contact.points[i];
+
+				// Only contacts that touched in this substep.
+				if (point.normalLambda <= 0.0f)
+					continue;
+
+				const Vector3 pA = stateA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*stateA, point.localPointA) : point.localPointA;
+				const Vector3 pB = stateB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*stateB, point.localPointB) : point.localPointB;
+
+				const Vector3 rA = stateA != nullptr ? pA - stateA->position : Vector3::Zero();
+				const Vector3 rB = stateB != nullptr ? pB - stateB->position : Vector3::Zero();
+
+				// Relative velocity at the contact. Positive normal part: approaching.
+				const Vector3 vRelA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *velA, pA) : Vector3::Zero();
+				const Vector3 vRelB = stateB != nullptr ? ConstraintSolvers::PointVelocity(*stateB, *velB, pB) : Vector3::Zero();
+				const Vector3 v = vRelA - vRelB;
+
+				// The relative normal velocity the bodies arrived with, at the contact point.
+				const Vector3 vPreA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *prevVelA, pA) : Vector3::Zero();
+				const Vector3 vPreB = stateB != nullptr ? ConstraintSolvers::PointVelocity(*stateB, *prevVelB, pB) : Vector3::Zero();
+				const float vnBefore = Vector3::Dot(vPreA - vPreB, n);
+
+				const float vn = Vector3::Dot(v, n);
+				const Vector3 vt = v - vn * n;
+
+				// The velocity change to apply: restitution along the normal, friction along the surface.
+				const float e = std::abs(vn) <= restingSpeed ? 0.0f : contact.restitution;
+				Vector3 dv = (-vn + std::min(-e * vnBefore, 0.0f)) * n;
+
+				const float slideSpeed = vt.Length();
+				if (slideSpeed > 1e-6f)
+				{
+					const float frictionChange = std::min(contact.kineticFriction * point.normalLambda / h, slideSpeed);
+					dv += (-frictionChange / slideSpeed) * vt;
+				}
+
+				// Turn the velocity change into an impulse, split by how easily each body moves at the point in that direction.
+				const float dvLength = dv.Length();
+				if (dvLength < 1e-9f)
+					continue;
+
+				const Vector3 direction = dv / dvLength;
+				const float wA = stateA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateA, rA, direction) : 0.0f;
+				const float wB = stateB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateB, rB, direction) : 0.0f;
+
+				if (wA + wB < 1e-12f)
+					continue;
+
+				ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, (dvLength / (wA + wB)) * direction);
+			}
+		}
 	}
 }

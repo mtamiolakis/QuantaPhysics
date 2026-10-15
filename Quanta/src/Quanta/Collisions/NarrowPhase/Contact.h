@@ -26,7 +26,7 @@ namespace Quanta
 	{
 		Math::Vector3 localPointA;
 		Math::Vector3 localPointB;
-		float normalLambda; // Used for friction
+		float normalLambda;			// Size of this substep's positional correction (0 when the contact wasn't touching) - Added by the solver.
 	};
 
 	// Contact between 2 rigidbodies
@@ -40,9 +40,9 @@ namespace Quanta
 		int pointCount;
 
 		// Bookeeping to avoid per contact point calculations.
-		float staticFriction;
-		float kineticFriction; 
-		float restitution;
+		float staticFriction = 0.6f;
+		float kineticFriction = 0.5f; 
+		float restitution = 0;
 	};
 
 	// Contact between a softbody's particle and a rigidbody

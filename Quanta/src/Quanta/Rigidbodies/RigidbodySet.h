@@ -18,7 +18,8 @@ namespace Quanta {
 		std::vector<RigidbodyState> currState;
 		std::vector<RigidbodyVelocity> vel;
 
-		std::vector<Math::Pose> prevPose;
+		std::vector<Math::Pose> prevPose;		// Previous step pose.
+		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
 		// --- Cold data for each body ---
 
@@ -42,6 +43,8 @@ namespace Quanta {
 
 			prevPose = {};
 			prevPose.reserve(expectedBodyCount);
+			prevVel = {};
+			prevVel.reserve(expectedBodyCount);
 
 			localMassPose = {};
 			localMassPose.reserve(expectedBodyCount);
@@ -77,6 +80,7 @@ namespace Quanta {
 			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
+			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 
 			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
 
@@ -102,6 +106,7 @@ namespace Quanta {
 			currState.clear();
 			vel.clear();
 			prevPose.clear();
+			prevVel.clear();
 
 			localMassPose.clear();
 
