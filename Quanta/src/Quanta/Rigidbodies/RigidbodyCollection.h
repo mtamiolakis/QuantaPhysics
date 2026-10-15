@@ -152,6 +152,7 @@ namespace Quanta {
 
 				set.currState[index] = std::move(set.currState[lastIndex]);
 				set.vel[index] = std::move(set.vel[lastIndex]);
+				set.prevVel[index] = std::move(set.vel[lastIndex]);
 				set.localMassPose[index] = std::move(set.localMassPose[lastIndex]);
 				set.prevPose[index] = std::move(set.prevPose[lastIndex]);
 				set.attachedJoints[index] = std::move(set.attachedJoints[lastIndex]);
@@ -163,6 +164,7 @@ namespace Quanta {
 
 			set.currState.pop_back();
 			set.vel.pop_back();
+			set.prevVel.pop_back();
 			set.localMassPose.pop_back();
 			set.prevPose.pop_back();
 			set.attachedJoints.pop_back();

@@ -138,7 +138,7 @@ namespace Quanta
 			}
 		}
 	
-		std::vector<BroadPhasePair>& GetPairs() const
+		const std::vector<BroadPhasePair>& GetPairs() const
 		{
 			return broadPhasePairs;
 		}
