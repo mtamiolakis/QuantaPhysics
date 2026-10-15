@@ -50,5 +50,10 @@ namespace Quanta
 		{
 			return (int)(packedValue & 0x0FFFFFFF);
 		}
+
+		unsigned int GetRawValue() const
+		{
+			return packedValue;
+		}
 	};
 }

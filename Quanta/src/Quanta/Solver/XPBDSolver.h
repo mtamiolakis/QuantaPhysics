@@ -7,6 +7,7 @@ namespace Quanta
 	class SoftbodyCollection;
 	class RigidbodyCollection;
 	class JointCollection;
+	class NarrowPhase;
 	struct Softbody;
 	struct ConstraintSet;
 	struct PhysicsWorldOptions;
@@ -17,10 +18,10 @@ namespace Quanta
 		SoftbodyCollection& softbodyCollection;
 		RigidbodyCollection& rigidbodyCollection;
 		JointCollection& jointCollection;
+		NarrowPhase& narrowPhase;
 		
 		// Softbody Methods
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
-		void SolveCollisions(Softbody& body, const PhysicsWorldOptions& options);
 		void UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h);
 
 		// Softbody internal constraints
@@ -34,14 +35,29 @@ namespace Quanta
 		// Joints
 		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
 
+		// Collisions
+		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+
+		void SolveRigidSoftContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+		{
+
+		}
+
+		void SolveSoftSoftContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+		{
+
+		}
+
+		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+
 		// Combined Methods
 		void Predict(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveCollisions(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 	public:
-		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints);
+		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);
 		~XPBDSolver();
 	
 		/// <summary>

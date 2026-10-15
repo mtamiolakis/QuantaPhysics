@@ -7,6 +7,8 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
 
+#include <vector>
+
 namespace Quanta
 {
 	class BroadPhase
@@ -14,6 +16,8 @@ namespace Quanta
 	private:
 		static const unsigned int kActiveIndex = 0;
 		static const unsigned int kStaticIndex = 1;
+
+		std::vector<BroadPhasePair> broadPhasePairs;
 
 		struct ProxyArray // TODO: Switch to tree later.
 		{
@@ -58,6 +62,8 @@ namespace Quanta
 		{
 			proxies.push_back(ProxyArray()); // 0 Active proxies
 			proxies.push_back(ProxyArray()); // 1 Static proxies
+
+			broadPhasePairs = {};
 		}
 
 		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider)
@@ -103,10 +109,13 @@ namespace Quanta
 			proxies[index.GetTreeIndex()].bounds[index.GetLeafIndex()] = b;
 		}
 	
-		void FindPairs(std::vector<BroadPhasePair>& outPairs) const
+		void GeneratePairs()
 		{
 			const ProxyArray& active = proxies[kActiveIndex];
 			const ProxyArray& statics = proxies[kStaticIndex];
+
+			// Clear the pairs
+			broadPhasePairs.clear();
 
 			for (size_t i = 0; i < active.bounds.size(); i++)
 			{
@@ -117,16 +126,21 @@ namespace Quanta
 				for (size_t j = i + 1; j < active.bounds.size(); j++)
 				{
 					if (active.isSlotUsed[j] && active.bounds[i].Overlaps(active.bounds[j]))
-						outPairs.push_back({ active.collider[i], active.collider[j] });
+						broadPhasePairs.push_back({ active.collider[i], active.collider[j] });
 				}
 
 				// Active against static.
 				for (size_t j = 0; j < statics.bounds.size(); j++)
 				{
 					if (statics.isSlotUsed[j] && active.bounds[i].Overlaps(statics.bounds[j]))
-						outPairs.push_back({ active.collider[i], statics.collider[j] });
+						broadPhasePairs.push_back({ active.collider[i], statics.collider[j] });
 				}
 			}
+		}
+	
+		std::vector<BroadPhasePair>& GetPairs() const
+		{
+			return broadPhasePairs;
 		}
 	};
 }

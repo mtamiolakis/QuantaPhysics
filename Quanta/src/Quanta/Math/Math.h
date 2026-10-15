@@ -196,7 +196,6 @@ namespace Quanta::Math
 				cx * cy * cz + sx * sy * sz);
 		}
 
-
 		// Returns this quaternion scaled to unit length (identity if it has no length).
 		Quaternion Normalized() const
 		{
@@ -245,6 +244,12 @@ namespace Quanta::Math
 				-z * invLengthSq, w * invLengthSq);
 		}
 
+		// The inverse of a unit quaternion.
+		Quaternion Conjugate() const
+		{
+			return Quaternion(-x, -y, -z, w);
+		}
+
 		// Static Methods
 		static float Dot(const Quaternion& lhs, const Quaternion& rhs)
 		{
@@ -289,15 +294,13 @@ namespace Quanta::Math
 		// Transforms a point from local space to world space.
 		Vector3 LocalToWorld(const Vector3& point) const
 		{
-			const Vector3 rotated = rotation.Rotate(point);
-			return Vector3(rotated.x + position.x, rotated.y + position.y, rotated.z + position.z);
+			return position + rotation.Rotate(point);
 		}
 
 		// Transforms a point from world space to local space.
 		Vector3 WorldToLocal(const Vector3& point) const
 		{
-			const Vector3 relative(point.x - position.x, point.y - position.y, point.z - position.z);
-			return rotation.Inverse().Rotate(relative);
+			return rotation.Conjugate().Rotate(point - position);
 		}
 
 		// Rotates a direction from local space to world space (no translation).
@@ -333,7 +336,7 @@ namespace Quanta::Math
 		Bounds() = default;
 
 		Bounds(const Vector3& center, const Vector3& extents)
-			: min(center - extents/2.0f), max(center + extents/2.0f) {}
+			: min(center - extents), max(center + extents) {}
 
 		Vector3 Center() const
 		{
@@ -342,7 +345,37 @@ namespace Quanta::Math
 
 		Vector3 Extents() const
 		{
-			return Vector3((max.x - min.x) / 2.0f, (max.y - min.y) / 2.0f, (max.z - min.z) / 2.0f);
+			return (max - min) / 2.0f;
+		}
+
+		// Is the point inside the bounds? Points on the surface count as inside.
+		bool Contains(const Vector3& point) const
+		{
+			return point.x >= min.x && point.x <= max.x &&
+				point.y >= min.y && point.y <= max.y &&
+				point.z >= min.z && point.z <= max.z;
+		}
+
+		// Are the other bounds completely inside these? Bounds that touch from inside count as inside.
+		bool Contains(const Bounds& other) const
+		{
+			return other.min.x >= min.x && other.max.x <= max.x &&
+				other.min.y >= min.y && other.max.y <= max.y &&
+				other.min.z >= min.z && other.max.z <= max.z;
+		}
+
+		bool OverlapSphere(const Vector3& center, const float radius)
+		{
+
+		}
+
+		// The point of the bounds closest to 'point'. A point inside the bounds is returned unchanged.
+		Vector3 ClosestPointOnBounds(const Vector3& point) const
+		{
+			return Vector3(
+				std::clamp(point.x, min.x, max.x),
+				std::clamp(point.y, min.y, max.y),
+				std::clamp(point.z, min.z, max.z));
 		}
 
 		/// <summary>
@@ -462,7 +495,6 @@ namespace Quanta::Math
 				std::clamp(point.z, min.z, max.z));
 		}
 
-
 		/// <summary>
 		/// Checks if the bounding box overlaps with another bounding box.
 		/// </summary>
@@ -504,27 +536,4 @@ namespace Quanta::Math
 	};
 
 #pragma endregion
-
-#pragma region Ray
-	struct Ray
-	{
-		Math::Vector3 origin;
-		Math::Vector3 direction;
-
-		Ray() = default;
-
-		Ray(const Math::Vector3& origin, const Math::Vector3& direction)
-			:origin(origin), direction(direction)
-		{}
-	};
-#pragma endregion
-
-#pragma region Generic
-	inline float TetrahedronVolume(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
-	{
-		// V = 1/6((c-a) x (b-a)) . (d-a)
-		return Vector3::Dot(Vector3::Cross(c - a, b - a), d - a) / 6.0f;
-	}
-#pragma endregion
-
 }

@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), broadPhase(), solver(softbodies, rigidbodies, joints), options(options)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options)
 {
 }
 
@@ -25,8 +25,13 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	// - Apply body updates
 	softbodies.ApplyPendingChanges();
 
+	// Find broad phase pairs
+	broadPhase.GeneratePairs();
+
 	// TODO: Detect Collisions
+
 	// Build contact lists
+	narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies);
 
 	// Solve
 	solver.Step(options, dt);

@@ -5,7 +5,7 @@
 
 namespace Quanta::ConstraintSolvers
 {
-	// Transforms a point given in the body's local frame to world space.
+	// Transforms a point given in the body's local mass frame to world space.
 	inline Math::Vector3 LocalToWorldPoint(const RigidbodyState& body, const Math::Vector3& p)
 	{
 		return body.position + body.rotation.Rotate(p);
