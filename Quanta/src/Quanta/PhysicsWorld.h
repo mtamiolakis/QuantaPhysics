@@ -28,11 +28,17 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collisions/ColliderDescription.h>
 
+#include <Quanta/Collisions/BroadPhase/BroadPhase.h>
+#include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
+#include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
+#include <Quanta/Collisions/NarrowPhase/Contact.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
 	{
+	private:
 		PhysicsWorldMemoryAllocationOptions allocationOptions;
 
 	public:
@@ -49,11 +55,8 @@ namespace Quanta
 		ShapeCollection shapes;
 		ColliderCollection colliders;
 		BroadPhase broadPhase;
+		NarrowPhase narrowPhase;
 
-		// TODO:
-		// * Add broad phase
-		// * Add narrow phase
-		
 		// Integration & Solving
 		XPBDSolver solver;
 

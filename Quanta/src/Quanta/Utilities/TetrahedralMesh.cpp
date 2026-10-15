@@ -3,6 +3,7 @@
 #include "TetrahedralMesh.h"
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Math/Geometry.h>
 
 namespace Quanta::Utilities
 {

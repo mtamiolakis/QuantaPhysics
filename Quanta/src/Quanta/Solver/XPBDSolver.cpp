@@ -13,13 +13,18 @@
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Joints/JointSet.h>
 
+#include <Quanta/Handles/OwnerHandle.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
+#include <Quanta/Collisions/NarrowPhase/Contact.h>
+
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Math/Math.h>
 
-
-Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints)
-	: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints)
+Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
+	: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), narrowPhase(narrowPhase)
 {
 }
 
@@ -37,11 +42,10 @@ void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
 	{
 		Predict(worldOptions, h);
 		SolveConstraints(worldOptions, h);
-		SolveCollisions(worldOptions, h);
+		SolveContacts(worldOptions, h);
 		UpdateVelocities(worldOptions, h);
 	}
 }
-
 
 
 void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
@@ -292,10 +296,73 @@ void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, fl
 	}
 }
 
-void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions, float h)
-{
-	// TODO: Solve collisions.
 
+void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
+{
+	float invHSqr = 1.0f / (h * h);
+
+	SolveRigidRigidContacts(worldOptions, invHSqr);
+
+	// TODO: Solve soft-soft and rigid-soft contacts
+
+	SolveWorldBoundsContacts(worldOptions, invHSqr);
+}
+
+void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+{
+	using Math::Vector3;
+
+	std::vector<RigidContactManifold>& contacts = narrowPhase.GetRigidContacts();
+
+	RigidbodyMemoryLocation* loc;
+
+	for (RigidContactManifold& contact : contacts)
+	{
+		// A static collider has no body: its points are already in world space.
+		RigidbodyState* bodyA = nullptr;
+		RigidbodyState* bodyB = nullptr;
+
+		// Find owners
+		if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
+		{
+			const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
+			bodyA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
+
+		if (contact.ownerB.GetOwnerType() == OwnerType::Softbody)
+		{
+			const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
+			bodyB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
+
+		for (int i = 0; i < contact.pointCount; i++)
+		{
+			RigidContactPoint& point = contact.points[i];
+
+			// Where the two points are now: the bodies have moved since the narrow phase.
+			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
+			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
+
+			// How far they overlap along the normal. A contact only pushes, never pulls.
+			const float depth = Vector3::Dot(pA - pB, contact.normal);
+			if (depth <= 0.0f)
+				continue;
+
+			const Vector3 error = depth * contact.normal;
+
+			// A moves against the normal, B along it, split by their generalized inverse masses.
+			if (bodyA != nullptr && bodyB != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, error, 0.0f, invHSqr);
+			else if (bodyA != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, error, 0.0f, invHSqr);
+			else if (bodyB != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
+		}
+	}
+}
+
+inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+{
 	const float staticFriction = 0.6f;
 	const float kineticFriction = 0.5f;
 
@@ -305,7 +372,7 @@ void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions
 	{
 		Softbody& body = active.bodies[i];
 
-		for (int j=0; j<body.ParticleCount(); j++)
+		for (int j = 0; j < body.ParticleCount(); j++)
 		{
 			Math::Vector3& p = body.particles[j].pos;
 			const Math::Vector3& start = body.prevPos[j];
@@ -337,7 +404,6 @@ void Quanta::XPBDSolver::SolveCollisions(const PhysicsWorldOptions& worldOptions
 		}
 	}
 }
-
 
 void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
 {

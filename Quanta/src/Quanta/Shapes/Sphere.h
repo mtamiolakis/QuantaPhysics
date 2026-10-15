@@ -2,6 +2,8 @@
 
 #include <Quanta/Math/Math.h>
 
+#include <Quanta/Shapes/ShapeType.h>
+
 namespace Quanta
 {
 	struct SphereDescription
