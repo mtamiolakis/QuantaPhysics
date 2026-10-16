@@ -23,7 +23,7 @@ namespace Quanta
 			idPool.Get(); // Get id 0 for the default material.
 		}
 	
-		SurfaceMaterialHandle AddMaterial(const SurfaceMaterialDescription& desc)
+		SurfaceMaterialHandle Add(const SurfaceMaterialDescription& desc)
 		{
 			SurfaceMaterialHandle handle(idPool.Get());
 
@@ -39,12 +39,12 @@ namespace Quanta
 			materials[index] = SurfaceMaterial{ desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance };
 		}
 
-		void UpdateMaterial(SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
+		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 		{
 			materials[handle] = SurfaceMaterial{ desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance };
 		}
 
-		void RemoveMaterial(SurfaceMaterialHandle handle)
+		void Remove(const SurfaceMaterialHandle handle)
 		{
 			// material 0 should never be removed.
 			assert((int)handle != 0);
@@ -53,20 +53,20 @@ namespace Quanta
 		}
 
 		// Converts the internal material values to a description.
-		SurfaceMaterialDescription ExtractMaterialDescripion(SurfaceMaterialHandle handle) const
+		SurfaceMaterialDescription ExtractDescripion(const SurfaceMaterialHandle handle) const
 		{
 			const SurfaceMaterial& mat = materials[handle];
 
 			return SurfaceMaterialDescription(mat.staticFriction, mat.kineticFriction, mat.restitution, mat.rollingResistance);
 		}
 
-		const SurfaceMaterial& GetInternalMaterial(SurfaceMaterialHandle handle) const
+		const SurfaceMaterial& GetInternalMaterial(const SurfaceMaterialHandle handle) const
 		{
 			return materials[handle];
 		}
 
 		// Gets if material exists. Warning Slow!
-		bool MaterialExists(SurfaceMaterialHandle handle)
+		bool MaterialExists(const SurfaceMaterialHandle handle) const
 		{
 			return idPool.IsIdUsed(handle);
 		}

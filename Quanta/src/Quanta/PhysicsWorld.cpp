@@ -9,7 +9,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options)
 {
 }
 
