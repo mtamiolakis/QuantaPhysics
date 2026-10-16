@@ -350,7 +350,10 @@ namespace Quanta
 				// How far they overlap along the normal. A contact only pushes, never pulls.
 				const float depth = Vector3::Dot(pA - pB, contact.normal);
 				if (depth <= 0.0f)
+				{
+					point.normalLambda = 0.0f;
 					continue;
+				}
 
 				const Vector3 error = depth * contact.normal;
 
