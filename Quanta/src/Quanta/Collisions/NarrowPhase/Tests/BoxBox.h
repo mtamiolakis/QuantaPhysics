@@ -311,6 +311,12 @@ namespace Quanta
 			Vector3 onA, onB;
 			Math::ClosestPointsOfLineSegments(edgeA - halfA, edgeA + halfA, edgeB - halfB, edgeB + halfB, s, u, onA, onB);
 
+			// When the edges are apart, the real gap runs between the two closest points, not along the SAT axis.
+			const Vector3 between = onB - onA;
+			const float gap = between.Length();
+			if (gap > 1e-6f && Vector3::Dot(between, normal) > 0.0f)
+				normal = between / gap;
+
 			out.normal = normal;
 			out.points[0].point = 0.5f * (onA + onB);
 			out.points[0].depth = Vector3::Dot(onA - onB, normal);
