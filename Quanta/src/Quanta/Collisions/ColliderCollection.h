@@ -55,7 +55,7 @@ namespace Quanta
 			case OwnerType::None:
 			{
 				worldPose[index] = desc.pose;
-				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle) };
+				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle), desc.surfaceMaterial };
 			}
 				break;
 			case OwnerType::Rigidbody:
@@ -81,7 +81,7 @@ namespace Quanta
 					state.rotation * massLocalPose.rotation);
 
 				worldPose[index] = world;
-				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(shapes.ComputeBounds(desc.shape, world), handle) };
+				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(shapes.ComputeBounds(desc.shape, world), handle), desc.surfaceMaterial };
 
 				// Attach the collider to the rigidbody
 				rigidbodies.AddAttachedCollider(desc.owner.GetOwnerHandle(), handle);
@@ -91,7 +91,7 @@ namespace Quanta
 			case OwnerType::Softbody:
 				// Softbodies do not have a world pose for their colliders.
 				worldPose[index] = {};
-				colliders[index] = { desc.owner, desc.shape, {}, broadPhase.AddActiveProxy({}, handle) }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
+				colliders[index] = { desc.owner, desc.shape, {}, broadPhase.AddActiveProxy({}, handle), desc.surfaceMaterial }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
 				
 				// TODO: Attach collider to softbody.
 				break;

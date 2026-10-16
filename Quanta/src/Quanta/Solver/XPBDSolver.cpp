@@ -315,20 +315,22 @@ namespace Quanta
 		for (RigidContactManifold& contact : contacts)
 		{
 			// A static collider has no body: its points are already in world space.
-			RigidbodyState* bodyA = nullptr;
-			RigidbodyState* bodyB = nullptr;
+			RigidbodyState* bodyA = nullptr;  const Math::Pose* prevA = nullptr;
+			RigidbodyState* bodyB = nullptr;  const Math::Pose* prevB = nullptr;
 
 			// Find owners
 			if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
 			{
 				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
 				bodyA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+				prevA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
 			}
 
 			if (contact.ownerB.GetOwnerType() == OwnerType::Rigidbody)
 			{
 				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerB.GetOwnerHandle()];
 				bodyB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+				prevB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
 			}
 
 			for (int i = 0; i < contact.pointCount; i++)
@@ -356,6 +358,41 @@ namespace Quanta
 					point.normalLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, error, 0.0f, invHSqr);
 				else if (bodyB != nullptr)
 					point.normalLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
+
+
+
+				// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
+				if (point.normalLambda <= 0.0f)
+					continue;
+
+				// Where the two points are now, after the push, and where they were at the start of the substep.
+				const Vector3 pA1 = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
+				const Vector3 pB1 = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
+				const Vector3 pA0 = prevA != nullptr ? prevA->LocalToWorld(point.localPointA) : point.localPointA;
+				const Vector3 pB0 = prevB != nullptr ? prevB->LocalToWorld(point.localPointB) : point.localPointB;
+
+				// How far A slid over B, along the surface only.
+				const Vector3 slide = (pA1 - pA0) - (pB1 - pB0);
+				const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+
+				const float slideLength = tangentSlide.Length();
+				if (slideLength < 1e-7f)
+					continue;
+
+				// The correction it takes to undo the slide, compared to what the normal push allows.
+				const Vector3 t = tangentSlide / slideLength;
+				const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pA1 - bodyA->position, t) : 0.0f;
+				const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pB1 - bodyB->position, t) : 0.0f;
+
+				if (wA + wB < 1e-12f || slideLength / (wA + wB) > contact.staticFriction * point.normalLambda)
+					continue;   // Too much: the surfaces slip, and dynamic friction handles it in the velocity pass
+
+				if (bodyA != nullptr && bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA1, pB1, tangentSlide, 0.0f, invHSqr);
+				else if (bodyA != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA1, pB1, tangentSlide, 0.0f, invHSqr);
+				else if (bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB1, pA1, -tangentSlide, 0.0f, invHSqr);
 			}
 		}
 	}
@@ -494,6 +531,9 @@ namespace Quanta
 
 			const Vector3& n = contact.normal;
 
+			float totalLambda = 0.0f;   // Normal corrections of the touching points
+			float lever = 0.0f;         // Distance from the rolling body's center to the contact
+
 			for (int i = 0; i < contact.pointCount; i++)
 			{
 				RigidContactPoint& point = contact.points[i];
@@ -507,6 +547,9 @@ namespace Quanta
 
 				const Vector3 rA = stateA != nullptr ? pA - stateA->position : Vector3::Zero();
 				const Vector3 rB = stateB != nullptr ? pB - stateB->position : Vector3::Zero();
+
+				totalLambda += point.normalLambda;
+				lever = std::max(lever, stateA != nullptr && stateA->invMass > 0.0f ? rA.Length() : rB.Length());
 
 				// Relative velocity at the contact. Positive normal part: approaching.
 				const Vector3 vRelA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *velA, pA) : Vector3::Zero();
@@ -545,6 +588,38 @@ namespace Quanta
 					continue;
 
 				ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, (dvLength / (wA + wB)) * direction);
+			}
+		
+			// Rolling resistance: slow the relative rolling, up to what the surfaces allow
+			if (totalLambda > 0.0f && contact.rollingResistance > 0.0f)
+			{
+				const Vector3 wA = velA != nullptr ? velA->angularVel : Vector3::Zero();
+				const Vector3 wB = velB != nullptr ? velB->angularVel : Vector3::Zero();
+
+				// Rolling only: spin around the normal is left alone.
+				const Vector3 wRel = wA - wB;
+				const Vector3 rolling = wRel - Vector3::Dot(wRel, n) * n;
+
+				const float rollingSpeed = rolling.Length();
+				if (rollingSpeed > 1e-6f)
+				{
+					const Vector3 axis = rolling / rollingSpeed;
+
+					// How easily the two bodies turn around this axis.
+					const float kA = stateA != nullptr ? Vector3::Dot(axis, ConstraintSolvers::ApplyInverseInertia(*stateA, axis)) : 0.0f;
+					const float kB = stateB != nullptr ? Vector3::Dot(axis, ConstraintSolvers::ApplyInverseInertia(*stateB, axis)) : 0.0f;
+
+					if (kA + kB > 1e-12f)
+					{
+						// The angular impulse that would stop the rolling, and the most the contact allows.
+						const float stop = rollingSpeed / (kA + kB);
+						const float allowed = contact.rollingResistance * (totalLambda / h) * lever;
+						const Vector3 impulse = std::min(stop, allowed) * axis;
+
+						if (stateA != nullptr) velA->angularVel -= ConstraintSolvers::ApplyInverseInertia(*stateA, impulse);
+						if (stateB != nullptr) velB->angularVel += ConstraintSolvers::ApplyInverseInertia(*stateB, impulse);
+					}
+				}
 			}
 		}
 	}

@@ -40,7 +40,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		colliders.UpdateCandidateColliderPositions(rigidbodies, broadPhase);
 
 		// Build contact lists
-		narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies, options.contactOffset);
+		narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.contactOffset);
 
 		// Solve
 		solver.Solve(options, h);
