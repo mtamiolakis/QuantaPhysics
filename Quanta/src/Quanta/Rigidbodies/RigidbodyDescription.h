@@ -26,7 +26,7 @@ namespace Quanta
 		Math::Quaternion inertiaTensorRotation = Math::Quaternion::Identity(); // The rotation of the inertia tensor
 		Math::Vector3 inertiaTensor = Math::Vector3::One(); // The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation
 
-		CollisionDetectionMode collisionDetectionMode = CollisionDetectionMode::Discrete;
+		CollisionDetectionMode collisionDetectionMode = CollisionDetectionMode::Speculative;
 
 	public:
 		Math::Vector3 linearVelocity = Math::Vector3::Zero(); // Linear Velocity at spawn.
