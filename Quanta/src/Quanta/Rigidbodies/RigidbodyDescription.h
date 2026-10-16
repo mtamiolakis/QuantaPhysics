@@ -3,6 +3,7 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Rigidbodies/Rigidbody.h>
 
 #include <cassert>
 
@@ -24,6 +25,8 @@ namespace Quanta
 		bool automaticInertiaTensor = true;
 		Math::Quaternion inertiaTensorRotation = Math::Quaternion::Identity(); // The rotation of the inertia tensor
 		Math::Vector3 inertiaTensor = Math::Vector3::One(); // The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation
+
+		CollisionDetectionMode collisionDetectionMode = CollisionDetectionMode::Discrete;
 
 	public:
 		Math::Vector3 linearVelocity = Math::Vector3::Zero(); // Linear Velocity at spawn.
@@ -80,6 +83,16 @@ namespace Quanta
 			this->inertiaTensorRotation = inertiaTensorRotation;
 
 			automaticInertiaTensor = false;
+		}
+
+		void SetCollisionDetectionMode(const CollisionDetectionMode mode)
+		{
+			collisionDetectionMode = mode;
+		}
+
+		CollisionDetectionMode GetCollisionDetectionMode() const
+		{
+			return collisionDetectionMode;
 		}
 	};
 }

@@ -8,7 +8,7 @@
 
 namespace Quanta
 {
-	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		// Find the closest point between the sphere center and the line segment of the capsule.
 		using Math::Vector3;
@@ -25,7 +25,7 @@ namespace Quanta
 		const float distanceSqr = delta.LengthSqr();
 		const float radiusSum = a.radius + b.radius;
 
-		if (distanceSqr > radiusSum * radiusSum)
+		if (distanceSqr > (radiusSum + margin) * (radiusSum + margin))
 			return false;
 
 		const float distance = std::sqrt(distanceSqr);

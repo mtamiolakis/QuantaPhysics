@@ -133,7 +133,7 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 	
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float dt)
+		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -144,6 +144,8 @@ namespace Quanta
 				const std::vector<ColliderHandle>& bodyColliderHandles = activeSet.attachedColliders[i];
 				const RigidbodyState& state = activeSet.currState[i];
 				const RigidbodyVelocity& velocity = activeSet.vel[i];
+				const CollisionDetectionMode collisionMode = activeSet.collisionDetectionMode[i];
+				const Math::Vector3 displacement = dt * velocity.linearVel; // How far the body will move during the next step.
 				
 				// Iterate over colliders
 				for (int j = 0; j < bodyColliderHandles.size(); j++)
@@ -164,19 +166,22 @@ namespace Quanta
 					// Compute Bounds
 					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
 					
-					// Expand bounds based on velocity.
-					//const float reach = bounds.Extents().Length();
-					//const float margin = contactOffset + (velocity.linearVel.Length() + velocity.angularVel.Length() * reach) * dt;
-					//bounds.min = bounds.min - Vector3::FromNumber(margin);
-					//bounds.max = bounds.max + Vector3::FromNumber(margin);
-					//float margin = 0.02f;
-					//bounds.min = bounds.min - Math::Vector3::FromNumber(margin);
-					//bounds.max = bounds.max + Math::Vector3::FromNumber(margin);
-					const float contactOffset = 0.01f;
-					const float reach = bounds.Extents().Length();
-					const float margin = contactOffset + (velocity.linearVel.Length() + velocity.angularVel.Length() * reach) * dt;
-					bounds.min = bounds.min - Math::Vector3::FromNumber(margin);
-					bounds.max = bounds.max + Math::Vector3::FromNumber(margin);
+					// Add contact offset to bounds
+					bounds.min -= contactOffset;
+					bounds.max += contactOffset;
+
+					// Expand bounds more based on current velocity
+					if (collisionMode == CollisionDetectionMode::Speculative)
+					{
+						// Cover where the collider will be at the end of the step: grow only on the side it moves towards.
+						bounds.min.x += std::min(displacement.x, 0.0f);
+						bounds.min.y += std::min(displacement.y, 0.0f);
+						bounds.min.z += std::min(displacement.z, 0.0f);
+
+						bounds.max.x += std::max(displacement.x, 0.0f);
+						bounds.max.y += std::max(displacement.y, 0.0f);
+						bounds.max.z += std::max(displacement.z, 0.0f);
+					}
 
 					// Update proxy
 					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);

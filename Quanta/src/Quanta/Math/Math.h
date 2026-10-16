@@ -132,6 +132,14 @@ namespace Quanta::Math
 		return lhs;
 	}
 
+	inline Vector3& operator+=(Vector3& lhs, const float rhs)
+	{
+		lhs.x += rhs;
+		lhs.y += rhs;
+		lhs.z += rhs;
+		return lhs;
+	}
+
 	inline Vector3 operator-(const Vector3& lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z);
@@ -142,6 +150,14 @@ namespace Quanta::Math
 		lhs.x -= rhs.x;
 		lhs.y -= rhs.y;
 		lhs.z -= rhs.z;
+		return lhs;
+	}
+
+	inline Vector3& operator-=(Vector3& lhs, const float rhs)
+	{
+		lhs.x -= rhs;
+		lhs.y -= rhs;
+		lhs.z -= rhs;
 		return lhs;
 	}
 

@@ -98,7 +98,7 @@ namespace Quanta::BoxBoxDetail
 	// against the face of the other box that faces it most. Writes the points on each box's surface, returns how many.
 	inline int ClipFaces(const Vector3& referenceCenter, const Vector3* referenceAxes, const float* referenceExtents, int referenceAxis,
 		const Vector3& normal, const Vector3& incidentCenter, const Vector3* incidentAxes, const float* incidentExtents,
-		Vector3* onReference, Vector3* onIncident)
+		Vector3* onReference, Vector3* onIncident, float margin)
 	{
 		// The reference face's center. Everything below is relative to it, which keeps the clip planes simple.
 		const Vector3 faceCenter = referenceCenter + referenceExtents[referenceAxis] * normal;
@@ -146,7 +146,7 @@ namespace Quanta::BoxBoxDetail
 		for (int i = 0; i < count; i++)
 		{
 			const float height = Vector3::Dot(polygon[i], normal);
-			if (height <= 0.0f)
+			if (height <= margin)
 			{
 				points[pointCount] = polygon[i];
 				depths[pointCount] = -height;
@@ -172,7 +172,7 @@ namespace Quanta
 	// -------- Box - Box --------
 	// Separating axis test over the 15 possible axes, done in A's frame so the edge axes need no cross products.
 	// The best axis decides the contact: a face of either box gives up to 4 points from clipping, two edges give 1.
-	inline bool Test(const Box& a, const Math::Pose& poseA, const Box& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Box& a, const Math::Pose& poseA, const Box& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		// From Real-Time Collision Detection, Christer Ericson, Chapter 4.4
 
@@ -218,7 +218,7 @@ namespace Quanta
 			const float reachB = eb[0] * absR[i][0] + eb[1] * absR[i][1] + eb[2] * absR[i][2];
 			const float separation = std::abs(t[i]) - (ea[i] + reachB);
 
-			if (separation > 0.0f)
+			if (separation > margin)
 				return false;
 
 			if (separation > bestSeparation)
@@ -236,7 +236,7 @@ namespace Quanta
 			const float reachA = ea[0] * absR[0][j] + ea[1] * absR[1][j] + ea[2] * absR[2][j];
 			const float separation = std::abs(distance) - (reachA + eb[j]);
 
-			if (separation > 0.0f)
+			if (separation > margin)
 				return false;
 
 			if (separation > bestSeparation + faceTolerance)
@@ -270,7 +270,7 @@ namespace Quanta
 
 				const float separation = (std::abs(distance) - (reachA + reachB)) / std::sqrt(lengthSqr);
 
-				if (separation > 0.0f)
+				if (separation > margin)
 					return false;
 
 				if (separation > bestSeparation + edgeTolerance)
@@ -328,7 +328,7 @@ namespace Quanta
 		{
 			// A's face. Its outward normal points from A towards B: it is the contact normal.
 			out.normal = bestSign * axesA[bestAxis];
-			count = ClipFaces(poseA.position, axesA, ea, bestAxis, out.normal, poseB.position, axesB, eb, onReference, onIncident);
+			count = ClipFaces(poseA.position, axesA, ea, bestAxis, out.normal, poseB.position, axesB, eb, onReference, onIncident, margin);
 
 			for (int k = 0; k < count; k++)
 			{
@@ -341,7 +341,7 @@ namespace Quanta
 			// B's face. Its outward normal points from B towards A: the opposite of the contact normal.
 			const int j = bestAxis - 3;
 			out.normal = bestSign * axesB[j];
-			count = ClipFaces(poseB.position, axesB, eb, j, -out.normal, poseA.position, axesA, ea, onReference, onIncident);
+			count = ClipFaces(poseB.position, axesB, eb, j, -out.normal, poseA.position, axesA, ea, onReference, onIncident, margin);
 
 			for (int k = 0; k < count; k++)
 			{

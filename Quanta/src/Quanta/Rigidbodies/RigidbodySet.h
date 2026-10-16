@@ -26,6 +26,8 @@ namespace Quanta {
 		// The mass frame relative to the body frame, needed to convert back when the user asks for the body's pose.
 		std::vector<Math::Pose> localMassPose;
 
+		std::vector<CollisionDetectionMode> collisionDetectionMode;
+
 		std::vector<std::vector<JointHandle>> attachedJoints;
 
 		std::vector<std::vector<ColliderHandle>> attachedColliders;
@@ -45,6 +47,9 @@ namespace Quanta {
 			prevPose.reserve(expectedBodyCount);
 			prevVel = {};
 			prevVel.reserve(expectedBodyCount);
+
+			collisionDetectionMode = {};
+			collisionDetectionMode.reserve(expectedBodyCount);
 
 			localMassPose = {};
 			localMassPose.reserve(expectedBodyCount);
@@ -82,6 +87,8 @@ namespace Quanta {
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 
+			collisionDetectionMode.push_back(desc.collisionDetectionMode);
+
 			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
 
 			attachedJoints.push_back({});
@@ -107,6 +114,8 @@ namespace Quanta {
 			vel.clear();
 			prevPose.clear();
 			prevVel.clear();
+
+			collisionDetectionMode.clear();
 
 			localMassPose.clear();
 

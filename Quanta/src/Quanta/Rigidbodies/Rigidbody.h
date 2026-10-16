@@ -20,4 +20,10 @@ namespace Quanta
 		Math::Vector3 linearVel;
 		Math::Vector3 angularVel;
 	};
+
+	enum class CollisionDetectionMode : uint8_t
+	{
+		Discrete,
+		Speculative
+	};
 }

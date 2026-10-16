@@ -7,7 +7,7 @@
 
 namespace Quanta
 {
-	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Sphere& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Sphere& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		using Math::Vector3;
 
@@ -15,7 +15,7 @@ namespace Quanta
 		const float distanceSqr = delta.LengthSqr();
 		const float radiusSum = a.radius + b.radius;
 
-		if (distanceSqr > radiusSum * radiusSum)
+		if (distanceSqr > (radiusSum + margin) * (radiusSum+margin))
 			return false;
 
 		const float distance = std::sqrt(distanceSqr);

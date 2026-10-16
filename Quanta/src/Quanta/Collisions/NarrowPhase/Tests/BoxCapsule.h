@@ -51,7 +51,7 @@ namespace Quanta
 	// -------- Box - Capsule --------
 	// The capsule is a segment with a radius around it: find where the segment comes closest to the box,
 	// then make up to two points against a face, or one against an edge or a corner.
-	inline bool Test(const Box& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Box& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 
 		// Partly from: Real - Time Collision Detection, Christer Ericson
@@ -149,7 +149,7 @@ namespace Quanta
 		const Vector3 delta = onSegment - onBox;
 		const float distance = delta.Length();
 
-		if (distance > radius)
+		if (distance > radius + margin)
 			return false;
 
 		// 2. Which way to push the capsule out, and whether that is through one of the box's faces.
@@ -261,7 +261,7 @@ namespace Quanta
 					const Vector3 onCapsule = onAxis - radius * faceNormal;
 
 					// Only where the capsule really reaches below the face.
-					if (faceSide * Get(onAxis, faceAxis) - Get(extents, faceAxis) <= radius)
+					if (faceSide * Get(onAxis, faceAxis) - Get(extents, faceAxis) <= radius + margin)
 						AddPoint(out, poseA.LocalToWorld(onFace), poseA.LocalToWorld(onCapsule));
 				}
 			}

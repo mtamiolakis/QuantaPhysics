@@ -30,8 +30,23 @@ namespace Quanta
 			return state.rotation.Inverse().Rotate(worldPoint - state.position);
 		}
 
+		// How far a collider's body moves in the next step, in speculative mode. 0 for static colliders and discrete bodies.
+		Math::Vector3 NarrowPhase::GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt) const
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return Math::Vector3::Zero();
+
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			const RigidbodySet& set = rigidbodies.bodySets[memLoc.GetSetIndex()];
+
+			if (set.collisionDetectionMode[memLoc.GetIndex()] != CollisionDetectionMode::Speculative)
+				return Math::Vector3::Zero();
+
+			return dt * set.vel[memLoc.GetIndex()].linearVel;
+		}
+
 	public:
-		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies)
+		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float contactOffset, float dt)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -51,8 +66,11 @@ namespace Quanta
 				if (colA.owner.GetRawValue() == colB.owner.GetRawValue() && colA.owner.GetOwnerType() != OwnerType::None)
 					continue;
 
+				const Math::Vector3 relativeDisplacement = GetDisplacement(rigidbodies, colA.owner, dt) - GetDisplacement(rigidbodies, colB.owner, dt);
+				const float margin = contactOffset + relativeDisplacement.Length();
+
 				ContactManifold manifold;
-				if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], manifold))
+				if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
 					continue;
 
 				RigidContactManifold contact = {};
