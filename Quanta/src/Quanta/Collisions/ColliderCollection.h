@@ -195,9 +195,6 @@ namespace Quanta
 		void UpdateCandidateColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
 		{
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
-			const RigidbodySet& activeSet = rigidbodies.GetActiveSetReadOnly();
-
-
 
 			for (int i = 0; i < pairs.size(); i++)
 			{
@@ -207,7 +204,7 @@ namespace Quanta
 				if (owner.GetOwnerType() == OwnerType::Rigidbody)
 				{
 					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
-					const RigidbodyState& state = activeSet.currState[memLoc.GetIndex()];
+					const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
 
 					const Collider& collider = colliders[handle];
 
@@ -227,7 +224,7 @@ namespace Quanta
 				if (owner.GetOwnerType() == OwnerType::Rigidbody)
 				{
 					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
-					const RigidbodyState& state = activeSet.currState[memLoc.GetIndex()];
+					const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
 
 					const Collider& collider = colliders[handle];
 
