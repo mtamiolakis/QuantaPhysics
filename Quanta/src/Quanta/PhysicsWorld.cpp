@@ -28,11 +28,23 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	broadPhase.GeneratePairs();
 
-	// Build contact lists
-	narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies, options.contactOffset, dt);
+	// Solver loop
+	int subSteps = std::max(options.solverSubsteps, 1);
+	float h = dt / subSteps;
+	for (int n = 0; n < subSteps; n++)
+	{
+		solver.Integrate(options, h);
 
-	// Solve
-	solver.Step(options, dt);
+		// Update only the positions of the colliders from the broadphase
+		// This is done to stabilize the collisions.
+		colliders.UpdateCandidateColliderPositions(rigidbodies, broadPhase);
+
+		// Build contact lists
+		narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies, options.contactOffset);
+
+		// Solve
+		solver.Solve(options, h);
+	}
 
 	// Update colliders
 	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);

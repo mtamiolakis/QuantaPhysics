@@ -55,7 +55,6 @@ namespace Quanta
 		void SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 		// Combined Methods
-		void Predict(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
@@ -65,11 +64,13 @@ namespace Quanta
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);
 		~XPBDSolver();
 	
+
+		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
 		/// <summary>
 		/// Steps the simulation forward.
 		/// </summary>
 		/// <param name="dt">The timestep time.</param>
-		void Step(const PhysicsWorldOptions& worldOptions, float dt) override;
+		void Solve(const PhysicsWorldOptions& worldOptions, float h) override;
 	};
 
 }

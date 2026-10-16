@@ -34,24 +34,16 @@ namespace Quanta
 	{}
 
 
-	void Quanta::XPBDSolver::Step(const PhysicsWorldOptions& worldOptions, float dt)
+	void Quanta::XPBDSolver::Solve(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		// Solver loop
-		int subSteps = std::max(worldOptions.solverSubsteps, 1);
-		float h = dt / subSteps;
-
-		for (int n = 0; n < subSteps; n++)
-		{
-			Predict(worldOptions, h);
-			SolveConstraints(worldOptions, h);
-			SolveContacts(worldOptions, h);
-			UpdateVelocities(worldOptions, h);
-			SolveVelocities(worldOptions, h);
-		}
+		SolveConstraints(worldOptions, h);
+		SolveContacts(worldOptions, h);
+		UpdateVelocities(worldOptions, h);
+		SolveVelocities(worldOptions, h);
 	}
 
 
-	void Quanta::XPBDSolver::Predict(const PhysicsWorldOptions& worldOptions, float h)
+	void Quanta::XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		// Predict Softbodies.
 		// Only non-sleeping bodies will move
