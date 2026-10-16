@@ -15,7 +15,8 @@ namespace Quanta
 		SolverBase();
 		virtual ~SolverBase();
 
-		virtual void Step(const PhysicsWorldOptions& options, float dt) = 0;
+		virtual void Integrate(const PhysicsWorldOptions& options, float dt) = 0;
+		virtual void Solve(const PhysicsWorldOptions& options, float dt) = 0;
 
 		void SetDescription(SolverDescription);
 		SolverDescription GetDescription();

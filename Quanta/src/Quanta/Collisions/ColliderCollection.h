@@ -8,6 +8,7 @@
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodySet.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
@@ -187,6 +188,60 @@ namespace Quanta
 					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 				}
 			}
+		}
+
+		// Updates the positions of the colliders
+		// of the broad phase pairs. Used to stabilize contact solve.
+		void UpdateCandidateColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
+		{
+			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
+			const RigidbodySet& activeSet = rigidbodies.GetActiveSetReadOnly();
+
+
+
+			for (int i = 0; i < pairs.size(); i++)
+			{
+				ColliderHandle handle = pairs[i].colA;
+				OwnerHandle owner = colliders[handle].owner;
+
+				if (owner.GetOwnerType() == OwnerType::Rigidbody)
+				{
+					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+					const RigidbodyState& state = activeSet.currState[memLoc.GetIndex()];
+
+					const Collider& collider = colliders[handle];
+
+					// Update world pose
+					const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+
+					const Math::Pose world(
+						state.position + state.rotation.Rotate(local.position),
+						state.rotation * local.rotation);
+
+					worldPose[handle] = world;
+				}
+
+				// Second collider
+				handle = pairs[i].colB;
+				owner = colliders[handle].owner;
+				if (owner.GetOwnerType() == OwnerType::Rigidbody)
+				{
+					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+					const RigidbodyState& state = activeSet.currState[memLoc.GetIndex()];
+
+					const Collider& collider = colliders[handle];
+
+					// Update world pose
+					const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+
+					const Math::Pose world(
+						state.position + state.rotation.Rotate(local.position),
+						state.rotation * local.rotation);
+
+					worldPose[handle] = world;
+				}
+			}
+
 		}
 
 		void UpdateSoftbodyColliders()

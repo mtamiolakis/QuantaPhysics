@@ -46,7 +46,7 @@ namespace Quanta
 		}
 
 	public:
-		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float contactOffset, float dt)
+		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -65,9 +65,6 @@ namespace Quanta
 				// Two colliders of one body never collide.
 				if (colA.owner.GetRawValue() == colB.owner.GetRawValue() && colA.owner.GetOwnerType() != OwnerType::None)
 					continue;
-
-				const Math::Vector3 relativeDisplacement = GetDisplacement(rigidbodies, colA.owner, dt) - GetDisplacement(rigidbodies, colB.owner, dt);
-				const float margin = contactOffset + relativeDisplacement.Length();
 
 				ContactManifold manifold;
 				if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
