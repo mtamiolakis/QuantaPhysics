@@ -31,7 +31,7 @@ namespace Quanta
 
 			pw.solverSubsteps = 4;
 
-			pw.contactOffset = 0.1f;
+			pw.contactOffset = 0.01f;
 
 			return pw;
 		}
