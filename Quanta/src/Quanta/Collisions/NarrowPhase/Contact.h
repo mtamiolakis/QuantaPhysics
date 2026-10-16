@@ -40,9 +40,10 @@ namespace Quanta
 		int pointCount;
 
 		// Bookeeping to avoid per contact point calculations.
-		float staticFriction = 0.6f;
-		float kineticFriction = 0.5f; 
-		float restitution = 0;
+		float staticFriction;
+		float kineticFriction; 
+		float restitution;
+		float rollingResistance;
 	};
 
 	// Contact between a softbody's particle and a rigidbody

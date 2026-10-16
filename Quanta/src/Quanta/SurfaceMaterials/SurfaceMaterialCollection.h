@@ -18,7 +18,7 @@ namespace Quanta
 	public:
 
 		SurfaceMaterialCollection()
-			: materials({SurfaceMaterial()})
+			: materials({SurfaceMaterial::FromDescription(SurfaceMaterialDescription())})
 		{
 			idPool.Get(); // Get id 0 for the default material.
 		}
@@ -27,21 +27,20 @@ namespace Quanta
 		{
 			SurfaceMaterialHandle handle(idPool.Get());
 
-			// Ensure capacity
-			const size_t index = (size_t)(int)handle;
-
 			// Ensure size
-			if (index >= materials.size())
+			if (handle >= materials.size())
 			{
-				materials.resize(index + 1);
+				materials.resize(handle + 1);
 			}
 
-			materials[index] = SurfaceMaterial{ desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance };
+			materials[handle] = SurfaceMaterial::FromDescription(desc);
+
+			return handle;
 		}
 
 		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 		{
-			materials[handle] = SurfaceMaterial{ desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance };
+			materials[handle] = SurfaceMaterial::FromDescription(desc);
 		}
 
 		void Remove(const SurfaceMaterialHandle handle)
@@ -55,9 +54,7 @@ namespace Quanta
 		// Converts the internal material values to a description.
 		SurfaceMaterialDescription ExtractDescripion(const SurfaceMaterialHandle handle) const
 		{
-			const SurfaceMaterial& mat = materials[handle];
-
-			return SurfaceMaterialDescription(mat.staticFriction, mat.kineticFriction, mat.restitution, mat.rollingResistance);
+			return materials[handle].ExtractDescription();
 		}
 
 		const SurfaceMaterial& GetInternalMaterial(const SurfaceMaterialHandle handle) const

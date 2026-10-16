@@ -7,6 +7,11 @@
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Shapes/ShapeCollection.h>
+#include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
+#include <Quanta/SurfaceMaterials/SurfaceMaterial.h>
+
+#include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Handles/SurfaceMaterialHandle.h>
 
 #include <vector>
 
@@ -46,7 +51,7 @@ namespace Quanta
 		}
 
 	public:
-		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin)
+		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -69,12 +74,22 @@ namespace Quanta
 				ContactManifold manifold;
 				if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
 					continue;
+				
+				// Get materials
+				const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
+				const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
 
 				RigidContactManifold contact = {};
 				contact.ownerA = colA.owner;
 				contact.ownerB = colB.owner;
 				contact.normal = manifold.normal;
 				contact.pointCount = manifold.pointCount;
+				
+				contact.staticFriction = std::sqrt(matA.staticFriction * matB.staticFriction);
+				contact.kineticFriction = std::sqrt(matA.kineticFriction * matB.kineticFriction);
+
+				contact.restitution = std::max(matA.restitution, matB.restitution);
+				contact.rollingResistance = std::max(matA.rollingResistance, matB.rollingResistance);
 
 				for (int i = 0; i < manifold.pointCount; i++)
 				{

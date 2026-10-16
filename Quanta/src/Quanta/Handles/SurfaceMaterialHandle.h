@@ -2,12 +2,16 @@
 
 #include "QUANTA_API.h"
 
+#include <stdint.h>
+
 namespace Quanta
 {
 	class QUANTA_API SurfaceMaterialHandle
 	{
+	private:
+		uint16_t value; // Just an index to the collection array.
 	public:
-		int value; // Just an index to the collection array.
+		SurfaceMaterialHandle();
 
 		SurfaceMaterialHandle(int);
 

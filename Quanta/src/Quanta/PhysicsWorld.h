@@ -183,7 +183,6 @@ namespace Quanta
 			return surfaceMaterials.ExtractDescripion(handle);
 		}
 
-
 		// ------ Colliders -------
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
