@@ -15,6 +15,9 @@ namespace Quanta
 
 		int solverSubsteps = 1;
 
+		// Collision Options
+		float contactOffset = 0.01f;
+
 		static PhysicsWorldOptions Default()
 		{
 			PhysicsWorldOptions pw;
@@ -27,6 +30,8 @@ namespace Quanta
 			pw.sleepVelocityThreshold = 1.0f;
 
 			pw.solverSubsteps = 4;
+
+			pw.contactOffset = 0.1f;
 
 			return pw;
 		}

@@ -29,13 +29,13 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	broadPhase.GeneratePairs();
 
 	// Build contact lists
-	narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies);
+	narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies, options.contactOffset, dt);
 
 	// Solve
 	solver.Step(options, dt);
 
 	// Update colliders
-	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, dt);
+	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
 	colliders.UpdateSoftbodyColliders();
 
 	// TODO: Sleep bodies

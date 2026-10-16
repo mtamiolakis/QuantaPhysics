@@ -18,7 +18,8 @@ namespace Quanta
 
 		BroadPhaseProxyIndex broadPhaseProxy;
 		
-		// TODO: Add collision layers, etc.
+		uint8_t layer; // Collision layer
+		uint8_t flags; // Flags for is trigger, etc
 	};
 
 	struct PhysicsMaterial

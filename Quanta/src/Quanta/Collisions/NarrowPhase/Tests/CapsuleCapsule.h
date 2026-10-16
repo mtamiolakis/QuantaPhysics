@@ -10,7 +10,7 @@ namespace Quanta
 	// -------- Capsule - Capsule --------
 	// Two capsules are two segments with radii around them: the closest points of the segments decide the contact,
 	// like two spheres there. Nearly parallel capsules get a point at each end of their overlap, so one lying on the other doesn't rock.
-	inline bool Test(const Capsule& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Capsule& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		using Math::Vector3;
 
@@ -31,7 +31,7 @@ namespace Quanta
 		const float distanceSqr = Math::ClosestPointsOfLineSegments(a0, a1, b0, b1, s, t, closestA, closestB);
 
 		const float radiusSum = a.radius + b.radius;
-		if (distanceSqr > radiusSum * radiusSum)
+		if (distanceSqr > (radiusSum+margin) * (radiusSum+margin))
 			return false;
 
 		const float distance = std::sqrt(distanceSqr);
@@ -81,7 +81,7 @@ namespace Quanta
 
 					// Only where they really overlap.
 					const float depth = Vector3::Dot(onA - onB, out.normal);
-					if (depth >= 0.0f)
+					if (depth >= -margin)
 					{
 						ContactPoint& point = out.points[out.pointCount++];
 						point.point = 0.5f * (onA + onB);

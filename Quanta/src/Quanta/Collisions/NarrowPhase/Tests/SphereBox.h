@@ -8,7 +8,7 @@
 
 namespace Quanta
 {
-	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Box& b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Test(const Sphere& a, const Math::Pose& poseA, const Box& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		using Math::Vector3;
 
@@ -23,7 +23,7 @@ namespace Quanta
 
 		const Vector3 delta = localPoint - closest;
 		const float distanceSqr = delta.LengthSqr();
-		if (distanceSqr > a.radius * a.radius)
+		if (distanceSqr > (a.radius + margin) * (a.radius + margin))
 			return false;
 
 		// Collides

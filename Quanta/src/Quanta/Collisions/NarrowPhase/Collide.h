@@ -15,16 +15,17 @@ namespace Quanta
 {
 	// Turns a test written for two concrete shape types into the table's signature:
 	// it looks up the two shapes, then calls the test.
-	template <typename A, typename B, bool (*Test)(const A&, const Math::Pose&, const B&, const Math::Pose&, ContactManifold&)>
-	inline bool TestShapes(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, ContactManifold& out)
+	template <typename A, typename B, bool (*Test)(const A&, const Math::Pose&, const B&, const Math::Pose&, float, ContactManifold&)>
+	inline bool TestShapes(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
-		return Test(shapes.Get<A>(a), poseA, shapes.Get<B>(b), poseB, out);
+		return Test(shapes.Get<A>(a), poseA, shapes.Get<B>(b), poseB, margin, out);
 	}
 
 	// The signature every entry of the table has: shapes given by handle.
 	using CollideFunction = bool (*)(const ShapeCollection& shapes,
 		ShapeHandle a, const Math::Pose& poseA,
 		ShapeHandle b, const Math::Pose& poseB,
+		float margin,
 		ContactManifold& out);
 
 	// The test for every pair of shape types, indexed by [type of A][type of B].
@@ -39,7 +40,7 @@ namespace Quanta
 	};
 
 	// Tests two shapes. The manifold's normal points from A towards B.
-	inline bool Collide(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, ContactManifold& out)
+	inline bool Collide(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		const int typeA = a.GetShapeTypeIndex();
 		const int typeB = b.GetShapeTypeIndex();
@@ -48,10 +49,10 @@ namespace Quanta
 
 		// The table only has the tests where A's type comes first.
 		if (typeA <= typeB)
-			return collideTable[typeA][typeB](shapes, a, poseA, b, poseB, out);
+			return collideTable[typeA][typeB](shapes, a, poseA, b, poseB, margin, out);
 
 		// Otherwise test the pair the other way round, and turn the normal back.
-		const bool touching = collideTable[typeB][typeA](shapes, b, poseB, a, poseA, out);
+		const bool touching = collideTable[typeB][typeA](shapes, b, poseB, a, poseA, margin, out);
 
 		out.normal = -out.normal;
 
