@@ -133,7 +133,7 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 	
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase)
+		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -143,6 +143,7 @@ namespace Quanta
 			{
 				const std::vector<ColliderHandle>& bodyColliderHandles = activeSet.attachedColliders[i];
 				const RigidbodyState& state = activeSet.currState[i];
+				const RigidbodyVelocity& velocity = activeSet.vel[i];
 				
 				// Iterate over colliders
 				for (int j = 0; j < bodyColliderHandles.size(); j++)
@@ -161,11 +162,24 @@ namespace Quanta
 					worldPose[handle] = world;
 
 					// Compute Bounds
-					// TODO: Expand bounds based on velocity.
-					const Math::Bounds b = shapes.ComputeBounds(collider.shape, world);
+					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+					
+					// Expand bounds based on velocity.
+					//const float reach = bounds.Extents().Length();
+					//const float margin = contactOffset + (velocity.linearVel.Length() + velocity.angularVel.Length() * reach) * dt;
+					//bounds.min = bounds.min - Vector3::FromNumber(margin);
+					//bounds.max = bounds.max + Vector3::FromNumber(margin);
+					//float margin = 0.02f;
+					//bounds.min = bounds.min - Math::Vector3::FromNumber(margin);
+					//bounds.max = bounds.max + Math::Vector3::FromNumber(margin);
+					const float contactOffset = 0.01f;
+					const float reach = bounds.Extents().Length();
+					const float margin = contactOffset + (velocity.linearVel.Length() + velocity.angularVel.Length() * reach) * dt;
+					bounds.min = bounds.min - Math::Vector3::FromNumber(margin);
+					bounds.max = bounds.max + Math::Vector3::FromNumber(margin);
 
 					// Update proxy
-					broadPhase.UpdateProxy(collider.broadPhaseProxy, b);
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 				}
 			}
 		}

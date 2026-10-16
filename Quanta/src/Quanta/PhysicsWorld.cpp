@@ -28,8 +28,6 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	broadPhase.GeneratePairs();
 
-	// TODO: Detect Collisions
-
 	// Build contact lists
 	narrowPhase.GenerateContacts(broadPhase, colliders, shapes, rigidbodies);
 
@@ -37,7 +35,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	solver.Step(options, dt);
 
 	// Update colliders
-	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase);
+	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, dt);
 	colliders.UpdateSoftbodyColliders();
 
 	// TODO: Sleep bodies

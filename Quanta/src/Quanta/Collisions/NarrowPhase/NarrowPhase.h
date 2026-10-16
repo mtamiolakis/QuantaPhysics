@@ -18,24 +18,6 @@ namespace Quanta
 		std::vector<RigidContactManifold> rigidContacts;
 		//std::vector<ParticleContact> softRigidContacts;
 
-		// The signature every entry of the table has: shapes given by handle.
-		using CollideFunction = bool (*)(const ShapeCollection& shapes,
-			ShapeHandle a, const Math::Pose& poseA,
-			ShapeHandle b, const Math::Pose& poseB,
-			ContactManifold& out);
-		
-		// The test for every pair of shape types, indexed by [type of A][type of B].
-		// Only filled where A's type comes before or is the same as B's: Collide() swaps the other pairs.
-		// nullptr: no test written yet.
-		static constexpr CollideFunction collideTable[(int)ShapeType::Count][(int)ShapeType::Count] =
-		{
-			//              Sphere								Box								Capsule
-			/* Sphere  */ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test> },
-			/* Box     */ { nullptr,							nullptr,						nullptr },
-			/* Capsule */ { nullptr,							nullptr,						nullptr },
-		};
-
-
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
 		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
 		{
@@ -46,26 +28,6 @@ namespace Quanta
 			const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
 
 			return state.rotation.Inverse().Rotate(worldPoint - state.position);
-		}
-
-		// Tests two shapes. The manifold's normal points from A towards B.
-		inline bool Collide(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, ContactManifold& out)
-		{
-			const int typeA = a.GetShapeTypeIndex();
-			const int typeB = b.GetShapeTypeIndex();
-
-			out.pointCount = 0;
-
-			// The table only has the tests where A's type comes first.
-			if (typeA <= typeB)
-				return collideTable[typeA][typeB](shapes, a, poseA, b, poseB, out);
-
-			// Otherwise test the pair the other way round, and turn the normal back.
-			const bool touching = collideTable[typeB][typeA](shapes, b, poseB, a, poseA, out);
-
-			out.normal = -out.normal;
-
-			return touching;
 		}
 
 	public:
