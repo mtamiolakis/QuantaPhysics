@@ -28,6 +28,9 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collisions/ColliderDescription.h>
 
+#include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
+#include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
+
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
@@ -56,6 +59,7 @@ namespace Quanta
 		ColliderCollection colliders;
 		BroadPhase broadPhase;
 		NarrowPhase narrowPhase;
+		SurfaceMaterialCollection surfaceMaterials;
 
 		// Integration & Solving
 		XPBDSolver solver;
@@ -157,6 +161,28 @@ namespace Quanta
 		{
 			shapes.Remove(handle);
 		}
+
+		// ------ Surface Materials -------
+		SurfaceMaterialHandle Add(const SurfaceMaterialDescription& desc)
+		{
+			return surfaceMaterials.Add(desc);
+		}
+
+		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
+		{
+			surfaceMaterials.Update(handle, desc);
+		}
+
+		void Remove(const SurfaceMaterialHandle handle)
+		{
+			surfaceMaterials.Remove(handle);
+		}
+
+		SurfaceMaterialDescription ExtractDescription(const SurfaceMaterialHandle handle)
+		{
+			return surfaceMaterials.ExtractDescripion(handle);
+		}
+
 
 		// ------ Colliders -------
 		ColliderHandle Add(const ColliderDescription& desc)
