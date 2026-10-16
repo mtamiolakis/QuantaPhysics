@@ -41,13 +41,13 @@ namespace Quanta::Math
 			return x * x + y * y + z * z;
 		}
 
-		Vector3 Normalized()
+		Vector3 Normalized() const
 		{
 			float l = Length();
 			return Vector3(x / l, y / l, z / l);
 		}
 
-		Vector3 NormalizedSafe()
+		Vector3 NormalizedSafe() const
 		{
 			float l = LengthSqr();
 
@@ -114,6 +114,16 @@ namespace Quanta::Math
 		return Vector3(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z);
 	}
 
+	inline Vector3 operator+(const float lhs, const Vector3& rhs)
+	{
+		return Vector3(lhs + rhs.x, lhs + rhs.y, lhs + rhs.z);
+	}
+
+	inline Vector3 operator+(const Vector3& lhs, const float rhs)
+	{
+		return Vector3(lhs.x + rhs, lhs.y + rhs, lhs.z + rhs);
+	}
+
 	inline Vector3& operator+=(Vector3& lhs, const Vector3& rhs)
 	{
 		lhs.x += rhs.x;
@@ -148,6 +158,11 @@ namespace Quanta::Math
 	inline Vector3 operator*(const float lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
+	}
+
+	inline Vector3 operator*(const Vector3& lhs, const float rhs)
+	{
+		return Vector3(lhs.x * rhs, lhs.y * rhs, lhs.z * rhs);
 	}
 
 	inline Vector3 operator/(const Vector3& lhs, const float rhs)
@@ -273,6 +288,152 @@ namespace Quanta::Math
 
 #pragma endregion
 
+#pragma region Matrix3x3
+	struct Matrix3x3
+	{
+		Vector3 col[3]; // Columns
+
+		Matrix3x3() = default;
+
+		Matrix3x3(const Vector3& c0, const Vector3& c1, const Vector3& c2)
+			: col{ c0, c1, c2 }
+		{}
+
+		Matrix3x3(const float m00, const float m01, const float m02,
+				  const float m10, const float m11, const float m12,
+				  const float m20, const float m21, const float m22)
+			: col{ {m00, m10, m20}, {m01, m11, m21}, {m02,m12,m22} }
+		{}
+
+		// Creates a diagonal matrix from the given vector.
+		static Matrix3x3 Diagonal(const Vector3& d)
+		{
+			return Matrix3x3(Vector3(d.x, 0, 0), Vector3(0, d.y, 0), Vector3(0, 0, d.z));
+		}
+
+		// Creates an identity matrix
+		static Matrix3x3 Identity()
+		{
+			return Matrix3x3::Diagonal(Vector3::One());
+		}
+
+		// Creates a rotation matrix from the given quaternion
+		static Matrix3x3 RotationMatrix(const Quaternion& q) 
+		{
+			const float xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
+			const float xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
+			const float wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
+
+			return Matrix3x3(
+				Vector3(1.0f - 2.0f * (yy + zz), 2.0f * (xy + wz), 2.0f * (xz - wy)),
+				Vector3(2.0f * (xy - wz), 1.0f - 2.0f * (xx + zz), 2.0f * (yz + wx)),
+				Vector3(2.0f * (xz + wy), 2.0f * (yz - wx), 1.0f - 2.0f * (xx + yy)));
+		}
+
+		// Scales each axis by the matching component of 'scale'.
+		static Matrix3x3 Scale(const Vector3& scale)
+		{
+			return Diagonal(scale);
+		}
+
+		// Gets the column of the matrix
+		Vector3& operator[](int index)
+		{
+			return col[index];
+		}
+
+		// Gets the column of the matrix
+		const Vector3& operator[](int index) const 
+		{
+			return col[index];
+		}
+
+		// Returns the transposed matrix.
+		Matrix3x3 Transposed() const
+		{
+			return Matrix3x3(
+				col[0].x, col[0].y, col[0].z,
+				col[1].x, col[1].y, col[1].z,
+				col[2].x, col[2].y, col[2].z);
+		}
+
+		// Returns the inverse matrix.
+		Matrix3x3 Inversed() const
+		{
+			const Vector3& c0 = col[0];
+			const Vector3& c1 = col[1];
+			const Vector3& c2 = col[2];
+
+			const Vector3 t0 = Vector3(c1.x, c2.x, c0.x);
+			const Vector3 t1 = Vector3(c1.y, c2.y, c0.y);
+			const Vector3 t2 = Vector3(c1.z, c2.z, c0.z);
+
+			const Vector3 t0yzx = Vector3(t0.y, t0.z, t0.x);
+			const Vector3 t1yzx = Vector3(t1.y, t1.z, t1.x);
+			const Vector3 t2yzx = Vector3(t2.y, t2.z, t2.x);
+
+			const Vector3 m0 = t1 * t2yzx - t1yzx * t2;
+			const Vector3 m1 = t0yzx * t2 - t0 * t2yzx;
+			const Vector3 m2 = t0 * t1yzx - t0yzx * t1;
+
+			const Vector3 v = Vector3(t0.z, t0.x, t0.y) * m0;
+
+			float rcpDet = 1.0f / (v.x + v.y + v.z);
+			return Matrix3x3(rcpDet * m0, rcpDet * m1, rcpDet * m2);
+		}
+
+		// Returns componentwise abs for each matrix element.
+		Matrix3x3 Abs() const
+		{
+			return Matrix3x3(
+				Vector3(std::abs(col[0].x), std::abs(col[0].y), std::abs(col[0].z)),
+				Vector3(std::abs(col[1].x), std::abs(col[1].y), std::abs(col[1].z)),
+				Vector3(std::abs(col[2].x), std::abs(col[2].y), std::abs(col[2].z)));
+		}
+
+		// Returns the determinant of the matrix. 
+		// Invalid for Matrix with zero scale axis
+		float Determinant() const
+		{
+			const Vector3& c0 = col[0];
+			const Vector3& c1 = col[1];
+			const Vector3& c2 = col[2];
+
+			float m00 = c1.y * c2.z - c1.z * c2.y;
+			float m01 = c0.y * c2.z - c0.z * c2.y;
+			float m02 = c0.y * c1.z - c0.z * c1.y;
+
+			return c0.x * m00 - c1.x * m01 + c2.x * m02;
+		}
+	};
+
+	// Matrix - Vector multiplication
+	inline Vector3 operator*(const Matrix3x3& m, const Vector3& v)
+	{
+		return v.x * m.col[0] + v.y * m.col[1] + v.z * m.col[2];
+	}
+
+	// Matrix - Matrix multiplication
+	inline Matrix3x3 operator*(const Matrix3x3& a, const Matrix3x3& b)
+	{
+		return Matrix3x3(a * b.col[0], a * b.col[1], a * b.col[2]);
+	}
+
+	// Componentwise multiplication
+	inline Matrix3x3 operator*(const Matrix3x3& lhs, const float rhs) { return Matrix3x3(lhs.col[0] * rhs, lhs.col[1] * rhs, lhs.col[2]*rhs); }
+
+	// Componentwise multiplication
+	inline Matrix3x3 operator*(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs * rhs.col[0], lhs * rhs.col[1], lhs * rhs.col[2]); }
+
+	// Componentwise addition
+	inline Matrix3x3 operator+(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] + rhs.col[0], lhs.col[1] + rhs.col[1], lhs.col[2] + rhs.col[2]); }
+
+	// Componentwise addition
+	inline Matrix3x3 operator+(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs + rhs.col[0], lhs + rhs.col[1], lhs + rhs.col[2]); }
+
+
+#pragma endregion
+
 #pragma region Pose
 	struct Pose
 	{
@@ -312,7 +473,7 @@ namespace Quanta::Math
 		// Rotates a direction from world space to local space (no translation).
 		Vector3 DirectionWorldToLocal(const Vector3& direction) const
 		{
-			return rotation.Inverse().Rotate(direction);
+			return rotation.Conjugate().Rotate(direction);
 		}
 	};
 
