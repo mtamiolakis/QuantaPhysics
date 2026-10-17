@@ -29,7 +29,7 @@ namespace Quanta
 
 		// Creates a static collider.
 		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
-			: owner(OwnerType::None, 0), shape(shape), pose(worldPose)
+			: owner(OwnerType::None, 0), shape(shape), pose(worldPose), surfaceMaterial(surfaceMaterial)
 		{}
 
 		/// <summary>
@@ -50,7 +50,7 @@ namespace Quanta
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
 		/// <param name="surfaceMaterial">The surface material of the collider.</param>
 		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial)
-			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose)
+			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose), surfaceMaterial(surfaceMaterial)
 		{}
 
 		/// <summary>
