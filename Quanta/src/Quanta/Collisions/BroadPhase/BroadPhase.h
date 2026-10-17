@@ -142,5 +142,20 @@ namespace Quanta
 		{
 			return broadPhasePairs;
 		}
+
+		// Calls f(bounds, collider, isStatic) for every proxy in use. Mainly for debugging and drawing.
+		template <typename F>
+		void ForEachProxy(F&& f) const
+		{
+			for (unsigned int tree = 0; tree < proxies.size(); tree++)
+			{
+				const ProxyArray& array = proxies[tree];
+				for (size_t i = 0; i < array.bounds.size(); i++)
+				{
+					if (array.isSlotUsed[i])
+						f(array.bounds[i], array.collider[i], tree == kStaticIndex);
+				}
+			}
+		}
 	};
 }
