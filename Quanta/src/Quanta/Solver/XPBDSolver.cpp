@@ -571,8 +571,15 @@ namespace Quanta
 				const float slideSpeed = vt.Length();
 				if (slideSpeed > 1e-6f)
 				{
-					const float frictionChange = std::min(contact.kineticFriction * point.normalLambda / h, slideSpeed);
-					dv += (-frictionChange / slideSpeed) * vt;
+					const Vector3 t = vt / slideSpeed;
+					const float wtA = stateA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateA, rA, t) : 0.0f;
+					const float wtB = stateB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateB, rB, t) : 0.0f;
+
+					if (wtA + wtB > 1e-12f)
+					{
+						const float frictionImpulse = std::min(contact.kineticFriction * point.normalLambda / h, slideSpeed / (wtA + wtB));
+						ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, -frictionImpulse * t);
+					}
 				}
 
 				// Turn the velocity change into an impulse, split by how easily each body moves at the point in that direction.
