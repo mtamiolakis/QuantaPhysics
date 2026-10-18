@@ -2,7 +2,7 @@
 
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Collisions/Collider.h>
-#include <Quanta/Collisions/ColliderDescription.h>
+#include <Quanta/Collisions/RigidColliderDescription.h>
 #include <Quanta/Handles/ColliderHandle.h>
 
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
@@ -35,7 +35,7 @@ namespace Quanta
 
 		std::vector<Math::Pose> worldPose;
 
-		ColliderHandle Add(const ColliderDescription& desc, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase)
+		ColliderHandle Add(const RigidColliderDescription& desc, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase)
 		{
 			// Place the collider in the first free slot.
 

@@ -10,7 +10,7 @@
 
 namespace Quanta
 {
-	struct ColliderDescription
+	struct RigidColliderDescription
 	{
 		friend class ColliderCollection;
 
@@ -23,12 +23,12 @@ namespace Quanta
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
 		// Creates a static collider.
-		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
-			: ColliderDescription(shape, worldPose, 0)
+		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
+			: RigidColliderDescription(shape, worldPose, 0)
 		{}
 
 		// Creates a static collider.
-		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
+		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
 			: owner(OwnerType::None, 0), shape(shape), pose(worldPose), surfaceMaterial(surfaceMaterial)
 		{}
 
@@ -38,8 +38,8 @@ namespace Quanta
 		/// <param name="body">The rigidbody handle.</param>
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
-		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
-			: ColliderDescription(body, shape, localPose, 0)
+		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
+			: RigidColliderDescription(body, shape, localPose, 0)
 		{}
 
 		/// <summary>
@@ -49,16 +49,8 @@ namespace Quanta
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
 		/// <param name="surfaceMaterial">The surface material of the collider.</param>
-		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial)
+		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial)
 			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose), surfaceMaterial(surfaceMaterial)
-		{}
-
-		/// <summary>
-		/// Creates a collider for a softbody.
-		/// </summary>
-		/// <param name="body">The softbody handle.</param>
-		ColliderDescription(const SoftbodyHandle body)
-			: owner(OwnerType::Softbody, body)
 		{}
 
 		// TODO: Add options for layers, properties, etc.

@@ -26,7 +26,7 @@
 
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ColliderHandle.h>
-#include <Quanta/Collisions/ColliderDescription.h>
+#include <Quanta/Collisions/RigidColliderDescription.h>
 
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
@@ -191,7 +191,7 @@ namespace Quanta
 		}
 
 		// ------ Colliders -------
-		ColliderHandle Add(const ColliderDescription& desc)
+		ColliderHandle Add(const RigidColliderDescription& desc)
 		{
 			return colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 		}
