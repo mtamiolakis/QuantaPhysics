@@ -11,6 +11,14 @@ namespace Quanta
 	struct Softbody;
 	struct ConstraintSet;
 	struct PhysicsWorldOptions;
+	struct RigidContactManifold;
+	struct RigidContactPoint;
+	struct RigidbodyState;
+
+	namespace Math
+	{
+		struct Pose;
+	}
 
 	class QUANTA_API XPBDSolver : public SolverBase
 	{
@@ -30,7 +38,7 @@ namespace Quanta
 		void SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr);
 
 		// Rigidbody Methods
-
+		void ApplyStaticFriction(RigidContactManifold& contact, RigidContactPoint& point, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr);
 
 		// Joints
 		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
