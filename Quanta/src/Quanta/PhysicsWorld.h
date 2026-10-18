@@ -91,7 +91,7 @@ namespace Quanta
 
 			// Remove body collider if any.
 			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[handle];
-			const Softbody& sb = softbodies.bodySets[memLoc.GetIndex()].bodies[memLoc.GetIndex()];
+			const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
 
 			if (sb.hasCollision)
 			{
