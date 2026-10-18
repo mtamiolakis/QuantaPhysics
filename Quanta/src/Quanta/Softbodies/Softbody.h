@@ -4,6 +4,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/JointHandle.h>
+#include <Quanta/Handles/ColliderHandle.h>
 
 namespace Quanta
 {
@@ -86,6 +87,8 @@ namespace Quanta
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.
+
+		std::vector<ColliderHandle> attachedColliders; 
 
 		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
 			: Softbody(desc, pose, true, 64)

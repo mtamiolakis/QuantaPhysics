@@ -89,13 +89,28 @@ namespace Quanta
 				break;
 			}
 			case OwnerType::Softbody:
+			{
+
+				// Compute bounds
+				const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[desc.owner.GetOwnerHandle()];
+				const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+
+				Math::Bounds bounds(sb.particles[0].pos, Math::Vector3::Zero());
+
+				// Update bounds.
+				for (int p = 0; p < sb.particles.size(); p++)
+				{
+					bounds.Encapsulate(sb.particles[p].pos);
+				}
+				
 				// Softbodies do not have a world pose for their colliders.
 				worldPose[index] = {};
-				colliders[index] = { desc.owner, desc.shape, {}, broadPhase.AddActiveProxy({}, handle), desc.surfaceMaterial }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
+				colliders[index] = { desc.owner, desc.shape, {}, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
 				
-				// TODO: Attach collider to softbody.
+				softbodies.AddAttachedCollider(desc.owner.GetOwnerHandle(), handle);
 				break;
 
+			}
 			default:
 				assert(false);
 			}
@@ -117,13 +132,10 @@ namespace Quanta
 					// We don't need to to anything
 					break;
 				case OwnerType::Rigidbody:
-				{
-					RigidbodyHandle rbHandle = col.owner.GetOwnerHandle();
-					rigidbodies.RemoveAttachedCollider(rbHandle, handle);
+					rigidbodies.RemoveAttachedCollider(col.owner.GetOwnerHandle(), handle);
 					break;
-				}
 				case OwnerType::Softbody:
-					// TODO: Remove from softbodies attached colliders
+					softbodies.RemoveAttachedCollider(col.owner.GetOwnerHandle(), handle);
 					break;
 			}
 
@@ -241,9 +253,40 @@ namespace Quanta
 
 		}
 
-		void UpdateSoftbodyColliders()
+		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
+			// Iterate over each active object's collider and update their bounds.
 
+			const SoftbodySet& activeSet = softbodies.GetActiveSetReadOnly();
+
+			for (int i = 0; i < activeSet.indexToHandle.size(); i++)
+			{
+				// Check if it has collider, and what type.
+				const Softbody& body = activeSet.bodies[i];
+				const std::vector<ColliderHandle>& bodyColliderHandles = body.attachedColliders;
+
+				for (int col = 0; col < bodyColliderHandles.size(); col++)
+				{
+					const ColliderHandle handle = bodyColliderHandles[col];
+
+					const Collider& collider = colliders[handle];
+
+					Math::Bounds bounds(body.particles[0].pos, Math::Vector3::Zero());
+
+					// Update bounds.
+					for (int p = 0; p < body.particles.size(); p++)
+					{
+						bounds.Encapsulate(body.particles[p].pos);
+					}
+
+					// Expand based on contact offset.
+					bounds.min -= contactOffset;
+					bounds.max += contactOffset;
+
+					// Update proxy
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
+				}
+			}
 		}
 	};
 

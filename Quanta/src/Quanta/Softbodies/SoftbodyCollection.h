@@ -33,6 +33,8 @@ namespace Quanta {
 
 		SoftbodySet& GetActiveSet();
 
+		const SoftbodySet& GetActiveSetReadOnly() const;
+
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
 		// Adds the joint to the internal bookeeping arrays for the specified body.
@@ -42,6 +44,12 @@ namespace Quanta {
 		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
 
 		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
+		
+		void AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle collider);
+
+		void RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle collider);
+
+		const std::vector<ColliderHandle>& GetAttachedColliders(const SoftbodyHandle sbHandle);
 
 		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
 
