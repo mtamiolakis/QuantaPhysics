@@ -12,7 +12,7 @@ namespace Quanta
 	struct ConstraintSet;
 	struct PhysicsWorldOptions;
 	struct RigidContactManifold;
-	struct RigidContactPoint;
+	struct RigidContactManifoldPoint;
 	struct RigidbodyState;
 
 	namespace Math
@@ -46,10 +46,7 @@ namespace Quanta
 		// Collisions
 		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
-		void SolveRigidSoftContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-		{
-
-		}
+		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 		void SolveSoftSoftContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 		{

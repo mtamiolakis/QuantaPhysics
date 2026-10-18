@@ -299,6 +299,8 @@ namespace Quanta
 
 		SolveRigidRigidContacts(worldOptions, invHSqr);
 
+		SolveRigidParticleContacts(worldOptions, invHSqr);
+
 		// TODO: Solve soft-soft and rigid-soft contacts
 
 		SolveWorldBoundsContacts(worldOptions, invHSqr);
@@ -337,7 +339,7 @@ namespace Quanta
 			// Solve contacts
 			for (int i = 0; i < contact.pointCount; i++)
 			{
-				RigidContactPoint& point = contact.points[i];
+				RigidContactManifoldPoint& point = contact.points[i];
 
 				// Where the two points are now: the bodies have moved since the narrow phase.
 				const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
@@ -367,6 +369,83 @@ namespace Quanta
 		}
 	}
 
+	void Quanta::XPBDSolver::SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		for (RigidParticleContact& contact : narrowPhase.GetRigidParticleContacts())
+		{
+			const SoftbodyMemoryLocation& memLoc = softbodyCollection.handleToMemoryLocation[contact.softbody];
+			Softbody& body = softbodyCollection.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+			Particle& particle = body.particles[contact.particle];
+
+			// The rigid body, if the collider has one. A static collider's point is already in world space.
+			RigidbodyState* rigid = nullptr;
+			const Math::Pose* rigidPrev = nullptr;
+			if (contact.rigidOwner.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& rbLoc = rigidbodyCollection.handleToMemoryLocation[contact.rigidOwner.GetOwnerHandle()];
+				rigid = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].currState[rbLoc.GetIndex()];
+				rigidPrev = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].prevPose[rbLoc.GetIndex()];
+			}
+
+			// ---- Normal: push the particle out of the surface, by its radius ----
+			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+			const float depth = contact.radius - Vector3::Dot(particle.pos - onRigid, contact.normal);
+
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const Vector3 push = depth * contact.normal;
+
+			if (rigid != nullptr)
+			{
+				contact.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*rigid, particle, onRigid, push, 0.0f, invHSqr);
+			}
+			else
+			{
+				// Against a static collider only the particle moves.
+				if (particle.invMass <= 0.0f)
+					continue;
+
+				particle.pos += push;
+				contact.correctionLambda = depth / particle.invMass;
+			}
+
+			// ---- Friction: undo the slide since the start of the substep, clamped ----
+			const Vector3 onRigidNow = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+			const Vector3 onRigidBefore = rigidPrev != nullptr ? rigidPrev->LocalToWorld(contact.localPointRigid) : contact.localPointRigid;
+
+			const Vector3 slide = (particle.pos - body.prevPos[contact.particle]) - (onRigidNow - onRigidBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 t = tangentSlide / slideLength;
+			const float wRigid = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, onRigidNow - rigid->position, t) : 0.0f;
+			const float w = particle.invMass + wRigid;
+			if (w < 1e-12f)
+				continue;
+
+			// Stick while undoing it all takes no more than staticFriction * the push; otherwise slide with kineticFriction * the push.
+			const float lambdaTangent = slideLength / w;
+			const float staticLimit = contact.staticFriction * contact.correctionLambda;
+			const float kineticLimit = contact.kineticFriction * contact.correctionLambda;
+
+			const Vector3 correction = lambdaTangent <= staticLimit ? tangentSlide : (kineticLimit / lambdaTangent) * tangentSlide;
+
+			if (rigid != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*rigid, particle, onRigidNow, -correction, 0.0f, invHSqr);
+			else
+				particle.pos -= correction;
+		}
+	}
+
 	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
 	{
 		using Math::Vector3;
@@ -376,7 +455,7 @@ namespace Quanta
 		// Apply Friction (TODO: Maybe apply friction in centroid of manifold, instead of each point)
 		for (int i = 0; i < contact.pointCount; i++)
 		{
-			const RigidContactPoint& point = contact.points[i];
+			const RigidContactManifoldPoint& point = contact.points[i];
 
 			// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
 			if (point.correctionLambda <= 0.0f)
@@ -559,7 +638,7 @@ namespace Quanta
 
 			for (int i = 0; i < contact.pointCount; i++)
 			{
-				RigidContactPoint& point = contact.points[i];
+				RigidContactManifoldPoint& point = contact.points[i];
 
 				// Only contacts that touched in this substep.
 				if (point.correctionLambda <= 0.0f)

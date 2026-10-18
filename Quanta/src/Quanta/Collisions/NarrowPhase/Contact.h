@@ -9,20 +9,30 @@
 
 namespace Quanta
 {
-	struct ContactPoint
+	struct ContactManifoldPoint
 	{
 		Math::Vector3 point; // World space point
 		float depth; // Positive when overlaping
 	};
 
+	// A contact manifold with up to 4 points.
 	struct ContactManifold
 	{
 		Math::Vector3 normal; // World space, from A to B
-		ContactPoint points[4];
+		ContactManifoldPoint points[4];
 		int pointCount;
 	};
 
-	struct RigidContactPoint
+	// A contact point
+	struct ContactPoint
+	{
+		Math::Vector3 point; // World Space point (on shape)
+		Math::Vector3 normal; // From shape to point.
+		float depth; // The penetration dpeth.
+	};
+
+	// Rigid-Rigid contact manifold point
+	struct RigidContactManifoldPoint
 	{
 		Math::Vector3 localPointA;
 		Math::Vector3 localPointB;
@@ -31,14 +41,14 @@ namespace Quanta
 		//float tangentLambda;
 	};
 
-	// Contact between 2 rigidbodies
+	// Rigid - Rigid contact
 	struct RigidContactManifold
 	{
 		OwnerHandle ownerA;
 		OwnerHandle ownerB;
 
 		Math::Vector3 normal; // World space
-		RigidContactPoint points[4];
+		RigidContactManifoldPoint points[4];
 		int pointCount;
 
 		// Bookeeping to avoid per contact point calculations.
@@ -48,12 +58,20 @@ namespace Quanta
 		float rollingResistance;
 	};
 
-	// Contact between a softbody's particle and a rigidbody
-	struct ParticleContact
+	// Contact between one particle of a softbody and a rigid collider (of a rigidbody, or static).
+	struct RigidParticleContact
 	{
 		SoftbodyHandle softbody;
-		int particleIndex;
+		uint32_t particle;
 
-		RigidbodyHandle rb;
+		OwnerHandle rigidOwner;         // OwnerType::None for a static collider
+		Math::Vector3 localPointRigid;  // On the rigid surface: in the body's mass frame, or in world space for a static collider
+		Math::Vector3 normal;           // World space, from the rigid surface towards the particle
+		float radius;                   // The particle's radius: its collider's thickness
+
+		float staticFriction;
+		float kineticFriction;
+
+		float correctionLambda;         // Size of this substep's normal correction (0 when not touching) - Added by the solver.
 	};
 }

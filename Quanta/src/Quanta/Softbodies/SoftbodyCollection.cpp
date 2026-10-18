@@ -86,36 +86,6 @@ namespace Quanta
 		}
 	}
 
-	inline void SoftbodyCollection::AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle collider)
-	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-		bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders.push_back(collider);
-	}
-
-	inline void SoftbodyCollection::RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle collider)
-	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
-
-		// Remove swap back from attached joints vector.
-		for (size_t i = 0; i < attachedColliders.size(); i++)
-		{
-			if (attachedColliders[i] == collider)
-			{
-				attachedColliders[i] = std::move(attachedColliders.back());
-				attachedColliders.pop_back();
-				break;
-			}
-		}
-	}
-
-	inline const std::vector<ColliderHandle>& SoftbodyCollection::GetAttachedColliders(const SoftbodyHandle sbHandle)
-	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
-	}
-
 	// Gets a readonly list of the attached joints of this body.
 	inline const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const
 	{

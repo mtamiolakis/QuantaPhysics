@@ -3,13 +3,18 @@
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
-// Tests
+// Tests Shape vs Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxBox.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereBox.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
+
+// Tests Shape vs Point
+#include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/BoxPoint.h>
 
 namespace Quanta
 {
@@ -39,7 +44,7 @@ namespace Quanta
 		/* Capsule */ { nullptr,							nullptr,						TestShapes<Capsule, Capsule, Test>	},
 	};
 
-	// Tests two shapes. The manifold's normal points from A towards B.
+	// Tests two shapes. Outputs the manifold's normal points from A towards B.
 	inline bool Collide(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		const int typeA = a.GetShapeTypeIndex();
@@ -57,5 +62,17 @@ namespace Quanta
 		out.normal = -out.normal;
 
 		return touching;
+	}
+
+	// Tests a shape vs point. Outputs the contact point
+	inline bool Collide(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& p, float radius, float margin, ContactPoint& out)
+	{
+		switch (shape.GetShapeType())
+		{
+		case ShapeType::Sphere:  return Test(shapes.Get<Sphere>(shape), pose, p, radius, margin, out);
+		case ShapeType::Box:     return Test(shapes.Get<Box>(shape), pose, p, radius, margin, out);
+		case ShapeType::Capsule: return Test(shapes.Get<Capsule>(shape), pose, p, radius, margin, out);
+		default: return false;
+		}
 	}
 }
