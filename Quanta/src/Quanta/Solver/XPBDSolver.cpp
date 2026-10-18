@@ -363,7 +363,7 @@ namespace Quanta
 
 			}
 
-			//ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
+			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
 		}
 	}
 
