@@ -44,6 +44,13 @@ namespace Quanta
 		int count;
 	};
 
+	// For selecting unique faces, during surface extraction for collision.
+	struct Face
+	{
+		uint64_t key;       // The three particles, sorted and packed: the same for every winding of the face
+		uint32_t a, b, c;   // Wound outwards, as seen from the tetrahedron it came from
+	};
+
 	struct ConstraintMemoryLocation
 	{
 		int index;
@@ -247,29 +254,49 @@ namespace Quanta
 		{
 			assert(hasCollision);
 
-			// Particles mode collides with every particle. The surface modes only with the surface ones.
-			
+			Math::Bounds bounds;
 
-			const bool allParticles = collision.collisionType == SoftbodyCollisionType::Particles;
-			const size_t count = allParticles ? particles.size() : collision.surfaceParticles.size();
-			assert(count > 0);
-
-			auto particleAt = [&](size_t i) -> uint32_t
-				{
-					return allParticles ? (uint32_t)i : collision.surfaceParticles[i];
-				};
-
-			const uint32_t first = particleAt(0);
-			Math::Bounds bounds(particles[first].pos, Math::Vector3::Zero());
-
-			for (size_t i = 0; i < count; i++)
+			switch (collision.collisionType)
 			{
-				const uint32_t p = particleAt(i);
-				bounds.Encapsulate(particles[p].pos);
+			case SoftbodyCollisionType::SurfaceParticles:
+			{
+				uint32_t particleIndex = collision.surfaceParticles[0];
 
-				// Where it will be after this frame: the bounds cover its whole path.
+				bounds = Math::Bounds(particles[particleIndex].pos, Math::Vector3::Zero());
+
 				if (dt > 0.0f)
-					bounds.Encapsulate(particles[p].pos + dt * vel[p]);
+					bounds.Encapsulate(particles[particleIndex].pos + dt * vel[particleIndex]);
+
+				for (int i = 1; i < collision.surfaceParticles.size(); i++)
+				{
+					particleIndex = collision.surfaceParticles[i];
+
+					bounds.Encapsulate(particles[particleIndex].pos);
+
+					// Where it will be after this frame: the bounds cover its whole path.
+					if (dt > 0.0f)
+						bounds.Encapsulate(particles[particleIndex].pos + dt * vel[particleIndex]);
+				}
+				break;
+			}
+			default:
+			{
+				bounds = Math::Bounds(particles[0].pos, Math::Vector3::Zero());
+
+				if (dt > 0.0f)
+					bounds.Encapsulate(particles[0].pos + dt * vel[0]);
+
+				for (int i = 1; i < particles.size(); i++)
+				{
+					bounds.Encapsulate(particles[i].pos);
+
+					// Where it will be after this frame: the bounds cover its whole path.
+					if (dt > 0.0f)
+						bounds.Encapsulate(particles[i].pos + dt * vel[i]);
+				}
+
+				break;
+			}
 			}
 
 			// Particles are spheres, and the surface is a sheet, of this half thickness.
@@ -277,7 +304,105 @@ namespace Quanta
 			bounds.max += collision.thickness;
 
 			return bounds;
+		}
 
+		// Generates the surface triangles based on the volume constraints of the body.
+		// The normal: (b - a) x (c - a) points outwards.
+		// Outputs triangles to the given list, without clearing the list first.
+		void ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles)
+		{
+			using Math::Vector3;
+
+			struct Face
+			{
+				uint64_t key;       // The three particles, sorted and packed: the same for every winding of the face
+				uint32_t a, b, c;   // Wound outwards, as seen from the tetrahedron it came from
+			};
+
+			// A face is identified by its three particles in any order: sorted, and packed into one number (up to 2 million particles).
+			auto makeKey = [](uint32_t a, uint32_t b, uint32_t c) -> uint64_t
+				{
+					if (a > b) std::swap(a, b);
+					if (b > c) std::swap(b, c);
+					if (a > b) std::swap(a, b);
+					return ((uint64_t)a << 42) | ((uint64_t)b << 21) | (uint64_t)c;
+				};
+
+			// Every face of every tetrahedron. A face inside the mesh appears twice (once from each side), a surface face once.
+			std::vector<Face> faces;
+			faces.reserve(volumeConstraints.size() * 4);
+
+			for (const VolumeConstraint& tet : volumeConstraints)
+			{
+				// TODO: skip removed tetrahedra here, once cautery removes them.
+
+				// Each face, and the particle it leaves out.
+				const uint32_t sides[4][4] =
+				{
+					{ tet.a, tet.b, tet.c, tet.d },
+					{ tet.a, tet.b, tet.d, tet.c },
+					{ tet.a, tet.c, tet.d, tet.b },
+					{ tet.b, tet.c, tet.d, tet.a },
+				};
+
+				for (const auto& side : sides)
+				{
+					uint32_t a = side[0], b = side[1], c = side[2];
+
+					// Wound so its normal points away from the particle it leaves out: out of the tetrahedron.
+					const Vector3& pa = particles[a].pos;
+					const Vector3 normal = Vector3::Cross(particles[b].pos - pa, particles[c].pos - pa);
+					if (Vector3::Dot(normal, particles[side[3]].pos - pa) > 0.0f)
+						std::swap(b, c);
+
+					faces.push_back(Face{ makeKey(a, b, c), a, b, c });
+				}
+			}
+
+			// Sorted by key, the two copies of an inner face sit next to each other. A key that appears once is a surface face.
+			// Sorting also gives the same triangle order on every platform.
+			std::sort(faces.begin(), faces.end(), [](const Face& l, const Face& r) { return l.key < r.key; });
+
+			std::vector<bool> onSurface(particles.size(), false);
+
+			for (size_t i = 0; i < faces.size(); )
+			{
+				size_t j = i + 1;
+				while (j < faces.size() && faces[j].key == faces[i].key)
+					j++;
+
+				assert(j - i <= 2 && "A face shared by more than two tetrahedra: the mesh is broken");
+
+				if (j - i == 1)
+				{
+					const Face& face = faces[i];
+					outTriangles.push_back(face.a);
+					outTriangles.push_back(face.b);
+					outTriangles.push_back(face.c);
+
+					onSurface[face.a] = onSurface[face.b] = onSurface[face.c] = true;
+				}
+
+				i = j;
+			}
+		}
+
+		/// <summary>
+		/// Computes the surface particles based on the given surface triangles list.
+		/// </summary>
+		/// <param name="inSurfaceTriangles">The surface triangles.</param>
+		/// <param name="outParticles">The array to output the particle indices. No clearing of the list happens before appending indices.</param>
+		void ComputeSurfaceParticles(const std::vector<uint32_t>& inSurfaceTriangles, std::vector<uint32_t>& outParticles)
+		{
+			std::vector<bool> onSurface(particles.size(), false);
+			for (const uint32_t index : inSurfaceTriangles)
+				onSurface[index] = true;
+
+			for (uint32_t i = 0; i < (uint32_t)particles.size(); i++)
+			{
+				if (onSurface[i])
+					outParticles.push_back(i);
+			}
 		}
 
 	private:

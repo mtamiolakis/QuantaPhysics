@@ -120,7 +120,19 @@ namespace Quanta
 			sb.collision.thickness = desc.thickness;
 			sb.collision.selfCollision = desc.selfCollision;
 
-			// TODO: Generate collision data for softbody based on collision type
+
+			// Generate additional collision data used per collision type
+			if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceParticles)
+			{
+				std::vector<uint32_t> surfaceTriangles = {};
+				sb.ComputeSurfaceTriangles(surfaceTriangles);
+
+				sb.ComputeSurfaceParticles(surfaceTriangles, sb.collision.surfaceParticles);
+			}
+			else if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceParticles)
+			{
+				// TODO: Generate collision data for softbody based on collision type
+			}
 
 			// Compute bounds
 			Math::Bounds bounds = sb.ComputeCollisionBounds(0.0f);
