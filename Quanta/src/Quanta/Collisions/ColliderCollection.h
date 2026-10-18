@@ -127,7 +127,7 @@ namespace Quanta
 
 			// Softbodies do not have a world pose for their colliders.
 			worldPose[index] = {};
-			colliders[index] = { OwnerHandle(desc.body), {}, {}, broadPhase.AddActiveProxy(bounds, handle), {} }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
+			colliders[index] = { OwnerHandle(desc.body), {}, {}, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial };
 
 			return handle;
 		}
