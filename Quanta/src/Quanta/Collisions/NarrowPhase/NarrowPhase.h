@@ -99,7 +99,7 @@ namespace Quanta
 
 					contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
 					contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
-					contact.points[i].normalLambda = 0.0f;
+					contact.points[i].correctionLambda = 0.0f;
 				}
 
 				rigidContacts.push_back(contact);

@@ -26,7 +26,9 @@ namespace Quanta
 	{
 		Math::Vector3 localPointA;
 		Math::Vector3 localPointB;
-		float normalLambda;			// Size of this substep's positional correction (0 when the contact wasn't touching) - Added by the solver.
+		float correctionLambda;			// Size of this substep's positional correction due to contact solving (0 when the contact wasn't touching) - Added by the solver.
+		//float normalLambda;
+		//float tangentLambda;
 	};
 
 	// Contact between 2 rigidbodies
