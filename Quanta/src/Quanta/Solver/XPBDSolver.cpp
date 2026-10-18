@@ -363,7 +363,7 @@ namespace Quanta
 
 			}
 
-			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
+			//ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
 		}
 	}
 
@@ -380,7 +380,7 @@ namespace Quanta
 
 			// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
 			if (point.correctionLambda <= 0.0f)
-				return;
+				continue;
 
 			// Where the two points are now, after the push, and where they were at the start of the substep.
 			const Vector3 pAafterCol = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
@@ -394,7 +394,7 @@ namespace Quanta
 
 			const float dpLength = dpTangent.Length();
 			if (dpLength < 1e-7f)
-				return;
+				continue;
 
 			// The correction it takes to undo the slide, compared to what the normal push allows.
 			const Vector3 t = dpTangent / dpLength;
@@ -402,13 +402,13 @@ namespace Quanta
 			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pBafterCol - bodyB->position, t) : 0.0f;
 
 			if (wA + wB < 1e-12f)
-				return;
+				continue;
 
-			const float lambdaTangent = dpLength / wA + wB;
+			const float lambdaTangent = dpLength / (wA + wB);
 
 			// Check if static friction should be applied
 			if (lambdaTangent >= contact.staticFriction * point.correctionLambda)
-				return;
+				continue;
 
 			// Apply corrections
 			if (bodyA != nullptr && bodyB != nullptr)
