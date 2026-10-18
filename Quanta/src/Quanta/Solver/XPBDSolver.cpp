@@ -363,59 +363,61 @@ namespace Quanta
 
 			}
 
-			// Apply Friction (TODO: Maybe apply friction in centroid of manifold, instead of each point)
-			for (int i = 0; i < contact.pointCount; i++)
-			{
-				RigidContactPoint& point = contact.points[i];
-				ApplyStaticFriction(contact, point, bodyA, bodyB, prevA, prevB, invHSqr);
-			}
+			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
 		}
 	}
 
-	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidContactPoint& point, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
+	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
 	{
 		using Math::Vector3;
 		using Math::Pose;
 
-		// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
-		if (point.correctionLambda <= 0.0f)
-			return;
+		// Apply friction at each point of the contact
+		// Apply Friction (TODO: Maybe apply friction in centroid of manifold, instead of each point)
+		for (int i = 0; i < contact.pointCount; i++)
+		{
+			const RigidContactPoint& point = contact.points[i];
 
-		// Where the two points are now, after the push, and where they were at the start of the substep.
-		const Vector3 pAafterCol = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
-		const Vector3 pBafterCol = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
-		const Vector3 pAprev = prevA != nullptr ? prevA->LocalToWorld(point.localPointA) : point.localPointA;
-		const Vector3 pBprev = prevB != nullptr ? prevB->LocalToWorld(point.localPointB) : point.localPointB;
+			// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
+			if (point.correctionLambda <= 0.0f)
+				return;
 
-		// How far A slid over B, along the surface only.
-		const Vector3 dp = (pAafterCol - pAprev) - (pBafterCol - pBprev);
-		const Vector3 dpTangent = dp - Vector3::Dot(dp, contact.normal) * contact.normal;
+			// Where the two points are now, after the push, and where they were at the start of the substep.
+			const Vector3 pAafterCol = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
+			const Vector3 pBafterCol = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
+			const Vector3 pAprev = prevA != nullptr ? prevA->LocalToWorld(point.localPointA) : point.localPointA;
+			const Vector3 pBprev = prevB != nullptr ? prevB->LocalToWorld(point.localPointB) : point.localPointB;
 
-		const float dpLength = dpTangent.Length();
-		if (dpLength < 1e-7f)
-			return;
+			// How far A slid over B, along the surface only.
+			const Vector3 dp = (pAafterCol - pAprev) - (pBafterCol - pBprev);
+			const Vector3 dpTangent = dp - Vector3::Dot(dp, contact.normal) * contact.normal;
 
-		// The correction it takes to undo the slide, compared to what the normal push allows.
-		const Vector3 t = dpTangent / dpLength;
-		const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pAafterCol - bodyA->position, t) : 0.0f;
-		const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pBafterCol - bodyB->position, t) : 0.0f;
+			const float dpLength = dpTangent.Length();
+			if (dpLength < 1e-7f)
+				return;
 
-		if (wA + wB < 1e-12f)
-			return;
+			// The correction it takes to undo the slide, compared to what the normal push allows.
+			const Vector3 t = dpTangent / dpLength;
+			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pAafterCol - bodyA->position, t) : 0.0f;
+			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pBafterCol - bodyB->position, t) : 0.0f;
 
-		const float lambdaTangent = dpLength / wA + wB;
+			if (wA + wB < 1e-12f)
+				return;
 
-		// Check if static friction should be applied
-		if (lambdaTangent >= contact.staticFriction * point.correctionLambda)
-			return;
+			const float lambdaTangent = dpLength / wA + wB;
 
-		// Apply corrections
-		if (bodyA != nullptr && bodyB != nullptr)
-			ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-		else if (bodyA != nullptr)
-			ConstraintSolvers::ApplyLinearCorrection(*bodyA, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-		else if (bodyB != nullptr)
-			ConstraintSolvers::ApplyLinearCorrection(*bodyB, pBafterCol, pAafterCol, -dpTangent, 0.0f, invHSqr);
+			// Check if static friction should be applied
+			if (lambdaTangent >= contact.staticFriction * point.correctionLambda)
+				return;
+
+			// Apply corrections
+			if (bodyA != nullptr && bodyB != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
+			else if (bodyA != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyA, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
+			else if (bodyB != nullptr)
+				ConstraintSolvers::ApplyLinearCorrection(*bodyB, pBafterCol, pAafterCol, -dpTangent, 0.0f, invHSqr);
+		}
 	}
 
 	inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
