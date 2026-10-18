@@ -89,6 +89,13 @@ namespace Quanta
 					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
 			}
 
+			// Remove body colliders if any.
+			std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
+			for (int c = attachedColliders.size() - 1; c >= 0; c--)
+			{
+				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase);
+			}
+
 			// Remove the body itself.
 			softbodies.Remove(handle);
 		}
@@ -117,7 +124,7 @@ namespace Quanta
 					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
 			}
 
-			// Remove boy colliders if any.
+			// Remove body colliders if any.
 			std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
 			for (int c = attachedColliders.size() - 1; c >= 0; c--)
 			{

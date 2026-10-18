@@ -48,7 +48,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 
 	// Update colliders
 	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
-	colliders.UpdateSoftbodyColliders();
+	colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
 
 	// TODO: Sleep bodies
 }
