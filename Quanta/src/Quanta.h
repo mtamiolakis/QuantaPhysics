@@ -8,18 +8,36 @@
 
 // Math types
 #include <Quanta/Math/Math.h>
-
-// Collections 
-#include <Quanta/Collections/IdPool.h>
+#include <Quanta/Math/Geometry.h>
 
 // Solvers
 #include <Quanta/Solver/SolverDescription.h>
 
-// Bodies
+// Descriptions
 #include <Quanta/Softbodies/SoftbodyDescription.h>
+#include <Quanta/Rigidbodies/RigidbodyDescription.h>
+#include <Quanta/Joints/JointDescription.h>
+#include <Quanta/Collisions/RigidColliderDescription.h>
+#include <Quanta/Collisions/SoftColliders/SoftColliderDescription.h>
+
+// Shapes
+#include <Quanta/Shapes/Box.h>
+#include <Quanta/Shapes/Capsule.h>
+#include <Quanta/Shapes/Sphere.h>
+
+// Refs
+#include <Quanta/Softbodies/SoftbodyRef.h>
+#include <Quanta/Rigidbodies/RigidbodyRef.h>
+#include <Quanta/Joints/LinkJointRef.h>
 
 // Handles
 #include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
+#include <Quanta/Handles/JointHandle.h>
+#include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Handles/ShapeHandle.h>
+#include <Quanta/Handles/SurfaceMaterialHandle.h>
+#include <Quanta/Handles/OwnerHandle.h>
 
 // Utilities
 #include <Quanta/Utilities/TetrahedralMesh.h>

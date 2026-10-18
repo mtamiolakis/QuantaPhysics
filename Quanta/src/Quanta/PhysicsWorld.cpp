@@ -37,10 +37,10 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		// Update only the positions of the colliders from the broadphase
 		// This is done to stabilize the collisions.
-		colliders.UpdateCandidateColliderPositions(rigidbodies, broadPhase);
+		colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
 
 		// Build contact lists
-		narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.contactOffset);
+		narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset);
 
 		// Solve
 		solver.Solve(options, h);

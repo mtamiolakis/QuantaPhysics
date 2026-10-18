@@ -83,7 +83,7 @@ namespace Quanta
 					const float depth = Vector3::Dot(onA - onB, out.normal);
 					if (depth >= -margin)
 					{
-						ContactPoint& point = out.points[out.pointCount++];
+						ContactManifoldPoint& point = out.points[out.pointCount++];
 						point.point = 0.5f * (onA + onB);
 						point.depth = depth;
 					}
@@ -95,7 +95,7 @@ namespace Quanta
 		}
 
 		// One point, at the closest points of the two surfaces.
-		ContactPoint& point = out.points[out.pointCount++];
+		ContactManifoldPoint& point = out.points[out.pointCount++];
 		point.point = 0.5f * ((closestA + a.radius * out.normal) + (closestB - b.radius * out.normal));
 		point.depth = radiusSum - distance;
 

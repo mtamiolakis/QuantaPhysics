@@ -89,11 +89,13 @@ namespace Quanta
 					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
 			}
 
-			// Remove body colliders if any.
-			std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
-			for (int c = attachedColliders.size() - 1; c >= 0; c--)
+			// Remove body collider if any.
+			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[handle];
+			const Softbody& sb = softbodies.bodySets[memLoc.GetIndex()].bodies[memLoc.GetIndex()];
+
+			if (sb.hasCollision)
 			{
-				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase);
+				colliders.Remove(sb.collision.collider, shapes, rigidbodies, softbodies, broadPhase);
 			}
 
 			// Remove the body itself.
@@ -193,7 +195,12 @@ namespace Quanta
 		// ------ Colliders -------
 		ColliderHandle Add(const RigidColliderDescription& desc)
 		{
-			return colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
+			return colliders.Add(desc, shapes, rigidbodies, broadPhase);
+		}
+
+		ColliderHandle Add(const SoftColliderDescription& desc)
+		{
+			return colliders.Add(desc, softbodies, broadPhase);
 		}
 
 		void Remove(const ColliderHandle handle)

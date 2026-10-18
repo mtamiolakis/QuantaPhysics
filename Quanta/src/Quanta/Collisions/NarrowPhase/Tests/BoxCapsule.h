@@ -42,7 +42,7 @@ namespace Quanta
 		// Adds a contact point from a point on A's surface and a point on B's surface. The manifold's normal must be set first.
 		inline void AddPoint(ContactManifold& out, const Vector3& onA, const Vector3& onB)
 		{
-			ContactPoint& point = out.points[out.pointCount++];
+			ContactManifoldPoint& point = out.points[out.pointCount++];
 			point.point = 0.5f * (onA + onB);
 			point.depth = Vector3::Dot(onA - onB, out.normal);
 		}

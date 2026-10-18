@@ -5,6 +5,9 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Collisions/SoftColliders/SoftbodyCollisionShape.h>
+
+#include <cassert>
 
 namespace Quanta
 {
@@ -88,7 +91,9 @@ namespace Quanta
 
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.
 
-		std::vector<ColliderHandle> attachedColliders; 
+		// Collision data
+		bool hasCollision = false;
+		SoftbodyCollisionShape collision;
 
 		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
 			: Softbody(desc, pose, true, 64)
@@ -119,6 +124,9 @@ namespace Quanta
 
 			// Attached joints.
 			attachedJoints = {};
+
+			hasCollision = false;
+			collision = {};
 
 			// Particles
 			for (int i = 0; i < desc.particles.size(); i++)
@@ -217,6 +225,59 @@ namespace Quanta
 
 				volumeConstraints[memLoc->GetIndex()].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
 			}
+		}
+
+		Math::Bounds ComputeBounds() const
+		{
+			if (particles.size() == 0)
+			{
+				return Math::Bounds();
+			}
+
+			Math::Bounds b = Math::Bounds(particles[0].pos, Math::Vector3::Zero());
+			for (int i = 1; i < particles.size(); i++)
+			{
+				b.Encapsulate(particles[i].pos);
+			}
+		}
+
+		// Computes the bounds for the collision shape
+		// Expands the bounds based on particle predicted positions after dt time.
+		Math::Bounds ComputeCollisionBounds(float dt) const
+		{
+			assert(hasCollision);
+
+			// Particles mode collides with every particle. The surface modes only with the surface ones.
+			
+
+			const bool allParticles = collision.collisionType == SoftbodyCollisionType::Particles;
+			const size_t count = allParticles ? particles.size() : collision.surfaceParticles.size();
+			assert(count > 0);
+
+			auto particleAt = [&](size_t i) -> uint32_t
+				{
+					return allParticles ? (uint32_t)i : collision.surfaceParticles[i];
+				};
+
+			const uint32_t first = particleAt(0);
+			Math::Bounds bounds(particles[first].pos, Math::Vector3::Zero());
+
+			for (size_t i = 0; i < count; i++)
+			{
+				const uint32_t p = particleAt(i);
+				bounds.Encapsulate(particles[p].pos);
+
+				// Where it will be after this frame: the bounds cover its whole path.
+				if (dt > 0.0f)
+					bounds.Encapsulate(particles[p].pos + dt * vel[p]);
+			}
+
+			// Particles are spheres, and the surface is a sheet, of this half thickness.
+			bounds.min -= collision.thickness;
+			bounds.max += collision.thickness;
+
+			return bounds;
+
 		}
 
 	private:

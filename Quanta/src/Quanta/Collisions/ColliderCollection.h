@@ -5,6 +5,8 @@
 #include <Quanta/Collisions/RigidColliderDescription.h>
 #include <Quanta/Handles/ColliderHandle.h>
 
+#include <Quanta/Collisions/SoftColliders/SoftColliderDescription.h>
+
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodySet.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
@@ -35,7 +37,7 @@ namespace Quanta
 
 		std::vector<Math::Pose> worldPose;
 
-		ColliderHandle Add(const RigidColliderDescription& desc, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase)
+		ColliderHandle Add(const RigidColliderDescription& desc, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, BroadPhase& broadPhase)
 		{
 			// Place the collider in the first free slot.
 
@@ -88,32 +90,44 @@ namespace Quanta
 
 				break;
 			}
-			case OwnerType::Softbody:
-			{
-
-				// Compute bounds
-				const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[desc.owner.GetOwnerHandle()];
-				const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-
-				Math::Bounds bounds(sb.particles[0].pos, Math::Vector3::Zero());
-
-				// Update bounds.
-				for (int p = 0; p < sb.particles.size(); p++)
-				{
-					bounds.Encapsulate(sb.particles[p].pos);
-				}
-				
-				// Softbodies do not have a world pose for their colliders.
-				worldPose[index] = {};
-				colliders[index] = { desc.owner, desc.shape, {}, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
-				
-				softbodies.AddAttachedCollider(desc.owner.GetOwnerHandle(), handle);
-				break;
-
-			}
 			default:
 				assert(false);
 			}
+
+			return handle;
+		}
+
+		ColliderHandle Add(const SoftColliderDescription& desc, SoftbodyCollection& softbodies, BroadPhase& broadPhase)
+		{
+			const int index = idPool.Get();
+			const ColliderHandle handle = ColliderHandle(index);
+
+			// Ensure size
+			if (index >= colliders.size())
+			{
+				colliders.resize(index + 1);
+				worldPose.resize(index + 1);
+			}
+
+			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[desc.body];
+			Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+
+			assert(!sb.hasCollision); // Only one collider per softbody.
+
+			sb.hasCollision = true;
+			sb.collision.collisionType = desc.type;
+			sb.collision.collider = handle;
+			sb.collision.thickness = desc.thickness;
+			sb.collision.selfCollision = desc.selfCollision;
+
+			// TODO: Generate collision data for softbody based on collision type
+
+			// Compute bounds
+			Math::Bounds bounds = sb.ComputeCollisionBounds(0.0f);
+
+			// Softbodies do not have a world pose for their colliders.
+			worldPose[index] = {};
+			colliders[index] = { OwnerHandle(desc.body), {}, {}, broadPhase.AddActiveProxy(bounds, handle), {} }; // TODO: Actually calculate the bounds of a softbody, based on its particles. 
 
 			return handle;
 		}
@@ -135,7 +149,15 @@ namespace Quanta
 					rigidbodies.RemoveAttachedCollider(col.owner.GetOwnerHandle(), handle);
 					break;
 				case OwnerType::Softbody:
-					softbodies.RemoveAttachedCollider(col.owner.GetOwnerHandle(), handle);
+					
+					// Remove the collider from the softbody and clear any memory used
+					const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[col.owner.GetOwnerHandle()];
+					Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+
+					sb.hasCollision = false;
+
+					// TODO: clear any memory if allocated
+
 					break;
 			}
 
@@ -146,6 +168,7 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 	
+		// Updates the rigidbody collider positions and their bounds in the broad phase.
 		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
@@ -204,7 +227,7 @@ namespace Quanta
 
 		// Updates the positions of the colliders
 		// of the broad phase pairs. Used to stabilize contact solve.
-		void UpdateCandidateColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
+		void UpdateCandidateRigidbodyColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
 		{
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
 
@@ -253,6 +276,7 @@ namespace Quanta
 
 		}
 
+		// Updates the bounds of the softbodies in the broad phase
 		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
@@ -263,29 +287,20 @@ namespace Quanta
 			{
 				// Check if it has collider, and what type.
 				const Softbody& body = activeSet.bodies[i];
-				const std::vector<ColliderHandle>& bodyColliderHandles = body.attachedColliders;
 
-				for (int col = 0; col < bodyColliderHandles.size(); col++)
-				{
-					const ColliderHandle handle = bodyColliderHandles[col];
+				if (!body.hasCollision) // No collider for the body
+					continue;
 
-					const Collider& collider = colliders[handle];
+				const Collider& collider = colliders[body.collision.collider];
 
-					Math::Bounds bounds(body.particles[0].pos, Math::Vector3::Zero());
+				// TODO: Maybe add collision detection modes?
 
-					// Update bounds.
-					for (int p = 0; p < body.particles.size(); p++)
-					{
-						bounds.Encapsulate(body.particles[p].pos);
-					}
+				Math::Bounds bounds = body.ComputeCollisionBounds(dt);
 
-					// Expand based on contact offset.
-					bounds.min -= contactOffset;
-					bounds.max += contactOffset;
+				bounds.min -= contactOffset;
+				bounds.max += contactOffset;
 
-					// Update proxy
-					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
-				}
+				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 			}
 		}
 	};
