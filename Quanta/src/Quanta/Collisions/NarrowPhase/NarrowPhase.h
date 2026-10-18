@@ -135,31 +135,71 @@ namespace Quanta
 					const float staticFriction = std::sqrt(matSoft.staticFriction * matRigid.staticFriction);
 					const float kineticFriction = std::sqrt(matSoft.kineticFriction * matRigid.kineticFriction);
 
-					for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
+					switch (body.collision.collisionType)
 					{
-						const Math::Vector3& p = body.particles[i].pos;
-						if (!bounds.Contains(p))
-							continue;
-
-						ContactPoint hit;
-						if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
-							continue;
-
-						RigidParticleContact contact =
+					case SoftbodyCollisionType::Particles:
+					{
+						for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
 						{
-							soft.owner.GetOwnerHandle(),
-							i,
-							rigid.owner,
-							ToBodyLocal(rigidbodies, rigid.owner, hit.point),
-							hit.normal,
-							radius,
-							staticFriction,
-							kineticFriction,
-							0.0f
-						};
+							const Math::Vector3& p = body.particles[i].pos;
+							if (!bounds.Contains(p))
+								continue;
 
-						rigidParticleContacts.push_back(contact);
+							ContactPoint hit;
+							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+								continue;
+
+							RigidParticleContact contact =
+							{
+								soft.owner.GetOwnerHandle(),
+								i,
+								rigid.owner,
+								ToBodyLocal(rigidbodies, rigid.owner, hit.point),
+								hit.normal,
+								radius,
+								staticFriction,
+								kineticFriction,
+								0.0f
+							};
+
+							rigidParticleContacts.push_back(contact);
+						}
+						break;
 					}
+					case SoftbodyCollisionType::SurfaceParticles:
+					{
+						int particleIndex;
+						for (uint32_t i = 0; i < (uint32_t)body.collision.surfaceParticles.size(); i++)
+						{
+							particleIndex = body.collision.surfaceParticles[i];
+							const Math::Vector3& p = body.particles[particleIndex].pos;
+							if (!bounds.Contains(p))
+								continue;
+
+							ContactPoint hit;
+							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+								continue;
+
+							RigidParticleContact contact =
+							{
+								soft.owner.GetOwnerHandle(),
+								particleIndex,
+								rigid.owner,
+								ToBodyLocal(rigidbodies, rigid.owner, hit.point),
+								hit.normal,
+								radius,
+								staticFriction,
+								kineticFriction,
+								0.0f
+							};
+
+							rigidParticleContacts.push_back(contact);
+						}
+						break;
+					}
+					}
+
+					
 				}				
 			}
 		}

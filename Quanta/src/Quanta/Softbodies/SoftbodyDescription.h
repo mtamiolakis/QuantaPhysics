@@ -40,9 +40,6 @@ namespace Quanta {
 		float volumeConstraintCompliance;
 		float distanceConstraintCompliance;
 
-		//float particleStaticFriction;
-		//float particleKineticFriction;
-
 		static SoftPhysicsMaterialDescription Default()
 		{
 			SoftPhysicsMaterialDescription m;
