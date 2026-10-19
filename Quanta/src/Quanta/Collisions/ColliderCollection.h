@@ -168,7 +168,12 @@ namespace Quanta
 
 					sb.hasCollision = false;
 
-					// TODO: clear any memory if allocated
+					// Clear any memory if allocated
+					sb.collision.surfaceParticles.clear();
+					sb.collision.surfaceParticles.shrink_to_fit();
+
+					sb.collision.surfaceTriangles.clear();
+					sb.collision.surfaceTriangles.shrink_to_fit();
 
 					break;
 			}
