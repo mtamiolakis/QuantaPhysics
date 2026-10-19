@@ -5,7 +5,7 @@ workspace "Quanta"
 	{
 		"Debug",
 		"Release",
-		"Distrib"
+		"Profile"
 	}
 
 	startproject "Sandbox"
@@ -56,7 +56,7 @@ project "Raylib"
         optimize "On"
 		symbols "Off"
 
-	filter "configurations:Distrib"
+	filter "configurations:Profile"
 		runtime "Release"
 		optimize "On"
 		symbols "Off"
@@ -111,14 +111,37 @@ project "Quanta"
 		{
 			"QT_RELEASE"
 		}
-		optimize "On"
+		runtime "Release"
+		optimize "Speed"
 
-	filter "configurations:Distrib"
+
+	filter "configurations:Profile"
 		defines
 		{
-			"QT_DISTRIB"
+			"QT_PROFILE",
+			"TRACY_ENABLE",
+			"TRACY_EXPORTS",
+			"NDEBUG"
 		}
-		optimize "On"
+		runtime "Release"
+		optimize "Speed"
+		symbols "On"
+
+		includedirs
+		{
+			"%{prj.name}/vendor/tracy/public"
+		}
+
+		files
+		{
+			"%{prj.name}/vendor/tracy/public/TracyClient.cpp"
+		}
+
+	-- TracyClient.cpp doesn't include qtpch.h, so turn the precompiled header off for it
+	filter "files:**/TracyClient.cpp"
+		enablepch "Off"
+
+	filter {}
 
 project "Sandbox"
 	location "Sandbox"
@@ -182,11 +205,19 @@ project "Sandbox"
 		{
 			"QT_RELEASE"
 		}
-		optimize "On"
+		runtime "Release"
+		optimize "Speed"
+		symbols "Off"
 
-	filter "configurations:Distrib"
+	filter "configurations:Profile"
 		defines
 		{
-			"QT_DISTRIB"
+			"QT_PROFILE",
+			"NDEBUG"
 		}
-		optimize "On"
+		defines
+		{
+			"NDEBUG"
+		}
+		runtime "Release"
+		optimize "Speed"
