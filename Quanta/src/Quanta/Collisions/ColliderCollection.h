@@ -129,9 +129,9 @@ namespace Quanta
 
 				sb.ComputeSurfaceParticles(surfaceTriangles, sb.collision.surfaceParticles);
 			}
-			else if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceParticles)
+			else if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles)
 			{
-				// TODO: Generate collision data for softbody based on collision type
+				sb.ComputeSurfaceTriangles(sb.collision.surfaceTriangles);
 			}
 
 			// Compute bounds

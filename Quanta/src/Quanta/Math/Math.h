@@ -60,6 +60,16 @@ namespace Quanta::Math
 			return Vector3(x / l, y / l, z / l);
 		}
 
+		float& operator[](int index)
+		{
+			return (&x)[index];
+		}
+
+		float operator[](int index) const
+		{
+			return (&x)[index];
+		}
+
 		// Static Methods
 		// Common operations
 		static float Distance(const Vector3& a, const Vector3& b)
