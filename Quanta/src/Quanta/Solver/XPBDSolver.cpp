@@ -301,6 +301,8 @@ namespace Quanta
 
 		SolveRigidParticleContacts(worldOptions, invHSqr);
 
+		SolveRigidTriangleContacts(worldOptions, invHSqr);
+
 		// TODO: Solve soft-soft and rigid-soft contacts
 
 		SolveWorldBoundsContacts(worldOptions, invHSqr);
@@ -443,6 +445,86 @@ namespace Quanta
 				ConstraintSolvers::ApplyLinearCorrection(*rigid, particle, onRigidNow, -correction, 0.0f, invHSqr);
 			else
 				particle.pos -= correction;
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		for (RigidTriangleContact& contact : narrowPhase.GetRigidTriangleContacts())
+		{
+			const SoftbodyMemoryLocation& memLoc = softbodyCollection.handleToMemoryLocation[contact.softbody];
+			Softbody& body = softbodyCollection.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+
+			// The rigid body, if the collider has one. A static collider's point is already in world space.
+			RigidbodyState* rigid = nullptr;
+			const Math::Pose* rigidPrev = nullptr;
+			if (contact.rigidOwner.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				const RigidbodyMemoryLocation& rbLoc = rigidbodyCollection.handleToMemoryLocation[contact.rigidOwner.GetOwnerHandle()];
+				rigid = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].currState[rbLoc.GetIndex()];
+				rigidPrev = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].prevPose[rbLoc.GetIndex()];
+			}
+
+			Particle* p[3] = { &body.particles[contact.particles[0]], &body.particles[contact.particles[1]], &body.particles[contact.particles[2]] };
+			const Vector3& b = contact.bar;
+
+			// How easily the point on the triangle moves: each corner by its weight squared.
+			const float wTriangle = b[0] * b[0] * p[0]->invMass + b[1] * b[1] * p[1]->invMass + b[2] * b[2] * p[2]->invMass;
+
+			// ---- Normal ----
+			const Vector3 onTriangle = b[0] * p[0]->pos + b[1] * p[1]->pos + b[2] * p[2]->pos;
+			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+
+			const float depth = contact.thickness - Vector3::Dot(onTriangle - onRigid, contact.normal);
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const float wRigid = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, onRigid - rigid->position, contact.normal) : 0.0f;
+			const float w = wTriangle + wRigid;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = depth / w;
+			for (int k = 0; k < 3; k++)
+				p[k]->pos += (lambda * b[k] * p[k]->invMass) * contact.normal;
+
+			if (rigid != nullptr)
+				ConstraintSolvers::ApplyPositionalImpulse(*rigid, onRigid - rigid->position, -lambda * contact.normal);
+
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the slide of the triangle point against the rigid point, since the start of the substep ----
+			const Vector3 triNow = b[0] * p[0]->pos + b[1] * p[1]->pos + b[2] * p[2]->pos;
+			const Vector3 triBefore = b[0] * body.prevPos[contact.particles[0]] + b[1] * body.prevPos[contact.particles[1]] + b[2] * body.prevPos[contact.particles[2]];
+			const Vector3 rigidNow = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+			const Vector3 rigidBefore = rigidPrev != nullptr ? rigidPrev->LocalToWorld(contact.localPointRigid) : contact.localPointRigid;
+
+			const Vector3 slide = (triNow - triBefore) - (rigidNow - rigidBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 t = tangentSlide / slideLength;
+			const float wRigidT = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, rigidNow - rigid->position, t) : 0.0f;
+			const float wT = wTriangle + wRigidT;
+			if (wT < 1e-12f)
+				continue;
+
+			// Stick while undoing it all takes no more than staticFriction * the push; otherwise slide with kineticFriction * the push.
+			const float lambdaTangent = slideLength / wT;
+			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+
+			for (int k = 0; k < 3; k++)
+				p[k]->pos -= (limit * b[k] * p[k]->invMass) * t;
+
+			if (rigid != nullptr)
+				ConstraintSolvers::ApplyPositionalImpulse(*rigid, rigidNow - rigid->position, limit * t);
 		}
 	}
 

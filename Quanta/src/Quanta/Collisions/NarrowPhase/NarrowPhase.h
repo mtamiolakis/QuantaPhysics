@@ -22,6 +22,7 @@ namespace Quanta
 	private:
 		std::vector<RigidContactManifold> rigidContacts;
 		std::vector<RigidParticleContact> rigidParticleContacts;
+		std::vector<RigidTriangleContact> rigidTriangleContacts;
 
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
 		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
@@ -56,6 +57,7 @@ namespace Quanta
 			// Clear old contacts
 			rigidContacts.clear();
 			rigidParticleContacts.clear();
+			rigidTriangleContacts.clear();
 
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
 
@@ -197,6 +199,46 @@ namespace Quanta
 						}
 						break;
 					}
+					case SoftbodyCollisionType::SurfaceTriangles:
+					{
+						const float thickness = body.collision.thickness;
+						const std::vector<uint32_t>& tris = body.collision.surfaceTriangles;
+
+
+						for (size_t t = 0; t < tris.size(); t += 3)
+						{
+							const uint32_t i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
+							const Math::Vector3& a = body.particles[i0].pos;
+							const Math::Vector3& b = body.particles[i1].pos;
+							const Math::Vector3& c = body.particles[i2].pos;
+
+							// Cheap rejection: the triangle's bounds, grown by its thickness and the margin, against the rigid collider's bounds.
+							Math::Bounds triBounds(a, Math::Vector3::Zero());
+							triBounds.Encapsulate(b);
+							triBounds.Encapsulate(c);
+							triBounds.min -= thickness + margin;
+							triBounds.max += thickness + margin;
+							if (!triBounds.Overlaps(bounds))
+								continue;
+
+							// Outward, because the surface triangles are wound outwards.
+							const Math::Vector3 cross = Math::Vector3::Cross(b - a, c - a);
+							const float area2 = cross.Length();
+							if (area2 < 1e-12f)
+								continue;   // Collapsed triangle
+							const Math::Vector3 outward = cross / area2;
+
+							TriangleContact hit;
+							if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hit))    // Dispatch on sphere / capsule
+								continue;
+
+							rigidTriangleContacts.push_back(RigidTriangleContact{
+								soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
+								rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
+								staticFriction, kineticFriction, 0.0f });
+						}
+						break;
+					}
 					}
 
 					
@@ -214,5 +256,10 @@ namespace Quanta
 		{
 			return rigidParticleContacts;
 		}
-	};
+	
+		std::vector<RigidTriangleContact>& GetRigidTriangleContacts()
+		{
+			return rigidTriangleContacts;
+		}
+};
 }

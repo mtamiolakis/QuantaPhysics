@@ -206,4 +206,109 @@ namespace Quanta::Math
 
 		return (c1 - c2).LengthSqr();
 	}
+
+	// The point of triangle abc closest to p, and its barycentric weights (u for a, v for b, w for c).
+	inline Vector3 ClosestPointOnTriangle(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c, Vector3& bar)
+	{
+		// From Real-Time Collision Detection, Ericson, 5.1.5
+
+		const Vector3 ab = b - a, ac = c - a, ap = p - a;
+		const float d1 = Vector3::Dot(ab, ap), d2 = Vector3::Dot(ac, ap);
+		if (d1 <= 0.0f && d2 <= 0.0f) { bar.x = 1; bar.y = 0; bar.z = 0; return a; }                 // Corner a
+
+		const Vector3 bp = p - b;
+		const float d3 = Vector3::Dot(ab, bp), d4 = Vector3::Dot(ac, bp);
+		if (d3 >= 0.0f && d4 <= d3) { bar.x = 0; bar.y = 1; bar.z = 0; return b; }                  // Corner b
+
+		const float vc = d1 * d4 - d3 * d2;
+		if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f)                                       // Edge ab
+		{
+			const float t = d1 / (d1 - d3);
+			bar.x = 1 - t; bar.y = t; bar.z = 0;
+			return a + t * ab;
+		}
+
+		const Vector3 cp = p - c;
+		const float d5 = Vector3::Dot(ab, cp), d6 = Vector3::Dot(ac, cp);
+		if (d6 >= 0.0f && d5 <= d6) { bar.x = 0; bar.y = 0; bar.z = 1; return c; }                  // Corner c
+
+		const float vb = d5 * d2 - d1 * d6;
+		if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f)                                       // Edge ac
+		{
+			const float t = d2 / (d2 - d6);
+			bar.x = 1 - t; bar.y = 0; bar.z = t;
+			return a + t * ac;
+		}
+
+		const float va = d3 * d6 - d5 * d4;
+		if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f)                         // Edge bc
+		{
+			const float t = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+			bar.x = 0; bar.y = 1 - t; bar.z = t;
+			return b + t * (c - b);
+		}
+
+		// Inside the face.
+		const float denom = 1.0f / (va + vb + vc);
+		bar.y = vb * denom; bar.z = vc * denom; bar.x = 1.0f - bar.y - bar.z;
+		return a + bar.y * ab + bar.z * ac;
+	}
+
+
+	// The point of segment p0-p1 that comes closest to triangle abc.
+	inline Vector3 ClosestPointOfSegmentToTriangle(const Vector3& p0, const Vector3& p1, const Vector3& a, const Vector3& b, const Vector3& c)
+	{
+		// From Real-Time Collision Detection, Ericson, 5.1.10
+
+		const Vector3 segment = p1 - p0;
+		const Vector3 normal = Vector3::Cross(b - a, c - a);   // Not normalized: only signs and ratios are needed
+
+		// 1. The segment crosses the triangle: that point is the closest (distance 0).
+		const float denom = Vector3::Dot(normal, segment);
+		if (std::abs(denom) > 1e-12f)
+		{
+			const float t = Vector3::Dot(normal, a - p0) / denom;
+			if (t >= 0.0f && t <= 1.0f)
+			{
+				const Vector3 q = p0 + t * segment;
+
+				// Inside when q is on the inner side of all three edges.
+				if (Vector3::Dot(Vector3::Cross(b - a, q - a), normal) >= 0.0f &&
+					Vector3::Dot(Vector3::Cross(c - b, q - b), normal) >= 0.0f &&
+					Vector3::Dot(Vector3::Cross(a - c, q - c), normal) >= 0.0f)
+				{
+					return q;
+				}
+			}
+		}
+
+		// 2. Each end of the segment against the triangle.
+		Vector3 bar;
+		Vector3 best = p0;
+		float bestDistanceSqr = (ClosestPointOnTriangle(p0, a, b, c, bar) - p0).LengthSqr();
+
+		const float d1 = (ClosestPointOnTriangle(p1, a, b, c, bar) - p1).LengthSqr();
+		if (d1 < bestDistanceSqr)
+		{
+			bestDistanceSqr = d1;
+			best = p1;
+		}
+
+		// 3. The segment against each edge of the triangle.
+		const Vector3 edges[3][2] = { { a, b }, { b, c }, { c, a } };
+		for (const auto& edge : edges)
+		{
+			float s, t;
+			Vector3 onSegment, onEdge;
+			const float distanceSqr = ClosestPointsOfLineSegments(p0, p1, edge[0], edge[1], s, t, onSegment, onEdge);
+
+			if (distanceSqr < bestDistanceSqr)
+			{
+				bestDistanceSqr = distanceSqr;
+				best = onSegment;
+			}
+		}
+
+		return best;
+	}
 }

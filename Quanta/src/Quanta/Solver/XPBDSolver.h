@@ -48,6 +48,8 @@ namespace Quanta
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
+		void SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+
 		void SolveSoftSoftContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 		{
 

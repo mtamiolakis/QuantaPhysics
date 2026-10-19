@@ -31,6 +31,15 @@ namespace Quanta
 		float depth; // The penetration dpeth.
 	};
 
+	// A contact on a triangle
+	struct TriangleContact
+	{
+		Math::Vector3 point;			// World space (on shape)
+		Math::Vector3 normal;           // From the shape towards the triangle
+		Math::Vector3 bar;              // Barycentric coords for the point, from the triangle vertices
+		float depth;                    // Positive when overlapping, including the surface's thickness
+	};
+
 	// Rigid-Rigid contact manifold point
 	struct RigidContactManifoldPoint
 	{
@@ -68,6 +77,24 @@ namespace Quanta
 		Math::Vector3 localPointRigid;  // On the rigid surface: in the body's mass frame, or in world space for a static collider
 		Math::Vector3 normal;           // World space, from the rigid surface towards the particle
 		float radius;                   // The particle's radius: its collider's thickness
+
+		float staticFriction;
+		float kineticFriction;
+
+		float correctionLambda;         // Size of this substep's normal correction (0 when not touching) - Added by the solver.
+	};
+
+	// Contact between a point on a softbody's surface triangle and a rigid collider.
+	struct RigidTriangleContact
+	{
+		SoftbodyHandle softbody;
+		uint32_t particles[3];          // The triangle's corners
+		Math::Vector3 bar;               // Barycentric weights of the contact point
+
+		OwnerHandle rigidOwner;			// Rigidbody
+		Math::Vector3 localPointRigid;  // On the rigid surface: in the body's mass frame, or in world space for a static collider
+		Math::Vector3 normal;           // World space, from the rigid surface towards the triangle
+		float thickness;                // Half the surface's thickness: its collider's thickness
 
 		float staticFriction;
 		float kineticFriction;

@@ -16,6 +16,11 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxPoint.h>
 
+// Tests Shape vs Triangle
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/BoxTriangle.h>
+
 namespace Quanta
 {
 	// Turns a test written for two concrete shape types into the table's signature:
@@ -72,6 +77,19 @@ namespace Quanta
 		case ShapeType::Sphere:  return Test(shapes.Get<Sphere>(shape), pose, p, radius, margin, out);
 		case ShapeType::Box:     return Test(shapes.Get<Box>(shape), pose, p, radius, margin, out);
 		case ShapeType::Capsule: return Test(shapes.Get<Capsule>(shape), pose, p, radius, margin, out);
+		default: return false;
+		}
+	}
+
+	// Tests a shape vs triangle. Outputs the triangle contact
+	inline bool Collide(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
+		const Math::Vector3& outward, float thickness, float margin, TriangleContact& out)
+	{
+		switch (shape.GetShapeType())
+		{
+		case ShapeType::Sphere:		return Test(shapes.Get<Sphere>(shape), pose, a, b, c, outward, thickness, margin, out);
+		case ShapeType::Capsule:    return Test(shapes.Get<Capsule>(shape), pose, a, b, c, outward, thickness, margin, out);
+		case ShapeType::Box:		return Test(shapes.Get<Box>(shape), pose, a, b, c, outward, thickness, margin, out);
 		default: return false;
 		}
 	}
