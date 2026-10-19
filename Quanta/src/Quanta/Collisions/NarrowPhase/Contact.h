@@ -59,6 +59,23 @@ namespace Quanta
 		float correctionLambda;         // Size of this substep's normal correction (0 when not touching) - Added by the solver.
 	};
 
+	// Contact between a particle of one softbody and a particle of another, or of the same one (self collision).
+	struct ParticleParticleContact
+	{
+		SoftbodyHandle bodyA;
+		uint32_t particleA;
+
+		SoftbodyHandle bodyB;
+		uint32_t particleB;
+
+		float distance;                 // The two radii together: closer than this, they overlap
+
+		float staticFriction;
+		float kineticFriction;
+
+		float correctionLambda;         // Size of this substep's normal correction (0 when not touching) - Added by the solver.
+	};
+
 	// Rigid-Rigid contact manifold point
 	struct RigidContactManifoldPoint
 	{

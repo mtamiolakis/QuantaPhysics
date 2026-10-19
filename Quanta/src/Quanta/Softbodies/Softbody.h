@@ -489,6 +489,19 @@ namespace Quanta
 			return sum / (float)triangles.size();     // 3 edges per triangle, 3 indices per triangle
 		}
 
+		// Gets on which particle the hashed index i belongs to.
+		// If all particles are used the i is the same otherwise we must go through surface particles.
+		uint32_t HashedParticle(uint32_t i) const
+		{
+			return collision.collisionType == SoftbodyCollisionType::Particles ? i : collision.surfaceParticles[i];
+		}
+
+		// Gets the number of particles that are able to collide.
+		uint32_t CollisionParticleCount(const Softbody& body) const
+		{
+			return collision.collisionType == SoftbodyCollisionType::Particles ? (uint32_t)body.particles.size() : (uint32_t)collision.surfaceParticles.size();
+		}
+
 	private:
 		void OptimizeDistanceConstraints(int minSetSize)
 		{

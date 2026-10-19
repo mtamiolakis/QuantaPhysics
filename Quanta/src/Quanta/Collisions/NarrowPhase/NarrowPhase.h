@@ -24,6 +24,7 @@ namespace Quanta
 		std::vector<RigidParticleContact> rigidParticleContacts;
 		std::vector<RigidTriangleContact> rigidTriangleContacts;
 		std::vector<ParticleTriangleContact> particleTriangleContacts;
+		std::vector<ParticleParticleContact> particleParticleContacts;
 
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
 		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
@@ -55,7 +56,7 @@ namespace Quanta
 		// Contacts between the surface particles of 'particleBody' and the surface triangles of 'triangleBody'.
 		// The same body twice means self collision: then mesh neighbours are skipped.
 		void GenerateParticleTriangleContacts(Softbody& particleBody, SoftbodyHandle particleHandle,
-			const Softbody& triangleBody, SoftbodyHandle triangleHandle, float staticFriction, float kineticFriction, float margin, float dt)
+			const Softbody& triangleBody, SoftbodyHandle triangleHandle, float staticFriction, float kineticFriction, float margin)
 		{
 			using Math::Vector3;
 
@@ -108,6 +109,49 @@ namespace Quanta
 						particleTriangleContacts.push_back(ParticleTriangleContact{
 							particleHandle, particle, triangleHandle, { i0, i1, i2 }, bar, normal, thickness,
 							staticFriction, kineticFriction, 0.0f });
+					});
+			}
+		}
+
+		// Contacts between the collision particles of A and those of B, as spheres. The same body twice means self collision.
+		void GenerateParticleParticleContacts(Softbody& bodyA, SoftbodyHandle handleA, Softbody& bodyB, SoftbodyHandle handleB,
+			float staticFriction, float kineticFriction, float margin)
+		{
+			using Math::Vector3;
+
+			const bool self = handleA == handleB;
+			SoftbodyCollisionShape& shapeA = bodyA.collision;
+			const SoftbodyCollisionShape& shapeB = bodyB.collision;
+
+			const float distance = shapeA.thickness + shapeB.thickness;
+			const float reach = distance + margin;
+
+			// Each of B's particles looks for A's particles around it, in A's hash.
+			const uint32_t countB = bodyB.CollisionParticleCount(bodyB);
+			for (uint32_t k = 0; k < countB; k++)
+			{
+				const uint32_t particleB = bodyB.HashedParticle(k);
+				const Vector3& pB = bodyB.particles[particleB].pos;
+
+				shapeA.surfaceHashGrid.Query(pB, reach, [&](uint32_t hashed)
+					{
+						const uint32_t particleA = bodyA.HashedParticle(hashed);
+
+						if (self)
+						{
+							// Each pair once (the hash finds it from both particles), never a particle with itself,
+							// and never particles next to each other in the mesh: they touch all the time.
+							if (particleA <= particleB)
+								return;
+							if (bodyA.neighbors.AreNeighbors(particleA, particleB))
+								return;
+						}
+
+						if ((bodyA.particles[particleA].pos - pB).LengthSqr() > reach * reach)
+							return;
+
+						particleParticleContacts.push_back(ParticleParticleContact{
+							handleA, particleA, handleB, particleB, distance, staticFriction, kineticFriction, 0.0f });
 					});
 			}
 		}
@@ -189,6 +233,7 @@ namespace Quanta
 			rigidParticleContacts.clear();
 			rigidTriangleContacts.clear();
 			particleTriangleContacts.clear();
+			particleParticleContacts.clear();
 
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
 
@@ -254,9 +299,28 @@ namespace Quanta
 					const float staticFriction = std::sqrt(matA.staticFriction * matB.staticFriction);
 					const float kineticFriction = std::sqrt(matA.kineticFriction * matB.kineticFriction);
 
-					// Both ways: A's particles against B's triangles, and B's particles against A's.
-					GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin, dt);
-					GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin, dt);
+					const bool trianglesA = bodyA.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
+					const bool trianglesB = bodyB.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
+
+					if (trianglesA && trianglesB)
+					{
+						GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
+						GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
+					}
+					else if (trianglesA)        // B is particles
+					{
+						GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
+						GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
+					}
+					else if (trianglesB)        // A is particles
+					{
+						GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
+						GenerateParticleParticleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
+					}
+					else
+					{
+						GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
+					}
 				}
 
 				// Soft-Rigid contacts
@@ -409,6 +473,11 @@ namespace Quanta
 		std::vector<ParticleTriangleContact>& GetParticleTriangleContacts()
 		{
 			return particleTriangleContacts;
+		}
+
+		std::vector<ParticleParticleContact>& GetParticleParticleContacts()
+		{
+			return particleParticleContacts;
 		}
 };
 }

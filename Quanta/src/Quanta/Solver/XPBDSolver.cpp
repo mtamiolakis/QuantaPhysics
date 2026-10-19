@@ -305,6 +305,8 @@ namespace Quanta
 
 		SolveParticleTriangleContacts(worldOptions, invHSqr);
 
+		SolveParticleParticleContacts(worldOptions, invHSqr);
+
 		SolveWorldBoundsContacts(worldOptions, invHSqr);
 	}
 
@@ -579,6 +581,52 @@ namespace Quanta
 			p.pos -= (limit * p.invMass) * t;
 			for (int k = 0; k < 3; k++)
 				c[k]->pos += (limit * b[k] * c[k]->invMass) * t;
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		for (ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+		{
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+			Particle& a = bodyA.particles[contact.particleA];
+			Particle& b = bodyB.particles[contact.particleB];
+
+			// ---- Normal: push them apart along the line between them ----
+			const Vector3 d = a.pos - b.pos;
+			const float length = d.Length();
+			if (length >= contact.distance || length < 1e-9f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const Vector3 n = d / length;                   // From B towards A
+			const float w = a.invMass + b.invMass;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = (contact.distance - length) / w;
+			a.pos += (lambda * a.invMass) * n;
+			b.pos -= (lambda * b.invMass) * n;
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the relative slide since the start of the substep, clamped ----
+			const Vector3 slide = (a.pos - bodyA.prevPos[contact.particleA]) - (b.pos - bodyB.prevPos[contact.particleB]);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, n) * n;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 t = tangentSlide / slideLength;
+			const float lambdaTangent = slideLength / w;
+			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+
+			a.pos -= (limit * a.invMass) * t;
+			b.pos += (limit * b.invMass) * t;
 		}
 	}
 
