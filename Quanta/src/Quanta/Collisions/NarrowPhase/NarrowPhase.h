@@ -65,9 +65,8 @@ namespace Quanta
 
 			const float thickness = particleShape.thickness + triangleShape.thickness;
 
-			// The hash holds where the particles were at the start of the step: grow the queries by how far they can have moved since.
-			const float speculativeParticleMotion = 0.1f; // How much the particles are expected to move in the timestep.
-			const float grow = thickness + margin + dt * particleBody.largestParticleVelocity;
+			// The hash is rebuilt every substep, after the particles moved: the queries only need the surfaces' thickness and the margin.
+			const float grow = thickness + margin;
 
 			const std::vector<uint32_t>& tris = triangleShape.surfaceTriangles;
 			for (size_t t = 0; t < tris.size(); t += 3)
@@ -387,8 +386,6 @@ namespace Quanta
 						break;
 					}
 					}
-
-					printf("Particle Triangle %d\n", particleTriangleContacts.size());
 				}				
 			}
 		}

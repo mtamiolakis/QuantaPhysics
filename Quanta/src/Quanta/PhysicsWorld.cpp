@@ -28,9 +28,6 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	broadPhase.GeneratePairs();
 
-	// Builds the acceleration structures for candidate softbody-softbody collisions (uses the pairs from the broadphase)
-	narrowPhase.PrepareSoftContacts(broadPhase, colliders, softbodies);
-
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
 	float h = dt / subSteps;
@@ -41,6 +38,11 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		// Update only the positions of the colliders from the broadphase
 		// This is done to stabilize the collisions.
 		colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
+
+		// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
+		// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
+		// which is far cheaper than building once per step and growing every query by how far the particles may move.
+		narrowPhase.PrepareSoftContacts(broadPhase, colliders, softbodies);
 
 		// Build contact lists
 		narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);

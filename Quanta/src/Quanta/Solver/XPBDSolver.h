@@ -27,7 +27,7 @@ namespace Quanta
 		RigidbodyCollection& rigidbodyCollection;
 		JointCollection& jointCollection;
 		NarrowPhase& narrowPhase;
-		
+
 		// Softbody Methods
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h);
@@ -67,7 +67,7 @@ namespace Quanta
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);
 		~XPBDSolver();
-	
+
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
 		/// <summary>
