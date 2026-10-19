@@ -7,6 +7,8 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/JointHandle.h>
 
+#include <Quanta/Profiler/Profiler.h>
+
 namespace Quanta
 {
 
@@ -137,6 +139,8 @@ namespace Quanta
 
 	void Quanta::SoftbodyCollection::ApplyPendingChanges()
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Apply material changes to bodies in active set.
 		// The material changes in bodies of other sets will be applied
 		// when they get active.

@@ -57,7 +57,7 @@ namespace Quanta
 		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 		// Solve Velocities
-		void SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 		// Combined Methods
 		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);

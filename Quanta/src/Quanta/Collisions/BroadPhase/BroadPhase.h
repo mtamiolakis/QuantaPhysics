@@ -9,6 +9,8 @@
 
 #include <vector>
 
+#include <Quanta//Profiler/Profiler.h>
+
 namespace Quanta
 {
 	class BroadPhase
@@ -111,6 +113,8 @@ namespace Quanta
 	
 		void GeneratePairs()
 		{
+			QT_PROFILE_FUNCTION();
+
 			const ProxyArray& active = proxies[kActiveIndex];
 			const ProxyArray& statics = proxies[kStaticIndex];
 

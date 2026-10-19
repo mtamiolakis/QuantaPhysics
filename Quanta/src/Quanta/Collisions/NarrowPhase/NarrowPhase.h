@@ -15,6 +15,8 @@
 
 #include <vector>
 
+#include <Quanta/Profiler/Profiler.h>
+
 namespace Quanta
 {
 	class NarrowPhase
@@ -162,6 +164,8 @@ namespace Quanta
 		// or has self collision. The others keep their old hash, unused.
 		void NarrowPhase::PrepareSoftContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
 		{
+			QT_PROFILE_FUNCTION();
+
 			// 1. Which softbodies need a hash this step.
 			auto prepare = [&](Softbody& body)
 				{
@@ -228,6 +232,8 @@ namespace Quanta
 
 		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
 		{
+			QT_PROFILE_FUNCTION();
+
 			// Clear old contacts
 			rigidContacts.clear();
 			rigidParticleContacts.clear();

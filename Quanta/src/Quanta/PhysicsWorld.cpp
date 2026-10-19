@@ -2,6 +2,8 @@
 
 #include "PhysicsWorld.h"
 
+#include <Quanta/Profiler/Profiler.h>
+
 Quanta::PhysicsWorld::PhysicsWorld()
 	:PhysicsWorld::PhysicsWorld(PhysicsWorldMemoryAllocationOptions::Default(), PhysicsWorldOptions::Default())
 {
@@ -16,6 +18,7 @@ Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& al
 // Step the simulation forward.
 inline void Quanta::PhysicsWorld::TimeStep(float dt)
 {
+	QT_PROFILE_FUNCTION();
 	if (dt <= 0)
 	{
 		return;
@@ -33,6 +36,8 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	float h = dt / subSteps;
 	for (int n = 0; n < subSteps; n++)
 	{
+		QT_PROFILE_SCOPE("Substep");
+
 		solver.Integrate(options, h);
 
 		// Update only the positions of the colliders from the broadphase
@@ -53,6 +58,7 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 
 	// Update colliders
 	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
+
 	colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
 
 	// TODO: Sleep bodies
