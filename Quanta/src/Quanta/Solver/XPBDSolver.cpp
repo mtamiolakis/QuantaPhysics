@@ -734,6 +734,8 @@ namespace Quanta
 				body.largestParticleVelocity = particleVel;
 			}
 		}
+
+		body.largestParticleVelocity = std::sqrt(body.largestParticleVelocity);
 	}
 
 	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
