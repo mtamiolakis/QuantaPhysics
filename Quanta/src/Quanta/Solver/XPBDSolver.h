@@ -52,8 +52,9 @@ namespace Quanta
 
 		void SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
-		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
+		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 		// Solve Velocities
 		void SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
