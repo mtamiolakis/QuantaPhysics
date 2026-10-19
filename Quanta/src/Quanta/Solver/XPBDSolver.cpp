@@ -23,6 +23,8 @@
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Math/Math.h>
 
+#include <Quanta/Profiler/Profiler.h>
+
 namespace Quanta
 {
 	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
@@ -36,6 +38,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Solve(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		SolveConstraints(worldOptions, h);
 		SolveContacts(worldOptions, h);
 		UpdateVelocities(worldOptions, h);
@@ -45,6 +49,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Predict Softbodies.
 		// Only non-sleeping bodies will move
 		{
@@ -101,6 +107,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
 		for (int p = 0; p < body.particles.size(); p++)
 		{
@@ -127,6 +135,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Solve internal softbody constraints
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
@@ -145,6 +155,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Solve Distance Constraints
 		for (int i = 0; i < body.distanceConstraintSets.size(); i++)
 		{
@@ -160,6 +172,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
+		QT_PROFILE_FUNCTION();
+
 		DistanceConstraint* dc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 		{
@@ -170,6 +184,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
+		QT_PROFILE_FUNCTION();
+
 		VolumeConstraint* vc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 		{
@@ -180,6 +196,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		float invHSqr = 1.0f / (h * h);
 
 		// Solve Joints
@@ -295,6 +313,8 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		float invHSqr = 1.0f / (h * h);
 
 		SolveRigidRigidContacts(worldOptions, invHSqr);
@@ -630,8 +650,54 @@ namespace Quanta
 		}
 	}
 
+	inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		const float staticFriction = 0.6f;
+		const float kineticFriction = 0.5f;
+
+		// For now only solve softbody-world bounds
+		SoftbodySet& active = softbodyCollection.GetActiveSet();
+		for (int i = 0; i < active.Size(); i++)
+		{
+			Softbody& body = active.bodies[i];
+
+			for (int j = 0; j < body.ParticleCount(); j++)
+			{
+				Math::Vector3& p = body.particles[j].pos;
+				const Math::Vector3& start = body.prevPos[j];
+
+				if (p.y < worldOptions.worldBounds.min.y)
+				{
+					const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
+					p.y = worldOptions.worldBounds.min.y;
+
+					// Movement along the floor during this substep
+					const float dx = p.x - start.x;
+					const float dz = p.z - start.z;
+					const float slide = std::sqrt(dx * dx + dz * dz);
+
+					if (slide <= staticFriction * penetration)
+					{
+						// Sticks: cancel the sliding completely
+						p.x = start.x;
+						p.z = start.z;
+					}
+					else if (slide > 0.0f)
+					{
+						// Slides: remove part of the movement
+						const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
+						p.x = start.x + dx * keep;
+						p.z = start.z + dz * keep;
+					}
+				}
+			}
+		}
+	}
+
 	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
 	{
+		QT_PROFILE_FUNCTION();
+
 		using Math::Vector3;
 		using Math::Pose;
 
@@ -683,52 +749,10 @@ namespace Quanta
 		}
 	}
 
-	inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-	{
-		const float staticFriction = 0.6f;
-		const float kineticFriction = 0.5f;
-
-		// For now only solve softbody-world bounds
-		SoftbodySet& active = softbodyCollection.GetActiveSet();
-		for (int i = 0; i < active.Size(); i++)
-		{
-			Softbody& body = active.bodies[i];
-
-			for (int j = 0; j < body.ParticleCount(); j++)
-			{
-				Math::Vector3& p = body.particles[j].pos;
-				const Math::Vector3& start = body.prevPos[j];
-
-				if (p.y < worldOptions.worldBounds.min.y)
-				{
-					const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
-					p.y = worldOptions.worldBounds.min.y;
-
-					// Movement along the floor during this substep
-					const float dx = p.x - start.x;
-					const float dz = p.z - start.z;
-					const float slide = std::sqrt(dx * dx + dz * dz);
-
-					if (slide <= staticFriction * penetration)
-					{
-						// Sticks: cancel the sliding completely
-						p.x = start.x;
-						p.z = start.z;
-					}
-					else if (slide > 0.0f)
-					{
-						// Slides: remove part of the movement
-						const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
-						p.x = start.x + dx * keep;
-						p.z = start.z + dz * keep;
-					}
-				}
-			}
-		}
-	}
-
 	void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Softbodies.
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
@@ -769,32 +793,33 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
 	{
-		body.largestParticleVelocity = 0;
+		const float invH = 1.0f / h;
+		const float damping = std::max(0.0f, 1.0f - body.particleDamping * h);
+		const float scale = damping * invH;
+
+		float largestSqr = 0.0f;
 		for (int p = 0; p < body.particles.size(); p++)
 		{
-			body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
+			const Math::Vector3 v = scale * (body.particles[p].pos - body.prevPos[p]);
+			body.vel[p] = v;
 
-			body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
-
-			const float particleVel = body.vel[p].LengthSqr();
-			if (particleVel > body.largestParticleVelocity)
-			{
-				body.largestParticleVelocity = particleVel;
-			}
+			largestSqr = std::max(largestSqr, v.LengthSqr());
 		}
 
-		body.largestParticleVelocity = std::sqrt(body.largestParticleVelocity);
+		body.largestParticleVelocity = std::sqrt(largestSqr);
 	}
 
 	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		QT_PROFILE_FUNCTION();
+
 		// Solve velocities for restitution and damping of joints.
 
 		// Solve contact velocities
-		SolveRigidRigidContactVelocities(worldOptions, h);
+		SolveRigidContactVelocities(worldOptions, h);
 	}
 
-	void Quanta::XPBDSolver::SolveRigidRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		using Math::Vector3;
 
