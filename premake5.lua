@@ -212,12 +212,8 @@ project "Sandbox"
 	filter "configurations:Profile"
 		defines
 		{
-			"QT_PROFILE",
 			"NDEBUG"
 		}
-		defines
-		{
-			"NDEBUG"
-		}
+
 		runtime "Release"
 		optimize "Speed"
