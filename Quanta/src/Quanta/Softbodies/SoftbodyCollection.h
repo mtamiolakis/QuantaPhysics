@@ -54,6 +54,11 @@ namespace Quanta {
 		void ApplyPendingChanges();
 
 		void Clear();
+
+		Softbody& GetInternalSoftbody(const SoftbodyHandle handle);
+
+		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const;
+
 	};
 
 

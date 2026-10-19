@@ -164,4 +164,18 @@ namespace Quanta
 
 		idPool.Clear();
 	}
+
+	inline Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle)
+	{
+		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+
+		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+	}
+
+	inline const Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle) const
+	{
+		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+
+		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+	}
 }
