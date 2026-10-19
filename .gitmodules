@@ -4,3 +4,6 @@
 [submodule "Sandbox/vendor/raygui"]
 	path = Sandbox/vendor/raygui
 	url = https://github.com/raysan5/raygui
+[submodule "Quanta/vendor/tracy"]
+	path = Quanta/vendor/tracy
+	url = https://github.com/wolfpld/tracy
