@@ -40,6 +40,25 @@ namespace Quanta
 		float depth;                    // Positive when overlapping, including the surface's thickness
 	};
 
+	// Contact between a particle of one softbody and a surface triangle of another (or of the same one, for self collision).
+	struct ParticleTriangleContact
+	{
+		SoftbodyHandle particleBody;
+		uint32_t particle;
+
+		SoftbodyHandle triangleBody;
+		uint32_t corners[3];
+		Math::Vector3 bar;              // Barycentric weights of the contact point on the triangle
+
+		Math::Vector3 normal;           // From the triangle towards the particle
+		float thickness;                // The particle's radius plus the surface's half thickness
+
+		float staticFriction;
+		float kineticFriction;
+
+		float correctionLambda;         // Size of this substep's normal correction (0 when not touching) - Added by the solver.
+	};
+
 	// Rigid-Rigid contact manifold point
 	struct RigidContactManifoldPoint
 	{

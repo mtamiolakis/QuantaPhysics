@@ -303,7 +303,7 @@ namespace Quanta
 
 		SolveRigidTriangleContacts(worldOptions, invHSqr);
 
-		// TODO: Solve soft-soft and rigid-soft contacts
+		SolveParticleTriangleContacts(worldOptions, invHSqr);
 
 		SolveWorldBoundsContacts(worldOptions, invHSqr);
 	}
@@ -528,6 +528,60 @@ namespace Quanta
 		}
 	}
 
+	void Quanta::XPBDSolver::SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		for (ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
+		{
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.particleBody);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.triangleBody);
+
+			Particle& p = particleBody.particles[contact.particle];
+			Particle* c[3] = { &triangleBody.particles[contact.corners[0]], &triangleBody.particles[contact.corners[1]], &triangleBody.particles[contact.corners[2]] };
+			const Vector3& b = contact.bar;
+
+			// ---- Normal ----
+			const Vector3 onTriangle = b[0] * c[0]->pos + b[1] * c[1]->pos + b[2] * c[2]->pos;
+			const float depth = contact.thickness - Vector3::Dot(p.pos - onTriangle, contact.normal);
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const float wTriangle = b[0] * b[0] * c[0]->invMass + b[1] * b[1] * c[1]->invMass + b[2] * b[2] * c[2]->invMass;
+			const float w = p.invMass + wTriangle;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = depth / w;
+			p.pos += (lambda * p.invMass) * contact.normal;
+			for (int k = 0; k < 3; k++)
+				c[k]->pos -= (lambda * b[k] * c[k]->invMass) * contact.normal;
+
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the particle's slide over the triangle point since the start of the substep ----
+			const Vector3 triNow = b[0] * c[0]->pos + b[1] * c[1]->pos + b[2] * c[2]->pos;
+			const Vector3 triBefore = b[0] * triangleBody.prevPos[contact.corners[0]] + b[1] * triangleBody.prevPos[contact.corners[1]] + b[2] * triangleBody.prevPos[contact.corners[2]];
+
+			const Vector3 slide = (p.pos - particleBody.prevPos[contact.particle]) - (triNow - triBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 t = tangentSlide / slideLength;
+			const float lambdaTangent = slideLength / w;
+			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+
+			p.pos -= (limit * p.invMass) * t;
+			for (int k = 0; k < 3; k++)
+				c[k]->pos += (limit * b[k] * c[k]->invMass) * t;
+		}
+	}
+
 	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
 	{
 		using Math::Vector3;
@@ -667,11 +721,18 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
 	{
+		body.largestParticleVelocity = 0;
 		for (int p = 0; p < body.particles.size(); p++)
 		{
 			body.vel[p] = (body.particles[p].pos - body.prevPos[p]) / h;
 
 			body.vel[p] = std::max(0.0f, 1 - body.particleDamping * h) * body.vel[p]; // Apply damping
+
+			const float particleVel = body.vel[p].LengthSqr();
+			if (particleVel > body.largestParticleVelocity)
+			{
+				body.largestParticleVelocity = particleVel;
+			}
 		}
 	}
 

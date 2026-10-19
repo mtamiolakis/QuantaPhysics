@@ -51,6 +51,64 @@ namespace Quanta
 		uint32_t a, b, c;   // Wound outwards, as seen from the tetrahedron it came from
 	};
 
+	struct NeighborData 
+	{
+		std::vector<uint32_t> neighbourStart;
+		std::vector<uint32_t> neighbours;
+
+		// Build neighboring data from distance constraints.
+		void Build(const std::vector<DistanceConstraint>& distanceConstraints, const uint32_t particleCount)
+		{
+			// Every edge in both directions, as one number: (from << 32) | to. Sorting groups them by particle,
+			// with each particle's neighbours in increasing order; unique() drops edges listed twice.
+			std::vector<uint64_t> pairs;
+			pairs.reserve(distanceConstraints.size() * 2);
+			for (const DistanceConstraint& edge : distanceConstraints)
+			{
+				pairs.push_back(((uint64_t)edge.a << 32) | edge.b);
+				pairs.push_back(((uint64_t)edge.b << 32) | edge.a);
+			}
+
+			std::sort(pairs.begin(), pairs.end());
+			pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+
+			// Count each particle's neighbours, then turn the counts into start offsets.
+			neighbourStart.assign(particleCount + 1, 0);
+			for (const uint64_t pair : pairs)
+				neighbourStart[(uint32_t)(pair >> 32) + 1]++;
+
+			for (uint32_t p = 0; p < particleCount; p++)
+				neighbourStart[p + 1] += neighbourStart[p];
+
+			// The pairs are already in order, so their 'to' parts are the lists, one after another.
+			neighbours.resize(pairs.size());
+			for (size_t i = 0; i < pairs.size(); i++)
+				neighbours[i] = (uint32_t)(pairs[i] & 0xFFFFFFFFu);
+		}
+
+		// Gets if 2 particles are neighbors
+		bool AreNeighbors(const uint32_t pA, const uint32_t pB) const
+		{
+			const uint32_t* begin = neighbours.data() + neighbourStart[pA];
+			const uint32_t* end = neighbours.data() + neighbourStart[pA + 1];
+
+			return std::binary_search(begin, end, pB);
+		}
+
+		void Clear()
+		{
+			neighbourStart.clear();
+			neighbours.clear();
+		}
+
+		void Dispose()
+		{
+			Clear();
+			neighbourStart.shrink_to_fit();
+			neighbours.shrink_to_fit();
+		}
+	};
+
 	struct ConstraintMemoryLocation
 	{
 		int index;
@@ -97,6 +155,11 @@ namespace Quanta
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.
+		
+		float largestParticleVelocity = 0;
+
+		// Particle Neighbors
+		NeighborData neighbors;
 
 		// Collision data
 		bool hasCollision = false;
@@ -188,6 +251,9 @@ namespace Quanta
 				// Optimize if option is selected.
 				OptimizeVolumeConstraints(minConstraintsPerSet);
 			}
+
+			// Generate neighbor data
+			neighbors.Build(distanceConstraints, particles.size());
 		}
 
 		inline int ParticleCount() const
@@ -403,6 +469,24 @@ namespace Quanta
 				if (onSurface[i])
 					outParticles.push_back(i);
 			}
+		}
+
+		// The average length of the surface triangles' edges, at the current positions.
+		float ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
+		{
+			if (triangles.empty())
+				return 0.0f;
+
+			float sum = 0.0f;
+			for (size_t t = 0; t < triangles.size(); t += 3)
+			{
+				const Math::Vector3& a = particles[triangles[t]].pos;
+				const Math::Vector3& b = particles[triangles[t + 1]].pos;
+				const Math::Vector3& c = particles[triangles[t + 2]].pos;
+				sum += Math::Vector3::Distance(a, b) + Math::Vector3::Distance(b, c) + Math::Vector3::Distance(c, a);
+			}
+
+			return sum / (float)triangles.size();     // 3 edges per triangle, 3 indices per triangle
 		}
 
 	private:

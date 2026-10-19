@@ -21,6 +21,9 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxTriangle.h>
 
+// Tests Particle vs Triangle
+#include <Quanta/Collisions/NarrowPhase/Tests/ParticleTriangle.h>
+
 namespace Quanta
 {
 	// Turns a test written for two concrete shape types into the table's signature:
@@ -92,5 +95,12 @@ namespace Quanta
 		case ShapeType::Box:		return Test(shapes.Get<Box>(shape), pose, a, b, c, outward, thickness, margin, out);
 		default: return false;
 		}
+	}
+
+	// Tests a particle from a softbody agains a triangle of another softbody
+	inline bool Collide(const Math::Vector3& p, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
+		const Math::Vector3& outward, float thickness, float margin, Math::Vector3& outBar, Math::Vector3& outNormal)
+	{
+		return Test(p, a, b, c, outward, thickness, margin, outBar, outNormal);
 	}
 }

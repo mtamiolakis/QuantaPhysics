@@ -120,7 +120,6 @@ namespace Quanta
 			sb.collision.thickness = desc.thickness;
 			sb.collision.selfCollision = desc.selfCollision;
 
-
 			// Generate additional collision data used per collision type
 			if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceParticles)
 			{
@@ -128,10 +127,17 @@ namespace Quanta
 				sb.ComputeSurfaceTriangles(surfaceTriangles);
 
 				sb.ComputeSurfaceParticles(surfaceTriangles, sb.collision.surfaceParticles);
+
+				sb.collision.averageSurfaceEdge = sb.ComputeAverageEdgeLength(surfaceTriangles);
 			}
 			else if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles)
 			{
 				sb.ComputeSurfaceTriangles(sb.collision.surfaceTriangles);
+
+				// We need the particles too, for collision detection.
+				sb.ComputeSurfaceParticles(sb.collision.surfaceTriangles, sb.collision.surfaceParticles);
+			
+				sb.collision.averageSurfaceEdge = sb.ComputeAverageEdgeLength(sb.collision.surfaceTriangles);
 			}
 
 			// Compute bounds
