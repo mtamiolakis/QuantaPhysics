@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 #include <vector>
+#include <string>
 
 namespace QuantaRenderer
 {
@@ -23,16 +24,27 @@ namespace QuantaRenderer
 		Color color;
 	};
 
+	struct LabelItem
+	{
+		Vector3 position;     // world space; drawn centred on its screen position
+		std::string text;
+		Color color;
+	};
+
 	struct RenderList
 	{
 		std::vector<ShapeItem> shapes;
 		std::vector<ParticleItem> particles;
 		// TODO: softbody surface meshes
+		
+		std::vector<LabelItem> labels;
 
 		void Clear() 
 		{
 			shapes.clear();
 			particles.clear();
+
+			labels.clear();
 		}
 	};
 }
