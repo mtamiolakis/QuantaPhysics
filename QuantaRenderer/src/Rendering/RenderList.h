@@ -1,0 +1,38 @@
+#pragma once
+
+#include <raylib.h>
+#include <vector>
+
+namespace QuantaRenderer
+{
+	enum class ShapeKind { Sphere, Box, Capsule, Plane };
+
+	struct ShapeItem
+	{
+		ShapeKind kind;
+		Matrix transform;			// pose with the size baked in as scale
+		Color color;
+	};
+
+	struct ParticleItem
+	{
+		const Vector3* positions;   // e.g. the softbody's particle positions, not copied
+		int count;
+		int stride;                 // bytes between positions, because particle positions are stored within structs
+		float radius;
+		Color color;
+	};
+
+	struct RenderList
+	{
+		std::vector<ShapeItem> shapes;
+		std::vector<ParticleItem> particles;
+		// TODO: softbody surface meshes
+
+		void Clear() 
+		{
+			shapes.clear();
+			particles.clear();
+		}
+	};
+}
