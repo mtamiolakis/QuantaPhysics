@@ -2,6 +2,11 @@
 #include "BunnyScene.h"
 #include "BenchmarkScene.h"
 #include "JointsScene.h"
+#include "RigidbodiesScene.h"
+#include "CollisionsScene.h"
+#include "PlaygroundScene.h"
+#include "StackingScene.h"
+#include "SoftContactsScene.h"
 
 #include <raylib.h>
 #define RAYGUI_IMPLEMENTATION
@@ -22,9 +27,14 @@ int main()
     std::vector<std::shared_ptr<Quanta::Sandbox::SceneBase>> scenes{};
     
     // All scenes added here:
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::SoftContactsScene>(new Quanta::Sandbox::SoftContactsScene()));
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::StackingScene>(new Quanta::Sandbox::StackingScene()));
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::PlaygroundScene>(new Quanta::Sandbox::PlaygroundScene()));
     scenes.push_back(std::shared_ptr<Quanta::Sandbox::BenchmarkScene>(new Quanta::Sandbox::BenchmarkScene()));
     scenes.push_back(std::shared_ptr<Quanta::Sandbox::BunnyScene>(new Quanta::Sandbox::BunnyScene()));
     scenes.push_back(std::shared_ptr<Quanta::Sandbox::JointsScene>(new Quanta::Sandbox::JointsScene()));
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::RigidbodiesScene>(new Quanta::Sandbox::RigidbodiesScene()));
+    scenes.push_back(std::shared_ptr<Quanta::Sandbox::CollisionsScene>(new Quanta::Sandbox::CollisionsScene()));
 
     if (scenes.size() < 1)
     {

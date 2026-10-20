@@ -8,11 +8,11 @@ workspace "Quanta"
 		"Profile"
 	}
 
-	startproject "Sandbox"
+	startproject "QuantaRenderer"
 
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 
-RAYLIB = "Sandbox/vendor/raylib/src"
+RAYLIB = "QuantaRenderer/vendor/raylib/src"
 
 project "Raylib"
     kind "StaticLib"
@@ -96,7 +96,7 @@ project "Quanta"
 
 		postbuildcommands
 		{
-			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Sandbox")
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/QuantaRenderer")
 		}
 
 	filter "configurations:Debug"
@@ -143,8 +143,8 @@ project "Quanta"
 
 	filter {}
 
-project "Sandbox"
-	location "Sandbox"
+project "QuantaRenderer"
+	location "QuantaRenderer"
 	kind "ConsoleApp"
 	language "C++"
 
@@ -161,7 +161,8 @@ project "Sandbox"
 	{
 		"Quanta/src",
 		RAYLIB,
-		"%{prj.name}/vendor/raygui/src"
+		"%{prj.name}/vendor/raygui/src",
+		"%{prj.name}/src"	
 	}
 
 	links
