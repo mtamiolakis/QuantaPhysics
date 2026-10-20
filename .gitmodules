@@ -1,8 +1,8 @@
-[submodule "Sandbox/vendor/raylib"]
-	path = Sandbox/vendor/raylib
+[submodule "QuantaRenderer/vendor/raylib"]
+	path = QuantaRenderer/vendor/raylib
 	url = https://github.com/raysan5/raylib
-[submodule "Sandbox/vendor/raygui"]
-	path = Sandbox/vendor/raygui
+[submodule "QuantaRenderer/vendor/raygui"]
+	path = QuantaRenderer/vendor/raygui
 	url = https://github.com/raysan5/raygui
 [submodule "Quanta/vendor/tracy"]
 	path = Quanta/vendor/tracy
