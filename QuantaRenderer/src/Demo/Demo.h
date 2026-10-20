@@ -1,38 +1,29 @@
 #pragma once
 
-namespace QuantaRenderer { struct RenderList; }
-
 #include <raylib.h>
 #include <Application/CameraController.h>
+#include <Input/InputEvent.h>
+
+namespace QuantaRenderer { struct RenderList; struct ApplicationContext; }
 
 namespace QuantaRenderer::Demos
 {
-	struct DemoContext
+	class Demo : public InputHandler
 	{
-		CameraController& camera;
-
-		// Add anything else a demo needs from the application.
-	};
-
-	class Demo
-	{
-	protected:
-		DemoContext& context;
-
 	public:
-		explicit Demo(DemoContext& context);
+		explicit Demo() = default;
 		virtual ~Demo() = default;
 
 		Demo(const Demo&) = delete;
 		Demo& operator=(const Demo&) = delete;
 
 		// Physics: zero or more times per frame, with a constant time step.
-		virtual void FixedUpdate(float fixedDt) {}
+		virtual void FixedUpdate() {}
 		
-		// Once per frame: input, camera.
-		virtual void Update(float dt) {}
+		// Once per frame.
+		virtual void Update() {}
 
-		// What to draw lit and shadowed: shapes, softbodies, particles.
+		// Build draw lists: shapes, softbodies, particles.
 		virtual void Submit(RenderList& list) const {}
 
 		// Overlays drawn after the lit scene, inside BeginMode3D: bounds, contacts, pairs, labels.
@@ -40,5 +31,8 @@ namespace QuantaRenderer::Demos
 		
 		// Panels and controls.
 		virtual void DrawGUI() {}
+
+		// Event handling. Return true if event was consumed.
+		virtual bool OnInputEvent(const InputEvent& event) { return false; };
 	};
 }

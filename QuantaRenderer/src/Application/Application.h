@@ -1,29 +1,34 @@
 #pragma once
 
-#include <raylib.h>
-#include <math.h>
-#include <stdlib.h>
-#include <algorithm>
+#include <Application/ApplicationContext.h>
+#include <Application/ViewSettings.h>
+#include <UI/Panels/Panel.h>
+
+#include <memory>
 #include <vector>
-#include <string>
-#include <sstream>
-#include <iostream>
 
 namespace QuantaRenderer
 {
-
-
 	class Application
 	{
+	public:
+		static ApplicationContext context;
+		int Run();
+
 	private:
-		// Fixed time step: physics runs at a constant rate, independent of the frame rate
-		float fixedDt = 0.02f;
-		// Longest frame time fed to the simulation, so a slow frame can't trigger an ever-growing number of catch-up steps
-		float maxFrameTime = 0.25f;
+		void CreatePanels();
+		void RegisterPanelSettings();
+		void DrawDockSpace();
+		void BuildDefaultLayout(unsigned int dockId);
+		void DrawMainMenuBar();
+
+		const float fixedDt = 0.02f;
+		const float maxFrameTime = 0.25f;
 		float accumulator = 0.0f;
 
-	public:
-		int Run();
-	};
+		ViewSettings viewSettings;
+		std::vector<std::unique_ptr<UI::Panel>> panels;
 
+		bool showImGuiDemo = false;
+	};
 }
