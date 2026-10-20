@@ -1,0 +1,25 @@
+#pragma once
+
+#include <Demo/PhysicsDemo.h>
+#include <Quanta.h>
+
+namespace QuantaRenderer::Demos
+{
+
+	// A line of dominoes toppling
+	class Dominoes : public PhysicsDemo
+	{
+	public:
+		Dominoes();
+
+		void Submit(RenderList& list) const override;
+
+		void Update() override;
+
+	private:
+		Quanta::ColliderHandle floor;
+
+		std::vector<Quanta::RigidbodyHandle> dominoes = {};
+	};
+
+}
