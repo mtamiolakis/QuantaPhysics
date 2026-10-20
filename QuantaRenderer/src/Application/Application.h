@@ -1,7 +1,13 @@
 #pragma once
 
 #include <Application/ApplicationContext.h>
+#include <Application/CameraController.h>
 #include <Application/ViewSettings.h>
+#include <Demo/Demo.h>
+#include <Input/InputDispatcher.h>
+#include <Rendering/Renderer.h>
+#include <Rendering/RenderList.h>
+#include <UI/ImGuiInputLayer.h>
 #include <UI/Panels/Panel.h>
 
 #include <memory>
@@ -22,12 +28,27 @@ namespace QuantaRenderer
 		void BuildDefaultLayout(unsigned int dockId);
 		void DrawMainMenuBar();
 
-		const float fixedDt = 0.02f;
+		// Destroys the current demo and creates the one at this index of the registry.
+		void LoadDemo(int index);
+
 		const float maxFrameTime = 0.25f;
 		float accumulator = 0.0f;
 
 		ViewSettings viewSettings;
+
+		CameraController camera;
+		UI::ImGuiInputLayer uiInput;
+		InputDispatcher input;
+
+		Renderer renderer;
+		RenderList renderList;
+
 		std::vector<std::unique_ptr<UI::Panel>> panels;
+
+		// Declared last: destroyed first, before anything it may point to.
+		std::unique_ptr<Demos::Demo> demo;
+		int currentDemoIndex = -1;
+		int pendingDemoIndex = 0;		// Loaded at the start of the next frame; -1 for none
 
 		bool showImGuiDemo = false;
 	};

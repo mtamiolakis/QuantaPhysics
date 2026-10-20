@@ -7,6 +7,13 @@ namespace QuantaRenderer
 	struct ViewSettings
 	{
 		Color background = { 30, 32, 36, 255 };
-		// later: camera speed, debug-draw toggles, ...
+
+		// Sun light: where it comes from, in degrees.
+		float lightYaw = 35.0f;			// around the vertical axis
+		float lightElevation = 55.0f;	// above the horizon
+
+		bool shadows = true;
+		float shadowArea = 30.0f;		// width of the square the shadow map covers, in metres, centred on the origin
+		float shadowSoftness = 0.05f;	// penumbra width per metre between occluder and receiver; 0 = hard
 	};
 }
