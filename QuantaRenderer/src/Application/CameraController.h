@@ -24,7 +24,7 @@ namespace QuantaRenderer
 	// Fly camera. 
 	// Right mouse -> look around
 	// WASD -> move
-	// Q/E	-> move up/down, Shift is faster and the wheel changes the speed.
+	// Q/E	-> move down/up, Shift is faster and the wheel changes the speed.
 	class CameraController : public InputHandler
 	{
 	public:

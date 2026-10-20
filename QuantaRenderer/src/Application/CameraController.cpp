@@ -67,8 +67,8 @@ namespace QuantaRenderer
 		case KEY_S: return MoveBack;
 		case KEY_A: return MoveLeft;
 		case KEY_D: return MoveRight;
-		case KEY_Q: return MoveUp;
-		case KEY_E: return MoveDown;
+		case KEY_Q: return MoveDown;
+		case KEY_E: return MoveUp;
 		default:    return -1;
 		}
 	}

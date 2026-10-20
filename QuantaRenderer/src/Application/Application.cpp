@@ -1,5 +1,8 @@
 #include "Application.h"
 
+#include <Demo/DemoRegistry.h>
+#include <UI/Panels/DemoPanel.h>
+#include <UI/Panels/PhysicsWorldPanel.h>
 #include <UI/Panels/ViewPanel.h>
 
 #include <raylib.h>
@@ -22,6 +25,8 @@ namespace QuantaRenderer
 		SetExitKey(KEY_NULL);
 		MaximizeWindow();
 
+		renderer.Load();
+
 		rlImGuiSetup(true);
 
 		ImGuiIO& io = ImGui::GetIO();
@@ -33,21 +38,61 @@ namespace QuantaRenderer
 		CreatePanels();
 		RegisterPanelSettings();
 
+		input.SetHandlers({ &uiInput, &camera });
+
 		while (!WindowShouldClose())
 		{
 			const float dt = std::min(GetFrameTime(), maxFrameTime);
 
+			// Switch demos between frames, never while the old one is being used.
+			if (context.restartDemoRequested)
+			{
+				pendingDemoIndex = currentDemoIndex;
+				context.restartDemoRequested = false;
+			}
+
+			if (pendingDemoIndex != -1)
+				LoadDemo(pendingDemoIndex);
+
+			context.dt = dt;
+
+			// Input: UI first, then the camera, then the demo.
+			input.Poll();
+			camera.Update(dt);
+			context.camera = camera.Get();
+
+			if (demo)
+				demo->Update();
+
+			const float fixedDt = std::max(context.fixedDt, 0.001f);
+
 			accumulator += dt;
 			while (accumulator >= fixedDt)
 			{
-				// demo->FixedUpdate(fixedDt);
+				if (demo)
+					demo->FixedUpdate();
 				accumulator -= fixedDt;
 			}
+
+			renderList.Clear();
+			if (demo)
+				demo->Submit(renderList);
+
+			// The shadow map is its own render target: drawn before the frame starts.
+			renderer.RenderShadows(renderList, viewSettings);
 
 			BeginDrawing();
 			ClearBackground(viewSettings.background);
 
-			// 3D scene goes here.
+			BeginMode3D(camera.Get());
+			if (!demo)
+				DrawGrid(40, 0.5f);
+
+			renderer.Render(renderList, camera.Get(), viewSettings);
+
+			if (demo)
+				demo->DrawDebug();
+			EndMode3D();
 
 			rlImGuiBegin();
 			DrawDockSpace();
@@ -63,15 +108,57 @@ namespace QuantaRenderer
 			EndDrawing();
 		}
 
+		// Before the window closes: a demo may own GPU resources.
+		input.ReleaseCaptures(demo.get());
+		demo.reset();
+		context.demo = nullptr;
+
 		rlImGuiShutdown();
+		renderer.Unload();
 		CloseWindow();
 		return 0;
 	}
 
+	void Application::LoadDemo(int index)
+	{
+		int count = 0;
+		const Demos::DemoInfo* demos = Demos::GetDemos(count);
+
+		pendingDemoIndex = -1;
+		if (index < 0 || index >= count)
+			return;
+
+		// Restarting the same demo keeps the camera where it is.
+		const bool restart = (index == currentDemoIndex);
+
+		// The old demo first -> only one world in memory at a time, and its captures must go with it.
+		input.ReleaseCaptures(demo.get());
+		context.demo = nullptr;
+		demo.reset();
+
+		// The default view, unless the demo's constructor sets its own.
+		context.cameraView = {};
+
+		demo = demos[index].create();
+		currentDemoIndex = index;
+
+		context.demo = demo.get();
+		context.demoName = demos[index].name;
+
+		if (!restart)
+			camera.SetView(context.cameraView);
+
+		input.SetHandlers({ &uiInput, &camera, demo.get() });
+
+		// Don't carry leftover time (or the load time) into the new demo.
+		accumulator = 0.0f;
+	}
+
 	void Application::CreatePanels()
 	{
+		panels.push_back(std::make_unique<UI::DemoPanel>());
+		panels.push_back(std::make_unique<UI::PhysicsWorldPanel>());
 		panels.push_back(std::make_unique<UI::ViewPanel>(viewSettings));
-		// later: PhysicsWorldPanel, DemoPanel, ProfilerPanel
 	}
 
 	// Saves which panels are open in imgui.ini, next to ImGui's own layout data:
@@ -156,7 +243,33 @@ namespace QuantaRenderer
 
 		if (ImGui::BeginMenu("Demos"))
 		{
-			ImGui::TextDisabled("No demos yet");
+			int count = 0;
+			const Demos::DemoInfo* demos = Demos::GetDemos(count);
+
+			// One submenu per category, in the order categories first appear in the registry.
+			for (int i = 0; i < count; i++)
+			{
+				bool seen = false;
+				for (int j = 0; j < i && !seen; j++)
+					seen = strcmp(demos[j].category, demos[i].category) == 0;
+				if (seen)
+					continue;
+
+				if (ImGui::BeginMenu(demos[i].category))
+				{
+					for (int k = i; k < count; k++)
+					{
+						if (strcmp(demos[k].category, demos[i].category) != 0)
+							continue;
+
+						// Applied at the start of the next frame, not while this demo is being drawn.
+						if (ImGui::MenuItem(demos[k].name, nullptr, k == currentDemoIndex))
+							pendingDemoIndex = k;
+					}
+					ImGui::EndMenu();
+				}
+			}
+
 			ImGui::EndMenu();
 		}
 
