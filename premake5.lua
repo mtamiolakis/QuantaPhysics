@@ -154,15 +154,24 @@ project "QuantaRenderer"
 	files
 	{
 		"%{prj.name}/src/**.h",
-		"%{prj.name}/src/**.cpp"
+		"%{prj.name}/src/**.cpp",
+
+		"%{prj.name}/vendor/imgui/imgui.cpp",
+		"%{prj.name}/vendor/imgui/imgui_draw.cpp",
+		"%{prj.name}/vendor/imgui/imgui_tables.cpp",
+		"%{prj.name}/vendor/imgui/imgui_widgets.cpp",
+		"%{prj.name}/vendor/imgui/imgui_demo.cpp",
+		"%{prj.name}/vendor/rlImGui/rlImGui.cpp"
 	}
 
 	includedirs
 	{
+		"%{prj.name}/src",
 		"Quanta/src",
 		RAYLIB,
 		"%{prj.name}/vendor/raygui/src",
-		"%{prj.name}/src"	
+		"%{prj.name}/vendor/imgui",
+		"%{prj.name}/vendor/rlImGui"
 	}
 
 	links
