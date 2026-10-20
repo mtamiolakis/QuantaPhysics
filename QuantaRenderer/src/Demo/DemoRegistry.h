@@ -15,13 +15,5 @@ namespace QuantaRenderer::Demos
 	template <typename T>
 	std::unique_ptr<Demo> Create() { return std::make_unique<T>(); }
 
-	// DemoRegistry.cpp:
-	// const DemoInfo kDemos[] =
-	// {
-	//     { "Softbodies",  "Soft contacts", &Create<SoftContactsDemo> },
-	//     { "Softbodies",  "Bunny",         &Create<BunnyDemo> },
-	//     { "Rigidbodies", "Stacking",      &Create<StackingDemo> },
-	//     ...
-	// };
 	const DemoInfo* GetDemos(int& count);
 }
