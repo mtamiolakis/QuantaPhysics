@@ -7,3 +7,10 @@
 [submodule "Quanta/vendor/tracy"]
 	path = Quanta/vendor/tracy
 	url = https://github.com/wolfpld/tracy
+[submodule "QuantaRenderer/vendor/imgui"]
+	path = QuantaRenderer/vendor/imgui
+	url = https://github.com/ocornut/imgui
+	branch = docking
+[submodule "QuantaRenderer/vendor/rlImGui"]
+	path = QuantaRenderer/vendor/rlImGui
+	url = https://github.com/raylib-extras/rlImGui
