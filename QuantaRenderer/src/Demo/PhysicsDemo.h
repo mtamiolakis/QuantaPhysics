@@ -95,7 +95,7 @@ namespace QuantaRenderer::Demos
 
 	protected:
 		// Model matrix of a shape at the pose, with its size as scale.
-		static Matrix PoseToMatrix(const Quanta::Math::Pose& pose, const Vector3& scale)
+		static Matrix PoseToMatrix(const Quanta::Math::Pose& pose, const Quanta::Math::Vector3& scale)
 		{
 			const Quanta::Math::Quaternion& q = pose.rotation;
 
@@ -107,21 +107,41 @@ namespace QuantaRenderer::Demos
 			return MatrixMultiply(MatrixMultiply(s, r), t);
 		}
 
-		// A box collider, drawn at its current world pose.
-		void SubmitBox(RenderList& list, Quanta::ColliderHandle collider, const Quanta::Math::Vector3& extents, Color color) const
+		void SubmitColliderShape(RenderList& list, Quanta::ColliderHandle colliderHandle , Color color) const
 		{
-			const Quanta::Math::Pose& pose = physicsWorld.colliders.worldPose[collider];
-			const Vector3 size = { 2.0f * extents.x, 2.0f * extents.y, 2.0f * extents.z };
+			const Quanta::Math::Pose& pose = physicsWorld.colliders.worldPose[colliderHandle];
+			const Quanta::Collider& collider = physicsWorld.colliders.colliders[colliderHandle];
 
-			list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, size), color });
+			switch (collider.shape.GetShapeType())
+			{
+			case Quanta::ShapeType::Box:
+			{
+				const Quanta::Box& shape = physicsWorld.shapes.Get<Quanta::Box>(collider.shape);
+				
+				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, shape.Size()), color });
+				break;
+			}
+			case Quanta::ShapeType::Sphere:
+			{
+				const Quanta::Sphere& shape = physicsWorld.shapes.Get<Quanta::Sphere>(collider.shape);
+
+				list.shapes.push_back({ ShapeKind::Sphere, PoseToMatrix(pose, { shape.radius, shape.radius, shape.radius }), color });
+				break;
+			}
+			case Quanta::ShapeType::Capsule:
+			{
+				break;
+			}
+			}
 		}
 
-		// A sphere collider, drawn at its current world pose.
-		void SubmitSphere(RenderList& list, Quanta::ColliderHandle collider, float radius, Color color) const
+		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color) const
 		{
-			const Quanta::Math::Pose& pose = physicsWorld.colliders.worldPose[collider];
-
-			list.shapes.push_back({ ShapeKind::Sphere, PoseToMatrix(pose, { radius, radius, radius }), color });
+			const std::vector<Quanta::ColliderHandle>& colliders = physicsWorld.rigidbodies.GetAttachedColliders(rbHandle);
+			for (int i = 0; i < colliders.size(); i++)
+			{
+				SubmitColliderShape(list, colliders[i], color);
+			}
 		}
 	};
 

@@ -23,9 +23,14 @@ namespace Quanta
 			: extents(extents)
 		{}
 
-		static Box FromSize(Math::Vector3& size)
+		static Box FromSize(const Math::Vector3& size)
 		{
 			return Box(0.5f * size);
+		}
+
+		Math::Vector3 Size() const
+		{
+			return 2.0f * extents;
 		}
 
 		// Computes the bounds.
