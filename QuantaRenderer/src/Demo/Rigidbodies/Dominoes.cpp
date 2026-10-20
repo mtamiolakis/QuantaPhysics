@@ -77,8 +77,4 @@ namespace QuantaRenderer::Demos
 			SubmitRigidbodyColliderShapes(list, dominoes[i], ORANGE);
 		}
 	}
-
-	void Dominoes::Update()
-	{
-	}
 }

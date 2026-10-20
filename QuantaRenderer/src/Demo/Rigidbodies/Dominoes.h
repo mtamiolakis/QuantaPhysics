@@ -6,15 +6,13 @@
 namespace QuantaRenderer::Demos
 {
 
-	// A line of dominoes toppling
+	// A line of dominoes toppling, showcasing contact stability.
 	class Dominoes : public PhysicsDemo
 	{
 	public:
 		Dominoes();
 
 		void Submit(RenderList& list) const override;
-
-		void Update() override;
 
 	private:
 		Quanta::ColliderHandle floor;
