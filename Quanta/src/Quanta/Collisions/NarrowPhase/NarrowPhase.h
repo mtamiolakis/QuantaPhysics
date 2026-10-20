@@ -245,8 +245,13 @@ namespace Quanta
 
 			for (const BroadPhasePair& pair : pairs)
 			{
+				// Same body colliders should not collide with each other.
+				if (pair.colA == pair.colB)
+					continue;
+				
 				const Collider& colA = colliders.colliders[pair.colA];
 				const Collider& colB = colliders.colliders[pair.colB];
+
 
 				// Rigid-Rigid contacts
 				if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
