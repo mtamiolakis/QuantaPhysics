@@ -1,6 +1,9 @@
 #include "DemoRegistry.h"
 
 #include <Demo/Rigidbodies/Dominoes.h>
+#include <Demo/Rigidbodies/Stacking.h>
+#include <Demo/Rigidbodies/Pyramid.h>
+#include <Demo/Rigidbodies/Ramps.h>
 
 #include <iterator>
 
@@ -9,10 +12,10 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Rigidbodies", "Ramps", &Create<Ramps> },
+		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
+		{ "Rigidbodies", "Stacking", &Create<Stacking> },
 		{ "Rigidbodies", "Dominoes", &Create<Dominoes> },
-		//{ "Softbodies",  "Soft contacts", &Create<SoftContactsDemo> },
-		//{ "Softbodies",  "Bunny",         &Create<BunnyDemo> },
-		//{ "Rigidbodies", "Stacking",      &Create<StackingDemo> }
 	};
 
 	const DemoInfo* GetDemos(int& count)

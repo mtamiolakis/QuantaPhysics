@@ -7,16 +7,10 @@
 
 namespace QuantaRenderer
 {
-	// Draws a RenderList with meshes, a lit shader and sun shadows.
-	//
-	// Per frame:
-	//   RenderShadows(list, settings);      before BeginDrawing (it draws into the shadow map)
-	//   BeginDrawing(); ... BeginMode3D(camera);
-	//   Render(list, camera, settings);     inside BeginMode3D
+	// Draws a RenderList with meshes and labels.
 	class Renderer
 	{
 	public:
-		// Needs the window (GL context): call after InitWindow, and Unload before CloseWindow.
 		void Load();
 		void Unload();
 
@@ -26,7 +20,10 @@ namespace QuantaRenderer
 		// Draws the shapes lit and shadowed. Call inside BeginMode3D.
 		void Render(const RenderList& list, const Camera3D& camera, const ViewSettings& settings);
 
+		// Renders labels.
+		void RenderLabels(const RenderList& list, const Camera3D& camera);
 	private:
+
 		void DrawShapes(const RenderList& list, Material& material);
 		const Mesh* GetMesh(ShapeKind kind) const;
 

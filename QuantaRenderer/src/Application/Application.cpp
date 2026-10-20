@@ -94,6 +94,9 @@ namespace QuantaRenderer
 				demo->DrawDebug();
 			EndMode3D();
 
+			// Render lables, before rendering im gui
+			renderer.RenderLabels(renderList, camera.Get());
+
 			rlImGuiBegin();
 			DrawDockSpace();
 			DrawMainMenuBar();

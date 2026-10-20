@@ -5,7 +5,7 @@
 namespace QuantaRenderer::Demos::Utilities
 {
 	// Adds a box as floor 
-	Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length)
+	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length)
 	{
 		static float kFloorHeight = .1f;
 
@@ -15,7 +15,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return physicsWorld->Add(Quanta::RigidColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight, position.z), Quanta::Math::Quaternion::Identity())));
 	}
 
-	Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size)
+	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size)
 	{
 		using namespace Quanta;
 
@@ -32,12 +32,12 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
-	Quanta::RigidbodyHandle SpawnUnitCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
+	inline Quanta::RigidbodyHandle SpawnUnitCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
 	{
 		return SpawnCube(physicsWorld, pose, Quanta::Math::Vector3::One());
 	}
 
-	Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius)
+	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius)
 	{
 		using namespace Quanta;
 
@@ -54,12 +54,12 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
-	Quanta::RigidbodyHandle SpawnUnitSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
+	inline Quanta::RigidbodyHandle SpawnUnitSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
 	{
 		return SpawnSphere(physicsWorld, pose, 1.0f);
 	}
 
-	Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height)
+	inline Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height)
 	{
 		using namespace Quanta;
 
@@ -76,7 +76,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
-	Quanta::RigidbodyHandle SpawnUnitCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
+	inline Quanta::RigidbodyHandle SpawnUnitCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose)
 	{
 		return SpawnCapsule(physicsWorld, pose, 0.5f, 2.0f);
 	}

@@ -183,6 +183,24 @@ namespace QuantaRenderer
 		lightViewProjection = MatrixMultiply(lightView, lightProjection);
 	}
 
+	void Renderer::RenderLabels(const RenderList& list, const Camera3D& camera)
+	{
+		const Vector3 forward = Vector3Subtract(camera.target, camera.position);
+
+		for (const LabelItem& label : list.labels)
+		{
+			// Only in front of the camera: behind it, the projection would mirror it onto the screen.
+			if (Vector3DotProduct(Vector3Subtract(label.position, camera.position), forward) <= 0.0f)
+				continue;
+
+			const Vector2 screen = GetWorldToScreen(label.position, camera);
+			const int fontSize = 20;
+			const int width = MeasureText(label.text.c_str(), fontSize);
+
+			DrawText(label.text.c_str(), (int)screen.x - width / 2, (int)screen.y - fontSize / 2, fontSize, label.color);
+		}
+	}
+
 	void Renderer::Render(const RenderList& list, const Camera3D& camera, const ViewSettings& settings)
 	{
 		if (!loaded)

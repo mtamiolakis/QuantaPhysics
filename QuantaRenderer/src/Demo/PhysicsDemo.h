@@ -143,6 +143,11 @@ namespace QuantaRenderer::Demos
 				SubmitColliderShape(list, colliders[i], color);
 			}
 		}
+
+		void SubmitLabel(RenderList& list, Quanta::Math::Vector3 position, std::string text, Color color) const
+		{
+			list.labels.push_back(LabelItem{ *reinterpret_cast<Vector3*>(&position), text, color });
+		}
 	};
 
 }
