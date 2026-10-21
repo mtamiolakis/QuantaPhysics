@@ -112,6 +112,7 @@ namespace QuantaRenderer::Demos
 				if (event.type == InputEventType::KeyPressed)
 				{
 					simulate = !simulate;
+					return true;
 				}
 			}
 

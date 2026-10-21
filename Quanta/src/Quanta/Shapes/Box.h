@@ -4,13 +4,15 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 
+#include <Quanta/Math/Geometry.h>
+#include <Quanta/Shapes/RayShapeHit.h>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 namespace Quanta
 {
-	struct BoxDescription
-	{
-
-	};
-
 	struct Box
 	{
 		static constexpr ShapeType Type = ShapeType::Box;
@@ -56,6 +58,68 @@ namespace Quanta
 			const float zSqr = extents.z * extents.z;
 
 			return Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f);
+		}
+
+		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
+		{
+			// Slab test from Ericson, Real-Time Collision Detection, 5.3.3, in the box's local space:
+			// there the box is axis-aligned and centred on the origin, spanning -extents..extents.
+			using namespace Quanta::Math;
+
+			const Vector3 origin = worldPose.WorldToLocal(r.origin);
+			const Vector3 direction = worldPose.rotation.Conjugate().Rotate(r.direction);
+
+			constexpr float kEpsilon = 1e-8f;
+
+			float tMin = 0.0f;       
+			float tMax = r.distance;
+			int enterAxis = -1;      
+			float enterSign = 0.0f;
+
+			for (int i = 0; i < 3; i++)
+			{
+				if (std::abs(direction[i]) < kEpsilon)
+				{
+					// Parallel to this slab: no hit unless the origin is between its two planes.
+					if (origin[i] < -extents[i] || origin[i] > extents[i])
+						return false;
+					continue;
+				}
+
+				const float invD = 1.0f / direction[i];
+				float t1 = (-extents[i] - origin[i]) * invD;
+				float t2 = (extents[i] - origin[i]) * invD; 
+				float sign = -1.0f;                         
+
+				if (t1 > t2)
+				{
+					std::swap(t1, t2);
+					sign = 1.0f;
+				}
+
+				if (t1 > tMin)
+				{
+					tMin = t1;
+					enterAxis = i;
+					enterSign = sign;
+				}
+				tMax = std::min(tMax, t2);
+
+				if (tMin > tMax)
+					return false;
+			}
+
+			// No slab moved tMin past 0: the ray starts inside the box. Ignored, as in the sphere test.
+			if (enterAxis < 0)
+				return false;
+
+			Vector3 localNormal = Vector3::Zero();
+			localNormal[enterAxis] = enterSign;
+
+			outHit.distance = tMin;
+			outHit.worldPosition = r.origin + tMin * r.direction;
+			outHit.worldNormal = worldPose.rotation.Rotate(localNormal);
+			return true;
 		}
 	};
 }

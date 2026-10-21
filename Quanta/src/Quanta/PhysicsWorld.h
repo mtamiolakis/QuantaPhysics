@@ -36,6 +36,12 @@
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 
+#include <Quanta/Math/Geometry.h>
+#include <Quanta/Collisions/LayerMask.h>
+
+#include <Quanta/Queries/RaycastResult.h>
+#include <Quanta/Queries/RayTests.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -43,6 +49,70 @@ namespace Quanta
 	{
 	private:
 		PhysicsWorldMemoryAllocationOptions allocationOptions;
+
+		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit) const
+		{
+			const Math::Pose worldPose = colliders.worldPose[colHandle];
+
+			// Test against rigid shape
+			if (col.owner.GetOwnerType() == OwnerType::Rigidbody || col.owner.GetOwnerType() == OwnerType::None)
+			{
+				RayShapeHit shapeHit;
+				if (RaycastShape(r, col.shape, worldPose, shapes, shapeHit))
+				{
+					hit.collider = colHandle;
+					hit.owner = col.owner;
+					hit.distance = shapeHit.distance;
+					hit.worldPosition = shapeHit.worldPosition;
+					hit.worldNormal = shapeHit.worldNormal;
+
+					return true;
+				}
+
+				// No hit
+				return false;
+			}
+
+			// Test against softbody
+			else
+			{
+				// TODO:
+			}
+		}
+
+		// Casts the ray against every collider it may hit, and calls onHit for each actual hit.
+		// onHit returns the distance to keep searching up to: the same value to keep everything,
+		// a shorter one to only accept nearer hits, or a negative one to stop.
+		template <typename OnHit>
+		void RaycastQuery(const Math::Ray& ray, const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit) const
+		{
+			float maxDistance = ray.distance;
+			const Math::Vector3 invDir(1.0f / ray.direction.x, 1.0f / ray.direction.y, 1.0f / ray.direction.z);
+
+			broadPhase.Query(
+				[&](const Math::Bounds& b) { return RaycastBounds(b, ray.origin, invDir, maxDistance); },
+				[&](ColliderHandle c)
+				{
+					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					// Ignore trigger colliders
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					Math::Ray shortened = ray;
+					shortened.distance = maxDistance;
+
+					RaycastResult hit;
+					if (!RaycastCollider(shortened, c, col, hit))   // shape, triangles or particles
+						return true;
+
+					maxDistance = onHit(hit);
+					return maxDistance >= 0.0f;
+				});
+		}
 
 	public:
 		PhysicsWorldOptions options;
@@ -231,6 +301,48 @@ namespace Quanta
 			QT_PROFILE_MESSAGE("Remove Collider");
 
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase);
+		}
+
+		// ------ Ray/Shape Casts ------
+		// Closest hit.
+		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit) const
+		{
+			bool found = false;
+			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
+				{
+					hit = h;
+					found = true;
+					return h.distance;            // only nearer hits from now on
+				});
+			return found;
+		}
+
+		// Any hit: stop at the first.
+		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit) const
+		{
+			bool found = false;
+			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
+				{
+					hit = h;
+					found = true;
+					return -1.0f;
+				});
+			return found;
+		}
+
+		// Every hit, nearest first.
+		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits) const
+		{
+			hits.clear();
+			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
+				{
+					hits.push_back(h);
+					return ray.distance;       // keep the full length
+				});
+
+			// Sort nearest - far.
+			std::sort(hits.begin(), hits.end(), [](const RaycastResult& a, const RaycastResult& b) { return a.distance < b.distance; });
+			return (int)hits.size();
 		}
 
 		// Clears the simulation of all bodies.

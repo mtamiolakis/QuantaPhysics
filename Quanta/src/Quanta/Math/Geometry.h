@@ -12,11 +12,16 @@ namespace Quanta::Math
 	{
 		Math::Vector3 origin;
 		Math::Vector3 direction;
+		float distance;
 
 		Ray() = default;
 
+		Ray(const Math::Vector3& origin, const Math::Vector3& direction, float distance)
+			:origin(origin), direction(direction.Normalized()), distance(distance)
+		{}
+		
 		Ray(const Math::Vector3& origin, const Math::Vector3& direction)
-			:origin(origin), direction(direction)
+			:Ray(origin, direction, std::numeric_limits<float>::infinity())
 		{}
 	};
 #pragma endregion

@@ -147,19 +147,42 @@ namespace Quanta
 			return broadPhasePairs;
 		}
 
-		// Calls f(bounds, collider, isStatic) for every proxy in use. Mainly for debugging and drawing.
-		template <typename F>
-		void ForEachProxy(F&& f) const
+		// Visits every active proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		template <typename Test, typename Visit>
+		void QueryActive(Test&& test, Visit&& visit) const
 		{
-			for (unsigned int tree = 0; tree < proxies.size(); tree++)
+			const ProxyArray& tree = proxies[kActiveIndex];
+			for (size_t i = 0; i < tree.bounds.size(); i++)
 			{
-				const ProxyArray& array = proxies[tree];
-				for (size_t i = 0; i < array.bounds.size(); i++)
+				if (tree.isSlotUsed[i] && test(tree.bounds[i]))
 				{
-					if (array.isSlotUsed[i])
-						f(array.bounds[i], array.collider[i], tree == kStaticIndex);
+					if (!visit(tree.collider[i]))
+						return;   // stops both loops, not just the inner one
 				}
 			}
+		}
+
+		// Visits every static proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		template <typename Test, typename Visit>
+		void QueryStatic(Test&& test, Visit&& visit) const
+		{
+			const ProxyArray& tree = proxies[kStaticIndex];
+			for (size_t i = 0; i < tree.bounds.size(); i++)
+			{
+				if (tree.isSlotUsed[i] && test(tree.bounds[i]))
+				{
+					if (!visit(tree.collider[i]))
+						return;   // stops both loops, not just the inner one
+				}
+			}
+		}
+
+		// Visits every active proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		template <typename Test, typename Visit>
+		void Query(Test&& test, Visit&& visit) const
+		{
+			QueryActive(test, visit);
+			QueryStatic(test, visit);
 		}
 	};
 }
