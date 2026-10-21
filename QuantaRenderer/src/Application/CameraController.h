@@ -3,6 +3,8 @@
 #include <raylib.h>
 #include <Input/InputEvent.h>
 
+#include <string>
+
 namespace QuantaRenderer
 {
 	struct CameraView
@@ -39,6 +41,9 @@ namespace QuantaRenderer
 		Ray GetCursorRay() const;
 
 		bool OnInputEvent(const InputEvent& event) override;
+
+		// Draws the help text, the controls of the camera
+		void DrawHelpGUI();
 
 		CameraSettings settings;
 

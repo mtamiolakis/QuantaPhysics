@@ -13,7 +13,7 @@ namespace QuantaRenderer
 		float dt = 0;		// Update's dt
 		float fixedDt = 0.02f;	// Fixed Update's dt. The application steps with this; the Physics World panel edits it.
 
-		Camera camera = {};	// Set by the application
+		CameraController camera;
 
 		// Where the camera starts. Reset before a demo is created; the demo may set it in
 		// its constructor, and the application then moves the camera there.
