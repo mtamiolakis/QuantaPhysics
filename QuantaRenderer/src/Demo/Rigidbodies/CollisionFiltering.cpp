@@ -62,7 +62,12 @@ namespace QuantaRenderer::Demos
 		// Adjust collision matrix
 		physicsWorld.options.collisionMatrix.Set(1, 2, false);
 		physicsWorld.options.collisionMatrix.Set(1, 3, false);
+
 		physicsWorld.options.collisionMatrix.Set(2, 3, false);
+		physicsWorld.options.collisionMatrix.Set(2, 1, false);
+
+		physicsWorld.options.collisionMatrix.Set(3, 2, false);
+		physicsWorld.options.collisionMatrix.Set(3, 1, false);
 	}
 
 	void CollisionFiltering::Submit(RenderList& list) const
@@ -90,6 +95,22 @@ namespace QuantaRenderer::Demos
 		{
 			SubmitRigidbodyColliderShapes(list, layer3Onlyboxes[i], ORANGE);
 		}
+	}
+
+	void CollisionFiltering::DrawHelpGUI()
+	{
+		// Draw Description text of the scene.
+		ImGui::SeparatorText("Description");
+
+		ImGui::Text("Quanta enables easy collision filtering through the CollisionMatrix.\nAssign each object a layer and enable/disable the colliding layers in the CollisionMatrix.");
+		ImGui::Spacing();
+		ImGui::Text("Blue		-> Layer 1");
+		ImGui::Text("Magenta	-> Layer 2");
+		ImGui::Text("Orange		-> Layer 3");
+		ImGui::Text("Each layer collides only with itself and Layer 0");
+		ImGui::Spacing();
+
+		PhysicsDemo::DrawHelpGUI();
 	}
 
 	void CollisionFiltering::SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, Quanta::Math::Pose& spawnPose, int layer)
