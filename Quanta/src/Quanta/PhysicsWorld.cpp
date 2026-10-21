@@ -57,14 +57,21 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 			narrowPhase.GenerateContacts(options, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
 		}
 
-		// Solve
-		solver.Solve(options, h);
+		{
+			QT_PROFILE_SCOPE("Solve");
+
+			// Solve
+			solver.Solve(options, h);
+		}
 	}
 
 	// Update colliders
-	colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
+	{
+		QT_PROFILE_SCOPE("Update Colliders");
+		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
 
-	colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
+		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
+	}
 
 	// TODO: Sleep bodies
 }
