@@ -29,8 +29,8 @@ namespace Quanta
 
 		void SetLayer(uint8_t layer)
 		{
-			// Assuming that the given layer is not grater than 31
-			flags |= (uint8_t)(layer);
+			// Layers 0-31 use the low 5 bits; keep the other flags (trigger, ...).
+			flags = (uint8_t)((flags & ~0b00011111) | (layer & 0b00011111));
 		}
 
 		bool GetIsTrigger() const

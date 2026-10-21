@@ -2,6 +2,8 @@
 
 #include "Panel.h"
 
+namespace Quanta { struct CollisionMatrix; }
+
 namespace QuantaRenderer::UI
 {
 	// The fixed time step and the current world's PhysicsWorldOptions.
@@ -15,5 +17,11 @@ namespace QuantaRenderer::UI
 
 	protected:
 		void DrawContent(ApplicationContext& context) override;
+
+	private:
+		// A triangle of checkboxes, one per pair of layers, like Unity's layer collision matrix.
+		void DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context);
+
+		bool showAllLayers = false;
 	};
 }

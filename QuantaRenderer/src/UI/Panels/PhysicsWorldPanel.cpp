@@ -4,6 +4,9 @@
 
 #include <imgui.h>
 
+#include <string>
+#include <vector>
+
 namespace QuantaRenderer::UI
 {
 	namespace
@@ -57,6 +60,12 @@ namespace QuantaRenderer::UI
 		ImGui::DragFloat("Contact offset", &options.contactOffset, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Contacts are created this far before shapes touch.");
 
+		if (ImGui::TreeNode("Layer collision matrix"))
+		{
+			DrawCollisionMatrix(options.collisionMatrix, context);
+			ImGui::TreePop();
+		}
+
 		ImGui::SeparatorText("World bounds");
 
 		ImGui::DragFloat3("Min", &options.worldBounds.min.x, 0.1f, -10000.0f, 10000.0f, "%.1f");
@@ -65,6 +74,85 @@ namespace QuantaRenderer::UI
 		ImGui::Spacing();
 		if (ImGui::Button("Reset to engine defaults"))
 			options = Quanta::PhysicsWorldOptions::Default();
-		ImGui::SetItemTooltip("Resets the world options above. The fixed time step is kept.");
+		ImGui::SetItemTooltip("Resets the world options above, including the collision matrix. The fixed time step is kept.");
+	}
+
+	void PhysicsWorldPanel::DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context)
+	{
+		ImGui::Checkbox("Show All layers", &showAllLayers);
+
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Enable all"))
+			for (uint32_t& mask : matrix.masks) mask = 0xFFFFFFFFu;
+
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Disable all"))
+			for (uint32_t& mask : matrix.masks) mask = 0u;
+
+		// The layers to show, and their labels.
+		std::vector<int> layers;
+		std::vector<std::string> labels;
+		if (showAllLayers)
+		{
+			for (int i = 0; i < 32; i++)
+			{
+				layers.push_back(i);
+				labels.push_back("Layer " + std::to_string(i));
+			}
+		}
+
+		const int count = (int)layers.size();
+		if (count == 0)
+			return;
+
+		// Not NoHostExtendX: the angled column names lean to the right past the last column,
+		// and a table only as wide as its columns would clip them.
+		const ImGuiTableFlags flags =
+			ImGuiTableFlags_SizingFixedFit |
+			ImGuiTableFlags_BordersInnerV |
+			ImGuiTableFlags_HighlightHoveredColumn;
+
+		// Steeper column headers (ImGui allows up to 50 degrees).
+		ImGui::PushStyleVar(ImGuiStyleVar_TableAngledHeadersAngle, 50.0f * (3.14159265f / 180.0f));
+
+		if (ImGui::BeginTable("CollisionMatrix", count + 1, flags))
+		{
+			ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
+			for (int c = 0; c < count; c++)
+				ImGui::TableSetupColumn(labels[count - 1 - c].c_str(), ImGuiTableColumnFlags_AngledHeader | ImGuiTableColumnFlags_WidthFixed);
+
+			ImGui::TableAngledHeadersRow();
+
+			// Row r shows the layers from its own one to the last: the pairs below the
+			// diagonal are the same pairs again, so they're left out and the matrix is a triangle.
+			for (int r = 0; r < count; r++)
+			{
+				const int a = layers[r];
+
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextUnformatted(labels[r].c_str());
+
+				for (int c = 0; c < count - r; c++)
+				{
+					const int b = layers[count - 1 - c];
+
+					ImGui::TableSetColumnIndex(c + 1);
+					ImGui::PushID(a * 32 + b);
+
+					bool collide = matrix.ShouldCollide(a, b);
+					if (ImGui::Checkbox("##collide", &collide))
+						matrix.Set(a, b, collide);   // sets both directions
+
+					ImGui::SetItemTooltip("%s / %s", labels[r].c_str(), labels[count - 1 - c].c_str());
+					ImGui::PopID();
+				}
+			}
+
+			ImGui::EndTable();
+		}
+
+		ImGui::PopStyleVar();
 	}
 }
