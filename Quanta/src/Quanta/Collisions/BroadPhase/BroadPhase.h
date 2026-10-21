@@ -113,8 +113,6 @@ namespace Quanta
 	
 		void GeneratePairs()
 		{
-			QT_PROFILE_FUNCTION();
-
 			const ProxyArray& active = proxies[kActiveIndex];
 			const ProxyArray& statics = proxies[kStaticIndex];
 

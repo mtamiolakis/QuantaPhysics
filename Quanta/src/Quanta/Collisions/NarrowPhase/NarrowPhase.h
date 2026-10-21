@@ -166,8 +166,6 @@ namespace Quanta
 		// or has self collision. The others keep their old hash, unused.
 		void NarrowPhase::PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
 		{
-			QT_PROFILE_FUNCTION();
-
 			// Clear last step's flag on the active softbodies, then build for pairs and self collision.
 			for (Softbody& body : softbodies.GetActiveSet().bodies)
 				body.InvalidateCollisionHash();
@@ -215,8 +213,6 @@ namespace Quanta
 
 		void GenerateContacts(const PhysicsWorldOptions& options, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
 		{
-			QT_PROFILE_FUNCTION();
-
 			// Clear old contacts
 			rigidContacts.clear();
 			rigidParticleContacts.clear();

@@ -203,8 +203,6 @@ namespace Quanta
 		// Updates the rigidbody collider positions and their bounds in the broad phase.
 		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
-			QT_PROFILE_FUNCTION();
-
 			// Iterate over each active object's collider and update their bounds.
 
 			const RigidbodySet& activeSet = rigidbodies.GetActiveSetReadOnly();
@@ -263,8 +261,6 @@ namespace Quanta
 		// of the broad phase pairs. Used to stabilize contact solve.
 		void UpdateCandidateRigidbodyColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
 		{
-			QT_PROFILE_FUNCTION();
-
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
 
 			for (int i = 0; i < pairs.size(); i++)
@@ -315,8 +311,6 @@ namespace Quanta
 		// Updates the bounds of the softbodies in the broad phase
 		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
-			QT_PROFILE_FUNCTION();
-
 			// Iterate over each active object's collider and update their bounds.
 
 			const SoftbodySet& activeSet = softbodies.GetActiveSetReadOnly();
