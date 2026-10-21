@@ -3,6 +3,10 @@
 #include <raymath.h>
 #include <cmath>
 
+#include <string>
+
+#include <imgui.h>
+
 namespace QuantaRenderer
 {
 	CameraController::CameraController()
@@ -140,6 +144,13 @@ namespace QuantaRenderer
 		}
 
 		return false;
+	}
+
+	void CameraController::DrawHelpGUI()
+	{
+		ImGui::SeparatorText("Camera");
+		ImGui::Text("W/S - Move Forward/Backwards\nA/D - Move Left/Right\nQ/E - Move Down/Up\n+Shift - Increase Speed\n\nRMB - Look around\nMMB - Pan");
+		ImGui::Spacing();
 	}
 
 	void CameraController::Update(float dt)

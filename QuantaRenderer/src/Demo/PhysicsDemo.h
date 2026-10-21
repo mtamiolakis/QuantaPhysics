@@ -14,7 +14,7 @@ namespace QuantaRenderer::Demos
 	class PhysicsDemo : public Demo
 	{
 	protected:
-		bool simulate;
+		bool simulate = true;
 		bool stepOnce = false;	// Step a single fixed update while paused
 		Quanta::PhysicsWorld physicsWorld;
 
@@ -32,7 +32,7 @@ namespace QuantaRenderer::Demos
 			Application::context.hasSelection = false;
 			Application::context.selectedCollider = {};
 		}
-
+		
 		virtual void FixedUpdate() override
 		{
 			if (simulate || stepOnce)
@@ -47,15 +47,38 @@ namespace QuantaRenderer::Demos
 			physicsWorld.TimeStep(dt);
 		}
 
+		virtual void DrawHelpGUI()
+		{
+			// Draw camera controls
+			Application::context.camera.DrawHelpGUI();
+		}
+		
 		virtual void DrawGUI() override
 		{
-			ImGui::Checkbox("Simulate", &simulate);
+			DrawHelpGUI();
 
-			ImGui::SameLine();
+			ImGui::SeparatorText("Simulation");
 			ImGui::BeginDisabled(simulate);
-			if (ImGui::Button("Step"))
+			if (ImGui::Button("Step", ImVec2(150, 20)))
 				stepOnce = true;
 			ImGui::EndDisabled();
+
+			ImGui::Spacing();
+
+			if (simulate)
+			{
+				if (ImGui::Button("Pause [P]", ImVec2(150, 20)))
+				{
+					simulate = false;
+				}
+			}
+			else
+			{
+				if (ImGui::Button("Simulate [P]", ImVec2(150, 20)))
+				{
+					simulate = true;
+				}
+			}
 		}
 
 		virtual bool OnInputEvent(const InputEvent& event) override
@@ -67,7 +90,7 @@ namespace QuantaRenderer::Demos
 			{
 				Quanta::ColliderHandle hitObject;
 
-				if (RayCast(GetScreenToWorldRay(event.position, Application::context.camera), hitObject))
+				if (RayCast(GetScreenToWorldRay(event.position, Application::context.camera.Get()), hitObject))
 				{
 					Application::context.selectedCollider = hitObject;
 					Application::context.hasSelection = true;
@@ -81,6 +104,15 @@ namespace QuantaRenderer::Demos
 			{
 				Application::context.hasSelection = false;
 				return true;
+			}
+
+			// Do Pause/Play
+			if (event.key == KEY_P)
+			{
+				if (event.type == InputEventType::KeyPressed)
+				{
+					simulate = !simulate;
+				}
 			}
 
 			return false;

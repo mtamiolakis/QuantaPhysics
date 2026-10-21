@@ -154,7 +154,7 @@ namespace Quanta
 			colliders[index] = { OwnerHandle(desc.body), {}, {}, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial, 0u };
 
 			colliders[index].SetLayer(desc.layer);
-			colliders[index].SetIsTrigger(desc.layer);
+			colliders[index].SetIsTrigger(desc.isTrigger);
 
 			return handle;
 		}

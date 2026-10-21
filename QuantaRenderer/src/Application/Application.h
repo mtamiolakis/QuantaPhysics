@@ -36,7 +36,6 @@ namespace QuantaRenderer
 
 		ViewSettings viewSettings;
 
-		CameraController camera;
 		UI::ImGuiInputLayer uiInput;
 		InputDispatcher input;
 

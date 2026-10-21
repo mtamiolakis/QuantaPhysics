@@ -38,7 +38,7 @@ namespace QuantaRenderer
 		CreatePanels();
 		RegisterPanelSettings();
 
-		input.SetHandlers({ &uiInput, &camera });
+		input.SetHandlers({ &uiInput, &context.camera });
 
 		while (!WindowShouldClose())
 		{
@@ -58,8 +58,7 @@ namespace QuantaRenderer
 
 			// Input: UI first, then the camera, then the demo.
 			input.Poll();
-			camera.Update(dt);
-			context.camera = camera.Get();
+			context.camera.Update(dt);
 
 			if (demo)
 				demo->Update();
@@ -84,18 +83,18 @@ namespace QuantaRenderer
 			BeginDrawing();
 			ClearBackground(viewSettings.background);
 
-			BeginMode3D(camera.Get());
+			BeginMode3D(context.camera.Get());
 			if (!demo)
 				DrawGrid(40, 0.5f);
 
-			renderer.Render(renderList, camera.Get(), viewSettings);
+			renderer.Render(renderList, context.camera.Get(), viewSettings);
 
 			if (demo)
 				demo->DrawDebug();
 			EndMode3D();
 
 			// Render lables, before rendering im gui
-			renderer.RenderLabels(renderList, camera.Get());
+			renderer.RenderLabels(renderList, context.camera.Get());
 
 			rlImGuiBegin();
 			DrawDockSpace();
@@ -149,9 +148,9 @@ namespace QuantaRenderer
 		context.demoName = demos[index].name;
 
 		if (!restart)
-			camera.SetView(context.cameraView);
+			context.camera.SetView(context.cameraView);
 
-		input.SetHandlers({ &uiInput, &camera, demo.get() });
+		input.SetHandlers({ &uiInput, &context.camera, demo.get() });
 
 		// Don't carry leftover time (or the load time) into the new demo.
 		accumulator = 0.0f;
