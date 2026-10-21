@@ -118,30 +118,10 @@ project "Quanta"
 	filter "configurations:Profile"
 		defines
 		{
-			"QT_PROFILE",
-			"TRACY_ENABLE",
-			"TRACY_EXPORTS",
-			"NDEBUG"
+			"QT_PROFILE"
 		}
 		runtime "Release"
 		optimize "Speed"
-		symbols "On"
-
-		includedirs
-		{
-			"%{prj.name}/vendor/tracy/public"
-		}
-
-		files
-		{
-			"%{prj.name}/vendor/tracy/public/TracyClient.cpp"
-		}
-
-	-- TracyClient.cpp doesn't include qtpch.h, so turn the precompiled header off for it
-	filter "files:**/TracyClient.cpp"
-		enablepch "Off"
-
-	filter {}
 
 project "QuantaRenderer"
 	location "QuantaRenderer"

@@ -4,9 +4,6 @@
 [submodule "QuantaRenderer/vendor/raygui"]
 	path = QuantaRenderer/vendor/raygui
 	url = https://github.com/raysan5/raygui
-[submodule "Quanta/vendor/tracy"]
-	path = Quanta/vendor/tracy
-	url = https://github.com/wolfpld/tracy
 [submodule "QuantaRenderer/vendor/imgui"]
 	path = QuantaRenderer/vendor/imgui
 	url = https://github.com/ocornut/imgui

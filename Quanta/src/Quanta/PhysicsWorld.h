@@ -182,14 +182,11 @@ namespace Quanta
 		// ------ Softbodies -------
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 		{
-			QT_PROFILE_MESSAGE("Add Softbody");
 			return softbodies.Add(desc, spawnPose);
 		}
 
 		void Remove(const SoftbodyHandle handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Softbody");
-
 			assert(softbodies.SoftbodyExists(handle));
 
 			// Before removing the body, remove all attached joints, if any.
@@ -222,15 +219,11 @@ namespace Quanta
 		// ------ Rigidbodies -------
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 		{
-			QT_PROFILE_MESSAGE("Add Rigidbody");
-
 			return rigidbodies.Add(desc, spawnPose);
 		}
 
 		void Remove(const RigidbodyHandle& handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Rigidbody");
-
 			assert(rigidbodies.RigidbodyExists(handle));
 
 			// Before removing the body, remove all attached joints, if any.
@@ -261,15 +254,11 @@ namespace Quanta
 		// ------ Joints -------
 		JointHandle Add(const LinkJointDescription& desc)
 		{
-			QT_PROFILE_MESSAGE("Add Link Joint");
-
 			return joints.Add(desc, softbodies, rigidbodies);
 		}
 
 		void Remove(const JointHandle handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Link Joint");
-
 			// Remove the actual joint and from to the internal lookup data of the bodies.
 			joints.Remove(handle, softbodies, rigidbodies);
 		}
@@ -283,23 +272,17 @@ namespace Quanta
 		template <typename T>
 		ShapeHandle Add(const T& shape)
 		{
-			QT_PROFILE_MESSAGE("Add Shape");
-
 			return shapes.Add<T>(shape);
 		}
 
 		void Remove(const ShapeHandle handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Shape");
-
 			shapes.Remove(handle);
 		}
 
 		// ------ Surface Materials -------
 		SurfaceMaterialHandle Add(const SurfaceMaterialDescription& desc)
 		{
-			QT_PROFILE_MESSAGE("Add Surface Material");
-
 			return surfaceMaterials.Add(desc);
 		}
 
@@ -310,8 +293,6 @@ namespace Quanta
 
 		void Remove(const SurfaceMaterialHandle handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Surface Material");
-
 			surfaceMaterials.Remove(handle);
 		}
 
@@ -323,22 +304,16 @@ namespace Quanta
 		// ------ Colliders -------
 		ColliderHandle Add(const RigidColliderDescription& desc)
 		{
-			QT_PROFILE_MESSAGE("Add Rigidbody Collider");
-
 			return colliders.Add(desc, shapes, rigidbodies, broadPhase);
 		}
 
 		ColliderHandle Add(const SoftColliderDescription& desc)
 		{
-			QT_PROFILE_MESSAGE("Add Softbody Collider");
-
 			return colliders.Add(desc, softbodies, broadPhase);
 		}
 
 		void Remove(const ColliderHandle handle)
 		{
-			QT_PROFILE_MESSAGE("Remove Collider");
-
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase);
 		}
 

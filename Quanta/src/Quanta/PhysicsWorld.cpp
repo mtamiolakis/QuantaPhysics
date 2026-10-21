@@ -18,7 +18,8 @@ Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& al
 // Step the simulation forward.
 inline void Quanta::PhysicsWorld::TimeStep(float dt)
 {
-	QT_PROFILE_FUNCTION();
+	QT_PROFILE_SCOPE("Step");
+
 	if (dt <= 0)
 	{
 		return;
@@ -36,21 +37,25 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	float h = dt / subSteps;
 	for (int n = 0; n < subSteps; n++)
 	{
-		QT_PROFILE_SCOPE("Substep");
-
-		solver.Integrate(options, h);
+		{
+			QT_PROFILE_SCOPE("Integrate");
+			solver.Integrate(options, h);
+		}
 
 		// Update only the positions of the colliders from the broadphase
 		// This is done to stabilize the collisions.
 		colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
 
-		// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
-		// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
-		// which is far cheaper than building once per step and growing every query by how far the particles may move.
-		narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
+		{
+			QT_PROFILE_SCOPE("Narrow Phase");
+			// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
+			// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
+			// which is far cheaper than building once per step and growing every query by how far the particles may move.
+			narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
 
-		// Build contact lists
-		narrowPhase.GenerateContacts(options, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
+			// Build contact lists
+			narrowPhase.GenerateContacts(options, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
+		}
 
 		// Solve
 		solver.Solve(options, h);

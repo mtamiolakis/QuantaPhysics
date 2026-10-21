@@ -38,8 +38,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Solve(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		SolveConstraints(worldOptions, h);
 		SolveContacts(worldOptions, h);
 		UpdateVelocities(worldOptions, h);
@@ -49,8 +47,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		// Predict Softbodies.
 		// Only non-sleeping bodies will move
 		{
@@ -107,8 +103,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
 		for (int p = 0; p < body.particles.size(); p++)
 		{
@@ -135,8 +129,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		// Solve internal softbody constraints
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
@@ -155,8 +147,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
 	{
-		QT_PROFILE_FUNCTION();
-
 		// Solve Distance Constraints
 		for (int i = 0; i < body.distanceConstraintSets.size(); i++)
 		{
@@ -172,8 +162,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
-		QT_PROFILE_FUNCTION();
-
 		DistanceConstraint* dc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 		{
@@ -184,8 +172,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
-		QT_PROFILE_FUNCTION();
-
 		VolumeConstraint* vc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
 		{
@@ -196,8 +182,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		float invHSqr = 1.0f / (h * h);
 
 		// Solve Joints
@@ -313,8 +297,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		float invHSqr = 1.0f / (h * h);
 
 		SolveRigidRigidContacts(worldOptions, invHSqr);
@@ -696,8 +678,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
 	{
-		QT_PROFILE_FUNCTION();
-
 		using Math::Vector3;
 		using Math::Pose;
 
@@ -751,8 +731,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		// Softbodies.
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
@@ -811,8 +789,6 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		QT_PROFILE_FUNCTION();
-
 		// Solve velocities for restitution and damping of joints.
 
 		// Solve contact velocities
