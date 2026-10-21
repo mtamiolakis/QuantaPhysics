@@ -254,13 +254,14 @@ namespace Quanta
 
 			for (const BroadPhasePair& pair : pairs)
 			{
-				// Same body colliders should not collide with each other.
-				if (pair.colA == pair.colB)
-					continue;
 
 				const Collider& colA = colliders.colliders[pair.colA];
 				const Collider& colB = colliders.colliders[pair.colB];
 
+				// Same body colliders should not collide with each other.
+				if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
+					continue;
+				
 				// Check if the colliders should collide based on their layers
 				// TODO: Since most objects will be left at the default layer, investigate if checking if their layer is the same
 				//		 before referring to the collision matrix, saves us any time.
@@ -271,10 +272,6 @@ namespace Quanta
 				// Rigid-Rigid contacts
 				if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
 				{
-					// Two colliders of one body never collide.
-					if (colA.owner.GetRawValue() == colB.owner.GetRawValue() && colA.owner.GetOwnerType() != OwnerType::None)
-						continue;
-
 					ContactManifold manifold;
 					if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
 						continue;
