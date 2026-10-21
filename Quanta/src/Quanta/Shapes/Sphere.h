@@ -4,13 +4,13 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 
+#include <Quanta/Math/Geometry.h>
+#include <Quanta/Shapes/RayShapeHit.h>
+
+#include <cmath>
+
 namespace Quanta
 {
-	struct SphereDescription
-	{
-
-	};
-
 	struct Sphere
 	{
 		static constexpr ShapeType Type = ShapeType::Sphere;
@@ -33,6 +33,38 @@ namespace Quanta
 		Math::Vector3 ComputeUnitInertiaTensor() const
 		{
 			return 	Math::Vector3::FromNumber(0.4f * radius * radius);
+		}
+
+		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
+		{
+			// From Ericson, Real-Time Collision Detection
+
+			using namespace Quanta::Math;
+			
+			const Vector3 m = r.origin - worldPose.position;
+
+			const float b = Vector3::Dot(m, r.direction);
+
+			const float c = m.LengthSqr() - radius * radius;
+
+			if (c > 0.0f && b > 0.0f)
+				return false;
+
+			const float discr = b * b - c;
+
+			if (discr < 0.0f)
+				return false;
+
+			// Ray intersects sphere.
+
+			float t = -b - std::sqrt(discr);
+
+			if (t < 0.0f) t = 0.0f; // Ray inside the sphere
+
+			outHit.distance = t;
+			outHit.worldPosition = r.origin + t * r.direction;
+			outHit.worldNormal = (outHit.worldPosition - worldPose.position) * (1.0f / radius);
+			return true;
 		}
 	};
 }

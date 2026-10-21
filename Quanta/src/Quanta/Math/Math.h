@@ -694,6 +694,37 @@ namespace Quanta::Math
 				min.z <= other.max.z && max.z >= other.min.z;
 		}
 
+		bool Raycast(const Math::Vector3& origin, const Math::Vector3 direction, float maxDistance) const
+		{
+			float tMin = 0.0f;
+			float tMax = maxDistance;
+
+			for (int i = 0; i < 3; i++)
+			{
+				if (std::abs(direction[i]) < 1e-8f)
+				{
+					// Parallel to this slab: only a hit if the origin is between its two planes.
+					if (origin[i] < min[i] || origin[i] > max[i])
+						return false;
+					continue;
+				}
+
+				const float invD = 1.0f / direction[i];
+				float t1 = (min[i] - origin[i]) * invD;
+				float t2 = (max[i] - origin[i]) * invD;
+				if (t1 > t2)
+					std::swap(t1, t2);
+
+				tMin = std::max(tMin, t1);
+				tMax = std::min(tMax, t2);
+
+				if (tMin > tMax)
+					return false;
+			}
+
+			return true;
+		}
+
 		// Creates a bounding box that encapsulates both given bounds.
 		static Bounds Combine(const Bounds& a, const Bounds& b)
 		{
