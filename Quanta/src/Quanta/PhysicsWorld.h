@@ -42,6 +42,9 @@
 #include <Quanta/Queries/RaycastResult.h>
 #include <Quanta/Queries/RayTests.h>
 
+#include <Quanta/Shapes/RayShapeHit.h>
+#include <Quanta/Softbodies/RaySoftbodyHit.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -50,8 +53,9 @@ namespace Quanta
 	private:
 		PhysicsWorldMemoryAllocationOptions allocationOptions;
 
-		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit) const
+		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit)
 		{
+
 			const Math::Pose worldPose = colliders.worldPose[colHandle];
 
 			// Test against rigid shape
@@ -76,7 +80,42 @@ namespace Quanta
 			// Test against softbody
 			else
 			{
-				// TODO:
+				// Get the body.
+				Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
+				
+				RaySoftbodyHit softHit;
+
+				// Make sure the acceleration structure is build
+				body.BuildCollisionHash();
+
+
+				if (body.Raycast(r, softHit))
+				{
+					hit.collider = colHandle;
+					hit.owner = col.owner;
+					hit.distance = softHit.distance;
+					hit.worldPosition = softHit.worldPosition;
+					hit.worldNormal = softHit.worldNormal;
+
+					// Hit particle
+					if (softHit.particleIndex != -1)
+					{
+						hit.index = softHit.particleIndex;
+						hit.barycentric = Math::Vector3::FromNumber(-1.0f);
+					}
+
+					// Hit triangle
+					else
+					{
+						hit.index = softHit.triangleIndex;
+						hit.barycentric = softHit.barycentric;
+					}
+
+					return true;
+				}
+
+				// No hit
+				return false;
 			}
 		}
 
@@ -84,7 +123,7 @@ namespace Quanta
 		// onHit returns the distance to keep searching up to: the same value to keep everything,
 		// a shorter one to only accept nearer hits, or a negative one to stop.
 		template <typename OnHit>
-		void RaycastQuery(const Math::Ray& ray, const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit) const
+		void RaycastQuery(const Math::Ray& ray, const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit)
 		{
 			float maxDistance = ray.distance;
 			const Math::Vector3 invDir(1.0f / ray.direction.x, 1.0f / ray.direction.y, 1.0f / ray.direction.z);
@@ -305,7 +344,7 @@ namespace Quanta
 
 		// ------ Ray/Shape Casts ------
 		// Closest hit.
-		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit) const
+		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
@@ -318,7 +357,7 @@ namespace Quanta
 		}
 
 		// Any hit: stop at the first.
-		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit) const
+		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
@@ -331,7 +370,7 @@ namespace Quanta
 		}
 
 		// Every hit, nearest first.
-		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits) const
+		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
 		{
 			hits.clear();
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)

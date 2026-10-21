@@ -24,10 +24,10 @@ namespace QuantaRenderer::Demos
 		virtual void Update() {}
 
 		// Build draw lists: shapes, softbodies, particles.
-		virtual void Submit(RenderList& list) const {}
+		virtual void Submit(RenderList& list) {}
 
 		// Overlays drawn after the lit scene, inside BeginMode3D: bounds, contacts, pairs, labels.
-		virtual void DrawDebug() const {}
+		virtual void DrawDebug() {}
 		
 		// Panels and controls.
 		virtual void DrawGUI() {}

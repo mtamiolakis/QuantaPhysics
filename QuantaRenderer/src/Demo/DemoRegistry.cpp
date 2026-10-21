@@ -7,6 +7,9 @@
 #include <Demo/Rigidbodies/Ramps.h>
 #include <Demo/Rigidbodies/CollisionFiltering.h>
 
+// Queries
+#include <Demo/Queries/Raycasts.h>
+
 #include <iterator>
 
 namespace QuantaRenderer::Demos
@@ -14,6 +17,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
 		{ "Rigidbodies", "Ramps", &Create<Ramps> },
 		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },

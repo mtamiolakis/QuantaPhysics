@@ -148,41 +148,45 @@ namespace Quanta
 		}
 
 		// Visits every active proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		// Returns false, if the query reached the end without stopping. (Usually no result was found)
 		template <typename Test, typename Visit>
-		void QueryActive(Test&& test, Visit&& visit) const
+		bool QueryActive(Test&& test, Visit&& visit) const
 		{
 			const ProxyArray& tree = proxies[kActiveIndex];
 			for (size_t i = 0; i < tree.bounds.size(); i++)
 			{
-				if (tree.isSlotUsed[i] && test(tree.bounds[i]))
+				if (tree.isSlotUsed[i] && test(tree.bounds[i]) && !visit(tree.collider[i]))
 				{
-					if (!visit(tree.collider[i]))
-						return;   // stops both loops, not just the inner one
+					return true;
 				}
 			}
+
+			return false;
 		}
 
 		// Visits every static proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		// Returns false, if the query reached the end without stopping. (Usually no result was found)
 		template <typename Test, typename Visit>
-		void QueryStatic(Test&& test, Visit&& visit) const
+		bool QueryStatic(Test&& test, Visit&& visit) const
 		{
 			const ProxyArray& tree = proxies[kStaticIndex];
 			for (size_t i = 0; i < tree.bounds.size(); i++)
 			{
-				if (tree.isSlotUsed[i] && test(tree.bounds[i]))
+				if (tree.isSlotUsed[i] && test(tree.bounds[i]) && !visit(tree.collider[i]))
 				{
-					if (!visit(tree.collider[i]))
-						return;   // stops both loops, not just the inner one
+					return true;
 				}
 			}
+
+			return false;
 		}
 
 		// Visits every active proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
 		template <typename Test, typename Visit>
 		void Query(Test&& test, Visit&& visit) const
 		{
-			QueryActive(test, visit);
-			QueryStatic(test, visit);
+			if(!QueryActive(test, visit))
+				QueryStatic(test, visit);
 		}
 	};
 }

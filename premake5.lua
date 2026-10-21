@@ -18,7 +18,7 @@ project "Raylib"
     kind "StaticLib"
     language "C"
     cdialect "C99"
-    staticruntime "on"
+    staticruntime "Off"
 
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
@@ -85,7 +85,7 @@ project "Quanta"
 
 	filter "system:windows"
 		cppdialect "C++17"
-		staticruntime "On"
+		staticruntime "Off"
 		systemversion "latest"
 
 		defines
@@ -184,7 +184,7 @@ project "QuantaRenderer"
 
 	filter "system:windows"
 		cppdialect "C++17"
-		staticruntime "On"
+		staticruntime "Off"
 		systemversion "latest"
 		links  -- needed by raylib
 		{ 

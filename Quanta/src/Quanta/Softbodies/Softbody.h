@@ -3,9 +3,12 @@
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Math/Geometry.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collisions/SoftColliders/SoftbodyCollisionShape.h>
+
+#include <Quanta/Softbodies/RaySoftbodyHit.h>
 
 #include <cassert>
 
@@ -500,6 +503,149 @@ namespace Quanta
 		uint32_t CollisionParticleCount(const Softbody& body) const
 		{
 			return collision.collisionType == SoftbodyCollisionType::Particles ? (uint32_t)body.particles.size() : (uint32_t)collision.surfaceParticles.size();
+		}
+
+		void BuildCollisionHash()
+		{
+			if (collision.hasHashGridBuilt)
+				return;
+
+			// Build hash grid, either from surface particles or include internal too.
+			// Pack position data.
+			if (collision.collisionType == SoftbodyCollisionType::SurfaceParticles || collision.collisionType == SoftbodyCollisionType::SurfaceTriangles)
+			{
+				collision.hashGridPositionsPacked.resize(collision.surfaceParticles.size());
+				for (size_t i = 0; i < collision.surfaceParticles.size(); i++)
+					collision.hashGridPositionsPacked[i] = particles[collision.surfaceParticles[i]].pos;
+			}
+			else if (collision.collisionType == SoftbodyCollisionType::Particles)
+			{
+				collision.hashGridPositionsPacked.resize(particles.size());
+				for (size_t i = 0; i < particles.size(); i++)
+					collision.hashGridPositionsPacked[i] = particles[i].pos;
+			}
+
+			collision.surfaceHashGrid.Build(collision.hashGridPositionsPacked.data(), (uint32_t)collision.hashGridPositionsPacked.size(), collision.averageSurfaceEdge + 2.0f * collision.thickness);
+
+			collision.hasHashGridBuilt = true;
+		}
+
+		void InvalidateCollisionHash()
+		{
+			collision.hasHashGridBuilt = false;
+		}
+
+		bool Raycast(const Math::Ray& r, RaySoftbodyHit& outHit) const
+		{
+			using namespace Quanta::Math;
+
+			if (!hasCollision)
+				return false;
+
+			float best = r.distance;   // shortened at every hit, so only nearer ones count
+			bool found = false;
+
+			// One particle as a sphere (Ericson, 5.3.2).
+			const float radius = collision.thickness;
+			auto testParticle = [&](uint32_t p)
+				{
+					const Vector3& center = particles[p].pos;
+					const Vector3 m = r.origin - center;
+					const float b = Vector3::Dot(m, r.direction);
+					const float c = m.LengthSqr() - radius * radius;
+
+					// Starting inside (c <= 0), or outside and pointing away (b > 0): no hit on this one.
+					if (c <= 0.0f || b > 0.0f)
+						return;
+
+					const float discr = b * b - c;
+					if (discr < 0.0f)
+						return;
+
+					const float t = -b - std::sqrt(discr);
+					if (t > best)
+						return;
+
+					best = t;
+					found = true;
+
+					outHit.distance = t;
+					outHit.worldPosition = r.origin + t * r.direction;
+					outHit.worldNormal = (outHit.worldPosition - center) * (1.0f / radius);
+					outHit.particleIndex = (int)p;   // the softbody's own particle index
+					outHit.triangleIndex = -1;
+				};
+
+			switch (collision.collisionType)
+			{
+			case SoftbodyCollisionType::Particles:
+			{
+				for (uint32_t p = 0; p < (uint32_t)particles.size(); p++)
+					testParticle(p);
+				break;
+			}
+			case SoftbodyCollisionType::SurfaceParticles:
+			{
+				// Indices into particles, so the hit reports the particle's own index directly.
+				for (const uint32_t p : collision.surfaceParticles)
+					testParticle(p);
+				break;
+			}
+			case SoftbodyCollisionType::SurfaceTriangles:
+			{
+				// Möller-Trumbore, two-sided: rays may hit the surface from inside a cavity too.
+				const std::vector<uint32_t>& triangles = collision.surfaceTriangles;
+
+				for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+				{
+					const Vector3& a = particles[triangles[i]].pos;
+					const Vector3& b = particles[triangles[i + 1]].pos;
+					const Vector3& c = particles[triangles[i + 2]].pos;
+
+					const Vector3 e1 = b - a;
+					const Vector3 e2 = c - a;
+
+					const Vector3 p = Vector3::Cross(r.direction, e2);
+					const float det = Vector3::Dot(e1, p);
+					if (std::abs(det) < 1e-12f)
+						continue;   // the ray runs along the triangle's plane
+
+					const float invDet = 1.0f / det;
+					const Vector3 s = r.origin - a;
+
+					const float u = Vector3::Dot(s, p) * invDet;
+					if (u < 0.0f || u > 1.0f)
+						continue;
+
+					const Vector3 q = Vector3::Cross(s, e1);
+					const float v = Vector3::Dot(r.direction, q) * invDet;
+					if (v < 0.0f || u + v > 1.0f)
+						continue;
+
+					const float t = Vector3::Dot(e2, q) * invDet;
+					if (t < 0.0f || t > best)
+						continue;
+
+					best = t;
+					found = true;
+
+					// The geometric normal points outwards ((b - a) x (c - a)); flipped to face the ray.
+					Vector3 n = Vector3::Cross(e1, e2).Normalized();
+					if (Vector3::Dot(n, r.direction) > 0.0f)
+						n = -1.0f * n;
+
+					outHit.distance = t;
+					outHit.worldPosition = r.origin + t * r.direction;
+					outHit.worldNormal = n;
+					outHit.particleIndex = -1;
+					outHit.triangleIndex = (int)(i / 3);
+					outHit.barycentric = Vector3(1.0f - u - v, u, v);   // weights of a, b, c at the hit point
+				}
+				break;
+			}
+			}
+
+			return found;
 		}
 
 	private:

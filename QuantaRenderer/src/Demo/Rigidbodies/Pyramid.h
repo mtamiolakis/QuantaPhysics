@@ -12,7 +12,7 @@ namespace QuantaRenderer::Demos
 	public:
 		Pyramid();
 
-		void Submit(RenderList& list) const override;
+		void Submit(RenderList& list) override;
 
 	private:
 		Quanta::ColliderHandle floor;
