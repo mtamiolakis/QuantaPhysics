@@ -58,7 +58,7 @@ namespace QuantaRenderer::Demos
 		labels.push_back(RampLabel{Math::Vector3(6.0f, 12.0f, 0.0f), TextFormat("Ramp Angle: %.1f°", kRampAngle)});
 	}
 
-	void Ramps::Submit(RenderList& list) const
+	void Ramps::Submit(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);

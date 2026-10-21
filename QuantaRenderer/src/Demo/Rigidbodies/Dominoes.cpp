@@ -66,7 +66,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void Dominoes::Submit(RenderList& list) const
+	void Dominoes::Submit(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);

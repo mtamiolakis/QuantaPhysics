@@ -168,35 +168,9 @@ namespace Quanta
 		{
 			QT_PROFILE_FUNCTION();
 
-			// 1. Which softbodies need a hash this step.
-			auto prepare = [&](Softbody& body)
-				{
-					SoftbodyCollisionShape& shape = body.collision;
-					if (shape.hasHashGridBuilt)
-						return;
-
-					// Build hash grid, either from surface particles or include internal too.
-					// Pack position data.
-					if (shape.collisionType == SoftbodyCollisionType::SurfaceParticles || shape.collisionType == SoftbodyCollisionType::SurfaceTriangles)
-					{
-						shape.hashGridPositionsPacked.resize(shape.surfaceParticles.size());
-						for (size_t i = 0; i < shape.surfaceParticles.size(); i++)
-							shape.hashGridPositionsPacked[i] = body.particles[shape.surfaceParticles[i]].pos;
-					}
-					else if (shape.collisionType == SoftbodyCollisionType::Particles)
-					{
-						shape.hashGridPositionsPacked.resize(body.particles.size());
-						for (size_t i = 0; i < body.particles.size(); i++)
-							shape.hashGridPositionsPacked[i] = body.particles[i].pos;
-					}
-
-					shape.surfaceHashGrid.Build(shape.hashGridPositionsPacked.data(), (uint32_t)shape.hashGridPositionsPacked.size(), shape.averageSurfaceEdge + 2.0f * shape.thickness);
-					shape.hasHashGridBuilt = true;
-				};
-
 			// Clear last step's flag on the active softbodies, then build for pairs and self collision.
 			for (Softbody& body : softbodies.GetActiveSet().bodies)
-				body.collision.hasHashGridBuilt = false;
+				body.InvalidateCollisionHash();
 
 			// Prepare softbodies that have possible collisions (are in the broad phase pairs)
 			for (const BroadPhasePair& pair : broadPhase.GetPairs())
@@ -220,14 +194,14 @@ namespace Quanta
 				if (ownerA.GetOwnerType() == OwnerType::Softbody)
 				{
 					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerA.GetOwnerHandle()];
-					prepare(softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()]);
+					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
 				}
 
 				// Body B
 				if (ownerB.GetOwnerType() == OwnerType::Softbody)
 				{
 					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerB.GetOwnerHandle()];
-					prepare(softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()]);
+					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
 				}
 			}
 
@@ -235,7 +209,7 @@ namespace Quanta
 			for (Softbody& body : softbodies.GetActiveSet().bodies)
 			{
 				if (body.hasCollision && body.collision.selfCollision)
-					prepare(body);
+					body.BuildCollisionHash();
 			}
 		}
 

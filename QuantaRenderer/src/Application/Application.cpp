@@ -91,6 +91,9 @@ namespace QuantaRenderer
 
 			if (demo)
 				demo->DrawDebug();
+
+			if (viewSettings.showBroadPhaseBounds)
+				DrawBroadPhaseBounds();
 			EndMode3D();
 
 			// Render lables, before rendering im gui
@@ -119,6 +122,27 @@ namespace QuantaRenderer
 		renderer.Unload();
 		CloseWindow();
 		return 0;
+	}
+
+	void Application::DrawBroadPhaseBounds() const
+	{
+		const Quanta::PhysicsWorld* world = context.physicsWorld;
+		if (world == nullptr)
+			return;
+
+		// Query hands each proxy's bounds to the test: draw them there, and return false so nothing is visited.
+		auto draw = [](Color color)
+		{
+			return [color](const Quanta::Math::Bounds& b)
+			{
+				DrawBoundingBox({ { b.min.x, b.min.y, b.min.z }, { b.max.x, b.max.y, b.max.z } }, color);
+				return false;
+			};
+		};
+		auto none = [](Quanta::ColliderHandle) { return true; };
+
+		world->broadPhase.QueryActive(draw(LIME), none);
+		world->broadPhase.QueryStatic(draw(Fade(LIGHTGRAY, 0.6f)), none);
 	}
 
 	void Application::LoadDemo(int index)

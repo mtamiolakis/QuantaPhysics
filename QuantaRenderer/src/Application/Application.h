@@ -28,6 +28,9 @@ namespace QuantaRenderer
 		void BuildDefaultLayout(unsigned int dockId);
 		void DrawMainMenuBar();
 
+		// Debug view: the bounds of every broad phase proxy in the current world. Call inside BeginMode3D.
+		void DrawBroadPhaseBounds() const;
+
 		// Destroys the current demo and creates the one at this index of the registry.
 		void LoadDemo(int index);
 

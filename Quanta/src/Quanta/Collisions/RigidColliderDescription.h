@@ -28,21 +28,21 @@ namespace Quanta
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
 		// Creates a static collider.
-		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
-			: RigidColliderDescription(shape, worldPose, 0)
-		{}
-
-		// Creates a static collider.
-		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
-			: RigidColliderDescription(shape, worldPose, surfaceMaterial, 0u, false)
-		{}
-
-		// Creates a static collider.
 		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
 			: owner(OwnerType::None, 0), shape(shape), pose(worldPose), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
 		{
 			SetLayer(layer);
 		}
+		
+		// Creates a static collider.
+		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
+			: RigidColliderDescription(shape, worldPose, surfaceMaterial, 0u, false)
+		{}
+		
+		// Creates a static collider.
+		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
+			: RigidColliderDescription(shape, worldPose, 0)
+		{}
 
 		/// <summary>
 		/// Creates a collider for a rigidbody.
@@ -50,9 +50,14 @@ namespace Quanta
 		/// <param name="body">The rigidbody handle.</param>
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
-		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
-			: RigidColliderDescription(body, shape, localPose, 0)
-		{}
+		/// <param name="surfaceMaterial">The surface material of the collider.</param>
+		/// <param name="layer">The collision layer.</param>
+		/// <param name="isTrigger">If set the object will only receive contact events, but will not collide.</param>
+		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
+			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
+		{
+			SetLayer(layer);
+		}
 
 		/// <summary>
 		/// Creates a collider for a rigidbody.
@@ -71,14 +76,9 @@ namespace Quanta
 		/// <param name="body">The rigidbody handle.</param>
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
-		/// <param name="surfaceMaterial">The surface material of the collider.</param>
-		/// <param name="layer">The collision layer.</param>
-		/// <param name="isTrigger">If set the object will only receive contact events, but will not collide.</param>
-		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
-			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
-		{
-			SetLayer(layer);
-		}
+		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
+			: RigidColliderDescription(body, shape, localPose, 0)
+		{}
 
 		void SetLayer(int layer)
 		{

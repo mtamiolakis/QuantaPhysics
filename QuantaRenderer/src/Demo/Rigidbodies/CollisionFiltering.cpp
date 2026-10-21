@@ -70,7 +70,7 @@ namespace QuantaRenderer::Demos
 		physicsWorld.options.collisionMatrix.Set(3, 1, false);
 	}
 
-	void CollisionFiltering::Submit(RenderList& list) const
+	void CollisionFiltering::Submit(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);

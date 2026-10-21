@@ -12,7 +12,7 @@ namespace QuantaRenderer::Demos
 	public:
 		CollisionFiltering();
 
-		void Submit(RenderList& list) const override; 
+		void Submit(RenderList& list) override; 
 
 		void DrawHelpGUI() override;
 

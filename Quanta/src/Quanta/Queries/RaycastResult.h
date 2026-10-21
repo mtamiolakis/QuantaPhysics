@@ -14,11 +14,11 @@ namespace Quanta
 	// Stores information about a raycast result.
 	struct RaycastResult
 	{
-		friend class NarrowPhase;
+		friend class PhysicsWorld;
 
 	private:
 		int index = -1;				// Generic index. If hit a triangle, the index of it. If hit a particle of a softbody, the particle index.
-		Math::Vector3 bar;			// weights of the triangle's to the hit point.
+		Math::Vector3 barycentric;			// weights of the triangle's to the hit point.
 
 	public:
 		ColliderHandle collider;
@@ -46,7 +46,7 @@ namespace Quanta
 
 		Math::Vector3 GetTriangleBarycentricCoords()
 		{
-			return bar;
+			return barycentric;
 		}
 	};
 }

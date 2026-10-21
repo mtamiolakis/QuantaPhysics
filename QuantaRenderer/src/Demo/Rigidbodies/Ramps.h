@@ -11,7 +11,7 @@ namespace QuantaRenderer::Demos
 	public:
 		Ramps();
 
-		void Submit(RenderList& list) const override;
+		void Submit(RenderList& list) override;
 
 	private:
 		struct RampLabel

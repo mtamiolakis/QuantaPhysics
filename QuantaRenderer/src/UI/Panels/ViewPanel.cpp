@@ -34,5 +34,10 @@ namespace QuantaRenderer::UI
 		ImGui::SliderFloat("Softness", &settings.shadowSoftness, 0.0f, 0.3f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("How fast shadows blur with distance from the object casting them (the sun's size). 0 = hard shadows.");
 		ImGui::EndDisabled();
+
+		ImGui::SeparatorText("Debug");
+
+		ImGui::Checkbox("Broad phase bounds", &settings.showBroadPhaseBounds);
+		ImGui::SetItemTooltip("The bounds the broad phase tests for pairs and queries.\nGreen: active (bodies). Grey: static colliders.");
 	}
 }

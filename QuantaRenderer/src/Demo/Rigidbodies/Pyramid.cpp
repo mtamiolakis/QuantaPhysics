@@ -28,7 +28,7 @@ namespace QuantaRenderer::Demos
 		SpawnPyramid(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 10);
 	}
 
-	void Pyramid::Submit(RenderList& list) const
+	void Pyramid::Submit(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);
