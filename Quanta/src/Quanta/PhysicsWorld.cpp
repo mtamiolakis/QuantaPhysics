@@ -18,19 +18,26 @@ Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& al
 // Step the simulation forward.
 inline void Quanta::PhysicsWorld::TimeStep(float dt)
 {
-	QT_PROFILE_SCOPE("Step");
-
 	if (dt <= 0)
 	{
 		return;
 	}
 
+	// After the early return: every path from here reaches QT_STEP_END().
+	QT_STEP_START();
+
 	// Before solving do bookeeping:
 	// - Apply body updates
-	softbodies.ApplyPendingChanges();
+	{
+		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
+		softbodies.ApplyPendingChanges();
+	}
 
 	// Find broad phase pairs
-	broadPhase.GeneratePairs();
+	{
+		QT_PROFILE_SCOPE("Broad Phase");
+		broadPhase.GeneratePairs();
+	}
 
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
@@ -44,7 +51,10 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		// Update only the positions of the colliders from the broadphase
 		// This is done to stabilize the collisions.
-		colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
+		{
+			QT_PROFILE_SCOPE("Update Candidate Colliders");
+			colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
+		}
 
 		{
 			QT_PROFILE_SCOPE("Narrow Phase");
@@ -74,4 +84,6 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 	}
 
 	// TODO: Sleep bodies
+
+	QT_STEP_END();
 }

@@ -3,6 +3,7 @@
 #include <Demo/DemoRegistry.h>
 #include <UI/Panels/DemoPanel.h>
 #include <UI/Panels/PhysicsWorldPanel.h>
+#include <UI/Panels/ProfilerPanel.h>   // empty unless QT_PROFILE is defined
 #include <UI/Panels/ViewPanel.h>
 
 #include <raylib.h>
@@ -185,6 +186,11 @@ namespace QuantaRenderer
 		panels.push_back(std::make_unique<UI::DemoPanel>());
 		panels.push_back(std::make_unique<UI::PhysicsWorldPanel>());
 		panels.push_back(std::make_unique<UI::ViewPanel>(viewSettings));
+
+#if defined(QT_PROFILE)
+		// Only with the engine's profiler (the Profile configuration).
+		panels.push_back(std::make_unique<UI::ProfilerPanel>());
+#endif
 	}
 
 	// Saves which panels are open in imgui.ini, next to ImGui's own layout data:

@@ -202,7 +202,7 @@ project "QuantaRenderer"
 	filter "configurations:Profile"
 		defines
 		{
-			"NDEBUG"
+			"QT_PROFILE"	-- the Profiler panel, reading the engine's profiler
 		}
 
 		runtime "Release"
