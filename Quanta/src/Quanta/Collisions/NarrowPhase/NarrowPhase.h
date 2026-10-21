@@ -13,6 +13,8 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
 
+#include <Quanta/PhysicsWorldOptions.h>
+
 #include <vector>
 
 #include <Quanta/Profiler/Profiler.h>
@@ -162,7 +164,7 @@ namespace Quanta
 		// Builds internal acceleration structures for soft contacts
 		// After the broad phase: hashes the surface particles of every softbody that is in a softbody - softbody pair
 		// or has self collision. The others keep their old hash, unused.
-		void NarrowPhase::PrepareSoftContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
+		void NarrowPhase::PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
 		{
 			QT_PROFILE_FUNCTION();
 
@@ -207,6 +209,13 @@ namespace Quanta
 				if (ownerA.GetOwnerType() != OwnerType::Softbody || ownerB.GetOwnerType() != OwnerType::Softbody)
 					continue;
 
+				const Collider& colA = colliders.colliders[pair.colA];
+				const Collider& colB = colliders.colliders[pair.colB];
+
+				// If their layers do not collide, continue.
+				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+					continue;
+
 				// Body A
 				if (ownerA.GetOwnerType() == OwnerType::Softbody)
 				{
@@ -230,7 +239,7 @@ namespace Quanta
 			}
 		}
 
-		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
+		void GenerateContacts(const PhysicsWorldOptions& options, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
 		{
 			QT_PROFILE_FUNCTION();
 
@@ -248,10 +257,16 @@ namespace Quanta
 				// Same body colliders should not collide with each other.
 				if (pair.colA == pair.colB)
 					continue;
-				
+
 				const Collider& colA = colliders.colliders[pair.colA];
 				const Collider& colB = colliders.colliders[pair.colB];
 
+				// Check if the colliders should collide based on their layers
+				// TODO: Since most objects will be left at the default layer, investigate if checking if their layer is the same
+				//		 before referring to the collision matrix, saves us any time.
+				// TODO: Check if we get any significan performance, by using handles and layer packed in the broad phase pairs.
+				if (!options.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+					continue;
 
 				// Rigid-Rigid contacts
 				if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
@@ -464,7 +479,6 @@ namespace Quanta
 				}				
 			}
 		}
-
 
 		std::vector<RigidContactManifold>& GetRigidContacts()
 		{

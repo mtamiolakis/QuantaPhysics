@@ -2,6 +2,7 @@
 
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include "SoftbodyCollisionShape.h"
+#include <assert.h>
 
 namespace Quanta
 {
@@ -16,6 +17,10 @@ namespace Quanta
 		float thickness = 0.05f; // Particle Radius, or maybe surface thickness
 		bool selfCollision = false;
 
+		// Collision Options
+		uint8_t layer;
+		bool isTrigger;
+
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
 		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, float thickness, bool selfCollision)
@@ -23,7 +28,35 @@ namespace Quanta
 		{}
 
 		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, float thickness, bool selfCollision)
-			: body(body), type(collisionType), thickness(thickness), selfCollision(selfCollision)
+			: SoftColliderDescription(body, collisionType, surfaceMaterial, thickness, selfCollision, 0u, false)
 		{}
+
+		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, float thickness, bool selfCollision, int layer, bool isTrigger)
+			: body(body), type(collisionType), thickness(thickness), selfCollision(selfCollision), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
+		{
+			SetLayer(layer);
+		}
+
+		void SetLayer(int layer)
+		{
+			assert(layer >= 0 && layer < 32);
+
+			this->layer = (uint8_t)layer;
+		}
+
+		int GetLayer()
+		{
+			return (int)this->layer;
+		}
+
+		void SetIsTrigger(bool isTrigger)
+		{
+			this->isTrigger = isTrigger;
+		}
+
+		bool GetIsTrigger()
+		{
+			return this->isTrigger;
+		}
 	};
 }

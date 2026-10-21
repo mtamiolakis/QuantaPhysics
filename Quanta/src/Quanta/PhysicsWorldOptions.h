@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Collisions/CollisionMatrix.h>
 
 namespace Quanta
 {
@@ -18,6 +19,8 @@ namespace Quanta
 		// Collision Options
 		float contactOffset = 0.02f;
 
+		CollisionMatrix collisionMatrix;
+
 		static PhysicsWorldOptions Default()
 		{
 			PhysicsWorldOptions pw;
@@ -32,6 +35,8 @@ namespace Quanta
 			pw.solverSubsteps = 4;
 
 			pw.contactOffset = 0.02f;
+
+			pw.collisionMatrix = CollisionMatrix();
 
 			return pw;
 		}

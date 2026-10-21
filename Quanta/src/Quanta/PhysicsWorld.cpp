@@ -47,10 +47,10 @@ inline void Quanta::PhysicsWorld::TimeStep(float dt)
 		// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
 		// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
 		// which is far cheaper than building once per step and growing every query by how far the particles may move.
-		narrowPhase.PrepareSoftContacts(broadPhase, colliders, softbodies);
+		narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
 
 		// Build contact lists
-		narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
+		narrowPhase.GenerateContacts(options, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
 
 		// Solve
 		solver.Solve(options, h);
