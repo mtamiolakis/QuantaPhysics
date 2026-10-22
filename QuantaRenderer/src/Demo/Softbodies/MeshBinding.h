@@ -21,12 +21,17 @@ namespace QuantaRenderer::Demos
 
 		void DrawDebug() override;
 
+		void DrawGUI() override;
+
 	private:
 		Quanta::ColliderHandle floor;
 
 		Quanta::SoftbodyHandle softbody;
 
 		Model surfaceMeshModel;
+
+		bool showRenderMesh = true;
+		bool showSimulationMesh = false;
 
 		std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> embeddings; // One per mesh
 	};
