@@ -101,4 +101,37 @@ namespace QuantaRenderer::Demos::Utilities
 	{
 		return SpawnCapsule(physicsWorld, pose, 0.5f, 2.0f);
 	}
+
+	// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
+	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc)
+	{
+		Quanta::Utilities::MshImportOptions importOptions = {};
+		importOptions.scaleFactor = scale;
+
+		Quanta::Utilities::TetrahedralMesh mesh = {};
+		std::string error;
+		if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &error) || mesh.VertexCount() == 0)
+		{
+			printf("Couldn't import %s: %s\n", path, error.c_str());
+			return false;
+		}
+
+		// The conversion wants one mass per submesh: the total is split evenly between them.
+		const int subMeshCount = (int)mesh.SubMeshCount();
+		const Quanta::Utilities::SoftbodyConversionOptions conversionOptions
+		{
+			std::vector<float>(subMeshCount, mass / (float)subMeshCount),
+			Quanta::Utilities::SoftbodyConversionOptions::MassDistribution::Uniform,
+			Quanta::Utilities::SoftbodyConversionOptions::SubMeshConnection::Weld
+		};
+
+		outDesc = {};
+		if (!Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(mesh, outDesc, conversionOptions) || outDesc.particles.empty())
+		{
+			printf("Couldn't convert %s to a softbody\n", path);
+			return false;
+		}
+
+		return true;
+	}
 }
