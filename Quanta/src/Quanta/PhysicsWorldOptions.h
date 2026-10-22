@@ -29,7 +29,7 @@ namespace Quanta
 
 			pw.gravity = Quanta::Math::Vector3(0.0f, -9.81f, 0.0f);
 
-			pw.maxVelocity = 10.0f;
+			pw.maxVelocity = 15.0f;
 			pw.sleepVelocityThreshold = 1.0f;
 
 			pw.solverSubsteps = 4;
