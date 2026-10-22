@@ -31,11 +31,18 @@ namespace QuantaRenderer
 		Color color;
 	};
 
+	struct MeshItem
+	{
+		const Mesh* mesh;
+		Matrix transform;
+		Color color;
+	};
+
 	struct RenderList
 	{
 		std::vector<ShapeItem> shapes;
 		std::vector<ParticleItem> particles;
-		// TODO: softbody surface meshes
+		std::vector<MeshItem> meshes;
 		
 		std::vector<LabelItem> labels;
 
@@ -43,6 +50,7 @@ namespace QuantaRenderer
 		{
 			shapes.clear();
 			particles.clear();
+			meshes.clear();
 
 			labels.clear();
 		}

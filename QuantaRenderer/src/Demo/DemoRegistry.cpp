@@ -7,6 +7,9 @@
 #include <Demo/Rigidbodies/Ramps.h>
 #include <Demo/Rigidbodies/CollisionFiltering.h>
 
+// Softbodies
+#include <Demo/Softbodies/MeshBinding.h>
+
 // Queries
 #include <Demo/Queries/Raycasts.h>
 
@@ -17,6 +20,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
 		{ "Rigidbodies", "Ramps", &Create<Ramps> },

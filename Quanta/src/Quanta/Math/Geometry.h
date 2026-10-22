@@ -259,7 +259,6 @@ namespace Quanta::Math
 		return a + bar.y * ab + bar.z * ac;
 	}
 
-
 	// The point of segment p0-p1 that comes closest to triangle abc.
 	inline Vector3 ClosestPointOfSegmentToTriangle(const Vector3& p0, const Vector3& p1, const Vector3& a, const Vector3& b, const Vector3& c)
 	{
@@ -314,6 +313,73 @@ namespace Quanta::Math
 			}
 		}
 
+		return best;
+	}
+	
+	// Is the point 'p' inside the tetrahedron a, b, c, d? Points on a face count as inside.
+	// p is inside when it lies on the same side of every face as the vertex opposite that face.
+	inline bool PointInTetrahedron(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
+	{
+		// Face (v0, v1, v2) and the vertex opposite it.
+		auto sameSide = [&p](const Vector3& v0, const Vector3& v1, const Vector3& v2, const Vector3& opposite)
+			{
+				const Vector3 n = Vector3::Cross(v1 - v0, v2 - v0);
+				const float oppositeSide = Vector3::Dot(n, opposite - v0);
+				const float pointSide = Vector3::Dot(n, p - v0);
+
+				// A flat (degenerate) tetrahedron has no inside.
+				if (oppositeSide == 0.0f)
+					return false;
+
+				return oppositeSide * pointSide >= 0.0f;   // same sign, or p exactly on the face
+			};
+
+		return sameSide(a, b, c, d) &&
+			sameSide(a, b, d, c) &&
+			sameSide(a, c, d, b) &&
+			sameSide(b, c, d, a);
+	}
+
+	// Barycentric coordinates of the point 'p' for the tetrahedron a, b, c, d:
+	// p = wa*a + wb*b + wc*c + wd*d, with wa + wb + wc + wd = 1. This holds for any point, inside or outside:
+	// inside, all four are >= 0; outside, the ones for vertices p is beyond are negative. Not clamped, so a
+	// point outside is reproduced exactly when the tetrahedron moves (extrapolated from it).
+	// Returns false for a flat (degenerate) tetrahedron, which has no barycentric coordinates.
+	inline bool TetrahedronBarycentric(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d,
+		float& wa, float& wb, float& wc, float& wd)
+	{
+		const Vector3 ab = b - a;
+		const Vector3 ac = c - a;
+		const Vector3 ad = d - a;
+		const Vector3 ap = p - a;
+
+		// Six times the tetrahedron's signed volume.
+		const float volume = Vector3::Dot(ab, Vector3::Cross(ac, ad));
+		if (std::abs(volume) < 1e-12f)
+			return false;
+
+		const float invVolume = 1.0f / volume;
+
+		// Each weight: the volume with that vertex replaced by p, over the whole volume (signed).
+		wb = Vector3::Dot(ap, Vector3::Cross(ac, ad)) * invVolume;
+		wc = Vector3::Dot(ab, Vector3::Cross(ap, ad)) * invVolume;
+		wd = Vector3::Dot(ab, Vector3::Cross(ac, ap)) * invVolume;
+		wa = 1.0f - wb - wc - wd;
+		return true;
+	}
+
+	// Squared distance from the point 'p' to the tetrahedron a, b, c, d: 0 inside, otherwise the distance
+	// to the nearest point on its four faces. Used to find the closest tetrahedron for points outside a mesh.
+	inline float PointTetrahedronDistanceSq(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
+	{
+		if (PointInTetrahedron(p, a, b, c, d))
+			return 0.0f;
+
+		Vector3 bar;
+		float best = (p - ClosestPointOnTriangle(p, a, b, c, bar)).LengthSqr();
+		best = std::min(best, (p - ClosestPointOnTriangle(p, a, b, d, bar)).LengthSqr());
+		best = std::min(best, (p - ClosestPointOnTriangle(p, a, c, d, bar)).LengthSqr());
+		best = std::min(best, (p - ClosestPointOnTriangle(p, b, c, d, bar)).LengthSqr());
 		return best;
 	}
 }

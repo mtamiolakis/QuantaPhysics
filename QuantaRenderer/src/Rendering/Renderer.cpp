@@ -146,6 +146,12 @@ namespace QuantaRenderer
 			material.maps[MATERIAL_MAP_DIFFUSE].color = shape.color;
 			DrawMesh(*mesh, material, shape.transform);
 		}
+
+		for (const MeshItem& item : list.meshes)
+		{
+			material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
+			DrawMesh(*item.mesh, material, item.transform);
+		}
 	}
 
 	void Renderer::RenderShadows(const RenderList& list, const ViewSettings& settings)
