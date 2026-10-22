@@ -62,19 +62,22 @@ namespace QuantaRenderer::Demos
 		SubmitColliderShape(list, floor, GRAY);
 
 		// Softbody
-		// Update embedded mesh
-		for (int m = 0; m < surfaceMeshModel.meshCount; m++)
+		if (showRenderMesh)
 		{
-			Mesh& mesh = surfaceMeshModel.meshes[m];
+			// Update embedded mesh
+			for (int m = 0; m < surfaceMeshModel.meshCount; m++)
+			{
+				Mesh& mesh = surfaceMeshModel.meshes[m];
 
-			embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), softbody, physicsWorld.softbodies);
-			SmoothShade(mesh);
+				embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), softbody, physicsWorld.softbodies);
+				SmoothShade(mesh);
 
-			UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
-			UpdateMeshBuffer(mesh, 2, mesh.normals, mesh.vertexCount * 3 * sizeof(float), 0);    // normals
+				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
+				UpdateMeshBuffer(mesh, 2, mesh.normals, mesh.vertexCount * 3 * sizeof(float), 0);    // normals
 
-			// Submit for drawing
-			list.meshes.push_back({ &mesh, MatrixIdentity(), ORANGE });
+				// Submit for drawing
+				list.meshes.push_back({ &mesh, MatrixIdentity(), ORANGE });
+			}
 		}
 	}
 
@@ -95,14 +98,28 @@ namespace QuantaRenderer::Demos
 
 	void MeshBinding::DrawDebug()
 	{
-		//// GetReference isn't const in the engine, but this only reads.
-		//const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(softbody);
+		if (showSimulationMesh)
+		{
+			const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(softbody);
 
-		//const Quanta::Math::Vector3* positions = ref.GetInternalParticlePositions();
-		//const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
-		//const int edgeCount = ref.DistanceConstraintCount();
+			const Quanta::Math::Vector3* positions = ref.GetInternalParticlePositions();
+			const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
+			const int edgeCount = ref.DistanceConstraintCount();
 
-		//for (int i = 0; i < edgeCount; i++)
-		//	DrawLine3D(ToRaylib(positions[edges[i].a]), ToRaylib(positions[edges[i].b]), Fade(SKYBLUE, 0.6f));
+			for (int i = 0; i < edgeCount; i++)
+				DrawLine3D(ToRaylib(positions[edges[i].a]), ToRaylib(positions[edges[i].b]), Fade(SKYBLUE, 0.6f));
+		}
+	}
+
+	void MeshBinding::DrawGUI()
+	{
+		PhysicsDemo::DrawGUI();
+
+		ImGui::SeparatorText("Visualization Options");
+
+		ImGui::Checkbox("Show Render Mesh", &showRenderMesh);
+		ImGui::Checkbox("Show Simulation Mesh", &showSimulationMesh);
+
+		ImGui::Spacing();
 	}
 }
