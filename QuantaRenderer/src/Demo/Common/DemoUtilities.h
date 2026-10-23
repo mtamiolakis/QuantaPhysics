@@ -21,7 +21,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnFloor(physicsWorld, position, width, length, 0);
 	}
 
-	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size, int layer)
+	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		using namespace Quanta;
 
@@ -34,8 +34,13 @@ namespace QuantaRenderer::Demos::Utilities
 		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), 0, layer, false));
+		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
+	}
+
+	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size, int layer)
+	{
+		return SpawnCube(physicsWorld, pose, size, 0, 0);
 	}
 
 	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size)
@@ -48,7 +53,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnCube(physicsWorld, pose, Quanta::Math::Vector3::One());
 	}
 
-	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, int layer)
+	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		using namespace Quanta;
 
@@ -61,8 +66,14 @@ namespace QuantaRenderer::Demos::Utilities
 		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), 0, layer, false));
+		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
+	}
+
+
+	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, int layer)
+	{
+		return SpawnSphere(physicsWorld, pose, radius, 0, 0);
 	}
 
 	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius)
@@ -75,7 +86,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnSphere(physicsWorld, pose, 1.0f);
 	}
 
-	inline Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height, int layer)
+	inline Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		using namespace Quanta;
 
@@ -88,8 +99,13 @@ namespace QuantaRenderer::Demos::Utilities
 		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), 0, layer, false));
+		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
+	}
+
+	inline Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height, int layer)
+	{
+		return SpawnCapsule(physicsWorld, pose, radius, height, 0, 0);
 	}
 
 	inline Quanta::RigidbodyHandle SpawnCapsule(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, float height)
