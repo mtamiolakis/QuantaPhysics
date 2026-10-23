@@ -56,6 +56,7 @@ namespace QuantaRenderer
 		cube = GenMeshCube(1.0f, 1.0f, 1.0f);
 		sphere = GenMeshSphere(1.0f, 16, 32);
 		plane = GenMeshPlane(1.0f, 1.0f, 1, 1);
+		cylinder = GenMeshCylinder(1.0f, 1.0f, 32);  // radius 1, from y = 0 to y = 1, with end caps
 
 		litShader = LoadShaderFromMemory(Shaders::kLitVertex, Shaders::kLitFragment);
 		lightDirLoc = GetShaderLocation(litShader, "lightDir");
@@ -139,11 +140,18 @@ namespace QuantaRenderer
 	{
 		for (const ShapeItem& shape : list.shapes)
 		{
+			material.maps[MATERIAL_MAP_DIFFUSE].color = shape.color;
+
+			if (shape.kind == ShapeKind::Capsule)
+			{
+				DrawCapsule(shape, material);
+				continue;
+			}
+
 			const Mesh* mesh = GetMesh(shape.kind);
 			if (mesh == nullptr)
 				continue;
 
-			material.maps[MATERIAL_MAP_DIFFUSE].color = shape.color;
 			DrawMesh(*mesh, material, shape.transform);
 		}
 
@@ -151,6 +159,28 @@ namespace QuantaRenderer
 		{
 			material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
 			DrawMesh(*item.mesh, material, item.transform);
+		}
+	}
+
+	void Renderer::DrawCapsule(const ShapeItem& shape, Material& material)
+	{
+		const float r = shape.radius;
+		const float h = shape.halfHeight;
+
+		// raymath applies the left matrix first. The cylinder mesh spans y = 0..1: centre it, then
+		// scale it to the radius and the full straight length, then place it.
+		const Matrix cylinderTransform = MatrixMultiply(
+			MatrixMultiply(MatrixTranslate(0.0f, -0.5f, 0.0f), MatrixScale(r, 2.0f * h, r)),
+			shape.transform);
+		DrawMesh(cylinder, material, cylinderTransform);
+
+		// The ends.
+		for (float end : { h, -h })
+		{
+			const Matrix endTransform = MatrixMultiply(
+				MatrixMultiply(MatrixScale(r, r, r), MatrixTranslate(0.0f, end, 0.0f)),
+				shape.transform);
+			DrawMesh(sphere, material, endTransform);
 		}
 	}
 

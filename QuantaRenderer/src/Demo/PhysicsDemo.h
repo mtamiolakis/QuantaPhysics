@@ -97,6 +97,9 @@ namespace QuantaRenderer::Demos
 
 					return true;
 				}
+
+				// Clicking empty space clears the selection, but leaves the click to anything else that wants it.
+				Application::context.hasSelection = false;
 			}
 
 			// Exit selected collider
@@ -123,7 +126,18 @@ namespace QuantaRenderer::Demos
 		// Returns true on collision and the collider it hit.
 		bool RayCast(Ray r, Quanta::ColliderHandle& handle)
 		{
-			return false;
+			// raylib's ray (from the mouse) to the engine's: unlimited length, direction normalised by the constructor.
+			const Quanta::Math::Ray ray(
+				Quanta::Math::Vector3(r.position.x, r.position.y, r.position.z),
+				Quanta::Math::Vector3(r.direction.x, r.direction.y, r.direction.z));
+
+			// Every layer, triggers included: anything visible can be picked.
+			Quanta::RaycastResult hit;
+			if (!physicsWorld.Raycast(ray, Quanta::LayerMask::All(), true, hit))
+				return false;
+
+			handle = hit.collider;
+			return true;
 		}
 
 	protected:
@@ -163,6 +177,13 @@ namespace QuantaRenderer::Demos
 			}
 			case Quanta::ShapeType::Capsule:
 			{
+				const Quanta::Capsule& shape = physicsWorld.shapes.Get<Quanta::Capsule>(collider.shape);
+
+				// The pose only: the renderer builds the capsule from its radius and length.
+				ShapeItem item = { ShapeKind::Capsule, PoseToMatrix(pose, Quanta::Math::Vector3(1.0f, 1.0f, 1.0f)), color };
+				item.radius = shape.radius;
+				item.halfHeight = shape.halfHeight;
+				list.shapes.push_back(item);
 				break;
 			}
 			}
