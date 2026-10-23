@@ -179,7 +179,7 @@ namespace Quanta
 			return false;
 		}
 
-		// Visits every active proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
+		// Visits every proxy whose bounds pass 'test'. 'visit' returns false to stop the query.
 		template <typename Test, typename Visit>
 		void Query(Test&& test, Visit&& visit) const
 		{

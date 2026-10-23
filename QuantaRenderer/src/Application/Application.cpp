@@ -238,7 +238,7 @@ namespace QuantaRenderer
 
 				char name[64];
 				int open = 0;
-				if (sscanf(line, "%63[^=]=%d", name, &open) != 2)
+				if (sscanf_s(line, "%63[^=]=%d", name, &open) != 2)
 					return;
 
 				for (auto& panel : app->panels)

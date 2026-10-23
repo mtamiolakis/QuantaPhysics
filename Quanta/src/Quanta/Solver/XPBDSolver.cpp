@@ -333,8 +333,6 @@ namespace Quanta
 
 		std::vector<RigidContactManifold>& contacts = narrowPhase.GetRigidContacts();
 
-		RigidbodyMemoryLocation* loc;
-
 		for (RigidContactManifold& contact : contacts)
 		{
 			// A static collider has no body: its points are already in world space.

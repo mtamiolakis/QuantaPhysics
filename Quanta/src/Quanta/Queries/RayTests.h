@@ -5,6 +5,8 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Math/Geometry.h>
 
+#include <cassert>
+
 namespace Quanta
 {
 	inline bool RaycastShape(const Math::Ray& r, ShapeHandle handle, const Math::Pose& worldPose, const ShapeCollection& shapes, RayShapeHit& outHit)
@@ -27,6 +29,9 @@ namespace Quanta
 			return shape.Raycast(r, worldPose, outHit);
 		}
 		}
+
+		assert(false);
+		return false; // We should never reach here.
 	}
 
 	inline bool RaycastBounds(const Math::Bounds& b, const Math::Vector3& origin, const Math::Vector3 invDir, float maxDistance)

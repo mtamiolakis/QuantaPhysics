@@ -17,7 +17,7 @@ namespace Quanta
 		float rollingResistance;
 
 		SurfaceMaterialDescription()
-			: staticFriction(0.6), kineticFriction(0.5), restitution(0.0f), rollingResistance(0.0f)
+			: staticFriction(0.6f), kineticFriction(0.5f), restitution(0.0f), rollingResistance(0.0f)
 		{}
 
 		SurfaceMaterialDescription(float staticFriction, float kineticFriction, float restitution, float rollingResistance)
