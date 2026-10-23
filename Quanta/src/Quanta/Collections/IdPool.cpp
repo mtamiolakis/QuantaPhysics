@@ -12,7 +12,7 @@ Quanta::Collections::IdPool::~IdPool()
 }
 
 // Gets an available id from the pool.
-inline int Quanta::Collections::IdPool::Get()
+int Quanta::Collections::IdPool::Get()
 {
 	// We always return the oldest available id to reduce the possibility
 	// of the user having identical stale ids.
@@ -27,14 +27,14 @@ inline int Quanta::Collections::IdPool::Get()
 }
 
 // Releases an id back to the pool.
-inline void Quanta::Collections::IdPool::Release(const int id)
+void Quanta::Collections::IdPool::Release(const int id)
 {
 	availableIds.push(id);
 }
 
 
 // Gets if an id is used. Warning: Slow!
-inline bool Quanta::Collections::IdPool::IsIdUsed(const int id) const
+bool Quanta::Collections::IdPool::IsIdUsed(const int id) const
 {
 	if (id >= currId)
 	{

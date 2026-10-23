@@ -1,18 +1,33 @@
 #pragma once
 
-#include "QUANTA_API.h"
-
 namespace Quanta {
-	struct QUANTA_API ColliderHandle
+	struct ColliderHandle
 	{
 	public:
 		int value;
 
-		ColliderHandle();
-		ColliderHandle(int);
+		ColliderHandle()
+			:value(-1)
+		{}
 
-		operator int() const;
-		bool operator==(const ColliderHandle&) const;
-		bool operator!=(const ColliderHandle&) const;
+		ColliderHandle(int val)
+			: value(val)
+		{
+		}
+
+		operator int() const
+		{
+			return this->value;
+		}
+
+		bool operator==(const ColliderHandle& other) const
+		{
+			return this->value == other.value;
+		}
+		
+		bool operator!=(const ColliderHandle& other) const
+		{
+			return this->value != other.value;
+		}
 	};
 }

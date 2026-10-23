@@ -10,8 +10,6 @@ namespace QuantaRenderer::Demos
 		constexpr float kFloorSize = 50.0f;
 
 		constexpr float kBallRadius = 0.5f;
-
-		const Quanta::Math::Vector3 kInitialAngularVelocity = { 45.0f, 0.0f, 0.0f };
 	}
 
 	Restitution::Restitution()
@@ -31,7 +29,7 @@ namespace QuantaRenderer::Demos
 
 		// Balls
 		float restitution = 0.2f;
-		Math::Vector3 pos = { -(2.0f * kBallRadius + 0.1f) / 2.0f, kBallRadius + 1.0f, -4.0f };
+		Math::Vector3 pos = { -(2.0f * kBallRadius + 0.1f) / 2.0f, kBallRadius + 3.0f, -4.0f };
 
 		for (int i = 0; i < 5; i++)
 		{
@@ -44,7 +42,7 @@ namespace QuantaRenderer::Demos
 			balls.push_back(ball);
 
 			// Add label
-			labels.push_back({ Math::Vector3(pos.x, pos.y + kBallRadius + 0.5f, pos.z), TextFormat("Restitution: %.1f", restitution) });
+			labels.push_back({ Math::Vector3::Zero(), TextFormat("Restitution: %.1f", restitution)});
 
 			pos.x += 2.0f * kBallRadius + 1.2f;
 			restitution += 0.2f;
@@ -58,15 +56,15 @@ namespace QuantaRenderer::Demos
 		SubmitColliderShape(list, floor, GRAY);
 
 		// Balls
-		for (Quanta::RigidbodyHandle handle : balls)
+		for (int i=0; i<balls.size(); i++)
 		{
-			SubmitRigidbodyColliderShapes(list, handle, ORANGE);
+			SubmitRigidbodyColliderShapes(list, balls[i], ORANGE);
+
+			auto& b = physicsWorld.GetReference(balls[i]);
+			auto& pos = b.GetPosition();
+			pos.y += kBallRadius + 0.35f;
+			SubmitLabel(list, pos, labels[i].text, WHITE);
 		}
 
-		// Labels
-		for (Label& label : labels)
-		{
-			SubmitLabel(list, label.position, label.text, WHITE);
-		}
 	}
 }

@@ -16,7 +16,7 @@ Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& al
 }
 
 // Step the simulation forward.
-inline void Quanta::PhysicsWorld::TimeStep(float dt)
+void Quanta::PhysicsWorld::TimeStep(float dt)
 {
 	if (dt <= 0)
 	{

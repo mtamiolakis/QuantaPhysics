@@ -36,7 +36,7 @@ namespace Quanta::Utilities
 		subMeshDescriptors[index] = desc;
 	}
 
-	inline const TetrahedralSubMeshDescriptor& TetrahedralMesh::GetSubMesh(int index) const
+	const TetrahedralSubMeshDescriptor& TetrahedralMesh::GetSubMesh(int index) const
 	{
 		assert(index < subMeshDescriptors.size());
 

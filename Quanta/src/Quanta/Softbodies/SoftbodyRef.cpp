@@ -22,7 +22,7 @@ namespace Quanta
 	{
 	}
 
-	inline Softbody& SoftbodyRef::GetInternalBody() const
+	Softbody& SoftbodyRef::GetInternalBody() const
 	{
 		const SoftbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
 		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];

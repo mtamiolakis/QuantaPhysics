@@ -1,19 +1,28 @@
 #pragma once
 
-#include <QUANTA_API.h>
-
 namespace Quanta {
-	struct QUANTA_API JointHandle
+	struct JointHandle
 	{
 	public:
 		int value;
 
-		JointHandle(int);
-		~JointHandle();
+		JointHandle(int val)
+		{
+			this->value = val;
+		}
 
 
-		operator int() const;
-		bool operator==(const JointHandle&);
-		bool operator!=(const JointHandle&);
+		operator int() const
+		{
+			return this->value;
+		}
+		bool operator==(const JointHandle& other) const
+		{
+			return this->value == other.value;
+		}
+		bool operator!=(const JointHandle& other) const
+		{
+			return this->value != other.value;
+		}
 	};
 }

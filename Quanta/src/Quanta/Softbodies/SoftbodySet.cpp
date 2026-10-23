@@ -14,7 +14,7 @@ uint32_t Quanta::SoftbodySet::Size()
 	return bodies.size();
 }
 
-inline uint32_t Quanta::SoftbodySet::Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle)
+uint32_t Quanta::SoftbodySet::Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle)
 {
 	uint32_t index = indexToHandle.size();
 
@@ -24,7 +24,7 @@ inline uint32_t Quanta::SoftbodySet::Add(const SoftbodyDescription& desc, Quanta
 	return index;
 }
 
-inline void Quanta::SoftbodySet::Clear()
+void Quanta::SoftbodySet::Clear()
 {
 	bodies.clear();
 	indexToHandle.clear();
