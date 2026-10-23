@@ -27,9 +27,9 @@ namespace Quanta
 		// Rolling resistance for round objects
 		float rollingResistance;
 
-		CombineMode frictionCombine = CombineMode::GeometricMean;     // static and kinetic friction
-		CombineMode restitutionCombine = CombineMode::Maximum;
-		CombineMode rollingCombine = CombineMode::Maximum;            // deformation of either side resists rolling
+		CombineMode frictionCombine = CombineMode::Average;     // static and kinetic friction
+		CombineMode restitutionCombine = CombineMode::Average;
+		CombineMode rollingCombine = CombineMode::Average;		// deformation of either side resists rolling
 
 		SurfaceMaterialDescription()
 			: staticFriction(0.6f), kineticFriction(0.5f), restitution(0.0f), rollingResistance(0.0f)
@@ -37,6 +37,12 @@ namespace Quanta
 
 		SurfaceMaterialDescription(float staticFriction, float kineticFriction, float restitution, float rollingResistance)
 			: staticFriction(staticFriction), kineticFriction(kineticFriction), restitution(restitution), rollingResistance(rollingResistance)
+		{}
+
+		SurfaceMaterialDescription(float staticFriction, float kineticFriction, float restitution, float rollingResistance, 
+								CombineMode frictionCombine, CombineMode restitutionCombine, CombineMode rollingCombine)
+			: staticFriction(staticFriction), kineticFriction(kineticFriction), restitution(restitution), rollingResistance(rollingResistance),
+			frictionCombine(frictionCombine), restitutionCombine(restitutionCombine), rollingCombine(rollingCombine)
 		{}
 	};
 }

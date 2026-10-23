@@ -34,9 +34,9 @@ namespace Quanta
 		// Rolling resistance for round objects
 		float rollingResistance;
 
-		CombineMode frictionCombine = CombineMode::GeometricMean;
-		CombineMode restitutionCombine = CombineMode::Maximum;
-		CombineMode rollingCombine = CombineMode::Maximum;
+		CombineMode frictionCombine = CombineMode::Average;
+		CombineMode restitutionCombine = CombineMode::Average;
+		CombineMode rollingCombine = CombineMode::Average;
 
 		static SurfaceMaterial FromDescription(const SurfaceMaterialDescription& desc)
 		{
