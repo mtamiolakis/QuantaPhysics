@@ -1,18 +1,12 @@
 #pragma once
 
-#include <stdint.h>
+#include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
+
+#include <algorithm>
+#include <cmath>
 
 namespace Quanta
 {
-	enum class CombineMode: uint8_t
-	{
-		Average, 
-		GeometricMean, 
-		Minimum, 
-		Multiply, 
-		Maximum
-	};
-
 	struct SurfaceMaterial
 	{
 	private:
@@ -46,12 +40,17 @@ namespace Quanta
 
 		static SurfaceMaterial FromDescription(const SurfaceMaterialDescription& desc)
 		{
-			return { desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance };
+			return { desc.staticFriction, desc.kineticFriction, desc.restitution, desc.rollingResistance,
+					 desc.frictionCombine, desc.restitutionCombine, desc.rollingCombine };
 		}
 
 		SurfaceMaterialDescription ExtractDescription() const
 		{
-			return SurfaceMaterialDescription(staticFriction, kineticFriction, restitution, rollingResistance);
+			SurfaceMaterialDescription desc(staticFriction, kineticFriction, restitution, rollingResistance);
+			desc.frictionCombine = frictionCombine;
+			desc.restitutionCombine = restitutionCombine;
+			desc.rollingCombine = rollingCombine;
+			return desc;
 		}
 
 		static SurfaceMaterial Combine(const SurfaceMaterial& a, const SurfaceMaterial& b)
