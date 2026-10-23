@@ -1,8 +1,7 @@
 #include "InspectorPanel.h"
 
-#include <Application/ApplicationContext.h>
-
 #include <Quanta.h>
+#include <Application/ApplicationContext.h>
 
 #include <imgui.h>
 
@@ -13,6 +12,9 @@ namespace QuantaRenderer::UI
 	namespace
 	{
 		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
+
+		// Names in CombineMode's order.
+		const char* const kCombineModeNames[] = { "Average", "Geometric mean", "Minimum", "Multiply", "Maximum" };
 
 		// Is the collider still in the world? A selected body may have been removed since it was clicked and reentered.
 		bool ColliderExists(const Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
@@ -57,6 +59,17 @@ namespace QuantaRenderer::UI
 		void RefreshRigidColliders(Quanta::PhysicsWorld& world)
 		{
 			world.colliders.UpdateRigidbodyColliders(world.rigidbodies, world.shapes, world.broadPhase, world.options.contactOffset, 0.0f);
+		}
+
+		// A combo box for a CombineMode. Returns true when the user picked a different one.
+		bool CombineCombo(const char* label, Quanta::CombineMode& mode)
+		{
+			int index = (int)((uint8_t)mode);
+			if (!ImGui::Combo(label, &index, kCombineModeNames, IM_ARRAYSIZE(kCombineModeNames)))
+				return false;
+
+			mode = (Quanta::CombineMode)index;
+			return true;
 		}
 	}
 
@@ -299,13 +312,26 @@ namespace QuantaRenderer::UI
 		float restitution = material.restitution;
 		float rollingResistance = material.rollingResistance;
 
+		Quanta::CombineMode frictionCombine = material.frictionCombine;
+		Quanta::CombineMode rollingCombine = material.rollingCombine;
+		Quanta::CombineMode restitutionCombine = material.restitutionCombine;
+
 		bool changed = false;
 		changed |= ImGui::DragFloat("Static friction", &staticFriction, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 		changed |= ImGui::DragFloat("Kinetic friction", &kineticFriction, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 		changed |= ImGui::DragFloat("Restitution", &restitution, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 		changed |= ImGui::DragFloat("Rolling resistance", &rollingResistance, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+		changed |= CombineCombo("Friction combine", frictionCombine);
+		changed |= CombineCombo("Restitution combine", restitutionCombine);
+		changed |= CombineCombo("Rolling Friction combine", rollingCombine);
 
 		if (changed)
-			world.Update(materialHandle, SurfaceMaterialDescription(staticFriction, kineticFriction, restitution, rollingResistance));
+		{
+			SurfaceMaterialDescription desc(staticFriction, kineticFriction, restitution, rollingResistance);
+			desc.frictionCombine = frictionCombine;
+			desc.restitutionCombine = restitutionCombine;
+			desc.rollingCombine = rollingCombine;
+			world.Update(materialHandle, desc);
+		}
 	}
 }

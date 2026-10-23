@@ -25,6 +25,9 @@
 #include <Quanta/Shapes/Capsule.h>
 #include <Quanta/Shapes/Sphere.h>
 
+// Materials
+#include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
+
 // Refs
 #include <Quanta/Softbodies/SoftbodyRef.h>
 #include <Quanta/Rigidbodies/RigidbodyRef.h>
