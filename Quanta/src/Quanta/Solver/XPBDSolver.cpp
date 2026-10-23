@@ -645,7 +645,7 @@ namespace Quanta
 		}
 	}
 
-	inline void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		const float staticFriction = 0.6f;
 		const float kineticFriction = 0.5f;

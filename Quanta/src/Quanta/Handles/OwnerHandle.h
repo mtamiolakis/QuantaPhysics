@@ -27,7 +27,9 @@ namespace Quanta
 		unsigned int packedValue;
 
 	public:
-		OwnerHandle() = default;
+		OwnerHandle()
+			: packedValue(0u) // None owner
+		{}
 
 		OwnerHandle(OwnerType ownerType, int ownerHandle)
 			: packedValue((unsigned int)(((unsigned int)ownerType << 28) | (unsigned int)ownerHandle))
@@ -54,6 +56,15 @@ namespace Quanta
 		unsigned int GetRawValue() const
 		{
 			return packedValue;
+		}
+
+		bool operator==(const OwnerHandle& other) const
+		{
+			return this->packedValue == other.packedValue;
+		}
+		bool operator!=(const OwnerHandle& other) const
+		{
+			return this->packedValue != other.packedValue;
 		}
 	};
 }

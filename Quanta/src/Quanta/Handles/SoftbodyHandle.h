@@ -1,54 +1,37 @@
 #pragma once
 
-#include "QUANTA_API.h"
+#include <stdint.h>
 
 namespace Quanta {
 
-	struct QUANTA_API SoftbodyHandle
+	struct SoftbodyHandle
 	{
 	private: 
 		uint32_t value;
 	public:
 
-		SoftbodyHandle(int);
+		SoftbodyHandle(int val)
+			: value(val)
+		{}
 
-		int GetIndex() const;
+		int GetIndex() const
+		{
+			// TODO: If needed implement generation counter
+			// to identify stale handles belonging to removed bodies.
+			return (int)value;
+		}
 
-		operator int() const;
-		bool operator==(const SoftbodyHandle&) const;
-		bool operator!=(const SoftbodyHandle&) const;
-	};
-
-	struct QUANTA_API ParticleHandle
-	{
-		int value;
-
-		ParticleHandle(int);
-
-		operator int() const;
-		bool operator==(const ParticleHandle&) const;
-		bool operator!=(const ParticleHandle&) const;
-	};
-
-	struct QUANTA_API DistanceConstraintHandle
-	{
-		int value;
-
-		DistanceConstraintHandle(int);
-
-		operator int() const;
-		bool operator==(const DistanceConstraintHandle&) const;
-		bool operator!=(const DistanceConstraintHandle&) const;
-	};
-
-	struct QUANTA_API VolumeConstraintHandle
-	{
-		int value;
-
-		VolumeConstraintHandle(int);
-
-		operator int() const;
-		bool operator==(const VolumeConstraintHandle&) const;
-		bool operator!=(const VolumeConstraintHandle&) const;
+		operator int() const
+		{
+			return this->GetIndex();
+		}
+		bool operator==(const SoftbodyHandle& other) const
+		{
+			return this->value == other.value;
+		}
+		bool operator!=(const SoftbodyHandle& other) const
+		{
+			return this->value != other.value;
+		}
 	};
 }

@@ -1,17 +1,27 @@
 #pragma once
 
-#include "QUANTA_API.h"
-
 namespace Quanta {
-	struct QUANTA_API RigidbodyHandle
+	struct RigidbodyHandle
 	{
 	public:
 		int value;
 
-		RigidbodyHandle(int);
+		RigidbodyHandle(int val)
+		{
+			this->value = val;
+		}
 
-		operator int() const;
-		bool operator==(const RigidbodyHandle&) const;
-		bool operator!=(const RigidbodyHandle&) const;
+		operator int() const
+		{
+			return this->value;
+		}
+		bool operator==(const RigidbodyHandle& other) const
+		{
+			return this->value == other.value;
+		}
+		bool operator!=(const RigidbodyHandle& other) const
+		{
+			return this->value != other.value;
+		}
 	};
 }

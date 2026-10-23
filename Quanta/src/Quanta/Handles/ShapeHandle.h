@@ -1,11 +1,9 @@
 #pragma once
 
-#include "QUANTA_API.h"
-
 #include <Quanta/Shapes/ShapeType.h>
 
 namespace Quanta {
-	struct QUANTA_API ShapeHandle
+	struct ShapeHandle
 	{
 	private:
 		// Unlike other handles (SoftbodyHandle, RigidbodyHandle, ...) this handle directly stores the internal memory location of
@@ -17,28 +15,54 @@ namespace Quanta {
 		unsigned int packedValue;
 
 	public:
-		ShapeHandle();
+		ShapeHandle()
+			:packedValue(0u)
+		{}
 
 		/// <summary>
 		/// Creates a new shape location indexer.
 		/// </summary>
 		/// <param name="typeIndex">The type of this shape.</param>
 		/// <param name="index">The index of this shape in the collection.</param>
-		ShapeHandle(int typeIndex, int index);
+		/// <summary>
+		/// Creates a new shape location indexer.
+		/// </summary>
+		/// <param name="typeIndex">The type of this shape.</param>
+		/// <param name="index">The index of this shape in the collection.</param>
+		ShapeHandle(int typeIndex, int index)
+			:packedValue((unsigned int)(((unsigned int)typeIndex << 26) | (unsigned int)index))
+		{}
 
 		/// <summary>
 		/// Creates a new shape location indexer.
 		/// </summary>
 		/// <param name="type">The type of this shape.</param>
 		/// <param name="index">The index of this shape in the collection.</param>
-		ShapeHandle(ShapeType type, int index);
+		/// <summary>
+		/// Creates a new shape location indexer.
+		/// </summary>
+		/// <param name="type">The type of this shape.</param>
+		/// <param name="index">The index of this shape in the collection.</param>
+		ShapeHandle(ShapeType type, int index)
+			: ShapeHandle((int)type, index)
+		{}
 
-		unsigned int GetRawValue() const;
+		unsigned int GetRawValue() const { return this->packedValue; }
 
-		inline int GetShapeTypeIndex() const;
+		inline int GetShapeTypeIndex() const { return (int)((packedValue & 0xFC000000) >> 26); }
 
-		inline ShapeType GetShapeType() const;
+		inline ShapeType GetShapeType() const { return (ShapeType)GetShapeTypeIndex(); }
 
-		inline int GetIndex() const;
+		inline int GetIndex() const { return (int)(packedValue & 0x03FFFFFF); }
+
+		bool operator==(const ShapeHandle& other) const
+		{
+			return this->packedValue == other.packedValue;
+		}
+
+		bool operator!=(const ShapeHandle& other) const
+		{
+			return this->packedValue != other.packedValue;
+		}
 	};
 }

@@ -12,7 +12,7 @@
 namespace Quanta
 {
 
-	inline void Quanta::SoftbodyCollection::SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc)
+	void Quanta::SoftbodyCollection::SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc)
 	{
 		const size_t index = (size_t)(int)handle;
 
@@ -61,7 +61,7 @@ namespace Quanta
 	}
 
 	// Adds the joint to the internal bookeeping arrays for the specified body.
-	inline void Quanta::SoftbodyCollection::AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+	void Quanta::SoftbodyCollection::AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
 	{
 		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
 
@@ -70,7 +70,7 @@ namespace Quanta
 
 
 	// Removes the joint from the internal bookeeping arrays for the specified body.
-	inline void Quanta::SoftbodyCollection::RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+	void Quanta::SoftbodyCollection::RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
 	{
 		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
 
@@ -89,7 +89,7 @@ namespace Quanta
 	}
 
 	// Gets a readonly list of the attached joints of this body.
-	inline const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const
+	const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const
 	{
 		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
 
@@ -167,14 +167,14 @@ namespace Quanta
 		idPool.Clear();
 	}
 
-	inline Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle)
+	Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle)
 	{
 		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
 		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
 	}
 
-	inline const Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle) const
+	const Softbody& SoftbodyCollection::GetInternalSoftbody(const SoftbodyHandle handle) const
 	{
 		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
