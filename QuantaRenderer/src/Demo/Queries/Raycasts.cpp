@@ -1,5 +1,7 @@
 #include "Raycasts.h"
 
+#include <Quanta/Softbodies/Softbody.h>
+
 #include <Demo/Common/DemoUtilities.h>
 
 #include <imgui.h>
@@ -265,12 +267,12 @@ namespace QuantaRenderer::Demos
 		// GetReference isn't const in the engine, but this only reads.
 		const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(ball);
 
-		const qm::Vector3* positions = ref.GetInternalParticlePositions();
+		const Quanta::Particle* particles = ref.GetInternalParticles();
 		const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
 		const int edgeCount = ref.DistanceConstraintCount();
 
 		for (int i = 0; i < edgeCount; i++)
-			DrawLine3D(ToRaylib(positions[edges[i].a]), ToRaylib(positions[edges[i].b]), Fade(SKYBLUE, 0.6f));
+			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
 	}
 
 	void Raycasts::DrawDebug()
