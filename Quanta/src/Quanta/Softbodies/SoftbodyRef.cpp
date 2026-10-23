@@ -61,17 +61,22 @@ namespace Quanta
 		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].VolumeConstraintCount();
 	}
 
-	Math::Vector3* SoftbodyRef::GetInternalParticlePositions() const
+	const Particle* SoftbodyRef::GetInternalParticles() const
+	{
+		return GetInternalBody().particles.data();
+	}
+
+	const Math::Vector3* SoftbodyRef::GetInternalPrevParticlePositions() const
 	{
 		return GetInternalBody().prevPos.data();
 	}
 
-	DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
+	const DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
 	{
 		return GetInternalBody().distanceConstraints.data();
 	}
 
-	VolumeConstraint* SoftbodyRef::GetInternalVolumeConstraints() const
+	const VolumeConstraint* SoftbodyRef::GetInternalVolumeConstraints() const
 	{
 		return GetInternalBody().volumeConstraints.data();
 	}

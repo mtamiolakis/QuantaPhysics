@@ -130,29 +130,35 @@ namespace Quanta
 
 		bool IsValid() const;
 
-		int SoftbodyRef::ParticleCount() const;
+		int ParticleCount() const;
 
-		int SoftbodyRef::DistanceConstraintCount() const;
+		int DistanceConstraintCount() const;
 
-		int SoftbodyRef::VolumeConstraintCount() const;
+		int VolumeConstraintCount() const;
+
+		// Used to get the internal particle array (current positions and inverse masses).
+		// Particles here may be reordered to increase performance.
+		// Use the GetParticleRef(int) function to get a particle
+		// based on the initial index of it.
+		const Particle* GetInternalParticles() const;
 
 		// Used to get the internal particle positions array.
 		// Particles here may be reordered to increase performance.
 		// Use the GetParticleRef(int) function to get a particle
 		// based on the initial index of it.
-		Math::Vector3* GetInternalParticlePositions() const;
+		const Math::Vector3* GetInternalPrevParticlePositions() const;
 
 		// Used to get the internal distance constraint array.
 		// Distance Constraints here may be reordered to increase performance.
 		// Use the GetDistanceConstraintRef(int) function to get a distance constraint
 		// based on the initial index of it.
-		DistanceConstraint* GetInternalDistanceConstraints() const;
+		const DistanceConstraint* GetInternalDistanceConstraints() const;
 
 		// Used to get the internal volume constraint array.
 		// Volume Constraints here may be reordered to increase performance.
 		// Use the GetVolumeConstraintRef(int) function to get a volume constraint
 		// based on the initial index of it.
-		VolumeConstraint* GetInternalVolumeConstraints() const;
+		const VolumeConstraint* GetInternalVolumeConstraints() const;
 
 		/// <summary>
 		/// Gets a reference to a particle.
