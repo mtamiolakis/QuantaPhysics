@@ -254,17 +254,20 @@ namespace Quanta
 					const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
 					const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
 
+					const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
+
 					RigidContactManifold contact = {};
 					contact.ownerA = colA.owner;
 					contact.ownerB = colB.owner;
 					contact.normal = manifold.normal;
 					contact.pointCount = manifold.pointCount;
 
-					contact.staticFriction = std::sqrt(matA.staticFriction * matB.staticFriction);
-					contact.kineticFriction = std::sqrt(matA.kineticFriction * matB.kineticFriction);
 
-					contact.restitution = std::max(matA.restitution, matB.restitution);
-					contact.rollingResistance = std::max(matA.rollingResistance, matB.rollingResistance);
+					contact.staticFriction = combined.staticFriction;
+					contact.kineticFriction = combined.kineticFriction;
+
+					contact.restitution = combined.restitution;
+					contact.rollingResistance = combined.rollingResistance;
 
 					for (int i = 0; i < manifold.pointCount; i++)
 					{
@@ -297,8 +300,10 @@ namespace Quanta
 					const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
 					const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
 
-					const float staticFriction = std::sqrt(matA.staticFriction * matB.staticFriction);
-					const float kineticFriction = std::sqrt(matA.kineticFriction * matB.kineticFriction);
+					const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
+
+					const float staticFriction = combined.staticFriction;
+					const float kineticFriction = combined.kineticFriction;
 
 					const bool trianglesA = bodyA.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
 					const bool trianglesB = bodyB.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
@@ -345,8 +350,11 @@ namespace Quanta
 
 					const SurfaceMaterial& matSoft = surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial);
 					const SurfaceMaterial& matRigid = surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial);
-					const float staticFriction = std::sqrt(matSoft.staticFriction * matRigid.staticFriction);
-					const float kineticFriction = std::sqrt(matSoft.kineticFriction * matRigid.kineticFriction);
+
+					const SurfaceMaterial combined = SurfaceMaterial::Combine(matSoft, matRigid);
+
+					const float staticFriction = combined.staticFriction;
+					const float kineticFriction = combined.kineticFriction;
 
 					switch (body.collision.collisionType)
 					{
