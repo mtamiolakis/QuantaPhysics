@@ -291,6 +291,29 @@ namespace Quanta::Math
 			return Quaternion(-x, -y, -z, w);
 		}
 
+		// The Euler angles, in degrees.
+		// Expects a unit quaternion.
+		Vector3 ToEuler() const
+		{
+			constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
+
+			// sin(x) is the rotation matrix's -m12.
+			const float sinX = 2.0f * (w * x - y * z);
+
+			if (std::abs(sinX) >= 0.9999f)
+			{
+				// Gimbal lock: only the sum (or difference) of y and z is defined. Put it all in y.
+				const float angleX = std::copysign(90.0f, sinX);
+				const float angleY = std::atan2(-2.0f * (x * z - w * y), 1.0f - 2.0f * (y * y + z * z)) * kRadToDeg;   // atan2(-m20, m00)
+				return Vector3(angleX, angleY, 0.0f);
+			}
+
+			const float angleX = std::asin(sinX) * kRadToDeg;
+			const float angleY = std::atan2(2.0f * (x * z + w * y), 1.0f - 2.0f * (x * x + y * y)) * kRadToDeg;   // atan2(m02, m22)
+			const float angleZ = std::atan2(2.0f * (x * y + w * z), 1.0f - 2.0f * (x * x + z * z)) * kRadToDeg;   // atan2(m10, m11)
+			return Vector3(angleX, angleY, angleZ);
+		}
+
 		// Static Methods
 		static float Dot(const Quaternion& lhs, const Quaternion& rhs)
 		{
