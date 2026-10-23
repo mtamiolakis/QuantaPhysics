@@ -884,7 +884,7 @@ namespace Quanta
 				const Vector3 vt = v - vn * n;
 
 				// The velocity change to apply: restitution along the normal, friction along the surface.
-				const float e = std::abs(vn) <= restingSpeed ? 0.0f : contact.restitution;
+				const float e = vnBefore <= restingSpeed ? 0.0f : contact.restitution;
 				Vector3 dv = (-vn + std::min(-e * vnBefore, 0.0f)) * n;
 
 				const float slideSpeed = vt.Length();
