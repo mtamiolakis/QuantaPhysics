@@ -251,6 +251,32 @@ namespace Quanta
 			return rigidbodies.GetRigidbodyReference(handle);
 		}
 
+		const std::vector<ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const
+		{
+			return rigidbodies.GetAttachedColliders(handle);
+		}
+
+		// Recalculates the inertia tensor and center of mass of the body
+		// based on the attached colliders.
+		void RecalculateMassProperties(const RigidbodyHandle handle)
+		{
+			rigidbodies.RecalculateMassProperties(handle, colliders, shapes);
+		}
+
+		// Recalculates the center of mass of the body
+		// based on the attached colliders.
+		void RecalculateCenterOfMass(const RigidbodyHandle handle)
+		{
+			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes);
+		}
+
+		// Recalculates the inertia tensor of the body
+		// based on the attached colliders.
+		void RecalculateInertiaTensor(const RigidbodyHandle handle)
+		{
+			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes);
+		}
+
 		// ------ Joints -------
 		JointHandle Add(const LinkJointDescription& desc)
 		{

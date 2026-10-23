@@ -60,6 +60,11 @@ namespace Quanta
 			return Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f);
 		}
 
+		float ComputeVolume() const
+		{
+			return 8.0f * extents.x * extents.y * extents.z;
+		}
+
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
 		{
 			// Slab test from Ericson, Real-Time Collision Detection, 5.3.3, in the box's local space:
