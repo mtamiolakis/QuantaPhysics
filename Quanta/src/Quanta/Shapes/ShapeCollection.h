@@ -93,5 +93,49 @@ namespace Quanta
 			default: assert(false); break;
 			}
 		}
+
+		// The inertia tensor of a shape with mass of 1.
+		Quanta::Math::Vector3 ComputeUnitInertiaTensor(const ShapeHandle shape) const
+		{
+			switch (shape.GetShapeType())
+			{
+			case ShapeType::Sphere:
+			{
+				return Get<Sphere>(shape).ComputeUnitInertiaTensor();
+			}
+			case ShapeType::Box:
+			{
+				return Get<Box>(shape).ComputeUnitInertiaTensor();
+			}
+			case ShapeType::Capsule:
+			{
+				return Get <Capsule>(shape).ComputeUnitInertiaTensor();
+			}
+			default:
+				return Math::Vector3::Zero();
+			}
+		}
+
+		// The volume of a shape.
+		float ComputeVolume(const ShapeHandle shape) const
+		{
+			switch (shape.GetShapeType())
+			{
+			case ShapeType::Sphere:
+			{
+				return Get<Sphere>(shape).ComputeVolume();
+			}
+			case ShapeType::Box:
+			{
+				return Get<Box>(shape).ComputeVolume();
+			}
+			case ShapeType::Capsule:
+			{
+				return Get <Capsule>(shape).ComputeVolume();
+			}
+			default:
+				return 0.0f;
+			}
+		}
 	};
 }

@@ -11,15 +11,19 @@ namespace Quanta
 
 		Math::Vector3 gravity = {};
 
-		float maxVelocity = 0.0f;
-		float sleepVelocityThreshold = 0.0f;
-
 		int solverSubsteps = 1;
 
 		// Collision Options
 		float contactOffset = 0.02f;
 
 		CollisionMatrix collisionMatrix;
+
+		// Stability Options
+		float maxVelocity = 0.0f;
+		float sleepVelocityThreshold = 0.0f;
+
+		bool useGyroscopicTerm = false;
+
 
 		static PhysicsWorldOptions Default()
 		{
@@ -29,14 +33,16 @@ namespace Quanta
 
 			pw.gravity = Quanta::Math::Vector3(0.0f, -9.81f, 0.0f);
 
-			pw.maxVelocity = 15.0f;
-			pw.sleepVelocityThreshold = 1.0f;
-
 			pw.solverSubsteps = 4;
 
 			pw.contactOffset = 0.02f;
 
 			pw.collisionMatrix = CollisionMatrix();
+
+			pw.maxVelocity = 15.0f;
+			pw.sleepVelocityThreshold = 1.0f;
+
+			pw.useGyroscopicTerm = false;
 
 			return pw;
 		}

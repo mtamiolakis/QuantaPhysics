@@ -246,6 +246,10 @@ namespace Quanta
 					if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
 						continue;
 
+					// TODO: Handle Trigger Contacts
+					if (colA.GetIsTrigger() || colB.GetIsTrigger())
+						continue;
+
 					// Get materials
 					const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
 					const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
@@ -279,6 +283,10 @@ namespace Quanta
 				// Soft-Soft contacts
 				else if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 				{
+					// TODO: Handle Trigger Contacts
+					if (colA.GetIsTrigger() || colB.GetIsTrigger())
+						continue;
+
 					const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
 					const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
 
@@ -354,6 +362,10 @@ namespace Quanta
 							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
 								continue;
 
+							// TODO: Handle Trigger Contacts
+							if (colA.GetIsTrigger() || colB.GetIsTrigger())
+								continue;
+
 							RigidParticleContact contact =
 							{
 								soft.owner.GetOwnerHandle(),
@@ -383,6 +395,10 @@ namespace Quanta
 
 							ContactPoint hit;
 							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+								continue;
+
+							// TODO: Handle Trigger Contacts
+							if (colA.GetIsTrigger() || colB.GetIsTrigger())
 								continue;
 
 							RigidParticleContact contact =
@@ -433,6 +449,10 @@ namespace Quanta
 
 							TriangleContactManifold hits;
 							if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))    // Dispatch on sphere / capsule
+								continue;
+
+							// TODO: Handle Trigger Contacts
+							if (colA.GetIsTrigger() || colB.GetIsTrigger())
 								continue;
 
 							for (int h = 0; h < hits.count; h++)

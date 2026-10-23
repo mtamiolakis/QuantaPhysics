@@ -35,6 +35,11 @@ namespace Quanta
 			return 	Math::Vector3::FromNumber(0.4f * radius * radius);
 		}
 
+		float ComputeVolume() const
+		{
+			return (4.0f / 3.0f)* Quanta::Math::kPi* radius* radius* radius;
+		}
+
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
 		{
 			// From Ericson, Real-Time Collision Detection

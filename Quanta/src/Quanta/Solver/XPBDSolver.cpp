@@ -79,6 +79,21 @@ namespace Quanta
 					{
 						velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
 					}
+
+					if (worldOptions.useGyroscopicTerm)
+					{
+						// Implicit gyroscopic term (Catto, GDC 2015): one Newton step on
+						// I(w' - w) + h * w' x (I w') = 0, solved in the mass frame where I is diagonal.
+						const Math::Vector3 w = state.rotation.Conjugate().Rotate(velocity.angularVel);
+						const Math::Matrix3x3 I = Math::Matrix3x3::Diagonal(Math::Vector3(
+							1.0f / state.invInertia.x, 1.0f / state.invInertia.y, 1.0f / state.invInertia.z));
+						const Math::Vector3 Iw = I * w;
+
+						const Math::Vector3 f = h * Math::Vector3::Cross(w, Iw);
+						const Math::Matrix3x3 J = I + (Math::Matrix3x3::Skew(w) * I - Math::Matrix3x3::Skew(Iw)) * h;
+
+						velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
+					}
 				}
 
 				// Store current pose and velocity
@@ -759,11 +774,19 @@ namespace Quanta
 				// Linear velocity: how far the center of mass moved during this substep.
 				velocity.linearVel = invH * (state.position - prev.position);
 
-				// Angular velocity: from the rotation that takes the previous orientation to the current one.
-				const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+				//// Angular velocity: from the rotation that takes the previous orientation to the current one.
+				//const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
 
-				// dq and -dq are the same rotation; pick the one that describes the shorter turn.
-				const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
+				//// dq and -dq are the same rotation; pick the one that describes the shorter turn.
+				//const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
+				//velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+
+				// Angular velocity: the inverse of Integrate's step, which turns by normalise((w*h/2, 1)).
+				// So dq.xyz / dq.w is exactly w*h/2: dividing by w recovers w without losing speed.
+				// (dq and -dq are the same rotation, and the division gives the same result for both.)
+				const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+				const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
+				const float scale = 2.0f * invH / dw;
 				velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
 			}
 		}

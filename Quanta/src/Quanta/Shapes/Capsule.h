@@ -60,6 +60,11 @@ namespace Quanta
 			return Math::Vector3(transverse, axial, transverse);
 		}
 
+		float ComputeVolume() const
+		{
+			return Quanta::Math::kPi * radius * radius * (2.0f * halfHeight) + (4.0f / 3.0f) * Quanta::Math::kPi * radius * radius * radius;
+		}
+
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
 		{
 			// In the capsule's local space: its axis is y, from -halfHeight to +halfHeight,

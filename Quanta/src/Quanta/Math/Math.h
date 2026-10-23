@@ -4,6 +4,8 @@
 
 namespace Quanta::Math
 {
+	constexpr float kPi = 3.14159265358979323846f;
+
 #pragma region Vector3
 	struct Vector3
 	{
@@ -454,6 +456,50 @@ namespace Quanta::Math
 
 			return c0.x * m00 - c1.x * m01 + c2.x * m02;
 		}
+	
+		// Extract rotation from the matrix.
+		Quaternion Rotation() const
+		{
+			// m(r, c) = col[c][r]
+			const float m00 = col[0].x, m01 = col[1].x, m02 = col[2].x;
+			const float m10 = col[0].y, m11 = col[1].y, m12 = col[2].y;
+			const float m20 = col[0].z, m21 = col[1].z, m22 = col[2].z;
+
+			// Divides by the largest of the four candidates, so the result stays accurate for every rotation.
+			const float trace = m00 + m11 + m22;
+			if (trace > 0.0f)
+			{
+				const float s = 2.0f * std::sqrt(trace + 1.0f);
+				return Quaternion((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s).Normalized();
+			}
+			if (m00 > m11 && m00 > m22)
+			{
+				const float s = 2.0f * std::sqrt(1.0f + m00 - m11 - m22);
+				return Quaternion(0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s).Normalized();
+			}
+			if (m11 > m22)
+			{
+				const float s = 2.0f * std::sqrt(1.0f + m11 - m00 - m22);
+				return Quaternion((m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s).Normalized();
+			}
+			const float s = 2.0f * std::sqrt(1.0f + m22 - m00 - m11);
+			return Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s).Normalized();
+		}
+
+		// Cross-product matrix: Skew(a) * v == Cross(a, v).
+		static Matrix3x3 Skew(const Vector3& a)
+		{
+			return Matrix3x3(
+				Vector3(0.0f, a.z, -a.y),
+				Vector3(-a.z, 0.0f, a.x),
+				Vector3(a.y, -a.x, 0.0f));
+		}
+
+		// The outer product a * b^T: element (r, c) is a[r] * b[c].
+		static Matrix3x3 OuterProduct(const Vector3& a, const Vector3& b)
+		{
+			return Matrix3x3(b.x * a, b.y * a, b.z * a);   // column c is a * b[c]
+		}
 	};
 
 	// Matrix - Vector multiplication
@@ -477,9 +523,64 @@ namespace Quanta::Math
 	// Componentwise addition
 	inline Matrix3x3 operator+(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] + rhs.col[0], lhs.col[1] + rhs.col[1], lhs.col[2] + rhs.col[2]); }
 
-	// Componentwise addition
-	inline Matrix3x3 operator+(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs + rhs.col[0], lhs + rhs.col[1], lhs + rhs.col[2]); }
+	//// Componentwise addition
+	//inline Matrix3x3 operator+(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs + rhs.col[0], lhs + rhs.col[1], lhs + rhs.col[2]); }
 
+	// Componentwise subtraction
+	inline Matrix3x3 operator-(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] - rhs.col[0], lhs.col[1] - rhs.col[1], lhs.col[2] - rhs.col[2]); }
+
+	// Eigen-decomposition of a symmetric matrix (Jacobi rotations): m = axes * Diagonal(values) * axes^T.
+	// 'axes' holds the eigenvectors as columns and is a rotation matrix.
+	inline void DiagonalizeSymmetric(const Matrix3x3& m, Vector3& values, Matrix3x3& axes)
+	{
+		// Working copies as row/column arrays: a(r, c) = m.col[c][r].
+		float a[3][3], v[3][3];
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 3; c++)
+			{
+				a[r][c] = m.col[c][r];
+				v[r][c] = (r == c) ? 1.0f : 0.0f;
+			}
+
+		const float scale = std::abs(a[0][0]) + std::abs(a[1][1]) + std::abs(a[2][2]) + 1e-30f;
+		const int pairs[3][2] = { { 0, 1 }, { 0, 2 }, { 1, 2 } };
+
+		for (int sweep = 0; sweep < 32; sweep++)
+		{
+			// Done once what's off the diagonal is negligible next to what's on it.
+			if (std::abs(a[0][1]) + std::abs(a[0][2]) + std::abs(a[1][2]) < 1e-7f * scale)
+				break;
+
+			for (const auto& pair : pairs)
+			{
+				const int p = pair[0], q = pair[1];
+				if (std::abs(a[p][q]) < 1e-30f)
+					continue;
+
+				// The rotation that zeroes a(p, q): t = tan(angle), the smaller root of t^2 + 2*theta*t - 1 = 0.
+				const float theta = (a[q][q] - a[p][p]) / (2.0f * a[p][q]);
+				const float t = (theta >= 0.0f ? 1.0f : -1.0f) / (std::abs(theta) + std::sqrt(theta * theta + 1.0f));
+				const float c = 1.0f / std::sqrt(t * t + 1.0f);
+				const float s = t * c;
+
+				// a = J^T a J, v = v J
+				for (int k = 0; k < 3; k++) { const float x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+				for (int k = 0; k < 3; k++) { const float x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+				for (int k = 0; k < 3; k++) { const float x = v[k][p], y = v[k][q]; v[k][p] = c * x - s * y; v[k][q] = s * x + c * y; }
+			}
+		}
+
+		values = Vector3(a[0][0], a[1][1], a[2][2]);
+		axes = Matrix3x3(
+			Vector3(v[0][0], v[1][0], v[2][0]),
+			Vector3(v[0][1], v[1][1], v[2][1]),
+			Vector3(v[0][2], v[1][2], v[2][2]));
+
+		// A rotation needs a right-handed basis: flip the last axis if they came out mirrored.
+		// Flipping an eigenvector keeps it an eigenvector, with the same value.
+		if (axes.Determinant() < 0.0f)
+			axes.col[2] = -1.0f * axes.col[2];
+	}
 
 #pragma endregion
 
@@ -499,6 +600,12 @@ namespace Quanta::Math
 		static Pose Identity()
 		{
 			return Pose(Vector3::Zero(), Quaternion::Identity());
+		}
+
+		Math::Pose Inverse() const
+		{
+			const Math::Quaternion inverseRotation = rotation.Conjugate();
+			return Math::Pose(inverseRotation.Rotate(-1.0f * position), inverseRotation);
 		}
 
 		// Transforms a point from local space to world space.
