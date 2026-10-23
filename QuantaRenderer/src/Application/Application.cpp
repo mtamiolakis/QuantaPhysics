@@ -2,6 +2,7 @@
 
 #include <Demo/DemoRegistry.h>
 #include <UI/Panels/DemoPanel.h>
+#include <UI/Panels/InspectorPanel.h>
 #include <UI/Panels/PhysicsWorldPanel.h>
 #include <UI/Panels/ProfilerPanel.h>   // empty unless QT_PROFILE is defined
 #include <UI/Panels/ViewPanel.h>
@@ -95,6 +96,8 @@ namespace QuantaRenderer
 
 			if (viewSettings.showBroadPhaseBounds)
 				DrawBroadPhaseBounds();
+
+			DrawSelection();
 			EndMode3D();
 
 			// Render lables, before rendering im gui
@@ -123,6 +126,26 @@ namespace QuantaRenderer
 		renderer.Unload();
 		CloseWindow();
 		return 0;
+	}
+
+	void Application::DrawSelection() const
+	{
+		const Quanta::PhysicsWorld* world = context.physicsWorld;
+		if (world == nullptr || !context.hasSelection)
+			return;
+
+		// The selected collider's broad phase bounds. Query passes each proxy's bounds to the test and then
+		// its collider to the visit, so the test keeps the bounds and the visit checks whose they were.
+		Quanta::Math::Bounds current;
+		bool found = false;
+
+		auto keep = [&](const Quanta::Math::Bounds& b) { current = b; return true; };
+		auto match = [&](Quanta::ColliderHandle c) { found = (c == context.selectedCollider); return !found; };
+
+		world->broadPhase.Query(keep, match);
+
+		if (found)
+			DrawBoundingBox({ { current.min.x, current.min.y, current.min.z }, { current.max.x, current.max.y, current.max.z } }, YELLOW);
 	}
 
 	void Application::DrawBroadPhaseBounds() const
@@ -184,6 +207,7 @@ namespace QuantaRenderer
 	void Application::CreatePanels()
 	{
 		panels.push_back(std::make_unique<UI::DemoPanel>());
+		panels.push_back(std::make_unique<UI::InspectorPanel>());
 		panels.push_back(std::make_unique<UI::PhysicsWorldPanel>());
 		panels.push_back(std::make_unique<UI::ViewPanel>(viewSettings));
 

@@ -13,6 +13,10 @@ namespace QuantaRenderer
 		ShapeKind kind;
 		Matrix transform;			// pose with the size baked in as scale
 		Color color;
+
+		// Capsules only: drawn from a cylinder and two spheres, which need the sizes separately.
+		float radius = 0.0f;
+		float halfHeight = 0.0f;   // half the length of the straight part.
 	};
 
 	struct ParticleItem

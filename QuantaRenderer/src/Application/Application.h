@@ -31,6 +31,9 @@ namespace QuantaRenderer
 		// Debug view: the bounds of every broad phase proxy in the current world. Call inside BeginMode3D.
 		void DrawBroadPhaseBounds() const;
 
+		// The selected collider's bounds, in yellow. Call inside BeginMode3D.
+		void DrawSelection() const;
+
 		// Destroys the current demo and creates the one at this index of the registry.
 		void LoadDemo(int index);
 

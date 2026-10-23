@@ -22,6 +22,9 @@ namespace QuantaRenderer
 
 		// Renders labels.
 		void RenderLabels(const RenderList& list, const Camera3D& camera);
+
+		void DrawCapsule(const ShapeItem& shape, Material& material);
+
 	private:
 
 		void DrawShapes(const RenderList& list, Material& material);
@@ -37,6 +40,7 @@ namespace QuantaRenderer
 		Mesh cube = {};
 		Mesh sphere = {};
 		Mesh plane = {};
+		Mesh cylinder = {};
 
 		Shader litShader = {};
 		Material litMaterial = {};
