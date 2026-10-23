@@ -84,9 +84,9 @@ namespace Quanta
 		}
 	}
 
-	// Tests a shape vs triangle. Outputs the triangle contact
+	// Tests a shape vs triangle. Outputs the triangle contact manifold
 	inline bool Collide(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
-		const Math::Vector3& outward, float thickness, float margin, TriangleContact& out)
+		const Math::Vector3& outward, float thickness, float margin, TriangleContactManifold& out)
 	{
 		switch (shape.GetShapeType())
 		{

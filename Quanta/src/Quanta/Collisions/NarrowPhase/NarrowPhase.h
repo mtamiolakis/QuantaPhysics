@@ -431,14 +431,18 @@ namespace Quanta
 								continue;   // Collapsed triangle
 							const Math::Vector3 outward = cross / area2;
 
-							TriangleContact hit;
-							if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hit))    // Dispatch on sphere / capsule
+							TriangleContactManifold hits;
+							if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))    // Dispatch on sphere / capsule
 								continue;
 
-							rigidTriangleContacts.push_back(RigidTriangleContact{
-								soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
-								rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
-								staticFriction, kineticFriction, 0.0f });
+							for (int h = 0; h < hits.count; h++)
+							{
+								const TriangleContact& hit = hits.contacts[h];
+								rigidTriangleContacts.push_back(RigidTriangleContact{
+									soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
+									rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
+									staticFriction, kineticFriction, 0.0f });
+							}
 						}
 						break;
 					}
