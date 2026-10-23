@@ -23,7 +23,7 @@ namespace QuantaRenderer::Demos
 
 		// Floor
 		// Add material first, set Combine Mode to Maximum so that only the ball's value (>0) affects the result
-		const SurfaceMaterialDescription floorMatDesc(0.6f, 0.5f, 0.0f, 0.0f, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum);
+		const SurfaceMaterialDescription floorMatDesc(0.0f, 0.0f, 0.0f, 0.0f, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum);
 		const SurfaceMaterialHandle floorMatHandle = physicsWorld.Add(floorMatDesc);
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize, 0, floorMatHandle);
 
