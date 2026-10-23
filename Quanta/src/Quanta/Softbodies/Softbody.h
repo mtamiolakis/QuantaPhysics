@@ -735,7 +735,7 @@ namespace Quanta
 				location.index = (int)oldToNew[location.index];
 		}
 
-		void OptimizeVolumeConstraints(float minSetSize)
+		void OptimizeVolumeConstraints(int minSetSize)
 		{
 			// Use graph coloring to sort constraints:
 			// constraints in the same set never share a particle, so a set can be solved in parallel.

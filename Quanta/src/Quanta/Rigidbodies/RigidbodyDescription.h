@@ -12,7 +12,7 @@ namespace Quanta
 	struct QUANTA_API RigidbodyDescription
 	{
 		friend class RigidbodyCollection;
-		friend class RigidbodySet;
+		friend struct RigidbodySet;
 
 	private:
 		float mass = 1.0f;

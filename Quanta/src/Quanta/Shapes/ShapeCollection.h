@@ -92,6 +92,8 @@ namespace Quanta
 				return std::get<(size_t)ShapeType::Capsule>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
 			default: assert(false); break;
 			}
+
+			return Math::Bounds(worldPose.position, worldPose.position); // We should never reach here, but if we do just return an empty bounds.
 		}
 
 		// The inertia tensor of a shape with mass of 1.
