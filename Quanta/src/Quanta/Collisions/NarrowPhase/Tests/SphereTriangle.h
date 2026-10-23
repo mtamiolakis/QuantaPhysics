@@ -8,7 +8,7 @@
 namespace Quanta
 {
 	inline bool Test(const Sphere& sphere, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
-		const Math::Vector3& outward, float thickness, float margin, TriangleContact& out)
+		const Math::Vector3& outward, float thickness, float margin, TriangleContactManifold& out)
 	{
 		// If behind the triangle, do nothing
 		if (Math::Vector3::Dot(pose.position - a, outward) <= 0.0f)
@@ -23,12 +23,14 @@ namespace Quanta
 		if (distance > sphere.radius + thickness + margin || distance < 1e-6f)
 			return false;
 
+		out.count = 1;
+		
 
-		out.normal = d / distance;
-		out.depth = sphere.radius + thickness - distance;
+		out.contacts[0].normal = d / distance;
+		out.contacts[0].depth = sphere.radius + thickness - distance;
 
-		out.point = pose.position + sphere.radius * out.normal;
-		out.bar = bar;
+		out.contacts[0].point = pose.position + sphere.radius * out.contacts[0].normal;
+		out.contacts[0].bar = bar;
 		return true;
 	}
 }

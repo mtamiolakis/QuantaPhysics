@@ -40,6 +40,13 @@ namespace Quanta
 		float depth;                    // Positive when overlapping, including the surface's thickness
 	};
 
+	// Up to three contacts between a triangle and a shape: one per corner when the triangle lies against a face.
+	struct TriangleContactManifold
+	{
+		TriangleContact contacts[3];
+		int count = 0;
+	};
+
 	// Contact between a particle of one softbody and a surface triangle of another (or of the same one, for self collision).
 	struct ParticleTriangleContact
 	{

@@ -8,7 +8,7 @@
 namespace Quanta
 {
 	inline bool Test(const Box& box, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
-		const Math::Vector3& outward, float thickness, float margin, TriangleContact& out)
+		const Math::Vector3& outward, float thickness, float margin, TriangleContactManifold& out)
 	{
 		using Math::Vector3;
 
@@ -42,6 +42,7 @@ namespace Quanta
 		// Find the axis where they overlap least. On each axis the box covers [-r, r], grown by the triangle's thickness.
 		float bestDepth = FLT_MAX;
 		Vector3 bestNormal;
+		int bestAxis = -1;
 
 		for (int k = 0; k < axisCount; k++)
 		{
@@ -67,12 +68,14 @@ namespace Quanta
 			{
 				bestDepth = pushPositive;
 				bestNormal = axis;
+				bestAxis = k;
 			}
 
 			if (pushNegative < bestDepth)
 			{
 				bestDepth = pushNegative;
 				bestNormal = -axis;
+				bestAxis = k;
 			}
 		}
 
@@ -80,30 +83,61 @@ namespace Quanta
 		if (Vector3::Dot(bestNormal, localOutward) >= 0.0f)
 			return false;
 
-		// The contact point on the triangle: its deepest vertex along the normal, or the average of the vertices about as deep
-		// (an edge or the whole triangle lying flat on the box), so a flat contact pushes the triangle evenly.
-		const float depthAlong[3] = { Vector3::Dot(v[0], bestNormal), Vector3::Dot(v[1], bestNormal), Vector3::Dot(v[2], bestNormal) };
-		const float deepest = std::min(depthAlong[0], std::min(depthAlong[1], depthAlong[2]));
-		const float tolerance = 1e-3f + 0.01f * (e.x + e.y + e.z);
+		out.count = 0;
 
-		float weights[3];
-		float weightSum = 0.0f;
-		for (int i = 0; i < 3; i++)
+		// The box's surface along the normal, grown by the triangle's thickness.
+		const float r = e.x * std::abs(bestNormal.x) + e.y * std::abs(bestNormal.y) + e.z * std::abs(bestNormal.z) + thickness;
+
+		// Adds a contact at a point on the triangle, with that point's own depth.
+		auto addContact = [&](const Vector3& bar)
+			{
+				const Vector3 onTriangle = bar.x * v[0] + bar.y * v[1] + bar.z * v[2];
+				const float depth = r - Vector3::Dot(onTriangle, bestNormal);
+
+				// The solver measures depth as thickness - dot(onTriangle - onBox, normal): place the box point so that gives this depth.
+				const Vector3 onBox = onTriangle + (depth - thickness) * bestNormal;
+
+				TriangleContact& contact = out.contacts[out.count++];
+				contact.normal = pose.rotation.Rotate(bestNormal);
+				contact.point = pose.LocalToWorld(onBox);
+				contact.bar = bar;
+				contact.depth = depth;
+			};
+
+		// A box face: each corner against that face gets its own contact, at its own depth. That's how a triangle
+		// lying on the floor is held at its corners, without pushing up the corners that aren't touching.
+		if (bestAxis >= 0 && bestAxis < 3)
 		{
-			weights[i] = depthAlong[i] <= deepest + tolerance ? 1.0f : 0.0f;
-			weightSum += weights[i];
+			const int u = (bestAxis + 1) % 3;   // the face's two in-plane axes
+			const int w = (bestAxis + 2) % 3;
+
+			for (int i = 0; i < 3; i++)
+			{
+				// Close enough to the face along the normal...
+				if (r - Vector3::Dot(v[i], bestNormal) < -margin)
+					continue;
+
+				// ...and over the face, not beside the box (a corner hanging over the floor's edge isn't on it).
+				if (std::abs(v[i][u]) > e[u] + thickness || std::abs(v[i][w]) > e[w] + thickness)
+					continue;
+
+				Vector3 bar(0.0f, 0.0f, 0.0f);
+				bar[i] = 1.0f;
+				addContact(bar);
+			}
+
+			if (out.count > 0)
+				return true;
 		}
 
-		const Vector3 bar(weights[0] / weightSum, weights[1] / weightSum, weights[2] / weightSum);
-		const Vector3 onTriangle = bar.x * v[0] + bar.y * v[1] + bar.z * v[2];
+		// Otherwise (a box edge or corner against the triangle, or a face smaller than the triangle):
+		// one contact at the deepest corner, with that corner's own depth.
+		const float along[3] = { Vector3::Dot(v[0], bestNormal), Vector3::Dot(v[1], bestNormal), Vector3::Dot(v[2], bestNormal) };
+		const int deepest = (along[0] <= along[1] && along[0] <= along[2]) ? 0 : (along[1] <= along[2] ? 1 : 2);
 
-		// The solver measures depth as thickness - dot(onTriangle - onBox, normal): place the box point so that gives bestDepth.
-		const Vector3 onBox = onTriangle + (bestDepth - thickness) * bestNormal;
-
-		out.normal = pose.rotation.Rotate(bestNormal);
-		out.point = pose.LocalToWorld(onBox);
-		out.bar = bar;
-		out.depth = bestDepth;
+		Vector3 bar(0.0f, 0.0f, 0.0f);
+		bar[deepest] = 1.0f;
+		addContact(bar);
 		return true;
 	}
 }
