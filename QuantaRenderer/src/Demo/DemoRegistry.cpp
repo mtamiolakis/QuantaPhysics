@@ -6,6 +6,7 @@
 #include <Demo/Rigidbodies/Pyramid.h>
 #include <Demo/Rigidbodies/Ramps.h>
 #include <Demo/Rigidbodies/CollisionFiltering.h>
+#include <Demo/Rigidbodies/DzhanibekovEffect.h>
 
 // Softbodies
 #include <Demo/Softbodies/MeshBinding.h>
@@ -20,6 +21,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Rigidbodies", "DzhanibekovEffect", &Create< DzhanibekovEffect>,},
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
@@ -27,7 +29,6 @@ namespace QuantaRenderer::Demos
 		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
 		{ "Rigidbodies", "Stacking", &Create<Stacking> },
 		{ "Rigidbodies", "Dominoes", &Create<Dominoes> },
-
 	};
 
 	const DemoInfo* GetDemos(int& count)
