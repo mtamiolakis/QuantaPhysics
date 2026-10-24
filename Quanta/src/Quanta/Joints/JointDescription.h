@@ -97,7 +97,7 @@ namespace Quanta
 		/// <param name="connectedBody">The connected rigidbody.</param>
 		/// <param name="connectedAnchor">The connected rigidbody local anchor.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const RigidbodyHandle connectedBody, Math::Vector3& connectedAnchor, float length)
+		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length)
 			: softbody(body), softbodyParticleIndex(particleIndex), connectedSoftbody(0), connectedSoftbodyParticleIndex(0), rigidbody(0), anchor(),
 			connectedRigidbody(connectedBody), connectedAnchor(connectedAnchor), jointType(LinkJointType::SoftRigid), length(length)
 		{

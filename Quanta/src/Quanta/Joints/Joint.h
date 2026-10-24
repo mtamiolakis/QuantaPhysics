@@ -41,7 +41,7 @@ namespace Quanta
 	struct LinkJoint_RigidWorld
 	{
 		RigidbodyHandle body;
-		Math::Vector3 anchor;
+		Math::Vector3 anchor; // Local, in body's mass frame
 
 		Math::Vector3 worldAnchor;
 
@@ -52,10 +52,10 @@ namespace Quanta
 	struct LinkJoint_RigidRigid
 	{
 		RigidbodyHandle bodyA;
-		Math::Vector3 localAnchorA;
+		Math::Vector3 localAnchorA;  // Local, in body's mass frame
 
 		RigidbodyHandle bodyB;
-		Math::Vector3 localAnchorB;
+		Math::Vector3 localAnchorB;  // Local, in body's mass frame
 
 		float length;
 		float compliance;
@@ -67,7 +67,7 @@ namespace Quanta
 		int pIndexSb;
 
 		RigidbodyHandle rb;
-		Math::Vector3 localAnchorRb;
+		Math::Vector3 localAnchorRb;  // Local, in body's mass frame
 
 		float length;
 		float compliance;

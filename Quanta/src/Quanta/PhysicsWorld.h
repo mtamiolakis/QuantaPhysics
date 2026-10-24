@@ -279,21 +279,21 @@ namespace Quanta
 		// based on the attached colliders.
 		void RecalculateMassProperties(const RigidbodyHandle handle)
 		{
-			rigidbodies.RecalculateMassProperties(handle, colliders, shapes);
+			rigidbodies.RecalculateMassProperties(handle, colliders, shapes, joints);
 		}
 
 		// Recalculates the center of mass of the body
 		// based on the attached colliders.
 		void RecalculateCenterOfMass(const RigidbodyHandle handle)
 		{
-			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes);
+			rigidbodies.RecalculateCenterOfMass(handle, colliders, shapes, joints);
 		}
 
 		// Recalculates the inertia tensor of the body
 		// based on the attached colliders.
 		void RecalculateInertiaTensor(const RigidbodyHandle handle)
 		{
-			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes);
+			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes, joints);
 		}
 
 		// ------ Joints -------
