@@ -16,6 +16,7 @@
 
 // Queries
 #include <Demo/Queries/Raycasts.h>
+#include <Demo/Queries/Overlaps.h>
 
 #include <iterator>
 
@@ -24,6 +25,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
 		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
 		{ "Rigidbodies", "DzhanibekovEffect", &Create<DzhanibekovEffect>,},

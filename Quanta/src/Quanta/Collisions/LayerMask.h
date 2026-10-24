@@ -32,7 +32,7 @@ namespace Quanta
 		// Gets if this layer mask allows the layer or not.
 		bool CheckLayer(uint8_t layer) const
 		{
-			return (1u << layer) && value != 0;
+			return (value & (1u << layer)) != 0;
 		}
 
 		operator uint32_t() const { return value; }
