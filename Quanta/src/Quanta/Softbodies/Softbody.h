@@ -316,6 +316,8 @@ namespace Quanta
 			{
 				b.Encapsulate(particles[i].pos);
 			}
+
+			return b;
 		}
 
 		// Computes the bounds for the collision shape
