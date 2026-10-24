@@ -197,6 +197,31 @@ namespace Quanta::Math
 	{
 		return Vector3(lhs.x / rhs, lhs.y / rhs, lhs.z / rhs);
 	}
+
+	// Component wise less than
+	inline bool operator<(const Vector3& lhs, const Vector3& rhs)
+	{
+		return lhs.x < rhs.x && lhs.y < rhs.y && lhs.z < rhs.z;
+	}
+
+	// Component wise greater than
+	inline bool operator>(const Vector3& lhs, const Vector3& rhs)
+	{
+		return lhs.x > rhs.x && lhs.y > rhs.y && lhs.z > rhs.z;
+	}
+
+	// Component wise less-equal than
+	inline bool operator<=(const Vector3& lhs, const Vector3& rhs)
+	{
+		return lhs.x <= rhs.x && lhs.y <= rhs.y && lhs.z <= rhs.z;
+	}
+
+	// Component wise greater-equal than
+	inline bool operator>=(const Vector3& lhs, const Vector3& rhs)
+	{
+		return lhs.x >= rhs.x && lhs.y >= rhs.y && lhs.z >= rhs.z;
+	}
+
 #pragma endregion
 
 #pragma region Quaternion
@@ -523,9 +548,6 @@ namespace Quanta::Math
 	// Componentwise addition
 	inline Matrix3x3 operator+(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] + rhs.col[0], lhs.col[1] + rhs.col[1], lhs.col[2] + rhs.col[2]); }
 
-	//// Componentwise addition
-	//inline Matrix3x3 operator+(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs + rhs.col[0], lhs + rhs.col[1], lhs + rhs.col[2]); }
-
 	// Componentwise subtraction
 	inline Matrix3x3 operator-(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] - rhs.col[0], lhs.col[1] - rhs.col[1], lhs.col[2] - rhs.col[2]); }
 
@@ -652,15 +674,15 @@ namespace Quanta::Math
 
 		Bounds() = default;
 
-		Bounds(const Vector3& center, const Vector3& extents)
-			: min(center - extents), max(center + extents) {}
+		Bounds(const Vector3& center, const Vector3& halfExtents)
+			: min(center - halfExtents), max(center + halfExtents) {}
 
 		Vector3 Center() const
 		{
 			return Vector3((min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f);
 		}
 
-		Vector3 Extents() const
+		Vector3 HalfExtents() const
 		{
 			return (max - min) / 2.0f;
 		}
@@ -679,11 +701,6 @@ namespace Quanta::Math
 			return other.min.x >= min.x && other.max.x <= max.x &&
 				other.min.y >= min.y && other.max.y <= max.y &&
 				other.min.z >= min.z && other.max.z <= max.z;
-		}
-
-		bool OverlapSphere(const Vector3& center, const float radius)
-		{
-
 		}
 
 		// The point of the bounds closest to 'point'. A point inside the bounds is returned unchanged.

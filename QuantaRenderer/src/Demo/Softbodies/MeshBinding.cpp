@@ -31,10 +31,13 @@ namespace QuantaRenderer::Demos
 		// Floor
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
-
 		// Tet Mesh
 		SoftbodyDescription softbodyDesc;
 		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, 1.0f, 1.0f, softbodyDesc);
+
+		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.15f;
+		softbodyDesc.physicsMaterials[0].volumeConstraintCompliance = 0.001f;
+
 
 		// Surface Mesh
 		surfaceMeshModel = LoadModel(kSurfaceMeshPath);

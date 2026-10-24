@@ -196,5 +196,10 @@ namespace Quanta
 		void SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const;
 	
 		const std::vector<JointHandle>& GetAttachedJoints() const;
+
+		Math::Bounds ComputeBounds() const;
+
+		template <typename Shape>
+		bool Overlap(const Shape& shape, const Math::Pose& pose);
 	};
 }

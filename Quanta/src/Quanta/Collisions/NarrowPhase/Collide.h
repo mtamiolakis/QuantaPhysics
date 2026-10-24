@@ -72,7 +72,7 @@ namespace Quanta
 		return touching;
 	}
 
-	// Tests a shape vs point. Outputs the contact point
+	// Tests a shape vs particle (point w/ radius). Outputs the contact point
 	inline bool Collide(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& p, float radius, float margin, ContactPoint& out)
 	{
 		switch (shape.GetShapeType())

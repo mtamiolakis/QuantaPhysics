@@ -86,7 +86,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// One material for both the ramp and the box. Friction combines as sqrt(a * b),
+		// One material for both the ramp and the box. Friction combines
 		// so with equal values the labelled numbers are exactly what acts on the box.
 		const SurfaceMaterialHandle material = physicsWorld.Add(SurfaceMaterialDescription(boxStaticFriction, boxKineticFriction, 0.0f, 0.0f));
 

@@ -13,7 +13,7 @@ namespace Quanta
 
 		// In the box's space, where it is axis aligned around the origin.
 		const Vector3 local = pose.WorldToLocal(p);
-		const Vector3& e = box.extents;
+		const Vector3& e = box.halfExtents;
 		const Vector3 clamped(std::clamp(local.x, -e.x, e.x), std::clamp(local.y, -e.y, e.y), std::clamp(local.z, -e.z, e.z));
 
 		const Vector3 outside = local - clamped;

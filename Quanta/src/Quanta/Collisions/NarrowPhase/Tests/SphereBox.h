@@ -17,9 +17,9 @@ namespace Quanta
 
 		// Find the closest local point to our sphere
 		Vector3 closest(
-			std::clamp(localPoint.x, -b.extents.x, b.extents.x),
-			std::clamp(localPoint.y, -b.extents.y, b.extents.y),
-			std::clamp(localPoint.z, -b.extents.z, b.extents.z));
+			std::clamp(localPoint.x, -b.halfExtents.x, b.halfExtents.x),
+			std::clamp(localPoint.y, -b.halfExtents.y, b.halfExtents.y),
+			std::clamp(localPoint.z, -b.halfExtents.z, b.halfExtents.z));
 
 		const Vector3 delta = localPoint - closest;
 		const float distanceSqr = delta.LengthSqr();
@@ -40,26 +40,26 @@ namespace Quanta
 		else
 		{
 			// The center is inside the box: clamping changed nothing. Push it out through the nearest face.
-			const float toFaceX = b.extents.x - std::abs(localPoint.x);
-			const float toFaceY = b.extents.y - std::abs(localPoint.y);
-			const float toFaceZ = b.extents.z - std::abs(localPoint.z);
+			const float toFaceX = b.halfExtents.x - std::abs(localPoint.x);
+			const float toFaceY = b.halfExtents.y - std::abs(localPoint.y);
+			const float toFaceZ = b.halfExtents.z - std::abs(localPoint.z);
 
 			if (toFaceX <= toFaceY && toFaceX <= toFaceZ)
 			{
 				outward = Vector3(localPoint.x >= 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f);
-				closest.x = outward.x * b.extents.x;
+				closest.x = outward.x * b.halfExtents.x;
 				distance = -toFaceX;
 			}
 			else if (toFaceY <= toFaceZ)
 			{
 				outward = Vector3(0.0f, localPoint.y >= 0.0f ? 1.0f : -1.0f, 0.0f);
-				closest.y = outward.y * b.extents.y;
+				closest.y = outward.y * b.halfExtents.y;
 				distance = -toFaceY;
 			}
 			else
 			{
 				outward = Vector3(0.0f, 0.0f, localPoint.z >= 0.0f ? 1.0f : -1.0f);
-				closest.z = outward.z * b.extents.z;
+				closest.z = outward.z * b.halfExtents.z;
 				distance = -toFaceZ;
 			}
 		}

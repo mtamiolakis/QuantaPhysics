@@ -93,7 +93,7 @@ namespace Quanta
 				query.min -= grow;
 				query.max += grow;
 
-				particleShape.surfaceHashGrid.Query(query, [&](uint32_t hashed)
+				particleShape.hashGrid.Query(query, [&](uint32_t hashed)
 					{
 						const uint32_t particle = particleShape.surfaceParticles[hashed];
 
@@ -137,7 +137,7 @@ namespace Quanta
 				const uint32_t particleB = bodyB.HashedParticle(k);
 				const Vector3& pB = bodyB.particles[particleB].pos;
 
-				shapeA.surfaceHashGrid.Query(pB, reach, [&](uint32_t hashed)
+				shapeA.hashGrid.Query(pB, reach, [&](uint32_t hashed)
 					{
 						const uint32_t particleA = bodyA.HashedParticle(hashed);
 
