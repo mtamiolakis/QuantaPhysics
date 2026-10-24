@@ -17,12 +17,12 @@ namespace Quanta
 	{
 		static constexpr ShapeType Type = ShapeType::Box;
 
-		Math::Vector3 extents; // Half of the width, height, length
+		Math::Vector3 halfExtents; // Half of the width, height, length
 
 		Box() = default;
 
-		Box(const Math::Vector3& extents)
-			: extents(extents)
+		Box(const Math::Vector3& halfExtents)
+			: halfExtents(halfExtents)
 		{}
 
 		static Box FromSize(const Math::Vector3& size)
@@ -32,15 +32,15 @@ namespace Quanta
 
 		Math::Vector3 Size() const
 		{
-			return 2.0f * extents;
+			return 2.0f * halfExtents;
 		}
 
 		// Computes the bounds.
 		Math::Bounds ComputeBounds(const Math::Pose& worldPose) const
 		{
-			const Math::Vector3 ax = worldPose.rotation.Rotate(Math::Vector3(extents.x, 0.0f, 0.0f));
-			const Math::Vector3 ay = worldPose.rotation.Rotate(Math::Vector3(0.0f, extents.y, 0.0f));
-			const Math::Vector3 az = worldPose.rotation.Rotate(Math::Vector3(0.0f, 0.0f, extents.z));
+			const Math::Vector3 ax = worldPose.rotation.Rotate(Math::Vector3(halfExtents.x, 0.0f, 0.0f));
+			const Math::Vector3 ay = worldPose.rotation.Rotate(Math::Vector3(0.0f, halfExtents.y, 0.0f));
+			const Math::Vector3 az = worldPose.rotation.Rotate(Math::Vector3(0.0f, 0.0f, halfExtents.z));
 
 			const Math::Vector3 r(
 				std::abs(ax.x) + std::abs(ay.x) + std::abs(az.x),
@@ -53,16 +53,16 @@ namespace Quanta
 		// Computes the inertia tensor for a mass of 1.
 		Math::Vector3 ComputeUnitInertiaTensor() const
 		{
-			const float xSqr = extents.x * extents.x;
-			const float ySqr = extents.y * extents.y;
-			const float zSqr = extents.z * extents.z;
+			const float xSqr = halfExtents.x * halfExtents.x;
+			const float ySqr = halfExtents.y * halfExtents.y;
+			const float zSqr = halfExtents.z * halfExtents.z;
 
 			return Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f);
 		}
 
 		float ComputeVolume() const
 		{
-			return 8.0f * extents.x * extents.y * extents.z;
+			return 8.0f * halfExtents.x * halfExtents.y * halfExtents.z;
 		}
 
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
@@ -86,14 +86,14 @@ namespace Quanta
 				if (std::abs(direction[i]) < kEpsilon)
 				{
 					// Parallel to this slab: no hit unless the origin is between its two planes.
-					if (origin[i] < -extents[i] || origin[i] > extents[i])
+					if (origin[i] < -halfExtents[i] || origin[i] > halfExtents[i])
 						return false;
 					continue;
 				}
 
 				const float invD = 1.0f / direction[i];
-				float t1 = (-extents[i] - origin[i]) * invD;
-				float t2 = (extents[i] - origin[i]) * invD; 
+				float t1 = (-halfExtents[i] - origin[i]) * invD;
+				float t2 = (halfExtents[i] - origin[i]) * invD; 
 				float sign = -1.0f;                         
 
 				if (t1 > t2)

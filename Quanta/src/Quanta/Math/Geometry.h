@@ -4,6 +4,9 @@
 
 #include <Quanta/Math/Math.h>
 
+#include <algorithm>
+#include <cmath>
+
 // Generic geometric functions
 namespace Quanta::Math
 {
@@ -133,6 +136,86 @@ namespace Quanta::Math
 		if (e >= f) return bpt.LengthSqr();
 
 		return apt.LengthSqr() - (e * e) / f;
+	}
+
+	// Computes closest points C1 and C2 of S1(s)=P1+s*(Q1-P1) and
+	// S2(t)=P2+t*(Q2-P2), returning s and t. Function result is squared
+	// distance between between S1(s) and S2(t)
+	inline float ClosestDistanceSqOfLineSegments(const Vector3& p1, const Vector3& q1, const Vector3& p2, const Vector3& q2)
+	{
+		const Vector3 d1 = q1 - p1;
+		const Vector3 d2 = q2 - p2;
+
+		const Vector3 r = p1 - p2;
+
+		const float a = d1.LengthSqr();
+		const float e = d2.LengthSqr();
+
+		const float f = Vector3::Dot(d2, r);
+
+		Vector3 c1, c2; // Closest points.
+
+		if (a <= FLT_EPSILON && e <= FLT_EPSILON)
+		{
+			c1 = p1;
+			c2 = p2;
+			return (c1 - c2).LengthSqr();
+		}
+
+		float s, t;
+
+		if (a <= FLT_EPSILON)
+		{
+			s = 0.0f;
+			t = f / e;
+			t = std::clamp(t, 0.0f, 1.0f);
+		}
+		else
+		{
+			float c = Vector3::Dot(d1, r);
+
+			if (e <= FLT_EPSILON)
+			{
+				t = 0.0f;
+				s = std::clamp(-c / a, 0.0f, 1.0f);
+			}
+			else
+			{
+				float b = Vector3::Dot(d1, d2);
+				float denom = a * e - b * b;
+
+				if (denom != 0.0f)
+				{
+					s = std::clamp((b * f - c * e) / denom, 0.0f, 1.0f);
+				}
+				else
+				{
+					s = 0.0f;
+				}
+
+				const float tnom = b * s + f;
+
+				if (tnom < 0.0f)
+				{
+					t = 0.0f;
+					s = std::clamp(-c / a, 0.0f, 1.0f);
+				}
+				else if (tnom > e)
+				{
+					t = 1.0f;
+					s = std::clamp((b - c) / a, 0.0f, 1.0f);
+				}
+				else
+				{
+					t = tnom / e;
+				}
+			}
+		}
+
+		c1 = p1 + s * d1;
+		c2 = p2 + t * d2;
+
+		return (c1 - c2).LengthSqr();
 	}
 
 	// Computes closest points C1 and C2 of S1(s)=P1+s*(Q1-P1) and
@@ -382,4 +465,249 @@ namespace Quanta::Math
 		best = std::min(best, (p - ClosestPointOnTriangle(p, b, c, d, bar)).LengthSqr());
 		return best;
 	}
+
+	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	inline float PointBoxDistanceSqLocal(const Vector3& p, const Vector3& boxHalfExtents)
+	{
+		const float dx = std::max(std::abs(p.x) - boxHalfExtents.x, 0.0f);
+		const float dy = std::max(std::abs(p.y) - boxHalfExtents.y, 0.0f);
+		const float dz = std::max(std::abs(p.z) - boxHalfExtents.z, 0.0f);
+		return dx * dx + dy * dy + dz * dz;
+	}
+
+	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	inline float PointBoxDistanceSq(const Vector3& p, const Pose& boxPose, const Vector3& boxHalfExtents)
+	{
+		const Vector3 localP = boxPose.WorldToLocal(p);
+
+		return PointBoxDistanceSqLocal(localP, boxHalfExtents);
+	}
+
+#pragma region OverlapTests
+
+	// Checks if two spheres overlap
+	inline bool SphereOverlapsSphere(const Vector3& centerA, float radiusA, const Vector3& centerB, float radiusB)
+	{
+		const Vector3 ab = centerB - centerA;
+
+		return ab.LengthSqr() <= (radiusA + radiusB) * (radiusA + radiusB);
+	}
+	
+	inline bool SphereOverlapsBox(const Vector3& sphereCenter, float sphereRadius, const Pose& boxPose, const Vector3& boxHalfExtents)
+	{
+		// Convert the point in the local space of the box.
+		const Vector3 localPoint = boxPose.WorldToLocal(sphereCenter);
+
+		// Find the closest local point to our sphere
+		const Vector3 closest(
+			std::clamp(localPoint.x, -boxHalfExtents.x, boxHalfExtents.x),
+			std::clamp(localPoint.y, -boxHalfExtents.y, boxHalfExtents.y),
+			std::clamp(localPoint.z, -boxHalfExtents.z, boxHalfExtents.z));
+
+		const Vector3 delta = localPoint - closest;
+		const float distanceSqr = delta.LengthSqr();
+		
+		return distanceSqr <= sphereRadius * sphereRadius;
+	}
+
+	// Checks if a sphere at 'sphereCenter' position with a radius 'sphereRadius' overlaps with 
+	// a capsule defined by the two points 'capsuleSegA' and 'capsuleSegB' with radius 'capsuleRadius'
+	inline bool SphereOverlapsCapsule(const Vector3& sphereCenter, float sphereRadius, const Vector3& capsuleSegA, const Vector3& capsuleSegB, float capsuleRadius)
+	{
+		// A capsule is a sphere swept along its segment, so from here on it is sphere against sphere.
+		const Vector3 closest = ClosestPointOnLineSegment(sphereCenter, capsuleSegA, capsuleSegB);
+
+		return SphereOverlapsSphere(sphereCenter, sphereRadius, closest, capsuleRadius);
+	}
+
+	inline bool BoxOverlapsBox(const Pose& boxAPose, const Vector3& boxAHalfExtents, const Pose& boxBPose, const Vector3& boxBHalfExtents)
+	{
+		// From Real-Time Collision Detection, Christer Ericson, Chapter 4.4
+		// Separating axis test in A's frame, where A is axis-aligned. 15 candidate axes:
+		// A's 3 face normals, B's 3 face normals, and the 9 cross products of their edges.
+		// The boxes overlap unless one of them separates their projections.
+
+		const Vector3& a = boxAHalfExtents;
+		const Vector3& b = boxBHalfExtents;
+
+		// B's rotation in A's frame: R[i][j] = A's axis i dotted with B's axis j.
+		const Quaternion relative = boxAPose.rotation.Conjugate() * boxBPose.rotation;
+		const Vector3 bAxes[3] =
+		{
+			relative.Rotate(Vector3(1.0f, 0.0f, 0.0f)),
+			relative.Rotate(Vector3(0.0f, 1.0f, 0.0f)),
+			relative.Rotate(Vector3(0.0f, 0.0f, 1.0f))
+		};
+
+		float R[3][3];
+		float absR[3][3];
+
+		// The epsilon keeps near-parallel edges from producing a near-zero cross product
+		// that would wrongly report separation.
+		constexpr float kEpsilon = 1e-6f;
+		for (int i = 0; i < 3; i++)
+		{
+			for (int j = 0; j < 3; j++)
+			{
+				R[i][j] = bAxes[j][i];
+				absR[i][j] = std::abs(R[i][j]) + kEpsilon;
+			}
+		}
+
+		// B's centre in A's frame.
+		const Vector3 t = boxAPose.WorldToLocal(boxBPose.position);
+
+		float ra, rb;
+
+		// A's face normals: L = A0, A1, A2
+		for (int i = 0; i < 3; i++)
+		{
+			ra = a[i];
+			rb = b[0] * absR[i][0] + b[1] * absR[i][1] + b[2] * absR[i][2];
+			if (std::abs(t[i]) > ra + rb)
+				return false;
+		}
+
+		// B's face normals: L = B0, B1, B2
+		for (int i = 0; i < 3; i++)
+		{
+			ra = a[0] * absR[0][i] + a[1] * absR[1][i] + a[2] * absR[2][i];
+			rb = b[i];
+			if (std::abs(t[0] * R[0][i] + t[1] * R[1][i] + t[2] * R[2][i]) > ra + rb)
+				return false;
+		}
+
+		// L = A0 x B0
+		ra = a[1] * absR[2][0] + a[2] * absR[1][0];
+		rb = b[1] * absR[0][2] + b[2] * absR[0][1];
+		if (std::abs(t[2] * R[1][0] - t[1] * R[2][0]) > ra + rb) return false;
+
+		// L = A0 x B1
+		ra = a[1] * absR[2][1] + a[2] * absR[1][1];
+		rb = b[0] * absR[0][2] + b[2] * absR[0][0];
+		if (std::abs(t[2] * R[1][1] - t[1] * R[2][1]) > ra + rb) return false;
+
+		// L = A0 x B2
+		ra = a[1] * absR[2][2] + a[2] * absR[1][2];
+		rb = b[0] * absR[0][1] + b[1] * absR[0][0];
+		if (std::abs(t[2] * R[1][2] - t[1] * R[2][2]) > ra + rb) return false;
+
+		// L = A1 x B0
+		ra = a[0] * absR[2][0] + a[2] * absR[0][0];
+		rb = b[1] * absR[1][2] + b[2] * absR[1][1];
+		if (std::abs(t[0] * R[2][0] - t[2] * R[0][0]) > ra + rb) return false;
+
+		// L = A1 x B1
+		ra = a[0] * absR[2][1] + a[2] * absR[0][1];
+		rb = b[0] * absR[1][2] + b[2] * absR[1][0];
+		if (std::abs(t[0] * R[2][1] - t[2] * R[0][1]) > ra + rb) return false;
+
+		// L = A1 x B2
+		ra = a[0] * absR[2][2] + a[2] * absR[0][2];
+		rb = b[0] * absR[1][1] + b[1] * absR[1][0];
+		if (std::abs(t[0] * R[2][2] - t[2] * R[0][2]) > ra + rb) return false;
+
+		// L = A2 x B0
+		ra = a[0] * absR[1][0] + a[1] * absR[0][0];
+		rb = b[1] * absR[2][2] + b[2] * absR[2][1];
+		if (std::abs(t[1] * R[0][0] - t[0] * R[1][0]) > ra + rb) return false;
+
+		// L = A2 x B1
+		ra = a[0] * absR[1][1] + a[1] * absR[0][1];
+		rb = b[0] * absR[2][2] + b[2] * absR[2][0];
+		if (std::abs(t[1] * R[0][1] - t[0] * R[1][1]) > ra + rb) return false;
+
+		// L = A2 x B2
+		ra = a[0] * absR[1][2] + a[1] * absR[0][2];
+		rb = b[0] * absR[2][1] + b[1] * absR[2][0];
+		if (std::abs(t[1] * R[0][2] - t[0] * R[1][2]) > ra + rb) return false;
+
+		// No separating axis found: the boxes overlap.
+		return true;
+	}
+
+	inline bool BoxOverlapsCapsule(const Pose& boxPose, const Vector3& boxHalfExtents, const Vector3& capsuleSegA, const Vector3& capsuleSegB, float capsuleRadius)
+	{
+		// Partly from: Real - Time Collision Detection, Christer Ericson
+
+		// In the box's frame the box is axis-aligned and centred at the origin.
+		const Vector3 a = boxPose.WorldToLocal(capsuleSegA);
+		const Vector3 ab = boxPose.WorldToLocal(capsuleSegB) - a;
+		const float radiusSqr = capsuleRadius * capsuleRadius;
+
+		// Early reject: the capsule fits inside the box grown by the radius on every side.
+		// If the segment misses that bigger box (slab test), the capsule can't touch the box.
+		{
+			float tMin = 0.0f;
+			float tMax = 1.0f;
+			for (int i = 0; i < 3; i++)
+			{
+				const float extent = boxHalfExtents[i] + capsuleRadius;
+				if (std::abs(ab[i]) < 1e-9f)
+				{
+					// Parallel to this slab: only inside it if the start is.
+					if (std::abs(a[i]) > extent)
+						return false;
+					continue;
+				}
+
+				float t1 = (-extent - a[i]) / ab[i];
+				float t2 = (extent - a[i]) / ab[i];
+				if (t1 > t2)
+					std::swap(t1, t2);
+
+				tMin = std::max(tMin, t1);
+				tMax = std::min(tMax, t2);
+				if (tMin > tMax)
+					return false;
+			}
+		}
+
+		// The squared distance from the box to the segment's point at t. Convex in t: one minimum.
+		auto distanceSqAt = [&](float t) { return PointBoxDistanceSqLocal(a + t * ab, boxHalfExtents); };
+
+		// Early accept: an end sphere of the capsule touches the box.
+		if (distanceSqAt(0.0f) <= radiusSqr || distanceSqAt(1.0f) <= radiusSqr)
+			return true;
+
+		// Golden-section search for the closest point along the segment.
+		// Stops as soon as any point is within the radius: an overlap test doesn't need the exact minimum.
+		constexpr float kInvPhi = 0.618034f;
+		float lo = 0.0f;
+		float hi = 1.0f;
+		float t1 = hi - kInvPhi * (hi - lo);
+		float t2 = lo + kInvPhi * (hi - lo);
+		float d1 = distanceSqAt(t1);
+		float d2 = distanceSqAt(t2);
+
+		for (int i = 0; i < 32; i++)   // 0.618^32 ~ 2e-7: below float precision on [0, 1]
+		{
+			if (d1 <= radiusSqr || d2 <= radiusSqr)
+				return true;
+
+			if (d1 < d2)
+			{
+				hi = t2; t2 = t1; d2 = d1;
+				t1 = hi - kInvPhi * (hi - lo);
+				d1 = distanceSqAt(t1);
+			}
+			else
+			{
+				lo = t1; t1 = t2; d1 = d2;
+				t2 = lo + kInvPhi * (hi - lo);
+				d2 = distanceSqAt(t2);
+			}
+		}
+
+		return std::min(d1, d2) <= radiusSqr;
+	}
+
+	inline bool CapsuleOverlapsCapsule(const Vector3& capsuleASegA, const Vector3& capsuleASegB, float capsuleARadius, const Vector3& capsuleBSegA, const Vector3& capsuleBSegB, float capsuleBRadius)
+	{
+		const float distanceSqr = Math::ClosestDistanceSqOfLineSegments(capsuleASegA, capsuleASegB, capsuleBSegA, capsuleBSegB);
+
+		return distanceSqr <= (capsuleARadius + capsuleBRadius) * (capsuleARadius + capsuleBRadius);
+	}
+
+#pragma endregion
 }

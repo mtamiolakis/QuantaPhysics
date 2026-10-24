@@ -61,7 +61,7 @@ namespace Quanta
 
 		out.pointCount = 0;
 
-		const Vector3& extents = a.extents;
+		const Vector3& extents = a.halfExtents;
 		const float radius = b.radius;
 
 		// The capsule's segment, in the box's local space: there the box is axis aligned and centered on the origin.

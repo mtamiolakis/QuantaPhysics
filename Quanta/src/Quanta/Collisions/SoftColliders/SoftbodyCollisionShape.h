@@ -26,7 +26,7 @@ namespace Quanta
 		// Collision Acceleration
 		bool hasHashGridBuilt;
 		float averageSurfaceEdge = 0.0f; // Computed once, when collider is added.
-		Collections::UniformSpatialHashGrid surfaceHashGrid;
+		Collections::UniformSpatialHashGrid hashGrid;
 		std::vector<Math::Vector3> hashGridPositionsPacked;
 	};
 }

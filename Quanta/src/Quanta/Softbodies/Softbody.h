@@ -9,6 +9,7 @@
 #include <Quanta/Collisions/SoftColliders/SoftbodyCollisionShape.h>
 
 #include <Quanta/Softbodies/RaySoftbodyHit.h>
+#include <Quanta/Collisions/Overlap/Overlap.h>
 
 #include <cassert>
 
@@ -525,7 +526,7 @@ namespace Quanta
 					collision.hashGridPositionsPacked[i] = particles[i].pos;
 			}
 
-			collision.surfaceHashGrid.Build(collision.hashGridPositionsPacked.data(), (uint32_t)collision.hashGridPositionsPacked.size(), collision.averageSurfaceEdge + 2.0f * collision.thickness);
+			collision.hashGrid.Build(collision.hashGridPositionsPacked.data(), (uint32_t)collision.hashGridPositionsPacked.size(), collision.averageSurfaceEdge + 2.0f * collision.thickness);
 
 			collision.hasHashGridBuilt = true;
 		}
@@ -535,8 +536,12 @@ namespace Quanta
 			collision.hasHashGridBuilt = false;
 		}
 
+		// Queries
 		bool Raycast(const Math::Ray& r, RaySoftbodyHit& outHit) const
 		{
+			// TODO: Now we don't need to build acceleration structure, since raycast does not make use of it
+			//		 If raycasting is slow, against triangles especially, we should consider an acceleration structure for triangles.
+
 			using namespace Quanta::Math;
 
 			if (!hasCollision)
@@ -646,6 +651,160 @@ namespace Quanta
 			}
 
 			return found;
+		}
+
+		// Does the shape at the pose touch this body? Uses the same representation as collisions:
+		// particles as spheres, or the surface triangles.
+		template <typename Shape>
+		bool Overlap(const Shape& shape, const Math::Pose& pose)
+		{
+			if (!hasCollision)
+				return false;
+
+			// Make sure acceleration structure is up to date.
+			BuildCollisionHash();
+
+			Math::Bounds shapeBounds = shape.ComputeBounds(pose);
+
+			switch (collision.collisionType)
+			{
+			case SoftbodyCollisionType::Particles:
+			{
+				bool found = false;
+				collision.hashGrid.Query(shapeBounds, [&](uint32_t hashed)
+					{
+						if (found)
+							return;
+
+						const uint32_t pIndex = hashed;
+
+						const Particle& particle = particles[pIndex];
+
+						// TODO: Optimize with early exit
+						if (TestOverlap(shape, pose, particle.pos, collision.thickness))
+						{
+							found = true;
+						}
+					});
+				return found;
+			}
+			case SoftbodyCollisionType::SurfaceParticles:
+			{
+				bool found = false;
+				collision.hashGrid.Query(shapeBounds, [&](uint32_t hashed)
+					{
+						if (found)
+							return;
+
+						const uint32_t pIndex = collision.surfaceParticles[hashed];
+
+						const Particle& particle = particles[pIndex];
+
+						// TODO: Optimize with early exit
+						if (TestOverlap(shape, pose, particle.pos, collision.thickness))
+						{
+							found = true;
+						}
+					});
+				return found;
+			}
+			case SoftbodyCollisionType::SurfaceTriangles:
+			{
+
+				// Add the triangle thickness to the bounds.
+				shapeBounds.min -= Math::Vector3::FromNumber(collision.thickness);
+				shapeBounds.max += Math::Vector3::FromNumber(collision.thickness);
+
+				for (int tri = 0; tri < collision.surfaceTriangles.size(); tri += 3)
+				{
+					const Particle& pA = particles[collision.surfaceTriangles[tri]];
+					const Particle& pB = particles[collision.surfaceTriangles[tri+1]];
+					const Particle& pC = particles[collision.surfaceTriangles[tri+2]];
+
+					Math::Bounds triBounds(pA.pos, Math::Vector3::Zero());
+					triBounds.Encapsulate(pB.pos);
+					triBounds.Encapsulate(pC.pos);
+
+					if (!shapeBounds.Contains(triBounds)) // Cheap early-dismiss by checking AABBs first.
+						continue;
+
+					if (TestOverlap(shape, pose, pA.pos, pB.pos, pC.pos, collision.thickness))
+					{
+						return true;
+					}
+
+				}
+				return false;
+			}
+			}
+
+			return false;
+		}
+
+		// Returns how many particles (and their indices), are inside the given shape. The given list is not cleared, the indices are appended to it.
+		// 'particleRadius': 0 tests the particle centres only, otherwise treats the particles as spheres with the given radius.
+		// 'surfaceOnly': Should only the surface particles be tested, or all?
+		// 
+		// Warning: The softbody must have a collider.
+		template <typename Shape>
+		int OverlapParticles(const Shape& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out)
+		{
+			if (!hasCollision)
+				return 0;
+
+			// Make sure the acceleration structure is up to date.
+			BuildCollisionHash();
+
+			Math::Bounds shapeBounds = shape.ComputeBounds(pose);
+
+			// The hash grid is built with particle extents of 'collision.thickness'.
+			// If the query radius is larger, expand the query bounds so we don't miss particles.
+			if (collision.thickness < particleRadius)
+			{
+				const float expansion = particleRadius - collision.thickness;
+				shapeBounds.min -= Math::Vector3::FromNumber(expansion);
+				shapeBounds.max += Math::Vector3::FromNumber(expansion);
+			}
+
+			const size_t startSize = out.size();
+
+			auto test = [&](uint32_t pIndex)
+				{
+					if (TestOverlap(shape, pose, particles[pIndex].pos, particleRadius))
+						out.push_back(pIndex);
+				};
+
+			const bool gridIsSurface = collision.collisionType != SoftbodyCollisionType::Particles;
+
+			if (gridIsSurface == surfaceOnly)
+			{
+				// Grid matches the request.
+				collision.hashGrid.Query(shapeBounds, [&](uint32_t hashed)
+					{
+						test(gridIsSurface ? collision.surfaceParticles[hashed] : hashed);
+					});
+			}
+			else if (surfaceOnly)
+			{
+				// The grid has every particle, but request only surface scan. Do scan manually.
+				for (uint32_t pIndex : collision.surfaceParticles)
+					if (shapeBounds.Contains(particles[pIndex].pos))
+						test(pIndex);
+			}
+			else
+			{
+				// Grid has only surface particles; interior ones aren't indexed. Fall back to a linear scan.
+
+				// Expand shape bounds so that we account for particle radius
+				shapeBounds.min -= Math::Vector3::FromNumber(particleRadius);
+				shapeBounds.max += Math::Vector3::FromNumber(particleRadius);
+
+				for (uint32_t i = 0; i < (uint32_t)particles.size(); ++i)
+					if (shapeBounds.Contains(particles[i].pos)) // cheap AABB reject
+						test(i);
+			}
+
+			return static_cast<int>(out.size() - startSize);
 		}
 
 	private:

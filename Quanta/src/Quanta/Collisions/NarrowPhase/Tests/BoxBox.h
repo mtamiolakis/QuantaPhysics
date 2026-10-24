@@ -183,8 +183,8 @@ namespace Quanta
 
 		const Vector3 axesA[3] = { poseA.rotation.Rotate(Vector3(1, 0, 0)), poseA.rotation.Rotate(Vector3(0, 1, 0)), poseA.rotation.Rotate(Vector3(0, 0, 1)) };
 		const Vector3 axesB[3] = { poseB.rotation.Rotate(Vector3(1, 0, 0)), poseB.rotation.Rotate(Vector3(0, 1, 0)), poseB.rotation.Rotate(Vector3(0, 0, 1)) };
-		const float ea[3] = { a.extents.x, a.extents.y, a.extents.z };
-		const float eb[3] = { b.extents.x, b.extents.y, b.extents.z };
+		const float ea[3] = { a.halfExtents.x, a.halfExtents.y, a.halfExtents.z };
+		const float eb[3] = { b.halfExtents.x, b.halfExtents.y, b.halfExtents.z };
 
 		// R[i][j] = dot(A's axis i, B's axis j): B's axes seen from A. absR is grown a little, so nearly parallel edges stay safe.
 		float R[3][3];

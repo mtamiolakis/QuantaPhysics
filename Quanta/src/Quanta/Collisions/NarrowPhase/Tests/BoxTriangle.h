@@ -15,7 +15,7 @@ namespace Quanta
 		// In the box's space, where it is axis aligned around the origin.
 		const Vector3 v[3] = { pose.WorldToLocal(a), pose.WorldToLocal(b), pose.WorldToLocal(c) };
 		const Vector3 localOutward = pose.rotation.Conjugate().Rotate(outward);
-		const Vector3& e = box.extents;
+		const Vector3& e = box.halfExtents;
 
 		const Vector3 edges[3] = { v[1] - v[0], v[2] - v[1], v[0] - v[2] };
 

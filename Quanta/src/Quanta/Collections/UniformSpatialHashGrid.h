@@ -156,6 +156,7 @@ namespace Quanta::Collections
 		// Calls f(pointIndex) for every point in the cells around a sphere.
 		// The points may contain ones that are not inside the radius from the given center.
 		// The caller should test the points further.
+		// TODO: Support early exit, by returning bool (Should Continue?) from F.
 		template <typename F>
 		void Query(const Math::Vector3& center, float radius, F&& f)
 		{

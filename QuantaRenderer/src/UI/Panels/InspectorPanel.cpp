@@ -258,7 +258,7 @@ namespace QuantaRenderer::UI
 			case ShapeType::Box:
 			{
 				const Box& box = world.shapes.Get<Box>(collider.shape);
-				Row("Shape", "Box  %.3f x %.3f x %.3f m", 2.0f * box.extents.x, 2.0f * box.extents.y, 2.0f * box.extents.z);
+				Row("Shape", "Box  %.3f x %.3f x %.3f m", 2.0f * box.halfExtents.x, 2.0f * box.halfExtents.y, 2.0f * box.halfExtents.z);
 				break;
 			}
 			case ShapeType::Sphere:

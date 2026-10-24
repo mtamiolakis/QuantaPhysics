@@ -112,6 +112,21 @@ namespace Quanta
 		return collection->GetAttachedJoints(handle);
 	}
 
+	Math::Bounds SoftbodyRef::ComputeBounds() const
+	{
+		Softbody& body = GetInternalBody();
+
+		return body.ComputeBounds();
+	}
+
+	template<typename Shape>
+	bool SoftbodyRef::Overlap(const Shape& shape, const Math::Pose& pose)
+	{
+		Softbody& body = GetInternalBody();
+
+		return body.Overlap(shape, pose);
+	}
+
 	// ========= Particle Ref ===========
 
 	Softbody& ParticleRef::GetParticleBody() const

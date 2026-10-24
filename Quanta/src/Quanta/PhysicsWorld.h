@@ -45,6 +45,8 @@
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Softbodies/RaySoftbodyHit.h>
 
+#include <Quanta/Collisions/Overlap/Overlap.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -85,10 +87,6 @@ namespace Quanta
 				
 				RaySoftbodyHit softHit;
 
-				// Make sure the acceleration structure is build
-				body.BuildCollisionHash();
-
-
 				if (body.Raycast(r, softHit))
 				{
 					hit.collider = colHandle;
@@ -116,6 +114,27 @@ namespace Quanta
 
 				// No hit
 				return false;
+			}
+		}
+
+		template <typename T>
+		bool OverlapCollider(const T& shape, const Math::Pose& shapePose, const ColliderHandle colHandle, const Collider& col)
+		{
+			const Math::Pose worldPose = colliders.worldPose[colHandle];
+
+			// Test against rigid shape
+			if (col.owner.GetOwnerType() == OwnerType::Rigidbody || col.owner.GetOwnerType() == OwnerType::None)
+			{
+				return Overlap(shape, shapePose, col.shape, worldPose, shapes);
+			}
+
+			// Test against softbody
+			else
+			{
+				// Get the body.
+				Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
+
+				return body.Overlap(shape, shapePose);
 			}
 		}
 
@@ -343,10 +362,12 @@ namespace Quanta
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase);
 		}
 
-		// ------ Ray/Shape Casts ------
+		// ------ Queries ------
 		// Closest hit.
 		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
+			QT_PROFILE_SCOPE("Raycast");
+
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
 				{
@@ -360,6 +381,8 @@ namespace Quanta
 		// Any hit: stop at the first.
 		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
+			QT_PROFILE_SCOPE("Raycast Any");
+
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
 				{
@@ -373,6 +396,8 @@ namespace Quanta
 		// Every hit, nearest first.
 		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
 		{
+			QT_PROFILE_SCOPE("Raycast All");
+
 			hits.clear();
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
 				{
@@ -383,6 +408,102 @@ namespace Quanta
 			// Sort nearest - far.
 			std::sort(hits.begin(), hits.end(), [](const RaycastResult& a, const RaycastResult& b) { return a.distance < b.distance; });
 			return (int)hits.size();
+		}
+
+		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+		{
+			QT_PROFILE_SCOPE("Overlap Sphere");
+
+			// Compute Sphere bounds
+			Math::Bounds sphereBounds = sphere.ComputeBounds(worldPose);
+
+			int startSize = outResult.size();
+
+			broadPhase.Query(
+				[&](const Math::Bounds& b) { return sphereBounds.Overlaps(b); },
+				[&](ColliderHandle c)
+				{
+					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					// Ignore trigger colliders
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					// Check if actually overlap
+					if (OverlapCollider(sphere, worldPose, c, col))
+						outResult.push_back(c);
+
+					return true; // Continue always to gather all colliders.
+				});
+
+			return static_cast<int>(outResult.size() - startSize);
+		}
+
+		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+		{
+			QT_PROFILE_SCOPE("Overlap Capsule");
+
+			// Compute Capsule bounds
+			Math::Bounds capsuleBounds = capsule.ComputeBounds(worldPose);
+
+			int startSize = outResult.size();
+
+			broadPhase.Query(
+				[&](const Math::Bounds& b) { return capsuleBounds.Overlaps(b); },
+				[&](ColliderHandle c)
+				{
+					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					// Ignore trigger colliders
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					// Check if actually overlap
+					if (OverlapCollider(capsule, worldPose, c, col))
+						outResult.push_back(c);
+
+					return true; // Continue always to gather all colliders.
+				});
+
+			return static_cast<int>(outResult.size() - startSize);
+		}
+
+		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+		{
+			QT_PROFILE_SCOPE("Overlap Box");
+
+			// Compute Capsule bounds
+			Math::Bounds boxBounds = box.ComputeBounds(worldPose);
+
+			int startSize = outResult.size();
+
+			broadPhase.Query(
+				[&](const Math::Bounds& b) { return boxBounds.Overlaps(b); },
+				[&](ColliderHandle c)
+				{
+					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					// Ignore trigger colliders
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					// Check if actually overlap
+					if (OverlapCollider(box, worldPose, c, col))
+						outResult.push_back(c);
+
+					return true; // Continue always to gather all colliders.
+				});
+
+			return static_cast<int>(outResult.size() - startSize);
 		}
 
 		// Clears the simulation of all bodies.
