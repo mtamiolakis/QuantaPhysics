@@ -18,6 +18,10 @@ namespace Quanta
 	struct DistanceConstraint;
 	struct VolumeConstraint;
 
+	struct Sphere;
+	struct Box;
+	struct Capsule;
+
 	struct JointHandle;
 
 	class QUANTA_API ParticleRef
