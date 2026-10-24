@@ -199,7 +199,12 @@ namespace Quanta
 
 		Math::Bounds ComputeBounds() const;
 
-		template <typename Shape>
-		bool Overlap(const Shape& shape, const Math::Pose& pose);
+		bool Overlap(const Sphere& shape, const Math::Pose& pose) const;
+		bool Overlap(const Box& shape, const Math::Pose& pose) const;
+		bool Overlap(const Capsule& shape, const Math::Pose& pose) const;
+
+		int OverlapParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
+		int OverlapParticles(const Box& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
+		int OverlapParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
 	};
 }

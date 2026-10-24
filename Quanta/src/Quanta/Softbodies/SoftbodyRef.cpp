@@ -9,6 +9,10 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/JointHandle.h>
 
+#include <Quanta/Shapes/Sphere.h>
+#include <Quanta/Shapes/Box.h>
+#include <Quanta/Shapes/Capsule.h>
+
 namespace Quanta
 {
 	// ========= Softbody Ref ===========
@@ -119,12 +123,21 @@ namespace Quanta
 		return body.ComputeBounds();
 	}
 
-	template<typename Shape>
-	bool SoftbodyRef::Overlap(const Shape& shape, const Math::Pose& pose)
-	{
-		Softbody& body = GetInternalBody();
+	bool SoftbodyRef::Overlap(const Sphere& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
+	bool SoftbodyRef::Overlap(const Box& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
+	bool SoftbodyRef::Overlap(const Capsule& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
 
-		return body.Overlap(shape, pose);
+	int SoftbodyRef::OverlapParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+	{
+		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
+	}
+	int SoftbodyRef::OverlapParticles(const Box& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+	{
+		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
+	}
+	int SoftbodyRef::OverlapParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+	{
+		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
 	}
 
 	// ========= Particle Ref ===========
@@ -138,7 +151,7 @@ namespace Quanta
 	Particle& ParticleRef::GetInternalParticle() const
 	{
 		Softbody& body = GetParticleBody();
-		return body.particles[body.distanceConstraintHandleToMaterialIndex[index]];
+		return body.particles[index];
 	}
 
 	ParticleRef::ParticleRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection)
