@@ -14,6 +14,7 @@ namespace Quanta {
 
 	class ColliderCollection;
 	class ShapeCollection;
+	class JointCollection;
 
 	// A collection for holding all the rigidbodies in the scene.
 	class QUANTA_API RigidbodyCollection
@@ -27,7 +28,7 @@ namespace Quanta {
 		// without changing the pose of the object's origin.
 		// Also adjusts the collider positions for the new local mass frame so that they don't
 		// move relative to the object's origin.
-		void SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders);
+		void SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders, JointCollection& joints);
 
 	public:
 		std::vector<RigidbodyMemoryLocation> handleToMemoryLocation;
@@ -44,13 +45,13 @@ namespace Quanta {
 
 		// Computes the center of mass and inertia tensor
 		// by splitting the object's mass to its colliders by volume.
-		void RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes);
+		void RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
 
 		// Computes the center of mass by splitting the object's mass to its colliders by volume.
-		void RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes);
+		void RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
 
 		// Computes the inertia tensor by splitting the object's mass to its colliders by volume.
-		void RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes);
+		void RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
 
 		// Adds the joint to the internal bookeeping arrays for the specified body.
 		void AddAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle);
@@ -67,6 +68,9 @@ namespace Quanta {
 
 		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle rbHandle) const;
 
+		// The mass frame (centre of mass and principal axes) relative to the body's origin.
+		const Math::Pose& GetLocalMassPose(const RigidbodyHandle handle) const;
+		
 		void Remove(const RigidbodyHandle handle);
 
 		RigidbodyRef GetRigidbodyReference(const RigidbodyHandle handle);

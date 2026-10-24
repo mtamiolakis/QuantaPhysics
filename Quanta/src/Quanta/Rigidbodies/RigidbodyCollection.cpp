@@ -13,6 +13,8 @@
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
+#include <Quanta/Joints/JointCollection.h>
+
 namespace Quanta
 {
 	void RigidbodyCollection::SaveHandleToMemoryLocationMapping(RigidbodyHandle handle, RigidbodyMemoryLocation memLoc)
@@ -32,14 +34,14 @@ namespace Quanta
 	// without changing the pose of the object's origin.
 	// Also adjusts the collider positions for the new local mass frame so that they don't
 	// move relative to the object's origin.
-	void RigidbodyCollection::SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders)
+	void RigidbodyCollection::SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders, JointCollection& joints)
 	{
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 		const int index = memLoc.GetIndex();
 
 		RigidbodyState& state = set.currState[index];
-		Math::Pose& localMassPose = set.localMassPose[index];
+		Math::Pose localMassPose = set.localMassPose[index];
 
 		const Math::Pose newLocal(newLocalMassPose.position, newLocalMassPose.rotation.Normalized());
 
@@ -67,7 +69,11 @@ namespace Quanta
 		set.vel[index].linearVel = set.vel[index].linearVel + Math::Vector3::Cross(set.vel[index].angularVel, offset);
 		set.prevVel[index].linearVel = set.prevVel[index].linearVel + Math::Vector3::Cross(set.prevVel[index].angularVel, offset);
 
-		localMassPose = newLocal;
+		// Update internal local mass pose
+		set.localMassPose[index] = newLocal;
+
+		// Update joints, because they use the local mass frame for anchors
+		joints.UpdateRigidAnchors(handle, localMassPose, newLocal, GetAttachedJoints(handle));
 
 		// Colliders keep their place in the world: re-express them relative to the new mass frame.
 		const Math::Pose inverseNewLocal = newLocal.Inverse();
@@ -112,14 +118,14 @@ namespace Quanta
 
 	// Computes the center of mass and inertia tensor
 	// by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes)
+	void RigidbodyCollection::RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
 	{
-		RecalculateCenterOfMass(handle, colliders, shapes);
-		RecalculateInertiaTensor(handle, colliders, shapes);
+		RecalculateCenterOfMass(handle, colliders, shapes, joints);
+		RecalculateInertiaTensor(handle, colliders, shapes, joints);
 	}
 
 	// Computes the center of mass by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes)
+	void RigidbodyCollection::RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
 	{
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
@@ -145,11 +151,11 @@ namespace Quanta
 		// Only the centre moves; the inertia rotation stays.
 		const Math::Quaternion inertiaRotation = bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()].rotation;
 
-		SetMassFrame(handle, Math::Pose(center, inertiaRotation), colliders);
+		SetMassFrame(handle, Math::Pose(center, inertiaRotation), colliders, joints);
 	}
 
 	// Computes the inertia tensor by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes)
+	void RigidbodyCollection::RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
 	{
 		using Math::Vector3;
 
@@ -207,7 +213,7 @@ namespace Quanta
 		auto inverse = [](float moment) { return 1.0f / std::max(moment, 1e-12f); };
 		state.invInertia = Vector3(inverse(moments.x), inverse(moments.y), inverse(moments.z));
 
-		SetMassFrame(handle, Math::Pose(center, axes.Rotation()), colliders);
+		SetMassFrame(handle, Math::Pose(center, axes.Rotation()), colliders, joints);
 	}
 
 	// Adds the joint to the internal bookeeping arrays for the specified body.
@@ -276,6 +282,12 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 	}
 	
+	const Math::Pose& RigidbodyCollection::GetLocalMassPose(const RigidbodyHandle handle) const
+	{
+		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+		return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+	}
+
 	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
 	{
 		// Remove Swap Back

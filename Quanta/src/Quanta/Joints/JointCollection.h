@@ -14,6 +14,7 @@
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 
 #include <cassert>
+#include <algorithm>
 
 namespace Quanta
 {
@@ -102,7 +103,10 @@ namespace Quanta
 			{
 			case LinkJointDescription::LinkJointType::RigidWorld:
 				{
-					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
+					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
+					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
+
+					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), anchor, desc.GetConnectedAnchor(), desc.length, desc.compliance};
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint, handle);
 
@@ -116,7 +120,11 @@ namespace Quanta
 				break;
 			case LinkJointDescription::LinkJointType::RigidRigid:
 				{
-					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), desc.GetAnchor(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
+					// Anchor are expressed in the frame of the rigidbody origin. Convert them to mass frame.
+					const Math::Vector3 anchorA = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
+					const Math::Vector3 anchorB = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
+
+					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), anchorA, desc.GetConnectedRigidbody(), anchorB, desc.length, desc.compliance };
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint, handle);
 
@@ -131,7 +139,10 @@ namespace Quanta
 				break;
 			case LinkJointDescription::LinkJointType::SoftRigid:
 				{
-					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), desc.GetConnectedAnchor(), desc.length, desc.compliance };
+					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
+					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
+
+					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), anchor, desc.length, desc.compliance };
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint, handle);
 
@@ -176,6 +187,54 @@ namespace Quanta
 			}
 
 			return handle;
+		}
+
+		// Keeps the anchors on a body in place when its mass frame changes: they're stored in the mass frame,
+		// so we re-express them from the old one to the new one.
+		void UpdateRigidAnchors(const RigidbodyHandle body, const Math::Pose& oldLocalMassPose, const Math::Pose& newLocalMassPose, const std::vector<JointHandle>& attachedJoints)
+		{
+			auto remap = [&](Math::Vector3& anchor)
+				{
+					anchor = newLocalMassPose.WorldToLocal(oldLocalMassPose.LocalToWorld(anchor));
+				};
+
+			// A joint between a body and itself is in the list twice: remap it once.
+			std::vector<JointHandle> done;
+
+			for (const JointHandle handle : attachedJoints)
+			{
+				if (std::find(done.begin(), done.end(), handle) != done.end())
+					continue;
+				done.push_back(handle);
+
+				const JointMemoryLocation& memLoc = handleToMemoryLocation[handle];
+				JointSet& set = jointSets[memLoc.GetSetIndex()];
+
+				switch (memLoc.GetJointType())
+				{
+				case (int)JointType::LinkRigidWorld:
+				{
+					LinkJoint_RigidWorld& joint = set.GetTypeSet<LinkJoint_RigidWorld>().joints[memLoc.GetIndex()];
+					remap(joint.anchor);
+					break;
+				}
+				case (int)JointType::LinkRigidRigid:
+				{
+					LinkJoint_RigidRigid& joint = set.GetTypeSet<LinkJoint_RigidRigid>().joints[memLoc.GetIndex()];
+					if (joint.bodyA == body) remap(joint.localAnchorA);
+					if (joint.bodyB == body) remap(joint.localAnchorB);
+					break;
+				}
+				case (int)JointType::LinkSoftRigid:
+				{
+					LinkJoint_SoftRigid& joint = set.GetTypeSet<LinkJoint_SoftRigid>().joints[memLoc.GetIndex()];
+					remap(joint.localAnchorRb);
+					break;
+				}
+				default:
+					break;
+				}
+			}
 		}
 
 		// Removes the joint. Also removes the joint from the lookup arrays on each affected body.
