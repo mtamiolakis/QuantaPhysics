@@ -231,6 +231,12 @@ namespace Quanta
 		{
 			ConstraintSolvers::SolveFixedJoint(GetRigid(joint.bodyA).state, joint.localAnchorA, GetRigid(joint.bodyB).state, joint.localAnchorB, joint.compliance, invHSqr);
 		}
+
+		// BallJoint
+		for (BallJoint& joint : activeJointSet.GetTypeSet<BallJoint>().joints)
+		{
+			ConstraintSolvers::SolveBallJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
+		}
 	}
 
 
@@ -854,22 +860,6 @@ namespace Quanta
 	{
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
 
-		// FixedJoint
-		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
-		{
-			if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
-				continue;
-
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
-
-			// The anchor: each frame's origin, as an offset from that body's center of mass.
-			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
-			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
-
-			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, joint.angularDamping, h);
-		}
-
 		// LinkJoint - RigidWorld
 		for (LinkJoint_RigidWorld& joint : activeJointSet.GetTypeSet<LinkJoint_RigidWorld>().joints)
 		{
@@ -938,6 +928,36 @@ namespace Quanta
 
 			ConstraintSolvers::DampParticleLink(pA.pos, bodyA.vel[joint.pIndexA], pA.invMass,
 				nullptr, nullptr, pB.pos, &bodyB.vel[joint.pIndexB], pB.invMass, joint.length, joint.damping, h);
+		}
+	
+		// FixedJoint
+		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
+		{
+			if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+				continue;
+
+			const RigidAccess a = GetRigid(joint.bodyA);
+			const RigidAccess b = GetRigid(joint.bodyB);
+
+			// The anchor: each frame's origin, as an offset from that body's center of mass.
+			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
+			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
+
+			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, joint.angularDamping, h);
+		}
+
+		// BallJoint
+		for (BallJoint& joint : activeJointSet.GetTypeSet<BallJoint>().joints)
+		{
+			if (joint.linearDamping <= 0.0f)
+				continue;
+
+			const RigidAccess a = GetRigid(joint.bodyA);
+			const RigidAccess b = GetRigid(joint.bodyB);
+			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
+			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
+
+			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, 0.0f, h);
 		}
 	}
 }
