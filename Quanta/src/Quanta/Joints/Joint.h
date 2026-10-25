@@ -111,4 +111,31 @@ namespace Quanta
 
 		float linearDamping = 0.0f;
 	};
+
+	struct HingeJoint
+	{
+		RigidbodyHandle bodyA;
+		Math::Pose localAnchorA;  // Local, in body's mass frame. x: the hinge axis, y: angle 0
+
+		RigidbodyHandle bodyB;
+		Math::Pose localAnchorB;  // Local, in body's mass frame
+
+		float compliance;
+		float linearDamping;
+		float angularDamping;
+
+		JointLimit minLimit, maxLimit;
+		JointMotor motor;
+
+		static float HingeAngle(const Math::Quaternion& qA, const Math::Quaternion& qB, Math::Vector3& outAxis)
+		{
+			using Math::Vector3;
+
+			outAxis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+			const Vector3 refA = qA.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+			const Vector3 refB = qB.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+
+			return std::atan2(Vector3::Dot(Vector3::Cross(refA, refB), outAxis), Vector3::Dot(refA, refB));
+		}
+	};
 }

@@ -183,7 +183,7 @@ namespace Quanta::ConstraintSolvers
 	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
 	// a world-space rotation vector (axis * angle) by which A is rotated too far relative to B.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyAngularCorrection(RigidbodyState* a, RigidbodyState* b, const Math::Vector3& deltaRotation, float compliance, float invDtSqr)
+	inline float ApplyAngularCorrection(RigidbodyState* a, RigidbodyState* b, const Math::Vector3& deltaRotation, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
 		using Quanta::Math::Vector3;
 
@@ -201,7 +201,7 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;                       // both immovable
 
 		// lambda = -angle / (wA + wB + alpha / h^2): A turns back by its share, B forward by its share.
-		const float lambda = -angle / w;
+		const float lambda = std::max(-angle / w, -maxLambda);
 		const Vector3 p = lambda * n;
 
 		if (a != nullptr) ApplyAngularImpulse(*a, p);
@@ -521,11 +521,75 @@ namespace Quanta::ConstraintSolvers
 		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
 	}
 
+	// Hinge joint (XPBD rigid body paper, 3.4.1): the frames' x axes stay aligned, the anchors together,
+	// and the angle about the axis follows the motor and stays within the limits.
+	inline void SolveHingeJoint(RigidbodyState* a, RigidbodyState* b, const HingeJoint& joint, float invDtSqr)
+	{
+		using Math::Vector3;
+		using Math::Quaternion;
+
+		const Vector3 xAxis(1.0f, 0.0f, 0.0f);
+
+		auto frameRotation = [](RigidbodyState* body, const Math::Pose& frame)
+			{
+				return body != nullptr ? body->rotation * frame.rotation : frame.rotation;
+			};
+
+		// ---- Axis alignment: rotate A's axis onto B's ----
+		{
+			const Vector3 axisA = frameRotation(a, joint.localAnchorA).Rotate(xAxis);
+			const Vector3 axisB = frameRotation(b, joint.localAnchorB).Rotate(xAxis);
+
+			const Vector3 cross = Vector3::Cross(axisB, axisA);
+			const float sinAngle = cross.Length();
+			if (sinAngle > 1e-6f)
+			{
+				const float angle = std::atan2(sinAngle, Vector3::Dot(axisA, axisB));
+				ApplyAngularCorrection(a, b, cross * (angle / sinAngle), joint.compliance, invDtSqr);
+			}
+		}
+
+		// Corrects the angle about the axis by 'excess' (B past where it should be, relative to A).
+		auto correctAngle = [&](float excess, float compliance, float maxLambda)
+			{
+				Vector3 axis;
+				HingeJoint::HingeAngle(frameRotation(a, joint.localAnchorA), frameRotation(b, joint.localAnchorB), axis);
+				ApplyAngularCorrection(a, b, -excess * axis, compliance, invDtSqr, maxLambda);
+			};
+
+		auto currentAngle = [&]()
+			{
+				Vector3 axis;
+				return HingeJoint::HingeAngle(frameRotation(a, joint.localAnchorA), frameRotation(b, joint.localAnchorB), axis);
+			};
+
+		// ---- Position motor: toward the target angle, at most maxForce ----
+		if (joint.motor.mode == JointMotor::Mode::Position)
+		{
+			const float error = currentAngle() - joint.motor.target;
+			const float wrapped = std::atan2(std::sin(error), std::cos(error));   // the short way round
+			correctAngle(wrapped, joint.motor.compliance, joint.motor.maxForce / invDtSqr);
+		}
+
+		// ---- Limits: after the motor, so they are always satisfied ----
+		if (joint.minLimit.enabled || joint.maxLimit.enabled)
+		{
+			const float angle = currentAngle();
+			if (joint.maxLimit.enabled && angle > joint.maxLimit.limit)
+				correctAngle(angle - joint.maxLimit.limit, joint.maxLimit.compliance, FLT_MAX);
+			else if (joint.minLimit.enabled && angle < joint.minLimit.limit)
+				correctAngle(angle - joint.minLimit.limit, joint.minLimit.compliance, FLT_MAX);
+		}
+
+		// ---- Position: last, so the bodies do not separate ----
+		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
+	}
+
 	// ----- Joint Damping -----
 
 	// Joint damping (XPBD rigid body paper, velocity level): removes part of the relative velocity across the joint.
 	// a or b may be nullptr (the world). rA, rB: world-space offsets from each center of mass to the anchor.
-	inline void DampJoint(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& rA,
+	inline void DampJoint(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& rA, 
 		RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& rB,
 		float linearDamping, float angularDamping, float h)
 	{
@@ -576,8 +640,7 @@ namespace Quanta::ConstraintSolvers
 	// Damps a link between two rigid anchors (a or b may be nullptr: the world).
 	// Only the direction along the link is damped, so the bodies still swing freely.
 	// A zero-length link constrains every direction, so there the whole relative velocity is damped.
-	inline void DampLink(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA,
-		RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, float length, float damping, float h)
+	inline void DampLink(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, float length, float damping, float h)
 	{
 		using Math::Vector3;
 
@@ -654,5 +717,52 @@ namespace Quanta::ConstraintSolvers
 
 		const Vector3 n = d / distance;
 		damp(n, Vector3::Dot(relative, n) * factor);
+	}
+
+	// Damps the relative angular velocity except about 'axis'.
+	inline void DampAngularPerpendicular(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float damping, float h)
+	{
+		using Math::Vector3;
+
+		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
+		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
+
+		Vector3 dw = wB - wA;
+		dw = (dw - Vector3::Dot(dw, axis) * axis) * std::min(damping * h, 1.0f);
+
+		const float length = dw.Length();
+		if (length < 1e-9f)
+			return;
+
+		const Vector3 n = dw / length;
+		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, n) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		const Vector3 p = (length / w) * n;
+		if (a != nullptr) velA->angularVel += ApplyInverseInertia(*a, p);
+		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
+	}
+
+	// ----- Joint Motors -----
+
+	// Drives the relative angular velocity about 'axis' (B relative to A) toward 'target', with an impulse of at most 'maxImpulse'.
+	inline void DriveAngularVelocity(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float target, float maxImpulse)
+	{
+		using Math::Vector3;
+
+		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
+		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
+		const float current = Vector3::Dot(wB - wA, axis);
+
+		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, axis) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		const float impulse = std::clamp((target - current) / w, -maxImpulse, maxImpulse);
+		const Vector3 p = impulse * axis;
+
+		if (b != nullptr) velB->angularVel += ApplyInverseInertia(*b, p);
+		if (a != nullptr) velA->angularVel -= ApplyInverseInertia(*a, p);
 	}
 }
