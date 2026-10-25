@@ -274,6 +274,35 @@ namespace Quanta
 			return handle;
 		}
 
+		JointHandle Add(const HingeJointDescription& desc, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
+		{
+			JointSet& activeSet = GetActiveSet();
+			JointHandle handle = JointHandle(idPool.Get());
+
+			RigidbodyHandle body = desc.GetBody();
+			RigidbodyHandle connectedBody = desc.GetConnectedBody();
+			assert(body.IsValid());
+
+			// Frames are given relative to the body's origin; a world side's frame is in world space.
+			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
+
+			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
+				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+
+			int indexInTypeSet = activeSet.GetTypeSet<HingeJoint>().Add(joint, handle);
+			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::HingeJoint, indexInTypeSet));
+
+			rigidbodies.AddAttachedJoint(body, handle);
+			if (connectedBody.IsValid())
+				rigidbodies.AddAttachedJoint(connectedBody, handle);
+
+			if (!desc.enableCollision && connectedBody.IsValid())
+				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
+
+			return handle;
+		}
+
 		// Keeps the anchors on a body in place when its mass frame changes: they're stored in the mass frame,
 		// so we re-express them from the old one to the new one.
 		void UpdateRigidAnchors(const RigidbodyHandle body, const Math::Pose& oldLocalMassPose, const Math::Pose& newLocalMassPose, const std::vector<JointHandle>& attachedJoints)
@@ -333,6 +362,13 @@ namespace Quanta
 				case (int)JointType::BallJoint:
 				{
 					auto& joint = GetInternalJoint<BallJoint>(handle);
+					if (joint.bodyA == body) remapP(joint.localAnchorA);
+					if (joint.bodyB == body) remapP(joint.localAnchorB);
+					break;
+				}
+				case (int)JointType::HingeJoint:
+				{
+					auto& joint = GetInternalJoint<HingeJoint>(handle);
 					if (joint.bodyA == body) remapP(joint.localAnchorA);
 					if (joint.bodyB == body) remapP(joint.localAnchorB);
 					break;
@@ -415,6 +451,15 @@ namespace Quanta
 				if (joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
 				RemoveSwapBack<BallJoint>(handle);
+			}
+			break;
+			case (int)JointType::HingeJoint:
+			{
+				auto& joint = GetInternalJoint<HingeJoint>(handle);
+				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
+				if (joint.bodyB.IsValid())
+					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
+				RemoveSwapBack<HingeJoint>(handle);
 			}
 			break;
 			}

@@ -313,6 +313,11 @@ namespace Quanta
 			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
+		JointHandle Add(const HingeJointDescription& desc)
+		{
+			return joints.Add(desc, rigidbodies, collisionFilter);
+		}
+
 		void Remove(const JointHandle handle)
 		{
 			// Remove the actual joint and from to the internal lookup data of the bodies.

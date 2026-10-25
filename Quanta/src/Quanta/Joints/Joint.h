@@ -16,6 +16,7 @@ namespace Quanta
 		LinkSoftRigid,
 		FixedJoint,
 		BallJoint,
+		HingeJoint
 	};
 
 	struct LinkJoint_SoftWorld
