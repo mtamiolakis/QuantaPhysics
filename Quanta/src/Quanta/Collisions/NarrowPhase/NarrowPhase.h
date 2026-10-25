@@ -431,6 +431,28 @@ namespace Quanta
 						const float thickness = body.collision.thickness;
 						const std::vector<uint32_t>& tris = body.collision.surfaceTriangles;
 
+						// Vertex contacts: each surface particle against the shape, like SurfaceParticles mode.
+						// One contact per particle with one normal, so a particle shared by several triangles
+						// isn't pushed in different directions by each of them.
+						for (const uint32_t particleIndex : body.collision.surfaceParticles)
+						{
+							const Math::Vector3& p = body.particles[particleIndex].pos;
+							if (!bounds.Contains(p))
+								continue;
+
+							ContactPoint hit;
+							if (!Collide(shapes, rigid.shape, rigidPose, p, thickness, margin, hit))
+								continue;
+
+							// TODO: Handle Trigger Contacts
+							if (colA.GetIsTrigger() || colB.GetIsTrigger())
+								continue;
+
+							rigidParticleContacts.push_back(RigidParticleContact{
+								soft.owner.GetOwnerHandle(), particleIndex, rigid.owner,
+								ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
+								staticFriction, kineticFriction, 0.0f });
+						}
 
 						for (size_t t = 0; t < tris.size(); t += 3)
 						{
@@ -466,6 +488,12 @@ namespace Quanta
 							for (int h = 0; h < hits.count; h++)
 							{
 								const TriangleContact& hit = hits.contacts[h];
+
+								// A hit at a triangle corner is that particle's vertex contact, already made above.
+								constexpr float kVertex = 1.0f - 1e-4f;
+								if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
+									continue;
+
 								rigidTriangleContacts.push_back(RigidTriangleContact{
 									soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
 									rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,

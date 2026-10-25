@@ -1,6 +1,5 @@
 #pragma once
 #include "QUANTA_API.h"
-#include "SolverBase.h"
 
 namespace Quanta
 {
@@ -20,7 +19,7 @@ namespace Quanta
 		struct Pose;
 	}
 
-	class QUANTA_API XPBDSolver : public SolverBase
+	class QUANTA_API XPBDSolver
 	{
 	private:
 		SoftbodyCollection& softbodyCollection;
@@ -60,10 +59,6 @@ namespace Quanta
 		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 		// Combined Methods
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
-		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);
@@ -71,11 +66,10 @@ namespace Quanta
 
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
-		/// <summary>
-		/// Steps the simulation forward.
-		/// </summary>
-		/// <param name="dt">The timestep time.</param>
-		void Solve(const PhysicsWorldOptions& worldOptions, float h) override;
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
+		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h);
 	};
 
 }

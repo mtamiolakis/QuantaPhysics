@@ -2,7 +2,6 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Solver/SolverBase.h>
 #include <Quanta/Solver/XPBDSolver.h>
 #include <Quanta/PhysicsWorldOptions.h>
 

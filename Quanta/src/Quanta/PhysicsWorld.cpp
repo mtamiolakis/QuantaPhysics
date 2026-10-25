@@ -49,6 +49,13 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			solver.Integrate(options, h);
 		}
 
+		{
+		QT_PROFILE_SCOPE("Solve Constraints");
+
+		// Solve constraints
+		solver.SolveConstraints(options, h);
+		}
+
 		// Update only the positions of the colliders from the broadphase
 		// This is done to stabilize the collisions.
 		{
@@ -68,10 +75,18 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve");
+		QT_PROFILE_SCOPE("Solve Contacts");
+		solver.SolveContacts(options, h);
+		}
 
-			// Solve
-			solver.Solve(options, h);
+		{
+			QT_PROFILE_SCOPE("Velocity Update");
+			solver.UpdateVelocities(options, h);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Solve Velocities");
+			solver.SolveVelocities(options, h);
 		}
 	}
 

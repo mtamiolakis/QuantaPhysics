@@ -35,16 +35,6 @@ namespace Quanta
 	Quanta::XPBDSolver::~XPBDSolver()
 	{}
 
-
-	void Quanta::XPBDSolver::Solve(const PhysicsWorldOptions& worldOptions, float h)
-	{
-		SolveConstraints(worldOptions, h);
-		SolveContacts(worldOptions, h);
-		UpdateVelocities(worldOptions, h);
-		SolveVelocities(worldOptions, h);
-	}
-
-
 	void Quanta::XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		// Predict Softbodies.
