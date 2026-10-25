@@ -1,5 +1,6 @@
 #pragma once
 #include "QUANTA_API.h"
+#include <Quanta/Handles/RigidbodyHandle.h>
 
 namespace Quanta
 {
@@ -13,6 +14,8 @@ namespace Quanta
 	struct RigidContactManifold;
 	struct RigidContactManifoldPoint;
 	struct RigidbodyState;
+	struct RigidbodyVelocity;
+	struct OwnerHandle;
 
 	namespace Math
 	{
@@ -37,6 +40,17 @@ namespace Quanta
 		void SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr);
 
 		// Rigidbody Methods
+		// Everything the solver touches on one rigidbody. All nullptr for the world, or for an owner that isn't a rigidbody (a static collider).
+		struct RigidAccess
+		{
+			RigidbodyState* state = nullptr;
+			RigidbodyVelocity* vel = nullptr;
+			RigidbodyVelocity* prevVel = nullptr;
+			const Math::Pose* prevPose = nullptr;
+		};
+
+		RigidAccess GetRigid(RigidbodyHandle body);
+		RigidAccess GetRigid(OwnerHandle owner);
 		void ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr);
 
 		// Joints
@@ -57,6 +71,7 @@ namespace Quanta
 
 		// Solve Velocities
 		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 		// Combined Methods
 
