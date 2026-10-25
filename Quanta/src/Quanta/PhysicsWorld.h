@@ -34,6 +34,7 @@
 #include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
+#include <Quanta/Collisions/CollisionFilter.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Collisions/LayerMask.h>
@@ -187,6 +188,7 @@ namespace Quanta
 		BroadPhase broadPhase;
 		NarrowPhase narrowPhase;
 		SurfaceMaterialCollection surfaceMaterials;
+		CollisionFilter collisionFilter;
 
 		// Integration & Solving
 		XPBDSolver solver;
@@ -363,7 +365,7 @@ namespace Quanta
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
 		{
-			// TODO
+			collisionFilter.SetIgnored(a, b, ignore);
 		}
 
 		void Remove(const ColliderHandle handle)

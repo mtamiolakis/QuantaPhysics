@@ -2,6 +2,8 @@
 
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
+#include <Quanta/Collisions/CollisionFilter.h>
+#include <Quanta/Collisions/CollisionMatrix.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/ColliderCollection.h>
@@ -211,7 +213,7 @@ namespace Quanta
 			}
 		}
 
-		void GenerateContacts(const PhysicsWorldOptions& options, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
+		void GenerateContacts(const PhysicsWorldOptions& options, const CollisionFilter& collisionFilter, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -237,6 +239,10 @@ namespace Quanta
 				//		 before referring to the collision matrix, saves us any time.
 				// TODO: Check if we get any significan performance, by using handles and layer packed in the broad phase pairs.
 				if (!options.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+					continue;
+
+				// Check if colliders should collide, based on additional per collider filter.
+				if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
 					continue;
 
 				// Rigid-Rigid contacts
