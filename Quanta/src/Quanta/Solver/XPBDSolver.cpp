@@ -237,6 +237,12 @@ namespace Quanta
 		{
 			ConstraintSolvers::SolveBallJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
 		}
+
+		// HingeJoint
+		for (HingeJoint& joint : activeJointSet.GetTypeSet<HingeJoint>().joints)
+		{
+			ConstraintSolvers::SolveHingeJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
+		}
 	}
 
 
@@ -958,6 +964,30 @@ namespace Quanta
 			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
 
 			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, 0.0f, h);
+		}
+	
+		// HingeJoint
+		for (HingeJoint& joint : activeJointSet.GetTypeSet<HingeJoint>().joints)
+		{
+			const RigidAccess a = GetRigid(joint.bodyA);
+			const RigidAccess b = GetRigid(joint.bodyB);
+
+			const Math::Quaternion qA = a.state != nullptr ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+			const Math::Vector3 axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+
+			// Velocity motor: an impulse per substep of at most maxForce * h.
+			if (joint.motor.mode == JointMotor::Mode::Velocity)
+				ConstraintSolvers::DriveAngularVelocity(a.state, a.vel, b.state, b.vel, axis, joint.motor.target, joint.motor.maxForce * h);
+
+			if (joint.linearDamping > 0.0f)
+			{
+				const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
+				const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
+				ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, 0.0f, h);
+			}
+
+			if (joint.angularDamping > 0.0f)
+				ConstraintSolvers::DampAngularPerpendicular(a.state, a.vel, b.state, b.vel, axis, joint.angularDamping, h);
 		}
 	}
 }
