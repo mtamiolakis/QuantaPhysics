@@ -71,7 +71,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
 
 			// Build contact lists
-			narrowPhase.GenerateContacts(options, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
+			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
 		}
 
 		{
