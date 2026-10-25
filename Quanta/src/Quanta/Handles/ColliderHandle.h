@@ -15,6 +15,11 @@ namespace Quanta {
 		{
 		}
 
+		bool IsValid() const
+		{
+			return value != -1;
+		}
+
 		operator int() const
 		{
 			return this->value;

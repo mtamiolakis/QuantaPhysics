@@ -19,6 +19,12 @@ namespace Quanta::ConstraintSolvers
 		return body.rotation.Rotate(local * body.invInertia);
 	}
 
+	// How easily a body rotates about the world axis 'n'.
+	inline float GeneralizedInverseMassAngular(const RigidbodyState& body, const Math::Vector3& n)
+	{
+		return Math::Vector3::Dot(n, ApplyInverseInertia(body, n));
+	}
+
 	// How easily the point at offset 'r' from the body's center of mass moves along the direction 'n'.
 	inline float GeneralizedInverseMass(const RigidbodyState& body, const Math::Vector3& r, const Math::Vector3& n)
 	{
@@ -37,6 +43,24 @@ namespace Quanta::ConstraintSolvers
 
 		// q += 1/2 [I^-1 (r x p), 0] q
 		const Vector3 rotation = ApplyInverseInertia(body, Vector3::Cross(r, p));
+
+		const Quaternion q = body.rotation;
+		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
+
+		body.rotation = Quaternion(
+			q.x + 0.5f * dq.x,
+			q.y + 0.5f * dq.y,
+			q.z + 0.5f * dq.z,
+			q.w + 0.5f * dq.w).Normalized();
+	}
+
+	// Rotates one body by the angular positional impulse 'p' (a torque times h^2): q += 1/2 [I^-1 p, 0] q.
+	inline void ApplyAngularImpulse(RigidbodyState& body, const Math::Vector3& p)
+	{
+		using Quanta::Math::Vector3;
+		using Quanta::Math::Quaternion;
+
+		const Vector3 rotation = ApplyInverseInertia(body, p);
 
 		const Quaternion q = body.rotation;
 		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
@@ -152,6 +176,36 @@ namespace Quanta::ConstraintSolvers
 		return std::abs(lambda);
 	}
 
+
+	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
+	// a world-space rotation vector (axis * angle) by which A is rotated too far relative to B.
+	// Returns the absolute value of the lambda of the correction.
+	inline float ApplyAngularCorrection(RigidbodyState* a, RigidbodyState* b, const Math::Vector3& deltaRotation, float compliance, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+
+		const float angle = deltaRotation.Length();
+		if (angle < 1e-6f)
+			return 0.0f;
+
+		const Vector3 n = (1.0f / angle) * deltaRotation;
+
+		const float wA = a != nullptr ? GeneralizedInverseMassAngular(*a, n) : 0.0f;
+		const float wB = b != nullptr ? GeneralizedInverseMassAngular(*b, n) : 0.0f;
+
+		const float w = wA + wB + compliance * invDtSqr;
+		if (w < 1e-12f)
+			return 0.0f;                       // both immovable
+
+		// lambda = -angle / (wA + wB + alpha / h^2): A turns back by its share, B forward by its share.
+		const float lambda = -angle / w;
+		const Vector3 p = lambda * n;
+
+		if (a != nullptr) ApplyAngularImpulse(*a, p);
+		if (b != nullptr) ApplyAngularImpulse(*b, Vector3(-p.x, -p.y, -p.z));
+
+		return std::abs(lambda);
+	}
 
 	// Velocity of a body at a world point.
 	inline Math::Vector3 PointVelocity(const RigidbodyState& state, const RigidbodyVelocity& velocity, const Math::Vector3& point)
@@ -311,6 +365,41 @@ namespace Quanta::ConstraintSolvers
 		{
 			const Math::Vector3 deltaP = ((distance - length) / distance) * d;
 			ApplyLinearCorrection(a, b, p1, deltaP, compliance, invDtSqr);
+		}
+	}
+
+	// Solve a fixed joint
+	inline void SolveFixedJoint(RigidbodyState* a, const Math::Pose& frameA, RigidbodyState* b, const Math::Pose& frameB, float compliance, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+		using Quanta::Math::Quaternion;
+
+		// ---- Rotation: the frames' world orientations must be equal ----
+		{
+			const Quaternion qA = a != nullptr ? a->rotation * frameA.rotation : frameA.rotation;
+			const Quaternion qB = b != nullptr ? b->rotation * frameB.rotation : frameB.rotation;
+
+			// The rotation that takes B's frame to A's: its vector part, doubled, is the error as axis * angle
+			// (exact for small angles, which is what the joint keeps it at). The shorter way round.
+			Quaternion dq = qA * qB.Conjugate();
+			if (dq.w < 0.0f)
+				dq = Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
+
+			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), compliance, invDtSqr);
+		}
+
+		// ---- Position: the frames' origins must meet ----
+		{
+			const Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, frameA.position) : frameA.position;
+			const Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, frameB.position) : frameB.position;
+
+			// The existing corrections move body 1 against deltaP, toward the other point.
+			if (a != nullptr && b != nullptr)
+				ApplyLinearCorrection(*a, *b, pA, pB, pA - pB, compliance, invDtSqr);
+			else if (a != nullptr)
+				ApplyLinearCorrection(*a, pA, pB, pA - pB, compliance, invDtSqr);
+			else if (b != nullptr)
+				ApplyLinearCorrection(*b, pB, pA, pB - pA, compliance, invDtSqr);
 		}
 	}
 }

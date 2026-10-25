@@ -297,6 +297,23 @@ namespace Quanta
 				Quanta::ConstraintSolvers::SolveLinkJoint_RigidSoft(*rb, joint->localAnchorRb, sb->particles[joint->pIndexSb], joint->length, joint->compliance, invHSqr);
 			}
 		}
+
+		// FixedJoint
+		{
+			JointTypeSet<FixedJoint>& fixedJoints = activeJointSet.GetTypeSet<FixedJoint>();
+
+			// The body's state, or nullptr for world.
+			auto stateOf = [&](RigidbodyHandle body) -> RigidbodyState*
+				{
+					if ((int)body < 0)
+						return nullptr;
+					const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[body];
+					return &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+				};
+
+			for (FixedJoint& joint : fixedJoints.joints)
+				ConstraintSolvers::SolveFixedJoint(stateOf(joint.bodyA), joint.localAnchorA, stateOf(joint.bodyB), joint.localAnchorB, joint.compliance, invHSqr);
+		}
 	}
 
 

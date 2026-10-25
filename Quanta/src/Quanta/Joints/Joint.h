@@ -13,6 +13,8 @@ namespace Quanta
 		LinkRigidWorld,
 		LinkRigidRigid,
 		LinkSoftRigid,
+		FixedJoint,
+		BallJoint,
 	};
 
 	struct LinkJoint_SoftWorld
@@ -71,5 +73,21 @@ namespace Quanta
 
 		float length;
 		float compliance;
+	};
+
+	struct FixedJoint
+	{
+		RigidbodyHandle bodyA;
+		Math::Pose localAnchorA;  // Local, in body's mass frame
+
+		RigidbodyHandle bodyB;
+		Math::Pose localAnchorB;  // Local, in body's mass frame
+
+		float compliance;
+	};
+
+	struct BallJoint
+	{
+
 	};
 }

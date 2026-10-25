@@ -20,7 +20,9 @@ namespace Quanta
 			JointTypeSet<LinkJoint_SoftSoft>,
 			JointTypeSet<LinkJoint_RigidWorld>,
 			JointTypeSet<LinkJoint_RigidRigid>,
-			JointTypeSet<LinkJoint_SoftRigid>
+			JointTypeSet<LinkJoint_SoftRigid>,
+			JointTypeSet<FixedJoint>,
+			JointTypeSet<BallJoint>
 		> typeSets;
 
 		
@@ -41,7 +43,10 @@ namespace Quanta
 				GetTypeSet<LinkJoint_SoftSoft>().joints.size() +
 				GetTypeSet<LinkJoint_RigidWorld>().joints.size() +
 				GetTypeSet<LinkJoint_RigidRigid>().joints.size() +
-				GetTypeSet<LinkJoint_SoftRigid>().joints.size();
+				GetTypeSet<LinkJoint_SoftRigid>().joints.size() + 
+				GetTypeSet<FixedJoint>().joints.size() + 
+				GetTypeSet<BallJoint>().joints.size()
+				;
 		}
 
 		void Clear()
@@ -51,6 +56,8 @@ namespace Quanta
 			GetTypeSet<LinkJoint_RigidWorld>().joints.clear();
 			GetTypeSet<LinkJoint_RigidRigid>().joints.clear();
 			GetTypeSet<LinkJoint_SoftRigid>().joints.clear();
+			GetTypeSet<FixedJoint>().joints.clear();
+			GetTypeSet<BallJoint> ().joints.clear();
 		}
 	};
 
