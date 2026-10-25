@@ -26,6 +26,7 @@ namespace Quanta
 
 		float length;
 		float compliance;
+		float damping = 0.0f;
 	};
 
 	struct LinkJoint_SoftSoft
@@ -38,6 +39,7 @@ namespace Quanta
 
 		float length;
 		float compliance;
+		float damping = 0.0f;
 	};
 
 	struct LinkJoint_RigidWorld
@@ -49,6 +51,7 @@ namespace Quanta
 
 		float length;
 		float compliance;
+		float damping = 0.0f;
 	};
 
 	struct LinkJoint_RigidRigid
@@ -61,6 +64,7 @@ namespace Quanta
 
 		float length;
 		float compliance;
+		float damping = 0.0f;
 	};
 
 	struct LinkJoint_SoftRigid
@@ -73,6 +77,7 @@ namespace Quanta
 
 		float length;
 		float compliance;
+		float damping = 0.0f;
 	};
 
 	struct FixedJoint
@@ -84,6 +89,9 @@ namespace Quanta
 		Math::Pose localAnchorB;  // Local, in body's mass frame
 
 		float compliance;
+
+		float linearDamping;
+		float angularDamping;
 	};
 
 	struct BallJoint

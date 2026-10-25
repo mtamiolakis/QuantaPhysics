@@ -113,7 +113,7 @@ namespace Quanta
 					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
 					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
 
-					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), anchor, desc.GetConnectedAnchor(), desc.length, desc.compliance};
+					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), anchor, desc.GetConnectedAnchor(), desc.length, desc.compliance, desc.damping};
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint, handle);
 
@@ -131,7 +131,7 @@ namespace Quanta
 					const Math::Vector3 anchorA = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
 					const Math::Vector3 anchorB = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
 
-					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), anchorA, desc.GetConnectedRigidbody(), anchorB, desc.length, desc.compliance };
+					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), anchorA, desc.GetConnectedRigidbody(), anchorB, desc.length, desc.compliance, desc.damping };
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint, handle);
 
@@ -149,7 +149,7 @@ namespace Quanta
 					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
 					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
 
-					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), anchor, desc.length, desc.compliance };
+					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), anchor, desc.length, desc.compliance, desc.damping };
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint, handle);
 
@@ -164,7 +164,7 @@ namespace Quanta
 				break;
 			case LinkJointDescription::LinkJointType::SoftWorld:
 				{
-					LinkJoint_SoftWorld joint = {desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedAnchor(), desc.length, desc.compliance};
+					LinkJoint_SoftWorld joint = {desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedAnchor(), desc.length, desc.compliance, desc.damping };
 				
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftWorld>().Add(joint, handle);
 					
@@ -178,7 +178,7 @@ namespace Quanta
 				break;
 			case LinkJointDescription::LinkJointType::SoftSoft:
 				{
-					LinkJoint_SoftSoft joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance };
+					LinkJoint_SoftSoft joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance, desc.damping };
 
 					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint, handle);
 
@@ -212,7 +212,7 @@ namespace Quanta
 			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
-			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance()};
+			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
 
 			// Add joint
 			int indexInTypeSet = activeSet.GetTypeSet<FixedJoint>().Add(joint, handle);

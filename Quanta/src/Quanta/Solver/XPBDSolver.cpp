@@ -193,129 +193,63 @@ namespace Quanta
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
 
 		// LinkJoint - SoftWorld
+		for (LinkJoint_SoftWorld& joint : activeJointSet.GetTypeSet<LinkJoint_SoftWorld>().joints)
 		{
-			JointTypeSet<LinkJoint_SoftWorld>& linkJoints_SoftWorld = activeJointSet.GetTypeSet<LinkJoint_SoftWorld>();
-			LinkJoint_SoftWorld* joint;
-			Particle* pA;
-			SoftbodyMemoryLocation* bodyMemLoc;
-			Softbody* body;
-
-			for (int i = 0; i < linkJoints_SoftWorld.joints.size(); i++)
-			{
-				joint = &linkJoints_SoftWorld.joints[i];
-				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[joint->body];
-				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-				pA = &body->particles[joint->pIndex];
-
-				Quanta::ConstraintSolvers::SolveLinkJoint_SoftWorld(*pA, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
-			}
+			Particle& p = softbodyCollection.GetInternalSoftbody(joint.body).particles[joint.pIndex];
+			ConstraintSolvers::SolveLinkJoint_SoftWorld(p, joint.worldAnchor, joint.length, joint.compliance, invHSqr);
 		}
 
 		// LinkJoint - SoftSoft
+		for (LinkJoint_SoftSoft& joint : activeJointSet.GetTypeSet<LinkJoint_SoftSoft>().joints)
 		{
-			JointTypeSet<LinkJoint_SoftSoft>& linkJoints_SoftSoft = activeJointSet.GetTypeSet<LinkJoint_SoftSoft>();
-			LinkJoint_SoftSoft* jointSoftSoft;
-			Softbody* body;
-			SoftbodyMemoryLocation* bodyMemLoc;
-			Particle* pA;
-			Particle* pB;
-
-			for (int i = 0; i < linkJoints_SoftSoft.joints.size(); i++)
-			{
-				jointSoftSoft = &linkJoints_SoftSoft.joints[i];
-
-				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyA];
-				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-				pA = &body->particles[jointSoftSoft->pIndexA];
-
-				bodyMemLoc = &softbodyCollection.handleToMemoryLocation[jointSoftSoft->bodyB];
-				body = &softbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].bodies[bodyMemLoc->GetIndex()];
-				pB = &body->particles[jointSoftSoft->pIndexB];
-
-				Quanta::ConstraintSolvers::SolveLinkJoint_SoftSoft(*pA, *pB, jointSoftSoft->length, jointSoftSoft->compliance, invHSqr);
-			}
+			Particle& pA = softbodyCollection.GetInternalSoftbody(joint.bodyA).particles[joint.pIndexA];
+			Particle& pB = softbodyCollection.GetInternalSoftbody(joint.bodyB).particles[joint.pIndexB];
+			ConstraintSolvers::SolveLinkJoint_SoftSoft(pA, pB, joint.length, joint.compliance, invHSqr);
 		}
 
 		// LinkJoint - RigidWorld
+		for (LinkJoint_RigidWorld& joint : activeJointSet.GetTypeSet<LinkJoint_RigidWorld>().joints)
 		{
-			JointTypeSet<LinkJoint_RigidWorld>& linkJoints_RigidWorld = activeJointSet.GetTypeSet<LinkJoint_RigidWorld>();
-			LinkJoint_RigidWorld* joint;
-			RigidbodyMemoryLocation* bodyMemLoc;
-			RigidbodyState* rb;
-
-			for (int i = 0; i < linkJoints_RigidWorld.joints.size(); i++)
-			{
-				joint = &linkJoints_RigidWorld.joints[i];
-
-				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->body];
-				rb = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-
-				Quanta::ConstraintSolvers::SolveLinkJoint_RigidWorld(*rb, joint->anchor, joint->worldAnchor, joint->length, joint->compliance, invHSqr);
-			}
+			ConstraintSolvers::SolveLinkJoint_RigidWorld(*GetRigid(joint.body).state, joint.anchor, joint.worldAnchor, joint.length, joint.compliance, invHSqr);
 		}
 
 		// LinkJoint - RigidRigid
+		for (LinkJoint_RigidRigid& joint : activeJointSet.GetTypeSet<LinkJoint_RigidRigid>().joints)
 		{
-			JointTypeSet<LinkJoint_RigidRigid>& linkJoints_RigidRigid = activeJointSet.GetTypeSet<LinkJoint_RigidRigid>();
-			LinkJoint_RigidRigid* joint;
-			RigidbodyMemoryLocation* bodyMemLoc;
-			RigidbodyState* bodyA;
-			RigidbodyState* bodyB;
-
-			for (int i = 0; i < linkJoints_RigidRigid.joints.size(); i++)
-			{
-				joint = &linkJoints_RigidRigid.joints[i];
-
-				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyA];
-				bodyA = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-				bodyMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->bodyB];
-				bodyB = &rigidbodyCollection.bodySets[bodyMemLoc->GetSetIndex()].currState[bodyMemLoc->GetIndex()];
-
-				Quanta::ConstraintSolvers::SolveLinkJoint_RigidRigid(*bodyA, *bodyB, joint->localAnchorA, joint->localAnchorB, joint->length, joint->compliance, invHSqr);
-			}
+			ConstraintSolvers::SolveLinkJoint_RigidRigid(*GetRigid(joint.bodyA).state, *GetRigid(joint.bodyB).state, joint.localAnchorA, joint.localAnchorB, joint.length, joint.compliance, invHSqr);
 		}
 
 		// LinkJoint - RigidSoft
+		for (LinkJoint_SoftRigid& joint : activeJointSet.GetTypeSet<LinkJoint_SoftRigid>().joints)
 		{
-			JointTypeSet<LinkJoint_SoftRigid>& linkJoints_RigidSoft = activeJointSet.GetTypeSet<LinkJoint_SoftRigid>();
-			LinkJoint_SoftRigid* joint;
-			RigidbodyMemoryLocation* rbMemLoc;
-			RigidbodyState* rb;
-			SoftbodyMemoryLocation* sbMemLoc;
-			Softbody* sb;
-
-			for (int i = 0; i < linkJoints_RigidSoft.joints.size(); i++)
-			{
-				joint = &linkJoints_RigidSoft.joints[i];
-
-				rbMemLoc = &rigidbodyCollection.handleToMemoryLocation[joint->rb];
-				sbMemLoc = &softbodyCollection.handleToMemoryLocation[joint->sb];
-
-				rb = &rigidbodyCollection.bodySets[rbMemLoc->GetSetIndex()].currState[rbMemLoc->GetIndex()];
-				sb = &softbodyCollection.bodySets[sbMemLoc->GetSetIndex()].bodies[sbMemLoc->GetIndex()];
-
-				Quanta::ConstraintSolvers::SolveLinkJoint_RigidSoft(*rb, joint->localAnchorRb, sb->particles[joint->pIndexSb], joint->length, joint->compliance, invHSqr);
-			}
+			Particle& p = softbodyCollection.GetInternalSoftbody(joint.sb).particles[joint.pIndexSb];
+			ConstraintSolvers::SolveLinkJoint_RigidSoft(*GetRigid(joint.rb).state, joint.localAnchorRb, p, joint.length, joint.compliance, invHSqr);
 		}
 
 		// FixedJoint
+		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
 		{
-			JointTypeSet<FixedJoint>& fixedJoints = activeJointSet.GetTypeSet<FixedJoint>();
-
-			// The body's state, or nullptr for world.
-			auto stateOf = [&](RigidbodyHandle body) -> RigidbodyState*
-				{
-					if ((int)body < 0)
-						return nullptr;
-					const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[body];
-					return &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-				};
-
-			for (FixedJoint& joint : fixedJoints.joints)
-				ConstraintSolvers::SolveFixedJoint(stateOf(joint.bodyA), joint.localAnchorA, stateOf(joint.bodyB), joint.localAnchorB, joint.compliance, invHSqr);
+			ConstraintSolvers::SolveFixedJoint(GetRigid(joint.bodyA).state, joint.localAnchorA, GetRigid(joint.bodyB).state, joint.localAnchorB, joint.compliance, invHSqr);
 		}
 	}
 
+
+	Quanta::XPBDSolver::RigidAccess Quanta::XPBDSolver::GetRigid(RigidbodyHandle body)
+	{
+		if (!body.IsValid())
+			return {};
+
+		const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[body];
+		RigidbodySet& set = rigidbodyCollection.bodySets[memLoc.GetSetIndex()];
+		const uint32_t i = memLoc.GetIndex();
+
+		return { &set.currState[i], &set.vel[i], &set.prevVel[i], &set.prevPose[i] };
+	}
+
+	Quanta::XPBDSolver::RigidAccess Quanta::XPBDSolver::GetRigid(OwnerHandle owner)
+	{
+		return owner.GetOwnerType() == OwnerType::Rigidbody ? GetRigid(RigidbodyHandle(owner.GetOwnerHandle())) : RigidAccess{};
+	}
 
 	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
 	{
@@ -343,23 +277,10 @@ namespace Quanta
 		for (RigidContactManifold& contact : contacts)
 		{
 			// A static collider has no body: its points are already in world space.
-			RigidbodyState* bodyA = nullptr;  const Math::Pose* prevA = nullptr;
-			RigidbodyState* bodyB = nullptr;  const Math::Pose* prevB = nullptr;
-
-			// Find owners
-			if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
-				bodyA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-				prevA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
-			}
-
-			if (contact.ownerB.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerB.GetOwnerHandle()];
-				bodyB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-				prevB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
-			}
+			const RigidAccess accessA = GetRigid(contact.ownerA);
+			const RigidAccess accessB = GetRigid(contact.ownerB);
+			RigidbodyState* bodyA = accessA.state;  const Math::Pose* prevA = accessA.prevPose;
+			RigidbodyState* bodyB = accessB.state;  const Math::Pose* prevB = accessB.prevPose;
 
 
 			// Solve contacts
@@ -401,19 +322,13 @@ namespace Quanta
 
 		for (RigidParticleContact& contact : narrowPhase.GetRigidParticleContacts())
 		{
-			const SoftbodyMemoryLocation& memLoc = softbodyCollection.handleToMemoryLocation[contact.softbody];
-			Softbody& body = softbodyCollection.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
 			Particle& particle = body.particles[contact.particle];
 
 			// The rigid body, if the collider has one. A static collider's point is already in world space.
-			RigidbodyState* rigid = nullptr;
-			const Math::Pose* rigidPrev = nullptr;
-			if (contact.rigidOwner.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& rbLoc = rigidbodyCollection.handleToMemoryLocation[contact.rigidOwner.GetOwnerHandle()];
-				rigid = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].currState[rbLoc.GetIndex()];
-				rigidPrev = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].prevPose[rbLoc.GetIndex()];
-			}
+			const RigidAccess rigidAccess = GetRigid(contact.rigidOwner);
+			RigidbodyState* rigid = rigidAccess.state;
+			const Math::Pose* rigidPrev = rigidAccess.prevPose;
 
 			// ---- Normal: push the particle out of the surface, by its radius ----
 			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
@@ -478,18 +393,12 @@ namespace Quanta
 
 		for (RigidTriangleContact& contact : narrowPhase.GetRigidTriangleContacts())
 		{
-			const SoftbodyMemoryLocation& memLoc = softbodyCollection.handleToMemoryLocation[contact.softbody];
-			Softbody& body = softbodyCollection.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
 
 			// The rigid body, if the collider has one. A static collider's point is already in world space.
-			RigidbodyState* rigid = nullptr;
-			const Math::Pose* rigidPrev = nullptr;
-			if (contact.rigidOwner.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& rbLoc = rigidbodyCollection.handleToMemoryLocation[contact.rigidOwner.GetOwnerHandle()];
-				rigid = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].currState[rbLoc.GetIndex()];
-				rigidPrev = &rigidbodyCollection.bodySets[rbLoc.GetSetIndex()].prevPose[rbLoc.GetIndex()];
-			}
+			const RigidAccess rigidAccess = GetRigid(contact.rigidOwner);
+			RigidbodyState* rigid = rigidAccess.state;
+			const Math::Pose* rigidPrev = rigidAccess.prevPose;
 
 			Particle* p[3] = { &body.particles[contact.particles[0]], &body.particles[contact.particles[1]], &body.particles[contact.particles[2]] };
 			const Vector3& b = contact.bar;
@@ -817,10 +726,11 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
-		// Solve velocities for restitution and damping of joints.
-
 		// Solve contact velocities
 		SolveRigidContactVelocities(worldOptions, h);
+
+		// Solve velocities for restitution and damping of joints.
+		SolveJointVelocities(worldOptions, h);
 	}
 
 	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
@@ -832,26 +742,11 @@ namespace Quanta
 
 		for (RigidContactManifold& contact : narrowPhase.GetRigidContacts())
 		{
-			RigidbodyState* stateA = nullptr; RigidbodyVelocity* velA = nullptr; RigidbodyVelocity* prevVelA = nullptr;
-			RigidbodyState* stateB = nullptr; RigidbodyVelocity* velB = nullptr; RigidbodyVelocity* prevVelB = nullptr;
-
-
-			// Find the bodies
-			if (contact.ownerA.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerA.GetOwnerHandle()];
-				stateA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-				velA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
-				prevVelA = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
-			}
-
-			if (contact.ownerB.GetOwnerType() == OwnerType::Rigidbody)
-			{
-				const RigidbodyMemoryLocation& memLoc = rigidbodyCollection.handleToMemoryLocation[contact.ownerB.GetOwnerHandle()];
-				stateB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-				velB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
-				prevVelB = &rigidbodyCollection.bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
-			}
+			// The bodies (nullptr for a static collider).
+			const RigidAccess accessA = GetRigid(contact.ownerA);
+			const RigidAccess accessB = GetRigid(contact.ownerB);
+			RigidbodyState* stateA = accessA.state; RigidbodyVelocity* velA = accessA.vel; RigidbodyVelocity* prevVelA = accessA.prevVel;
+			RigidbodyState* stateB = accessB.state; RigidbodyVelocity* velB = accessB.vel; RigidbodyVelocity* prevVelB = accessB.prevVel;
 
 			const Vector3& n = contact.normal;
 
@@ -952,6 +847,97 @@ namespace Quanta
 					}
 				}
 			}
+		}
+	}
+
+	void Quanta::XPBDSolver::SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	{
+		JointSet& activeJointSet = jointCollection.GetActiveSet();
+
+		// FixedJoint
+		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
+		{
+			if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+				continue;
+
+			const RigidAccess a = GetRigid(joint.bodyA);
+			const RigidAccess b = GetRigid(joint.bodyB);
+
+			// The anchor: each frame's origin, as an offset from that body's center of mass.
+			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
+			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
+
+			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, joint.angularDamping, h);
+		}
+
+		// LinkJoint - RigidWorld
+		for (LinkJoint_RigidWorld& joint : activeJointSet.GetTypeSet<LinkJoint_RigidWorld>().joints)
+		{
+			if (joint.damping <= 0.0f)
+				continue;
+
+			const RigidAccess a = GetRigid(joint.body);
+			const Math::Vector3 pA = ConstraintSolvers::LocalToWorldPoint(*a.state, joint.anchor);
+
+			ConstraintSolvers::DampLink(a.state, a.vel, pA, nullptr, nullptr, joint.worldAnchor, joint.length, joint.damping, h);
+		}
+
+		// LinkJoint - RigidRigid
+		for (LinkJoint_RigidRigid& joint : activeJointSet.GetTypeSet<LinkJoint_RigidRigid>().joints)
+		{
+			if (joint.damping <= 0.0f)
+				continue;
+
+			const RigidAccess a = GetRigid(joint.bodyA);
+			const RigidAccess b = GetRigid(joint.bodyB);
+			const Math::Vector3 pA = ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA);
+			const Math::Vector3 pB = ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB);
+
+			ConstraintSolvers::DampLink(a.state, a.vel, pA, b.state, b.vel, pB, joint.length, joint.damping, h);
+		}
+
+		// LinkJoint - SoftRigid
+		for (LinkJoint_SoftRigid& joint : activeJointSet.GetTypeSet<LinkJoint_SoftRigid>().joints)
+		{
+			if (joint.damping <= 0.0f)
+				continue;
+
+			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.sb);
+			const Particle& particle = body.particles[joint.pIndexSb];
+
+			const RigidAccess b = GetRigid(joint.rb);
+			const Math::Vector3 pB = ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorRb);
+
+			ConstraintSolvers::DampParticleLink(particle.pos, body.vel[joint.pIndexSb], particle.invMass,
+				b.state, b.vel, pB, nullptr, 0.0f, joint.length, joint.damping, h);
+		}
+
+		// LinkJoint - SoftWorld
+		for (LinkJoint_SoftWorld& joint : activeJointSet.GetTypeSet<LinkJoint_SoftWorld>().joints)
+		{
+			if (joint.damping <= 0.0f)
+				continue;
+
+			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.body);
+			const Particle& particle = body.particles[joint.pIndex];
+
+			ConstraintSolvers::DampParticleLink(particle.pos, body.vel[joint.pIndex], particle.invMass,
+				nullptr, nullptr, joint.worldAnchor, nullptr, 0.0f, joint.length, joint.damping, h);
+		}
+
+		// LinkJoint - SoftSoft
+		for (LinkJoint_SoftSoft& joint : activeJointSet.GetTypeSet<LinkJoint_SoftSoft>().joints)
+		{
+			if (joint.damping <= 0.0f)
+				continue;
+
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(joint.bodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(joint.bodyB);
+			const Particle& pA = bodyA.particles[joint.pIndexA];
+			const Particle& pB = bodyB.particles[joint.pIndexB];
+
+			ConstraintSolvers::DampParticleLink(pA.pos, bodyA.vel[joint.pIndexA], pA.invMass,
+				nullptr, nullptr, pB.pos, &bodyB.vel[joint.pIndexB], pB.invMass, joint.length, joint.damping, h);
 		}
 	}
 }

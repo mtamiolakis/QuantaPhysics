@@ -49,12 +49,12 @@ namespace Quanta
 		RigidbodyHandle connectedRigidbody;
 		Math::Vector3 connectedAnchor;
 
-	
 	public:
 		
 	
 		float length = 1.0f;
 		float compliance = 0.0f;
+		float damping = 5.0f;
 
 		/// <summary>
 		/// Creates a link between a rigidbody and a world position.
@@ -63,9 +63,9 @@ namespace Quanta
 		/// <param name="anchor">The local anchor of the body.</param>
 		/// <param name="worldAnchor">The world position.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const Math::Vector3& worldAnchor, float length)
+		LinkJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const Math::Vector3& worldAnchor, float length, float damping = 5.0f)
 			: softbody(0), softbodyParticleIndex(0), connectedSoftbody(0), connectedSoftbodyParticleIndex(0), rigidbody(body), anchor(anchor),
-			connectedRigidbody(0), connectedAnchor(worldAnchor), jointType(LinkJointType::RigidWorld), length(length)
+			connectedRigidbody(0), connectedAnchor(worldAnchor), jointType(LinkJointType::RigidWorld), length(length), damping(damping)
 		{
 		}
 		
@@ -77,9 +77,9 @@ namespace Quanta
 		/// <param name="connectedBody">The connected body.</param>
 		/// <param name="connectedAnchor">The connected body's local anchor.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length)
+		LinkJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length, float damping = 5.0f)
 			: softbody(0), softbodyParticleIndex(0), connectedSoftbody(0), connectedSoftbodyParticleIndex(0), rigidbody(body), anchor(anchor), 
-			connectedRigidbody(connectedBody), connectedAnchor(connectedAnchor), jointType(LinkJointType::RigidRigid), length(length)
+			connectedRigidbody(connectedBody), connectedAnchor(connectedAnchor), jointType(LinkJointType::RigidRigid), length(length), damping(damping)
 		{
 		}
 
@@ -90,9 +90,9 @@ namespace Quanta
 		/// <param name="particleIndex">The particle of the softbody.</param>
 		/// <param name="worldAnchor">The world position.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const Math::Vector3& worldAnchor, float length)
+		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const Math::Vector3& worldAnchor, float length, float damping = 5.0f )
 			: softbody(body), softbodyParticleIndex(particleIndex), connectedSoftbody(0), connectedSoftbodyParticleIndex(0), rigidbody(0), anchor(),
-			connectedRigidbody(0), connectedAnchor(worldAnchor), jointType(LinkJointType::SoftWorld), length(length)
+			connectedRigidbody(0), connectedAnchor(worldAnchor), jointType(LinkJointType::SoftWorld), length(length), damping(damping)
 		{}
 
 		/// <summary>
@@ -103,9 +103,9 @@ namespace Quanta
 		/// <param name="connectedBody">The connected softbody.</param>
 		/// <param name="connectedParticleIndex">The connected softbody's particle index.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const SoftbodyHandle connectedBody, const int connectedParticleIndex, float length)
+		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const SoftbodyHandle connectedBody, const int connectedParticleIndex, float length, float damping = 5.0f)
 			: softbody(body), softbodyParticleIndex(particleIndex), connectedSoftbody(connectedBody), connectedSoftbodyParticleIndex(connectedParticleIndex), rigidbody(0), anchor(),
-			connectedRigidbody(0), connectedAnchor(), jointType(LinkJointType::SoftSoft), length(length)
+			connectedRigidbody(0), connectedAnchor(), jointType(LinkJointType::SoftSoft), length(length), damping(damping)
 		{}
 
 		/// <summary>
@@ -116,9 +116,9 @@ namespace Quanta
 		/// <param name="connectedBody">The connected rigidbody.</param>
 		/// <param name="connectedAnchor">The connected rigidbody local anchor.</param>
 		/// <param name="length">The link's length.</param>
-		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length)
+		LinkJointDescription(const SoftbodyHandle body, const int particleIndex, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length, float damping = 5.0f)
 			: softbody(body), softbodyParticleIndex(particleIndex), connectedSoftbody(0), connectedSoftbodyParticleIndex(0), rigidbody(0), anchor(),
-			connectedRigidbody(connectedBody), connectedAnchor(connectedAnchor), jointType(LinkJointType::SoftRigid), length(length)
+			connectedRigidbody(connectedBody), connectedAnchor(connectedAnchor), jointType(LinkJointType::SoftRigid), length(length), damping(damping)
 		{
 		}
 
@@ -179,18 +179,20 @@ namespace Quanta
 		Math::Pose connectedAnchor = Math::Pose::Identity();
 
 		float compliance = 0.0f;
+		float linearDamping = 0.02f;
+		float angularDamping = 0.02f;
 
 	public:
-		FixedJointDescription(const RigidbodyHandle body, float compliance = 0.0f)
-			: body(body), compliance(compliance)
+		FixedJointDescription(const RigidbodyHandle body, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
+			: body(body), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
 
-		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f)
-			: body(body), anchor(anchor), compliance(compliance)
+		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
+			: body(body), anchor(anchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
 
-		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const RigidbodyHandle connectedBody, const Math::Pose& connectedAnchor, float compliance = 0.0f)
-			: body(body), anchor(anchor), connectedBody(connectedBody), connectedAnchor(connectedAnchor), compliance(compliance)
+		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const RigidbodyHandle connectedBody, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
+			: body(body), anchor(anchor), connectedBody(connectedBody), connectedAnchor(connectedAnchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
 
 		RigidbodyHandle GetBody() const
@@ -216,6 +218,16 @@ namespace Quanta
 		float GetCompliance() const
 		{
 			return compliance;
+		}
+
+		float GetLinearDamping() const
+		{
+			return linearDamping;
+		}
+
+		float GetAngularDamping() const
+		{
+			return angularDamping;
 		}
 	};
 
