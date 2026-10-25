@@ -215,7 +215,7 @@ namespace Quanta
 			for (int j = attachedJoints.size() - 1; j >= 0; j--)
 			{
 				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
+					joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
 			}
 
 			// Remove body collider if any.
@@ -224,7 +224,7 @@ namespace Quanta
 
 			if (sb.hasCollision)
 			{
-				colliders.Remove(sb.collision.collider, shapes, rigidbodies, softbodies, broadPhase);
+				colliders.Remove(sb.collision.collider, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
 			// Remove the body itself.
@@ -252,14 +252,14 @@ namespace Quanta
 			for (int j = attachedJoints.size() - 1; j >= 0; j--)
 			{
 				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-					joints.Remove(attachedJoints[j], softbodies, rigidbodies);
+					joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
 			}
 
 			// Remove body colliders if any.
 			std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
 			for (int c = attachedColliders.size() - 1; c >= 0; c--)
 			{
-				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase);
+				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
 			// Remove the body itself.
@@ -300,23 +300,23 @@ namespace Quanta
 		// ------ Joints -------
 		JointHandle Add(const LinkJointDescription& desc)
 		{
-			return joints.Add(desc, softbodies, rigidbodies);
+			return joints.Add(desc, softbodies, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const FixedJointDescription& desc)
 		{
-			return joints.Add(desc, rigidbodies);
+			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const BallJointDescription& desc)
 		{
-			return joints.Add(desc, rigidbodies);
+			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
 		void Remove(const JointHandle handle)
 		{
 			// Remove the actual joint and from to the internal lookup data of the bodies.
-			joints.Remove(handle, softbodies, rigidbodies);
+			joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
 		}
 
 		LinkJointReference GetLinkJointReference(const JointHandle handle)
@@ -375,7 +375,7 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle)
 		{
-			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase);
+			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 		}
 
 		// ------ Queries ------

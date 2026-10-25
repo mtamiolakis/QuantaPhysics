@@ -13,6 +13,8 @@
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 
+#include <Quanta/Collisions/CollisionFilter.h>
+
 #include <cassert>
 #include <algorithm>
 
@@ -100,7 +102,7 @@ namespace Quanta
 
 
 		// Adds the joint. Also adds the joint from the lookup arrays on each affected body.
-		JointHandle Add(const LinkJointDescription& desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
+		JointHandle Add(const LinkJointDescription& desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
 		{
 			JointSet& activeSet = GetActiveSet();
 
@@ -121,8 +123,8 @@ namespace Quanta
 
 					SaveHandleToMemoryLocationMapping(handle, memLoc);
 
-
 					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
+					
 				}
 				break;
 			case LinkJointDescription::LinkJointType::RigidRigid:
@@ -142,6 +144,10 @@ namespace Quanta
 
 					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
 					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
+
+					// Disable collisions
+					if (!desc.enableCollision)
+						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetRigidbody()), OwnerHandle(desc.GetConnectedRigidbody()));
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftRigid:
@@ -160,6 +166,10 @@ namespace Quanta
 
 					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
 					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
+
+					// Disable collisions
+					if (!desc.enableCollision)
+						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetSoftbody()), OwnerHandle(desc.GetConnectedRigidbody()));
 				}
 				break;
 			case LinkJointDescription::LinkJointType::SoftWorld:
@@ -189,6 +199,10 @@ namespace Quanta
 			
 					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
 					softbodies.AddAttachedJoint(desc.GetConnectedSoftbody(), handle);
+
+					// Disable collisions
+					if (!desc.enableCollision)
+						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetSoftbody()), OwnerHandle(desc.GetConnectedSoftbody()));
 				}
 				break;
 			}
@@ -196,7 +210,7 @@ namespace Quanta
 			return handle;
 		}
 
-		JointHandle Add(const FixedJointDescription& desc, RigidbodyCollection& rigidbodies)
+		JointHandle Add(const FixedJointDescription& desc, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
 		{
 			JointSet& activeSet = GetActiveSet();
 
@@ -223,10 +237,14 @@ namespace Quanta
 			if(connectedBody.IsValid()) 
 				rigidbodies.AddAttachedJoint(connectedBody, handle);
 
+			// Disable collisions
+			if (!desc.enableCollision && connectedBody.IsValid())
+				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
+
 			return handle;
 		}
 
-		JointHandle Add(const BallJointDescription& desc, RigidbodyCollection& rigidbodies)
+		JointHandle Add(const BallJointDescription& desc, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
 		{
 			JointSet& activeSet = GetActiveSet();
 			JointHandle handle = JointHandle(idPool.Get());
@@ -248,6 +266,10 @@ namespace Quanta
 			rigidbodies.AddAttachedJoint(body, handle);
 			if (connectedBody.IsValid())
 				rigidbodies.AddAttachedJoint(connectedBody, handle);
+
+			// Disable collisions
+			if (!desc.enableCollision && connectedBody.IsValid())
+				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
 			return handle;
 		}
@@ -322,7 +344,7 @@ namespace Quanta
 		}
 
 		// Removes the joint. Also removes the joint from the lookup arrays on each affected body.
-		void Remove(const JointHandle handle, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
+		void Remove(const JointHandle handle, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
 		{
 			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 			
@@ -396,6 +418,9 @@ namespace Quanta
 			}
 			break;
 			}
+
+			// Re-enable collisions, if they were disabled
+			collisionFilter.EnableJointCollisions(handle);
 		}
 
 		/// <summary>

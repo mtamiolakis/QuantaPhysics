@@ -33,7 +33,7 @@ namespace Quanta
 		}
 
 		// Forgets every ignored pair of a removed collider: its handle will be reused.
-		void OnColliderRemoved(ColliderHandle collider)
+		void RemoveCollider(ColliderHandle collider)
 		{
 			const uint32_t id = (uint32_t)(int)collider;
 			for (auto it = ignoredColliders.begin(); it != ignoredColliders.end(); )
@@ -48,9 +48,9 @@ namespace Quanta
 		// ------ Bodies connected by joints ------
 
 		// The joint stops collision between its two bodies until it's removed.
-		void OnJointAdded(JointHandle joint, OwnerHandle a, OwnerHandle b)
+		void DisableJointCollisions(JointHandle joint, OwnerHandle a, OwnerHandle b)
 		{
-			if (a.GetRawValue() == b.GetRawValue())
+			if (a == b)
 				return;   // one body: its colliders never collide with each other anyway
 
 			const uint64_t key = PairKey(a.GetRawValue(), b.GetRawValue());
@@ -58,7 +58,7 @@ namespace Quanta
 			jointOwners[(int)joint] = key;
 		}
 
-		void OnJointRemoved(JointHandle joint)
+		void EnableJointCollisions(JointHandle joint)
 		{
 			const auto it = jointOwners.find((int)joint);
 			if (it == jointOwners.end())

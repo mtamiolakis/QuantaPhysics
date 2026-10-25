@@ -55,6 +55,7 @@ namespace Quanta
 		float length = 1.0f;
 		float compliance = 0.0f;
 		float damping = 5.0f;
+		bool enableCollision = false; // Should the two bodies of the constraint collide?
 
 		/// <summary>
 		/// Creates a link between a rigidbody and a world position.
@@ -181,8 +182,9 @@ namespace Quanta
 		float compliance = 0.0f;
 		float linearDamping = 0.02f;
 		float angularDamping = 0.02f;
-
 	public:
+		bool enableCollision = false; // Should the two bodies of the constraint collide?
+
 		FixedJointDescription(const RigidbodyHandle body, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
 			: body(body), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
@@ -250,6 +252,8 @@ namespace Quanta
 		float compliance = 0.0f;                                // Positional compliance
 
 	public:
+		bool enableCollision = false; // Should the two bodies of the constraint collide?
+
 		// Optional limits, all off by default (a free ball joint). Angles in radians, min sides negative.
 		// Swing around y tilts the x axis toward z, swing around z tilts it toward y.
 		SwingShape swingShape = SwingShape::Cone;
