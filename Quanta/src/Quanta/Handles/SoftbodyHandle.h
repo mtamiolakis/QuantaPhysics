@@ -7,23 +7,24 @@ namespace Quanta {
 	struct SoftbodyHandle
 	{
 	private: 
-		uint32_t value;
+		int value;
 	public:
+		SoftbodyHandle()
+			:value(-1)
+		{}
 
 		SoftbodyHandle(int val)
 			: value(val)
 		{}
 
-		int GetIndex() const
+		bool IsValid() const
 		{
-			// TODO: If needed implement generation counter
-			// to identify stale handles belonging to removed bodies.
-			return (int)value;
+			return value != -1;
 		}
 
 		operator int() const
 		{
-			return this->GetIndex();
+			return this->value;
 		}
 		bool operator==(const SoftbodyHandle& other) const
 		{

@@ -71,6 +71,12 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 
+		template <typename T>
+		T& GetInternalJoint(JointHandle handle)
+		{
+			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+			return jointSets[memLoc.GetSetIndex()].GetTypeSet<T>().joints[memLoc.GetIndex()];
+		}
 
 	public:
 		std::vector<JointMemoryLocation> handleToMemoryLocation;
@@ -92,8 +98,9 @@ namespace Quanta
 			return jointSets[0];
 		}
 
+
 		// Adds the joint. Also adds the joint from the lookup arrays on each affected body.
-		JointHandle Add(LinkJointDescription desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
+		JointHandle Add(const LinkJointDescription& desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies)
 		{
 			JointSet& activeSet = GetActiveSet();
 
@@ -189,11 +196,48 @@ namespace Quanta
 			return handle;
 		}
 
+		JointHandle Add(const FixedJointDescription& desc, RigidbodyCollection& rigidbodies)
+		{
+			JointSet& activeSet = GetActiveSet();
+
+			JointHandle handle = JointHandle(idPool.Get());
+
+			// Construct internal joint
+			// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
+			RigidbodyHandle body = desc.GetBody();
+			RigidbodyHandle connectedBody = desc.GetConnectedBody(); // May be invalid if we have fixed joint with world pose.
+
+			assert(body.IsValid()); // Body should always be valid.
+
+			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
+
+			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance()};
+
+			// Add joint
+			int indexInTypeSet = activeSet.GetTypeSet<FixedJoint>().Add(joint, handle);
+			JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::FixedJoint, indexInTypeSet);
+			SaveHandleToMemoryLocationMapping(handle, memLoc);
+			
+			rigidbodies.AddAttachedJoint(body, handle);
+			if(connectedBody.IsValid()) 
+				rigidbodies.AddAttachedJoint(connectedBody, handle);
+
+			return handle;
+		}
+
 		// Keeps the anchors on a body in place when its mass frame changes: they're stored in the mass frame,
 		// so we re-express them from the old one to the new one.
 		void UpdateRigidAnchors(const RigidbodyHandle body, const Math::Pose& oldLocalMassPose, const Math::Pose& newLocalMassPose, const std::vector<JointHandle>& attachedJoints)
 		{
-			auto remap = [&](Math::Vector3& anchor)
+			// Remap vector anchor
+			auto remapV = [&](Math::Vector3& anchor)
+				{
+					anchor = newLocalMassPose.WorldToLocal(oldLocalMassPose.LocalToWorld(anchor));
+				};
+
+			// Remap pose anchor
+			auto remapP = [&](Math::Pose& anchor)
 				{
 					anchor = newLocalMassPose.WorldToLocal(oldLocalMassPose.LocalToWorld(anchor));
 				};
@@ -214,21 +258,28 @@ namespace Quanta
 				{
 				case (int)JointType::LinkRigidWorld:
 				{
-					LinkJoint_RigidWorld& joint = set.GetTypeSet<LinkJoint_RigidWorld>().joints[memLoc.GetIndex()];
-					remap(joint.anchor);
+					auto& joint = GetInternalJoint<LinkJoint_RigidWorld>(handle);
+					remapV(joint.anchor);
 					break;
 				}
 				case (int)JointType::LinkRigidRigid:
 				{
-					LinkJoint_RigidRigid& joint = set.GetTypeSet<LinkJoint_RigidRigid>().joints[memLoc.GetIndex()];
-					if (joint.bodyA == body) remap(joint.localAnchorA);
-					if (joint.bodyB == body) remap(joint.localAnchorB);
+					auto& joint = GetInternalJoint<LinkJoint_RigidRigid>(handle);
+					if (joint.bodyA == body) remapV(joint.localAnchorA);
+					if (joint.bodyB == body) remapV(joint.localAnchorB);
 					break;
 				}
 				case (int)JointType::LinkSoftRigid:
 				{
-					LinkJoint_SoftRigid& joint = set.GetTypeSet<LinkJoint_SoftRigid>().joints[memLoc.GetIndex()];
-					remap(joint.localAnchorRb);
+					auto& joint = GetInternalJoint<LinkJoint_SoftRigid>(handle);
+					remapV(joint.localAnchorRb);
+					break;
+				}
+				case (int)JointType::FixedJoint:
+				{
+					auto& joint = GetInternalJoint<FixedJoint>(handle);
+					if (joint.bodyA == body) remapP(joint.localAnchorA);
+					if (joint.bodyB == body) remapP(joint.localAnchorB);
 					break;
 				}
 				default:
@@ -248,7 +299,7 @@ namespace Quanta
 			{
 			case (int)JointType::LinkRigidWorld:
 			{
-				LinkJoint_RigidWorld& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_RigidWorld>().joints[memLoc.GetIndex()];
+				auto& joint = GetInternalJoint<LinkJoint_RigidWorld>(handle);
 				rigidbodies.RemoveAttachedJoint(joint.body, handle);
 
 				RemoveSwapBack<LinkJoint_RigidWorld>(handle);
@@ -256,7 +307,8 @@ namespace Quanta
 				break;
 			case (int)JointType::LinkRigidRigid:
 			{
-				LinkJoint_RigidRigid& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_RigidRigid>().joints[memLoc.GetIndex()];
+				auto& joint = GetInternalJoint<LinkJoint_RigidRigid>(handle);
+
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
 
@@ -265,7 +317,8 @@ namespace Quanta
 				break;
 			case (int)JointType::LinkSoftRigid:
 			{
-				LinkJoint_SoftRigid& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftRigid>().joints[memLoc.GetIndex()];
+				auto& joint = GetInternalJoint<LinkJoint_SoftRigid>(handle);
+
 				softbodies.RemoveAttachedJoint(joint.sb, handle);
 				rigidbodies.RemoveAttachedJoint(joint.rb, handle);
 
@@ -274,7 +327,7 @@ namespace Quanta
 				break;
 			case (int)JointType::LinkSoftWorld:
 			{
-				LinkJoint_SoftWorld& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftWorld>().joints[memLoc.GetIndex()];
+				auto& joint = GetInternalJoint<LinkJoint_SoftWorld>(handle);
 				softbodies.RemoveAttachedJoint(joint.body, handle);
 
 				RemoveSwapBack<LinkJoint_SoftWorld>(handle);
@@ -282,13 +335,24 @@ namespace Quanta
 				break;
 			case (int)JointType::LinkSoftSoft:
 			{
-				LinkJoint_SoftSoft& joint = jointSets[memLoc.GetSetIndex()].GetTypeSet<LinkJoint_SoftSoft>().joints[memLoc.GetIndex()];
+				auto& joint = GetInternalJoint<LinkJoint_SoftSoft>(handle);
 				softbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				softbodies.RemoveAttachedJoint(joint.bodyB, handle);
 
 				RemoveSwapBack<LinkJoint_SoftSoft>(handle);
 			}
 				break;
+			case (int)JointType::FixedJoint:
+			{
+				auto& joint = GetInternalJoint<FixedJoint>(handle);
+
+				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
+				if(joint.bodyB.IsValid())
+					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
+
+				RemoveSwapBack<FixedJoint>(handle);
+			}
+			break;
 			}
 		}
 

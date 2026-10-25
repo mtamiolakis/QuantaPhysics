@@ -301,6 +301,11 @@ namespace Quanta
 			return joints.Add(desc, softbodies, rigidbodies);
 		}
 
+		JointHandle Add(const FixedJointDescription& desc)
+		{
+			return joints.Add(desc, rigidbodies);
+		}
+
 		void Remove(const JointHandle handle)
 		{
 			// Remove the actual joint and from to the internal lookup data of the bodies.
@@ -354,6 +359,11 @@ namespace Quanta
 		ColliderHandle Add(const SoftColliderDescription& desc)
 		{
 			return colliders.Add(desc, softbodies, broadPhase);
+		}
+
+		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
+		{
+			// TODO
 		}
 
 		void Remove(const ColliderHandle handle)

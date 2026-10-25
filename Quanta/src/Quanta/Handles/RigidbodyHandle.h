@@ -3,12 +3,23 @@
 namespace Quanta {
 	struct RigidbodyHandle
 	{
-	public:
+	private:
 		int value;
+	public:
+
+		RigidbodyHandle()
+			: value(-1)
+		{
+		}
 
 		RigidbodyHandle(int val)
 		{
 			this->value = val;
+		}
+
+		bool IsValid() const
+		{
+			return value != -1;
 		}
 
 		operator int() const

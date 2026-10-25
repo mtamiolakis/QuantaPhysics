@@ -642,6 +642,19 @@ namespace Quanta::Math
 			return rotation.Conjugate().Rotate(point - position);
 		}
 
+		// Transforms a pose from local space (relative to this pose) to world space.
+		Pose LocalToWorld(const Pose& local) const
+		{
+			return Pose(LocalToWorld(local.position), (rotation * local.rotation).Normalized());
+		}
+
+		// Transforms a pose from world space to local space (relative to this pose).
+		Pose WorldToLocal(const Pose& world) const
+		{
+			const Quaternion inverseRotation = rotation.Conjugate();
+			return Pose(inverseRotation.Rotate(world.position - position), (inverseRotation * world.rotation).Normalized());
+		}
+
 		// Rotates a direction from local space to world space (no translation).
 		Vector3 DirectionLocalToWorld(const Vector3& direction) const
 		{
