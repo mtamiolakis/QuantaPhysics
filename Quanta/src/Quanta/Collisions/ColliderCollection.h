@@ -17,6 +17,7 @@
 
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
+#include <Quanta/Collisions/CollisionFilter.h>
 
 #include <Quanta/Profiler/Profiler.h>
 
@@ -159,7 +160,7 @@ namespace Quanta
 			return handle;
 		}
 
-		void Remove(const ColliderHandle handle, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase)
+		void Remove(const ColliderHandle handle, const ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase, CollisionFilter& collisionFilter)
 		{
 			assert(idPool.IsIdUsed(handle));
 
@@ -195,6 +196,9 @@ namespace Quanta
 
 			// Remove from broadphase
 			broadPhase.RemoveProxy(col.broadPhaseProxy);
+
+			// Remove from collisionFilter
+			collisionFilter.RemoveCollider(handle);
 
 			// Just remove from pool
 			idPool.Release(handle);
