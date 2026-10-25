@@ -308,6 +308,11 @@ namespace Quanta
 			return joints.Add(desc, rigidbodies);
 		}
 
+		JointHandle Add(const BallJointDescription& desc)
+		{
+			return joints.Add(desc, rigidbodies);
+		}
+
 		void Remove(const JointHandle handle)
 		{
 			// Remove the actual joint and from to the internal lookup data of the bodies.

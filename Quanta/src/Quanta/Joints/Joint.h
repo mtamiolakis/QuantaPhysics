@@ -3,6 +3,7 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Math/Math.h>
+#include <Quanta/Joints/JointDescription.h>
 
 namespace Quanta
 {
@@ -96,6 +97,18 @@ namespace Quanta
 
 	struct BallJoint
 	{
+		RigidbodyHandle bodyA;
+		Math::Pose localAnchorA;  // Local, in body's mass frame. x: the swing/twist axis
 
+		RigidbodyHandle bodyB;
+		Math::Pose localAnchorB;  // Local, in body's mass frame
+
+		float compliance;
+
+		BallJointDescription::SwingShape swingShape;
+		JointLimit swingYMin, swingYMax, swingZMin, swingZMax;
+		JointLimit twistMin, twistMax;
+
+		float linearDamping = 0.0f;
 	};
 }

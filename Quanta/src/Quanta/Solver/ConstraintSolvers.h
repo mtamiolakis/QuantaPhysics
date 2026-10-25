@@ -3,6 +3,9 @@
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
 
+// Joints
+#include <Quanta/Joints/Joint.h>
+
 namespace Quanta::ConstraintSolvers
 {
 	// Transforms a point given in the body's local mass frame to world space.
@@ -368,6 +371,20 @@ namespace Quanta::ConstraintSolvers
 		}
 	}
 
+	// Brings two anchors together (a or b may be nullptr: the world, whose anchor is already in world space).
+	inline void SolvePointToPoint(RigidbodyState* a, const Math::Vector3& localA, RigidbodyState* b, const Math::Vector3& localB, float compliance, float invDtSqr)
+	{
+		const Math::Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, localA) : localA;
+		const Math::Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, localB) : localB;
+
+		if (a != nullptr && b != nullptr)
+			ApplyLinearCorrection(*a, *b, pA, pB, pA - pB, compliance, invDtSqr);
+		else if (a != nullptr)
+			ApplyLinearCorrection(*a, pA, pB, pA - pB, compliance, invDtSqr);
+		else if (b != nullptr)
+			ApplyLinearCorrection(*b, pB, pA, pB - pA, compliance, invDtSqr);
+	}
+
 	// Solve a fixed joint
 	inline void SolveFixedJoint(RigidbodyState* a, const Math::Pose& frameA, RigidbodyState* b, const Math::Pose& frameB, float compliance, float invDtSqr)
 	{
@@ -389,18 +406,119 @@ namespace Quanta::ConstraintSolvers
 		}
 
 		// ---- Position: the frames' origins must meet ----
-		{
-			const Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, frameA.position) : frameA.position;
-			const Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, frameB.position) : frameB.position;
+		SolvePointToPoint(a, frameA.position, b, frameB.position, compliance, invDtSqr);
+	}
 
-			// The existing corrections move body 1 against deltaP, toward the other point.
-			if (a != nullptr && b != nullptr)
-				ApplyLinearCorrection(*a, *b, pA, pB, pA - pB, compliance, invDtSqr);
-			else if (a != nullptr)
-				ApplyLinearCorrection(*a, pA, pB, pA - pB, compliance, invDtSqr);
-			else if (b != nullptr)
-				ApplyLinearCorrection(*b, pB, pA, pB - pA, compliance, invDtSqr);
+	inline void SolveBallJoint(RigidbodyState* a, RigidbodyState* b, const BallJoint& joint, float invDtSqr)
+	{
+		using Math::Vector3;
+		using Math::Quaternion;
+
+		constexpr float kPi = 3.14159265f;
+
+		auto frameRotation = [](RigidbodyState* body, const Math::Pose& frame)
+			{
+				return body != nullptr ? body->rotation * frame.rotation : frame.rotation;
+			};
+
+		// B's frame in A's frame, split into swing * twist.
+		auto decompose = [&](Quaternion& qA, Quaternion& qB, float& twistAngle, Vector3& swingVector)
+			{
+				qA = frameRotation(a, joint.localAnchorA);
+				qB = frameRotation(b, joint.localAnchorB);
+
+				Quaternion relative = qA.Conjugate() * qB;
+				if (relative.w < 0.0f)
+					relative = Quaternion(-relative.x, -relative.y, -relative.z, -relative.w);
+
+				const float twistLength = std::sqrt(relative.w * relative.w + relative.x * relative.x);
+				const Quaternion twist = twistLength > 1e-6f
+					? Quaternion(relative.x / twistLength, 0.0f, 0.0f, relative.w / twistLength)
+					: Quaternion();   // swung 180 degrees: the twist is undefined
+				twistAngle = 2.0f * std::atan2(twist.x, twist.w);
+
+				// The swing as axis * angle; its axis lies in the frame's yz plane.
+				const Quaternion swing = relative * twist.Conjugate();
+				const Vector3 axis(swing.x, swing.y, swing.z);
+				const float sinHalf = axis.Length();
+				swingVector = sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, swing.w) / sinHalf) : Vector3::Zero();
+			};
+
+		// A disabled side doesn't limit.
+		auto bound = [](const JointLimit& limit, float unlimited) { return limit.enabled ? limit.limit : unlimited; };
+
+		// ---- Swing ----
+		const bool swingLimited = joint.swingYMin.enabled || joint.swingYMax.enabled || joint.swingZMin.enabled || joint.swingZMax.enabled;
+		if (swingLimited)
+		{
+			Quaternion qA, qB; float twistAngle; Vector3 swing;
+			decompose(qA, qB, twistAngle, swing);
+
+			const JointLimit& sideY = swing.y >= 0.0f ? joint.swingYMax : joint.swingYMin;
+			const JointLimit& sideZ = swing.z >= 0.0f ? joint.swingZMax : joint.swingZMin;
+
+			float clampedY = swing.y;
+			float clampedZ = swing.z;
+
+			if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
+			{
+				clampedY = std::clamp(swing.y, bound(joint.swingYMin, -kPi), bound(joint.swingYMax, kPi));
+				clampedZ = std::clamp(swing.z, bound(joint.swingZMin, -kPi), bound(joint.swingZMax, kPi));
+			}
+			else
+			{
+				// An ellipse through the bounds of this quadrant; outside it, pull back to its edge along the swing direction.
+				const float ellipseY = std::max(std::abs(bound(sideY, kPi)), 1e-4f);
+				const float ellipseZ = std::max(std::abs(bound(sideZ, kPi)), 1e-4f);
+				const float f = (swing.y / ellipseY) * (swing.y / ellipseY) + (swing.z / ellipseZ) * (swing.z / ellipseZ);
+				if (f > 1.0f)
+				{
+					const float scale = 1.0f / std::sqrt(f);
+					clampedY = swing.y * scale;
+					clampedZ = swing.z * scale;
+				}
+			}
+
+			const Vector3 excess(0.0f, swing.y - clampedY, swing.z - clampedZ);
+			if (excess.LengthSqr() > 1e-12f)
+			{
+				// B is swung past the limit by 'excess' (in A's frame): A is that far ahead the other way.
+				const float compliance = std::abs(excess.y) >= std::abs(excess.z) ? sideY.compliance : sideZ.compliance;
+				ApplyAngularCorrection(a, b, -1.0f * qA.Rotate(excess), compliance, invDtSqr);
+			}
 		}
+
+		// ---- Twist ----
+		if (joint.twistMin.enabled || joint.twistMax.enabled)
+		{
+			Quaternion qA, qB; float twistAngle; Vector3 swing;
+			decompose(qA, qB, twistAngle, swing);
+
+			float excess = 0.0f;
+			float compliance = 0.0f;
+			if (joint.twistMax.enabled && twistAngle > joint.twistMax.limit)
+			{
+				excess = twistAngle - joint.twistMax.limit;
+				compliance = joint.twistMax.compliance;
+			}
+			else if (joint.twistMin.enabled && twistAngle < joint.twistMin.limit)
+			{
+				excess = twistAngle - joint.twistMin.limit;
+				compliance = joint.twistMin.compliance;
+			}
+
+			if (excess != 0.0f)
+			{
+				// About the average of both frames' x axes (the paper's choice: it stays valid while they're swung apart).
+				Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f)) + qB.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+				const float length = axis.Length();
+				if (length > 1e-6f)
+					ApplyAngularCorrection(a, b, (-excess / length) * axis, compliance, invDtSqr);
+			}
+		}
+
+		// ---- Position: last, so the anchors end each solve exactly together ----
+		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
 	}
 
 	// ----- Joint Damping -----
