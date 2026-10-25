@@ -16,7 +16,8 @@ namespace Quanta
 		LinkSoftRigid,
 		FixedJoint,
 		BallJoint,
-		HingeJoint
+		HingeJoint,
+		SliderJoint
 	};
 
 	struct LinkJoint_SoftWorld
@@ -138,5 +139,21 @@ namespace Quanta
 
 			return std::atan2(Vector3::Dot(Vector3::Cross(refA, refB), outAxis), Vector3::Dot(refA, refB));
 		}
+	};
+
+	struct SliderJoint
+	{
+		RigidbodyHandle bodyA;
+		Math::Pose localAnchorA;  // Local, in body's mass frame. x: the slide axis
+
+		RigidbodyHandle bodyB;
+		Math::Pose localAnchorB;  // Local, in body's mass frame
+
+		float compliance;
+		float linearDamping;
+		float angularDamping;
+
+		JointLimit minLimit, maxLimit;
+		JointMotor motor;
 	};
 }

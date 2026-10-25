@@ -76,9 +76,7 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Corrects a rigidbody so that the error 'deltaP' between the world point 'p' and the 'worldAnchor' is removed.
-	inline float ApplyLinearCorrection(RigidbodyState& body,
-		const Math::Vector3& p, const Math::Vector3& worldAnchor,
-		const Math::Vector3& deltaP, float compliance, float invDtSqr)
+	inline float ApplyLinearCorrection(RigidbodyState& body, const Math::Vector3& p, const Math::Vector3& worldAnchor, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
 		using Quanta::Math::Vector3;
 
@@ -99,7 +97,7 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;                       // body is immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
-		const float lambda = -c / w;
+		const float lambda = std::max(-c / w, -maxLambda);
 		const Vector3 ip = lambda * n;
 
 		ApplyPositionalImpulse(body, r1, ip);
@@ -109,9 +107,7 @@ namespace Quanta::ConstraintSolvers
 
 	// Corrects two rigidbodies so that the error 'deltaP' between the world points p1 (on body 1) and p2 (on body 2) is removed.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2,
-		const Math::Vector3& p1, const Math::Vector3& p2,
-		const Math::Vector3& deltaP, float compliance, float invDtSqr)
+	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2, const Math::Vector3& p1, const Math::Vector3& p2, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
 		using Quanta::Math::Vector3;
 
@@ -134,7 +130,7 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;                       // both bodies are immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
-		const float lambda = -c / w;
+		const float lambda = std::max(-c / w, -maxLambda);
 		const Vector3 p = lambda * n;
 
 		ApplyPositionalImpulse(body1, r1, p);
@@ -145,9 +141,7 @@ namespace Quanta::ConstraintSolvers
 
 	// Corrects a rigidbody and a particle so that the error 'deltaP' between the world point 'p1' (on the body) and the particle is removed.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyLinearCorrection(RigidbodyState& body, Particle& particle,
-		const Math::Vector3& p1,
-		const Math::Vector3& deltaP, float compliance, float invDtSqr)
+	inline float ApplyLinearCorrection(RigidbodyState& body, Particle& particle, const Math::Vector3& p1, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
 		using Quanta::Math::Vector3;
 
@@ -170,7 +164,7 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;                       // both are immovable
 
 		// lambda = -C / (w1 + w2 + alpha / dt^2)
-		const float lambda = -c / w;
+		const float lambda = std::max(-c / w, -maxLambda);
 		const Vector3 impulse = lambda * n;
 
 		ApplyPositionalImpulse(body, r1, impulse);
@@ -179,6 +173,17 @@ namespace Quanta::ConstraintSolvers
 		return std::abs(lambda);
 	}
 
+	// Moves the anchors pA (on a) and pB (on b) to remove 'deltaP' (a or b may be nullptr: the world).
+	// The same convention as ApplyLinearCorrection: A moves against deltaP, B along it.
+	inline void ApplyLinearCorrectionAny(RigidbodyState* a, const Math::Vector3& pA, RigidbodyState* b, const Math::Vector3& pB, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	{
+		if (a != nullptr && b != nullptr)
+			ApplyLinearCorrection(*a, *b, pA, pB, deltaP, compliance, invDtSqr, maxLambda);
+		else if (a != nullptr)
+			ApplyLinearCorrection(*a, pA, pB, deltaP, compliance, invDtSqr, maxLambda);
+		else if (b != nullptr)
+			ApplyLinearCorrection(*b, pB, pA, -1.0f * deltaP, compliance, invDtSqr, maxLambda);
+	}
 
 	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
 	// a world-space rotation vector (axis * angle) by which A is rotated too far relative to B.
@@ -585,13 +590,75 @@ namespace Quanta::ConstraintSolvers
 		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
 	}
 
+	// Slider joint: the frames keep the same orientation, B's anchor stays on A's x axis, and the distance along it
+	// follows the motor and stays within the limits.
+	inline void SolveSliderJoint(RigidbodyState* a, RigidbodyState* b, const SliderJoint& joint, float invDtSqr)
+	{
+		using Math::Vector3;
+		using Math::Quaternion;
+
+		auto frameRotation = [](RigidbodyState* body, const Math::Pose& frame)
+			{
+				return body != nullptr ? body->rotation * frame.rotation : frame.rotation;
+			};
+
+		// ---- Rotation: locked, as in the fixed joint ----
+		{
+			Quaternion dq = frameRotation(a, joint.localAnchorA) * frameRotation(b, joint.localAnchorB).Conjugate();
+			if (dq.w < 0.0f)
+				dq = Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
+
+			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), joint.compliance, invDtSqr);
+		}
+
+		// Where the anchors are now, the axis, and B's anchor's distance along it from A's.
+		Vector3 pA, pB, axis;
+		float along;
+		auto measure = [&]()
+			{
+				pA = a != nullptr ? LocalToWorldPoint(*a, joint.localAnchorA.position) : joint.localAnchorA.position;
+				pB = b != nullptr ? LocalToWorldPoint(*b, joint.localAnchorB.position) : joint.localAnchorB.position;
+				axis = frameRotation(a, joint.localAnchorA).Rotate(Vector3(1.0f, 0.0f, 0.0f));
+				along = Vector3::Dot(pB - pA, axis);
+			};
+
+		// ---- Sideways: B's anchor back onto A's axis ----
+		measure();
+		{
+			const Vector3 offset = pB - pA;
+			const Vector3 sideways = offset - along * axis;
+			ApplyLinearCorrectionAny(a, pA, b, pB, -1.0f * sideways, joint.compliance, invDtSqr);
+		}
+
+		// Moves B along the axis, relative to A, back by 'excess' metres.
+		auto correctAlong = [&](float excess, float compliance, float maxLambda)
+			{
+				ApplyLinearCorrectionAny(a, pA, b, pB, -excess * axis, compliance, invDtSqr, maxLambda);
+			};
+
+		// ---- Position motor: toward the target distance, at most maxForce (lambda is force * h^2) ----
+		if (joint.motor.mode == JointMotor::Mode::Position)
+		{
+			measure();
+			correctAlong(along - joint.motor.target, joint.motor.compliance, joint.motor.maxForce / invDtSqr);
+		}
+
+		// ---- Limits: after the motor, so they win ----
+		if (joint.minLimit.enabled || joint.maxLimit.enabled)
+		{
+			measure();
+			if (joint.maxLimit.enabled && along > joint.maxLimit.limit)
+				correctAlong(along - joint.maxLimit.limit, joint.maxLimit.compliance, FLT_MAX);
+			else if (joint.minLimit.enabled && along < joint.minLimit.limit)
+				correctAlong(along - joint.minLimit.limit, joint.minLimit.compliance, FLT_MAX);
+		}
+	}
+
 	// ----- Joint Damping -----
 
 	// Joint damping (XPBD rigid body paper, velocity level): removes part of the relative velocity across the joint.
 	// a or b may be nullptr (the world). rA, rB: world-space offsets from each center of mass to the anchor.
-	inline void DampJoint(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& rA, 
-		RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& rB,
-		float linearDamping, float angularDamping, float h)
+	inline void DampJoint(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& rA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& rB, float linearDamping, float angularDamping, float h)
 	{
 		using Math::Vector3;
 
@@ -672,10 +739,7 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Damps a link from a particle (side A) to a rigidbody, the world (b and particleVelB both nullptr) or another particle.
-	inline void DampParticleLink(const Math::Vector3& pA, Math::Vector3& velA, float invMassA,
-		RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB,
-		Math::Vector3* particleVelB, float invMassB,
-		float length, float damping, float h)
+	inline void DampParticleLink(const Math::Vector3& pA, Math::Vector3& velA, float invMassA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, Math::Vector3* particleVelB, float invMassB,float length, float damping, float h)
 	{
 		using Math::Vector3;
 
@@ -744,6 +808,31 @@ namespace Quanta::ConstraintSolvers
 		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
 	}
 
+	// Damps the anchors' relative velocity except along 'axis' (the motion a slider allows).
+	inline void DampLinearPerpendicular(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
+	{
+		using Math::Vector3;
+
+		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
+		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
+		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
+		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
+
+		Vector3 dv = vB - vA;
+		dv = (dv - Vector3::Dot(dv, axis) * axis) * std::min(damping * h, 1.0f);
+
+		const float length = dv.Length();
+		if (length < 1e-9f)
+			return;
+
+		const Vector3 n = dv / length;
+		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, n) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (length / w) * n);
+	}
+
 	// ----- Joint Motors -----
 
 	// Drives the relative angular velocity about 'axis' (B relative to A) toward 'target', with an impulse of at most 'maxImpulse'.
@@ -764,5 +853,25 @@ namespace Quanta::ConstraintSolvers
 
 		if (b != nullptr) velB->angularVel += ApplyInverseInertia(*b, p);
 		if (a != nullptr) velA->angularVel -= ApplyInverseInertia(*a, p);
+	}
+
+	// Drives the relative velocity of B's anchor along 'axis' (relative to A's) toward 'target', with an impulse of at most 'maxImpulse'.
+	inline void DriveLinearVelocity(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float target, float maxImpulse)
+	{
+		using Math::Vector3;
+
+		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
+		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
+		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
+		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
+		const float current = Vector3::Dot(vB - vA, axis);
+
+		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, axis) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		// ApplyVelocityImpulse gives A +p and B -p, which changes (vB - vA) along the axis by -w per unit of p.
+		const float impulse = std::clamp(-(target - current) / w, -maxImpulse, maxImpulse);
+		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, impulse * axis);
 	}
 }

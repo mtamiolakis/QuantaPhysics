@@ -23,7 +23,8 @@ namespace Quanta
 			JointTypeSet<LinkJoint_SoftRigid>,
 			JointTypeSet<FixedJoint>,
 			JointTypeSet<BallJoint>,
-			JointTypeSet<HingeJoint>
+			JointTypeSet<HingeJoint>,
+			JointTypeSet<SliderJoint>
 		> typeSets;
 
 		
