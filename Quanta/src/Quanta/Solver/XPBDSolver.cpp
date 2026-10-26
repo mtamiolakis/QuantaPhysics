@@ -982,6 +982,9 @@ namespace Quanta
 			if (joint.motor.mode == JointMotor::Mode::Velocity)
 				ConstraintSolvers::DriveLinearVelocity(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.motor.target, joint.motor.maxForce * h);
 
+			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
+				ConstraintSolvers::DampLinearAlongAxis(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.motor.damping, h);
+
 			if (joint.linearDamping > 0.0f)
 				ConstraintSolvers::DampLinearPerpendicular(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.linearDamping, h);
 
