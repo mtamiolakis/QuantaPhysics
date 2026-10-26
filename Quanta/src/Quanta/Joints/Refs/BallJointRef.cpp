@@ -1,0 +1,347 @@
+#include "qtpch.h"
+#include "BallJointRef.h"
+
+#include <Quanta/PhysicsWorld.h>
+#include <Quanta/Joints/Joint.h>
+#include <Quanta/Rigidbodies/Rigidbody.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace Quanta
+{
+	BallJointRef::BallJointRef(JointHandle handle, PhysicsWorld* physicsWorld)
+		: JointRefBase(handle, physicsWorld)
+	{}
+
+	bool BallJointRef::IsValid() const
+	{
+		return JointRefBase::IsValid() && GetMemoryLocation().GetJointType() == (int)kJointType;
+	}
+
+	JointType BallJointRef::GetType() const
+	{
+		return kJointType;
+	}
+
+	BallJoint& BallJointRef::GetInternalJoint() const
+	{
+		return physicsWorld->joints.GetInternalJoint<BallJoint>(handle);
+	}
+
+	// ---- Connection ----
+
+	RigidbodyHandle BallJointRef::GetBody() const
+	{
+		if (!IsValid())
+			return RigidbodyHandle(); // Invalid handle
+
+		return GetInternalJoint().bodyA;
+	}
+
+	RigidbodyHandle BallJointRef::GetConnectedBody() const
+	{
+		if (!IsValid())
+			return RigidbodyHandle(); // Invalid handle
+
+		return GetInternalJoint().bodyB;
+	}
+
+	Math::Pose BallJointRef::GetAnchor() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		const BallJoint& joint = GetInternalJoint();
+		return MassToBody(joint.bodyA, joint.localAnchorA);
+	}
+
+	Math::Pose BallJointRef::GetConnectedAnchor() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		const BallJoint& joint = GetInternalJoint();
+		return MassToBody(joint.bodyB, joint.localAnchorB);
+	}
+
+	void BallJointRef::SetAnchor(const Math::Pose& anchor) const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+	}
+
+	void BallJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+	}
+
+	// ---- Parameters ----
+
+	float BallJointRef::GetCompliance() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalJoint().compliance;
+	}
+
+	void BallJointRef::SetCompliance(float compliance) const
+	{
+		if (!IsValid() || compliance < 0.0f)
+			return;
+
+		GetInternalJoint().compliance = compliance;
+	}
+
+	float BallJointRef::GetLinearDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalJoint().linearDamping;
+	}
+
+	void BallJointRef::SetLinearDamping(float damping) const
+	{
+		if (!IsValid() || damping < 0.0f)
+			return;
+
+		GetInternalJoint().linearDamping = damping;
+	}
+
+	void BallJointRef::EnableCollision(bool enabled) const
+	{
+		if (!IsValid())
+			return;
+
+		const BallJoint& joint = GetInternalJoint();
+		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+	}
+
+	// ---- Swing limits ----
+
+	BallJointDescription::SwingShape BallJointRef::GetSwingShape() const
+	{
+		if (!IsValid())
+			return BallJointDescription::SwingShape::Cone;
+
+		return GetInternalJoint().swingShape;
+	}
+
+	void BallJointRef::SetSwingShape(BallJointDescription::SwingShape shape) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalJoint().swingShape = shape;
+	}
+
+	void BallJointRef::SetSwingLimit(float halfAngle, float compliance, float restitution) const
+	{
+		SetSwingLimits(-halfAngle, halfAngle, -halfAngle, halfAngle, compliance, restitution);
+	}
+
+	void BallJointRef::SetSwingLimits(float yMin, float yMax, float zMin, float zMax, float compliance, float restitution) const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.swingYMin = { true, restitution, yMin, compliance };
+		joint.swingYMax = { true, restitution, yMax, compliance };
+		joint.swingZMin = { true, restitution, zMin, compliance };
+		joint.swingZMax = { true, restitution, zMax, compliance };
+	}
+
+	void BallJointRef::DisableSwingLimits() const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.swingYMin.enabled = false;
+		joint.swingYMax.enabled = false;
+		joint.swingZMin.enabled = false;
+		joint.swingZMax.enabled = false;
+	}
+
+	JointLimit BallJointRef::GetSwingYMin() const { return IsValid() ? GetInternalJoint().swingYMin : JointLimit(); }
+	JointLimit BallJointRef::GetSwingYMax() const { return IsValid() ? GetInternalJoint().swingYMax : JointLimit(); }
+	JointLimit BallJointRef::GetSwingZMin() const { return IsValid() ? GetInternalJoint().swingZMin : JointLimit(); }
+	JointLimit BallJointRef::GetSwingZMax() const { return IsValid() ? GetInternalJoint().swingZMax : JointLimit(); }
+
+	void BallJointRef::SetSwingYMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingYMin = limit; }
+	void BallJointRef::SetSwingYMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingYMax = limit; }
+	void BallJointRef::SetSwingZMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingZMin = limit; }
+	void BallJointRef::SetSwingZMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingZMax = limit; }
+
+	// ---- Twist limits ----
+
+	void BallJointRef::SetTwistLimit(float min, float max, float compliance, float restitution) const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.twistMin = { true, restitution, min, compliance };
+		joint.twistMax = { true, restitution, max, compliance };
+	}
+
+	void BallJointRef::DisableTwistLimit() const
+	{
+		if (!IsValid())
+			return;
+
+		BallJoint& joint = GetInternalJoint();
+		joint.twistMin.enabled = false;
+		joint.twistMax.enabled = false;
+	}
+
+	JointLimit BallJointRef::GetTwistMin() const { return IsValid() ? GetInternalJoint().twistMin : JointLimit(); }
+	JointLimit BallJointRef::GetTwistMax() const { return IsValid() ? GetInternalJoint().twistMax : JointLimit(); }
+
+	void BallJointRef::SetTwistMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().twistMin = limit; }
+	void BallJointRef::SetTwistMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().twistMax = limit; }
+
+	// ---- State read-outs ----
+
+	void BallJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
+	{
+		const BallJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
+	}
+
+	Math::Quaternion BallJointRef::GetRelativeRotation() const
+	{
+		if (!IsValid())
+			return Math::Quaternion::Identity();
+
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+		return (qA.Conjugate() * qB).Normalized();
+	}
+
+	float BallJointRef::GetTwistAngle() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+
+		Math::Vector3 swing;
+		return BallJoint::Decompose(qA, qB, swing);
+	}
+
+	Math::Vector3 BallJointRef::GetSwingAngles() const
+	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+
+		Math::Vector3 swing;
+		BallJoint::Decompose(qA, qB, swing);
+		return swing;
+	}
+
+	float BallJointRef::GetSwingAngle() const
+	{
+		return GetSwingAngles().Length();
+	}
+
+	Math::Vector3 BallJointRef::GetRelativeAngularVelocity() const
+	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		const BallJoint& joint = GetInternalJoint();
+		const RigidbodyVelocity* velA = GetRigidbodyVelocity(joint.bodyA);
+		const RigidbodyVelocity* velB = GetRigidbodyVelocity(joint.bodyB);
+		const Math::Vector3 wA = velA != nullptr ? velA->angularVel : Math::Vector3::Zero();
+		const Math::Vector3 wB = velB != nullptr ? velB->angularVel : Math::Vector3::Zero();
+
+		// In A's frame: x is the twist rate, y and z the swing rates.
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+		return qA.Conjugate().Rotate(wB - wA);
+	}
+
+	float BallJointRef::GetSeparation() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		// The stored anchors are in each body's mass frame, which is where the body state is.
+		const BallJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		const Math::Vector3 pA = a != nullptr ? a->position + a->rotation.Rotate(joint.localAnchorA.position) : joint.localAnchorA.position;
+		const Math::Vector3 pB = b != nullptr ? b->position + b->rotation.Rotate(joint.localAnchorB.position) : joint.localAnchorB.position;
+
+		return Math::Vector3::Distance(pA, pB);
+	}
+
+	// ---- Limit status ----
+	// The same tests as the solver, with a small tolerance: the solver leaves the joint at the limit, not past it.
+
+	bool BallJointRef::IsAtSwingLimit() const
+	{
+		if (!IsValid())
+			return false;
+
+		const BallJoint& joint = GetInternalJoint();
+		const Math::Vector3 swing = GetSwingAngles();
+		constexpr float kTolerance = 1e-3f;
+
+		auto reached = [&](const JointLimit& limit, float value, bool isMax)
+			{
+				return limit.enabled && (isMax ? value >= limit.limit - kTolerance : value <= limit.limit + kTolerance);
+			};
+
+		if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
+		{
+			return reached(joint.swingYMax, swing.y, true) || reached(joint.swingYMin, swing.y, false)
+				|| reached(joint.swingZMax, swing.z, true) || reached(joint.swingZMin, swing.z, false);
+		}
+
+		// Cone: on or outside the ellipse quarter picked by the swing's signs.
+		const JointLimit& sideY = swing.y >= 0.0f ? joint.swingYMax : joint.swingYMin;
+		const JointLimit& sideZ = swing.z >= 0.0f ? joint.swingZMax : joint.swingZMin;
+		if (!sideY.enabled && !sideZ.enabled)
+			return false;
+
+		constexpr float kPi = 3.14159265f;
+		const float ellipseY = std::max(std::abs(sideY.enabled ? sideY.limit : kPi), 1e-4f);
+		const float ellipseZ = std::max(std::abs(sideZ.enabled ? sideZ.limit : kPi), 1e-4f);
+		const float f = (swing.y / ellipseY) * (swing.y / ellipseY) + (swing.z / ellipseZ) * (swing.z / ellipseZ);
+		return f >= 1.0f - kTolerance;
+	}
+
+	bool BallJointRef::IsAtTwistLimit() const
+	{
+		if (!IsValid())
+			return false;
+
+		const BallJoint& joint = GetInternalJoint();
+		const float twist = GetTwistAngle();
+		constexpr float kTolerance = 1e-3f;
+
+		return (joint.twistMax.enabled && twist >= joint.twistMax.limit - kTolerance)
+			|| (joint.twistMin.enabled && twist <= joint.twistMin.limit + kTolerance);
+	}
+}

@@ -7,7 +7,6 @@
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Joints/Joint.h>
 #include <Quanta/Joints/JointTypeSet.h>
-#include <Quanta/Joints/JointDescription.h>
 
 namespace Quanta
 {

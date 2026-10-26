@@ -3,23 +3,12 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Math/Math.h>
-#include <Quanta/Joints/JointDescription.h>
+#include <Quanta/Joints/JointCommon.h>
+#include <Quanta/Joints/Descriptions/BallJointDescription.h>
+#include <Quanta/Joints/JointType.h>
 
 namespace Quanta
 {
-	enum class JointType : uint16_t
-	{
-		LinkSoftWorld,
-		LinkSoftSoft,
-		LinkRigidWorld,
-		LinkRigidRigid,
-		LinkSoftRigid,
-		FixedJoint,
-		BallJoint,
-		HingeJoint,
-		SliderJoint
-	};
-
 	struct LinkJoint_SoftWorld
 	{
 		SoftbodyHandle body;
@@ -112,6 +101,30 @@ namespace Quanta
 		JointLimit twistMin, twistMax;
 
 		float linearDamping = 0.0f;
+
+		// Splits B's frame relative to A's into twist (about x) and swing (tilting x): relative = swing * twist.
+		// Returns the twist angle; 'outSwing' is the swing as axis * angle, in A's frame (its x is always 0).
+		static float Decompose(const Math::Quaternion& qA, const Math::Quaternion& qB, Math::Vector3& outSwing)
+		{
+			using Math::Vector3;
+			using Math::Quaternion;
+
+			Quaternion relative = qA.Conjugate() * qB;
+			if (relative.w < 0.0f)
+				relative = Quaternion(-relative.x, -relative.y, -relative.z, -relative.w);
+
+			const float twistLength = std::sqrt(relative.w * relative.w + relative.x * relative.x);
+			const Quaternion twist = twistLength > 1e-6f
+				? Quaternion(relative.x / twistLength, 0.0f, 0.0f, relative.w / twistLength)
+				: Quaternion();   // swung 180 degrees: the twist is undefined
+
+			const Quaternion swing = relative * twist.Conjugate();
+			const Vector3 axis(swing.x, swing.y, swing.z);
+			const float sinHalf = axis.Length();
+			outSwing = sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, swing.w) / sinHalf) : Vector3::Zero();
+
+			return 2.0f * std::atan2(twist.x, twist.w);
+		}
 	};
 
 	struct HingeJoint

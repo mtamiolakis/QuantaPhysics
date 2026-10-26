@@ -426,27 +426,12 @@ namespace Quanta::ConstraintSolvers
 				return body != nullptr ? body->rotation * frame.rotation : frame.rotation;
 			};
 
-		// B's frame in A's frame, split into swing * twist.
+		// B's frame in A's frame, split into swing * twist (shared with BallJointRef's read-outs).
 		auto decompose = [&](Quaternion& qA, Quaternion& qB, float& twistAngle, Vector3& swingVector)
 			{
 				qA = frameRotation(a, joint.localAnchorA);
 				qB = frameRotation(b, joint.localAnchorB);
-
-				Quaternion relative = qA.Conjugate() * qB;
-				if (relative.w < 0.0f)
-					relative = Quaternion(-relative.x, -relative.y, -relative.z, -relative.w);
-
-				const float twistLength = std::sqrt(relative.w * relative.w + relative.x * relative.x);
-				const Quaternion twist = twistLength > 1e-6f
-					? Quaternion(relative.x / twistLength, 0.0f, 0.0f, relative.w / twistLength)
-					: Quaternion();   // swung 180 degrees: the twist is undefined
-				twistAngle = 2.0f * std::atan2(twist.x, twist.w);
-
-				// The swing as axis * angle; its axis lies in the frame's yz plane.
-				const Quaternion swing = relative * twist.Conjugate();
-				const Vector3 axis(swing.x, swing.y, swing.z);
-				const float sinHalf = axis.Length();
-				swingVector = sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, swing.w) / sinHalf) : Vector3::Zero();
+				twistAngle = BallJoint::Decompose(qA, qB, swingVector);
 			};
 
 		// A disabled side doesn't limit.

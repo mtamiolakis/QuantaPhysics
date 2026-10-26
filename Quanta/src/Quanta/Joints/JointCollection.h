@@ -3,17 +3,24 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Collections/IdPool.h>
-#include <Quanta/Joints/JointDescription.h>
 #include <Quanta/Joints/JointMemoryLocation.h>
 #include <Quanta/Joints/JointSet.h>
 #include <Quanta/Handles/JointHandle.h>
-#include <Quanta/Joints/LinkJointRef.h>
 #include <Quanta/Joints/Joint.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 
 #include <Quanta/Collisions/CollisionFilter.h>
+
+// Descriptions
+#include <Quanta/Joints/Descriptions/LinkJointDescription.h>
+#include <Quanta/Joints/Descriptions/FixedJointDescription.h>
+#include <Quanta/Joints/Descriptions/BallJointDescription.h>
+#include <Quanta/Joints/Descriptions/HingeJointDescription.h>
+#include <Quanta/Joints/Descriptions/SliderJointDescription.h>
+
+// Refs
 
 #include <cassert>
 #include <algorithm>
@@ -73,12 +80,6 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 
-		template <typename T>
-		T& GetInternalJoint(JointHandle handle)
-		{
-			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
-			return jointSets[memLoc.GetSetIndex()].GetTypeSet<T>().joints[memLoc.GetIndex()];
-		}
 
 	public:
 		std::vector<JointMemoryLocation> handleToMemoryLocation;
@@ -98,6 +99,13 @@ namespace Quanta
 		JointSet& GetActiveSet()
 		{
 			return jointSets[0];
+		}
+
+		template <typename T>
+		T& GetInternalJoint(JointHandle handle)
+		{
+			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+			return jointSets[memLoc.GetSetIndex()].GetTypeSet<T>().joints[memLoc.GetIndex()];
 		}
 
 		// Adds the joint. Also adds the joint from the lookup arrays on each affected body.
@@ -540,11 +548,6 @@ namespace Quanta
 			jointSets.push_back(JointSet()); //TODO: Check later.
 
 			idPool.Clear();
-		}
-
-		LinkJointReference GetLinkJointReference(const JointHandle handle)
-		{
-			return LinkJointReference(handle, *this);
 		}
 
 		bool JointExists(const JointHandle joint) const

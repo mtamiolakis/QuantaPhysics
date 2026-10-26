@@ -16,9 +16,12 @@
 #include <Quanta/Rigidbodies/RigidbodyRef.h>
 
 #include <Quanta/Joints/JointCollection.h>
-#include <Quanta/Joints/JointDescription.h>
 #include <Quanta/Handles/JointHandle.h>
-#include <Quanta/Joints/LinkJointRef.h>
+#include <Quanta/Joints/Descriptions/LinkJointDescription.h>
+#include <Quanta/Joints/Descriptions/FixedJointDescription.h>
+#include <Quanta/Joints/Descriptions/BallJointDescription.h>
+#include <Quanta/Joints/Descriptions/HingeJointDescription.h>
+#include <Quanta/Joints/Descriptions/SliderJointDescription.h>
 
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Handles/ShapeHandle.h>
@@ -327,11 +330,6 @@ namespace Quanta
 		{
 			// Remove the actual joint and from to the internal lookup data of the bodies.
 			joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
-		}
-
-		LinkJointReference GetLinkJointReference(const JointHandle handle)
-		{
-			return joints.GetLinkJointReference(handle);
 		}
 
 		// ------ Shapes -------
