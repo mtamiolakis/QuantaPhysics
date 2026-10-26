@@ -1,0 +1,122 @@
+#pragma once
+
+#include <stdint.h>
+#include <cassert>
+#include <utility>
+
+#include <Quanta/Math/Math.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
+
+namespace Quanta
+{
+	// One end of a distance joint: the world, a point on a rigidbody, or a particle of a softbody.
+	struct DistanceJointEnd
+	{
+		enum class Kind : uint8_t { World, Rigidbody, Particle };
+
+		Kind kind = Kind::World;
+		RigidbodyHandle rigidbody = -1;    // Kind::Rigidbody
+		SoftbodyHandle softbody = -1;      // Kind::Particle
+		int particle = -1;                 // Kind::Particle
+		Math::Vector3 anchor = Math::Vector3::Zero();   // Rigidbody: relative to the body's origin. World: in world space. Particle: unused
+
+		static DistanceJointEnd World(const Math::Vector3& point)
+		{
+			DistanceJointEnd end;
+			end.kind = Kind::World;
+			end.anchor = point;
+			return end;
+		}
+
+		static DistanceJointEnd Rigidbody(RigidbodyHandle body, const Math::Vector3& anchor)
+		{
+			DistanceJointEnd end;
+			end.kind = Kind::Rigidbody;
+			end.rigidbody = body;
+			end.anchor = anchor;
+			return end;
+		}
+
+		static DistanceJointEnd Particle(SoftbodyHandle body, int particleIndex)
+		{
+			DistanceJointEnd end;
+			end.kind = Kind::Particle;
+			end.softbody = body;
+			end.particle = particleIndex;
+			return end;
+		}
+	};
+
+	// Keeps two points between a min and a max distance: a rod (min = max), a spring (min = max, with compliance),
+	// a rope (min = 0) or a pin (min = max = 0). Either end can be a rigidbody point, a particle or a point in the world.
+	struct DistanceJointDescription
+	{
+	private:
+		DistanceJointEnd endA;
+		DistanceJointEnd endB;
+
+	public:
+		float minDistance = 1.0f;
+		float maxDistance = 1.0f;
+		float compliance = 0.0f;
+		float damping = 5.0f;           // along the joint, while it's holding (not while a rope hangs slack)
+		bool enableCollision = false;   // false: the two ends' bodies don't collide while joined (the whole softbody, for a particle end)
+
+		// Any two ends at 'length' apart. End A is the main body: if A is the world, or A is a rigidbody and B a particle,
+		// the ends are swapped (a particle or a body is always the main end).
+		DistanceJointDescription(const DistanceJointEnd& a, const DistanceJointEnd& b, float length)
+			: endA(a), endB(b), minDistance(length), maxDistance(length)
+		{
+			assert(a.kind != DistanceJointEnd::Kind::World || b.kind != DistanceJointEnd::Kind::World);
+
+			const bool swap = a.kind == DistanceJointEnd::Kind::World
+				|| (a.kind == DistanceJointEnd::Kind::Rigidbody && b.kind == DistanceJointEnd::Kind::Particle);
+			if (swap)
+				std::swap(endA, endB);
+		}
+
+		// A rigidbody and a world point. 'anchor' is relative to the body's origin.
+		DistanceJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const Math::Vector3& worldAnchor, float length)
+			: DistanceJointDescription(DistanceJointEnd::Rigidbody(body, anchor), DistanceJointEnd::World(worldAnchor), length)
+		{}
+
+		// Two rigidbodies. Each anchor is relative to its own body's origin.
+		DistanceJointDescription(const RigidbodyHandle body, const Math::Vector3& anchor, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length)
+			: DistanceJointDescription(DistanceJointEnd::Rigidbody(body, anchor), DistanceJointEnd::Rigidbody(connectedBody, connectedAnchor), length)
+		{}
+
+		// A softbody particle and a world point.
+		DistanceJointDescription(const SoftbodyHandle body, const int particleIndex, const Math::Vector3& worldAnchor, float length)
+			: DistanceJointDescription(DistanceJointEnd::Particle(body, particleIndex), DistanceJointEnd::World(worldAnchor), length)
+		{}
+
+		// A softbody particle and a rigidbody. 'connectedAnchor' is relative to the rigidbody's origin.
+		DistanceJointDescription(const SoftbodyHandle body, const int particleIndex, const RigidbodyHandle connectedBody, const Math::Vector3& connectedAnchor, float length)
+			: DistanceJointDescription(DistanceJointEnd::Particle(body, particleIndex), DistanceJointEnd::Rigidbody(connectedBody, connectedAnchor), length)
+		{}
+
+		// Two softbody particles (of the same body or of two).
+		DistanceJointDescription(const SoftbodyHandle body, const int particleIndex, const SoftbodyHandle connectedBody, const int connectedParticleIndex, float length)
+			: DistanceJointDescription(DistanceJointEnd::Particle(body, particleIndex), DistanceJointEnd::Particle(connectedBody, connectedParticleIndex), length)
+		{}
+
+		// A rod or a spring of this length.
+		void SetLength(float length)
+		{
+			minDistance = length;
+			maxDistance = length;
+		}
+
+		// Free between min and max: a rope is SetRange(0, length).
+		void SetRange(float min, float max)
+		{
+			assert(min <= max);
+			minDistance = min;
+			maxDistance = max;
+		}
+
+		const DistanceJointEnd& GetEndA() const { return endA; }
+		const DistanceJointEnd& GetEndB() const { return endB; }
+	};
+}

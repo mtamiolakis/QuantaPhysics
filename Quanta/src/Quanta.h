@@ -18,11 +18,18 @@
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Collisions/RigidColliderDescription.h>
 #include <Quanta/Collisions/SoftColliders/SoftColliderDescription.h>
-#include <Quanta/Joints/Descriptions/LinkJointDescription.h>
+#include <Quanta/Joints/Descriptions/DistanceJointDescription.h>
 #include <Quanta/Joints/Descriptions/FixedJointDescription.h>
 #include <Quanta/Joints/Descriptions/BallJointDescription.h>
 #include <Quanta/Joints/Descriptions/HingeJointDescription.h>
 #include <Quanta/Joints/Descriptions/SliderJointDescription.h>
+
+// Joint references
+#include <Quanta/Joints/Refs/DistanceJointRef.h>
+#include <Quanta/Joints/Refs/FixedJointRef.h>
+#include <Quanta/Joints/Refs/BallJointRef.h>
+#include <Quanta/Joints/Refs/HingeJointRef.h>
+#include <Quanta/Joints/Refs/SliderJointRef.h>
 
 // Shapes
 #include <Quanta/Shapes/Box.h>

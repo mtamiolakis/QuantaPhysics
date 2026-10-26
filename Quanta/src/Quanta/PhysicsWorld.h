@@ -17,7 +17,7 @@
 
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Handles/JointHandle.h>
-#include <Quanta/Joints/Descriptions/LinkJointDescription.h>
+#include <Quanta/Joints/Descriptions/DistanceJointDescription.h>
 #include <Quanta/Joints/Descriptions/FixedJointDescription.h>
 #include <Quanta/Joints/Descriptions/BallJointDescription.h>
 #include <Quanta/Joints/Descriptions/HingeJointDescription.h>
@@ -304,7 +304,7 @@ namespace Quanta
 		}
 
 		// ------ Joints -------
-		JointHandle Add(const LinkJointDescription& desc)
+		JointHandle Add(const DistanceJointDescription& desc)
 		{
 			return joints.Add(desc, softbodies, rigidbodies, collisionFilter);
 		}

@@ -192,38 +192,25 @@ namespace Quanta
 		// Solve Joints
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
 
-		// LinkJoint - SoftWorld
-		for (LinkJoint_SoftWorld& joint : activeJointSet.GetTypeSet<LinkJoint_SoftWorld>().joints)
+		// DistanceJoint - Rigid to rigid or world
+		for (DistanceJoint_RigidRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_RigidRigid>().joints)
 		{
-			Particle& p = softbodyCollection.GetInternalSoftbody(joint.body).particles[joint.pIndex];
-			ConstraintSolvers::SolveLinkJoint_SoftWorld(p, joint.worldAnchor, joint.length, joint.compliance, invHSqr);
+			ConstraintSolvers::SolveDistanceJoint(GetRigid(joint.bodyA).state, joint.localAnchorA, GetRigid(joint.bodyB).state, joint.localAnchorB, joint.settings, invHSqr);
 		}
 
-		// LinkJoint - SoftSoft
-		for (LinkJoint_SoftSoft& joint : activeJointSet.GetTypeSet<LinkJoint_SoftSoft>().joints)
+		// DistanceJoint - Particle to rigid or world
+		for (DistanceJoint_ParticleRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleRigid>().joints)
 		{
-			Particle& pA = softbodyCollection.GetInternalSoftbody(joint.bodyA).particles[joint.pIndexA];
-			Particle& pB = softbodyCollection.GetInternalSoftbody(joint.bodyB).particles[joint.pIndexB];
-			ConstraintSolvers::SolveLinkJoint_SoftSoft(pA, pB, joint.length, joint.compliance, invHSqr);
+			Particle& p = softbodyCollection.GetInternalSoftbody(joint.softbody).particles[joint.particle];
+			ConstraintSolvers::SolveDistanceJoint(p, GetRigid(joint.body).state, joint.localAnchor, joint.settings, invHSqr);
 		}
 
-		// LinkJoint - RigidWorld
-		for (LinkJoint_RigidWorld& joint : activeJointSet.GetTypeSet<LinkJoint_RigidWorld>().joints)
+		// DistanceJoint - Particle to particle
+		for (DistanceJoint_ParticleParticle& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleParticle>().joints)
 		{
-			ConstraintSolvers::SolveLinkJoint_RigidWorld(*GetRigid(joint.body).state, joint.anchor, joint.worldAnchor, joint.length, joint.compliance, invHSqr);
-		}
-
-		// LinkJoint - RigidRigid
-		for (LinkJoint_RigidRigid& joint : activeJointSet.GetTypeSet<LinkJoint_RigidRigid>().joints)
-		{
-			ConstraintSolvers::SolveLinkJoint_RigidRigid(*GetRigid(joint.bodyA).state, *GetRigid(joint.bodyB).state, joint.localAnchorA, joint.localAnchorB, joint.length, joint.compliance, invHSqr);
-		}
-
-		// LinkJoint - RigidSoft
-		for (LinkJoint_SoftRigid& joint : activeJointSet.GetTypeSet<LinkJoint_SoftRigid>().joints)
-		{
-			Particle& p = softbodyCollection.GetInternalSoftbody(joint.sb).particles[joint.pIndexSb];
-			ConstraintSolvers::SolveLinkJoint_RigidSoft(*GetRigid(joint.rb).state, joint.localAnchorRb, p, joint.length, joint.compliance, invHSqr);
+			Particle& pA = softbodyCollection.GetInternalSoftbody(joint.softbodyA).particles[joint.particleA];
+			Particle& pB = softbodyCollection.GetInternalSoftbody(joint.softbodyB).particles[joint.particleB];
+			ConstraintSolvers::SolveDistanceJoint(pA, pB, joint.settings, invHSqr);
 		}
 
 		// FixedJoint
@@ -872,74 +859,58 @@ namespace Quanta
 	{
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
 
-		// LinkJoint - RigidWorld
-		for (LinkJoint_RigidWorld& joint : activeJointSet.GetTypeSet<LinkJoint_RigidWorld>().joints)
+		// DistanceJoint - Rigid to rigid or world: damped along the joint while it holds (not while a rope hangs slack).
+		for (DistanceJoint_RigidRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_RigidRigid>().joints)
 		{
-			if (joint.damping <= 0.0f)
-				continue;
-
-			const RigidAccess a = GetRigid(joint.body);
-			const Math::Vector3 pA = ConstraintSolvers::LocalToWorldPoint(*a.state, joint.anchor);
-
-			ConstraintSolvers::DampLink(a.state, a.vel, pA, nullptr, nullptr, joint.worldAnchor, joint.length, joint.damping, h);
-		}
-
-		// LinkJoint - RigidRigid
-		for (LinkJoint_RigidRigid& joint : activeJointSet.GetTypeSet<LinkJoint_RigidRigid>().joints)
-		{
-			if (joint.damping <= 0.0f)
+			if (joint.settings.damping <= 0.0f)
 				continue;
 
 			const RigidAccess a = GetRigid(joint.bodyA);
 			const RigidAccess b = GetRigid(joint.bodyB);
-			const Math::Vector3 pA = ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA);
-			const Math::Vector3 pB = ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB);
+			const Math::Vector3 pA = a.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA) : joint.localAnchorA;
+			const Math::Vector3 pB = b.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB) : joint.localAnchorB;
 
-			ConstraintSolvers::DampLink(a.state, a.vel, pA, b.state, b.vel, pB, joint.length, joint.damping, h);
-		}
-
-		// LinkJoint - SoftRigid
-		for (LinkJoint_SoftRigid& joint : activeJointSet.GetTypeSet<LinkJoint_SoftRigid>().joints)
-		{
-			if (joint.damping <= 0.0f)
+			if (!joint.settings.IsHolding((pB - pA).Length()))
 				continue;
 
-			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.sb);
-			const Particle& particle = body.particles[joint.pIndexSb];
-
-			const RigidAccess b = GetRigid(joint.rb);
-			const Math::Vector3 pB = ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorRb);
-
-			ConstraintSolvers::DampParticleLink(particle.pos, body.vel[joint.pIndexSb], particle.invMass,
-				b.state, b.vel, pB, nullptr, 0.0f, joint.length, joint.damping, h);
+			ConstraintSolvers::DampDistance(a.state, a.vel, pA, b.state, b.vel, pB, joint.settings.maxDistance, joint.settings.damping, h);
 		}
 
-		// LinkJoint - SoftWorld
-		for (LinkJoint_SoftWorld& joint : activeJointSet.GetTypeSet<LinkJoint_SoftWorld>().joints)
+		// DistanceJoint - Particle to rigid or world
+		for (DistanceJoint_ParticleRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleRigid>().joints)
 		{
-			if (joint.damping <= 0.0f)
+			if (joint.settings.damping <= 0.0f)
 				continue;
 
-			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.body);
-			const Particle& particle = body.particles[joint.pIndex];
+			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.softbody);
+			const Particle& particle = body.particles[joint.particle];
 
-			ConstraintSolvers::DampParticleLink(particle.pos, body.vel[joint.pIndex], particle.invMass,
-				nullptr, nullptr, joint.worldAnchor, nullptr, 0.0f, joint.length, joint.damping, h);
+			const RigidAccess b = GetRigid(joint.body);
+			const Math::Vector3 pB = b.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchor) : joint.localAnchor;
+
+			if (!joint.settings.IsHolding((pB - particle.pos).Length()))
+				continue;
+
+			ConstraintSolvers::DampParticleDistance(particle.pos, body.vel[joint.particle], particle.invMass,
+				b.state, b.vel, pB, nullptr, 0.0f, joint.settings.maxDistance, joint.settings.damping, h);
 		}
 
-		// LinkJoint - SoftSoft
-		for (LinkJoint_SoftSoft& joint : activeJointSet.GetTypeSet<LinkJoint_SoftSoft>().joints)
+		// DistanceJoint - Particle to particle
+		for (DistanceJoint_ParticleParticle& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleParticle>().joints)
 		{
-			if (joint.damping <= 0.0f)
+			if (joint.settings.damping <= 0.0f)
 				continue;
 
-			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(joint.bodyA);
-			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(joint.bodyB);
-			const Particle& pA = bodyA.particles[joint.pIndexA];
-			const Particle& pB = bodyB.particles[joint.pIndexB];
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(joint.softbodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(joint.softbodyB);
+			const Particle& pA = bodyA.particles[joint.particleA];
+			const Particle& pB = bodyB.particles[joint.particleB];
 
-			ConstraintSolvers::DampParticleLink(pA.pos, bodyA.vel[joint.pIndexA], pA.invMass,
-				nullptr, nullptr, pB.pos, &bodyB.vel[joint.pIndexB], pB.invMass, joint.length, joint.damping, h);
+			if (!joint.settings.IsHolding((pB.pos - pA.pos).Length()))
+				continue;
+
+			ConstraintSolvers::DampParticleDistance(pA.pos, bodyA.vel[joint.particleA], pA.invMass,
+				nullptr, nullptr, pB.pos, &bodyB.vel[joint.particleB], pB.invMass, joint.settings.maxDistance, joint.settings.damping, h);
 		}
 	
 		// FixedJoint
