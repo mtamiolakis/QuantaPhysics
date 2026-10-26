@@ -827,6 +827,27 @@ namespace Quanta::ConstraintSolvers
 		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (length / w) * n);
 	}
 
+	// Damps the anchors' relative velocity along 'axis' (the motion a slider allows).
+	inline void DampLinearAlongAxis(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
+	{
+		using Math::Vector3;
+
+		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
+		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
+		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
+		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
+
+		const float dv = Vector3::Dot(vB - vA, axis) * std::min(damping * h, 1.0f);
+		if (std::abs(dv) < 1e-9f)
+			return;
+
+		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, axis) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (dv / w) * axis);
+	}
+
 	// ----- Joint Motors -----
 
 	// Drives the relative angular velocity about 'axis' (B relative to A) toward 'target', with an impulse of at most 'maxImpulse'.
