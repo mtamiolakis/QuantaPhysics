@@ -9,67 +9,59 @@
 
 namespace Quanta
 {
-	struct LinkJoint_SoftWorld
+	// What every distance joint variant has: the allowed range of the distance, and how it holds it.
+	struct DistanceJointSettings
 	{
-		SoftbodyHandle body;
-		int pIndex;
-
-		Math::Vector3 worldAnchor;
-
-		float length;
+		float minDistance;
+		float maxDistance;
 		float compliance;
-		float damping = 0.0f;
+		float damping;
+
+		// The distance the joint pulls toward from 'distance': itself while inside the range.
+		float Target(float distance) const { return distance < minDistance ? minDistance : (distance > maxDistance ? maxDistance : distance); }
+
+		// Is the joint holding at 'distance'? Always for a rod or spring; at the ends of the range for a rope.
+		bool IsHolding(float distance) const
+		{
+			constexpr float kTolerance = 1e-4f;
+			return minDistance >= maxDistance || distance <= minDistance + kTolerance || distance >= maxDistance - kTolerance;
+		}
 	};
 
-	struct LinkJoint_SoftSoft
-	{
-		SoftbodyHandle bodyA;
-		int pIndexA;
-
-		SoftbodyHandle bodyB;
-		int pIndexB;
-
-		float length;
-		float compliance;
-		float damping = 0.0f;
-	};
-
-	struct LinkJoint_RigidWorld
-	{
-		RigidbodyHandle body;
-		Math::Vector3 anchor; // Local, in body's mass frame
-
-		Math::Vector3 worldAnchor;
-
-		float length;
-		float compliance;
-		float damping = 0.0f;
-	};
-
-	struct LinkJoint_RigidRigid
+	// Distance joint between two rigidbodies, or a rigidbody and the world (bodyB invalid: localAnchorB is then in world space).
+	struct DistanceJoint_RigidRigid
 	{
 		RigidbodyHandle bodyA;
 		Math::Vector3 localAnchorA;  // Local, in body's mass frame
 
 		RigidbodyHandle bodyB;
-		Math::Vector3 localAnchorB;  // Local, in body's mass frame
+		Math::Vector3 localAnchorB;  // Local, in body's mass frame (world space for the world)
 
-		float length;
-		float compliance;
-		float damping = 0.0f;
+		DistanceJointSettings settings;
 	};
 
-	struct LinkJoint_SoftRigid
+	// Distance joint between a softbody particle and a rigidbody, or the world (body invalid: localAnchor is then in world space).
+	struct DistanceJoint_ParticleRigid
 	{
-		SoftbodyHandle sb;
-		int pIndexSb;
+		SoftbodyHandle softbody;
+		int particle;
 
-		RigidbodyHandle rb;
-		Math::Vector3 localAnchorRb;  // Local, in body's mass frame
+		RigidbodyHandle body;
+		Math::Vector3 localAnchor;   // Local, in body's mass frame (world space for the world)
 
-		float length;
-		float compliance;
-		float damping = 0.0f;
+		DistanceJointSettings settings;
+	};
+
+	// Distance joint between two softbody particles (of the same body or of two).
+	struct DistanceJoint_ParticleParticle
+	{
+		SoftbodyHandle softbodyA;
+		int particleA;
+
+		SoftbodyHandle softbodyB;
+		int particleB;
+
+		DistanceJointSettings settings;
 	};
 
 	struct FixedJoint

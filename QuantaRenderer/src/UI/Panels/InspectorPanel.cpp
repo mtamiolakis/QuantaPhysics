@@ -5,7 +5,9 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cstdarg>
+#include <vector>
 
 namespace QuantaRenderer::UI
 {
@@ -70,6 +72,344 @@ namespace QuantaRenderer::UI
 
 			mode = (Quanta::CombineMode)index;
 			return true;
+		}
+
+		// ------ Joints ------
+		// The solver reads these values every substep, so edits apply straight away.
+
+		const char* const kSwingShapeNames[] = { "Cone", "Pyramid" };
+
+		void DrawCompliance(const char* label, float& compliance)
+		{
+			ImGui::DragFloat(label, &compliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			ImGui::SetItemTooltip("0: rigid. Larger: softer, springy.");
+		}
+
+		void DrawDamping(const char* label, float& damping)
+		{
+			ImGui::DragFloat(label, &damping, 1.0f, 0.0f, 10000.0f, "%.1f /s", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			ImGui::SetItemTooltip("How fast relative motion across the joint dies out. 0: none.");
+		}
+
+		void DrawConnected(Quanta::RigidbodyHandle body)
+		{
+			if (body.IsValid())
+				Row("Connected body", "%d", (int)body);
+			else
+				Row("Connected body", "World");
+		}
+
+		// One side of an angle limit: on/off, the angle, its compliance.
+		void DrawLimit(const char* label, Quanta::JointLimit& limit, float minDegrees, float maxDegrees)
+		{
+			ImGui::PushID(label);
+
+			ImGui::Checkbox("##enabled", &limit.enabled);
+			ImGui::SameLine();
+
+			ImGui::BeginDisabled(!limit.enabled);
+			ImGui::SliderAngle(label, &limit.limit, minDegrees, maxDegrees);
+			ImGui::Indent();
+			DrawCompliance("Compliance", limit.compliance);
+			ImGui::Unindent();
+			ImGui::EndDisabled();
+
+			ImGui::PopID();
+		}
+
+		void DrawDistanceEnd(const char* label, const Quanta::DistanceJointEnd& end)
+		{
+			switch (end.kind)
+			{
+			case Quanta::DistanceJointEnd::Kind::Rigidbody: Row(label, "Body %d", (int)end.rigidbody); break;
+			case Quanta::DistanceJointEnd::Kind::Particle:  Row(label, "Softbody %d, particle %d", (int)end.softbody, end.particle); break;
+			default:                                        Row(label, "World (%.2f %.2f %.2f)", end.anchor.x, end.anchor.y, end.anchor.z); break;
+			}
+		}
+
+		// Edited through the joint's reference: it keeps min <= max, and converts nothing the Inspector would get wrong.
+		void DrawDistanceJoint(const Quanta::DistanceJointRef& joint)
+		{
+			Row("Type", "Distance");
+			DrawDistanceEnd("End A", joint.GetEndA());
+			DrawDistanceEnd("End B", joint.GetEndB());
+			Row("Distance", "%.3f m", joint.GetDistance());
+
+			float range[2] = { joint.GetMinDistance(), joint.GetMaxDistance() };
+			if (ImGui::DragFloat2("Min / max", range, 0.01f, 0.0f, 100.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+				joint.SetRange(range[0], std::max(range[0], range[1]));
+			ImGui::SetItemTooltip("Equal: a rod (or a spring, with compliance). Min below max: a rope, slack in between.");
+
+			float compliance = joint.GetCompliance();
+			DrawCompliance("Compliance", compliance);
+			joint.SetCompliance(compliance);
+
+			float damping = joint.GetDamping();
+			DrawDamping("Damping", damping);
+			joint.SetDamping(damping);
+		}
+
+		void DrawFixedJoint(Quanta::FixedJoint& joint)
+		{
+			Row("Type", "Fixed");
+			DrawConnected(joint.bodyB);
+			DrawCompliance("Compliance", joint.compliance);
+			DrawDamping("Linear damping", joint.linearDamping);
+			DrawDamping("Angular damping", joint.angularDamping);
+		}
+
+		void DrawBallJoint(Quanta::BallJoint& joint)
+		{
+			Row("Type", "Ball");
+			DrawConnected(joint.bodyB);
+			DrawCompliance("Compliance", joint.compliance);
+			DrawDamping("Linear damping", joint.linearDamping);
+
+			int shape = (int)joint.swingShape;
+			if (ImGui::Combo("Swing shape", &shape, kSwingShapeNames, IM_ARRAYSIZE(kSwingShapeNames)))
+				joint.swingShape = (Quanta::BallJointDescription::SwingShape)shape;
+
+			ImGui::TextDisabled("Swing (tilting the joint's x axis)");
+			DrawLimit("Around y, min", joint.swingYMin, -180.0f, 0.0f);
+			DrawLimit("Around y, max", joint.swingYMax, 0.0f, 180.0f);
+			DrawLimit("Around z, min", joint.swingZMin, -180.0f, 0.0f);
+			DrawLimit("Around z, max", joint.swingZMax, 0.0f, 180.0f);
+
+			ImGui::TextDisabled("Twist (about the joint's x axis)");
+			DrawLimit("Twist min", joint.twistMin, -180.0f, 0.0f);
+			DrawLimit("Twist max", joint.twistMax, 0.0f, 180.0f);
+		}
+
+		const char* const kMotorModeNames[] = { "Off", "Velocity", "Position" };
+
+		void DrawHingeJoint(Quanta::HingeJoint& joint)
+		{
+			Row("Type", "Hinge");
+			DrawConnected(joint.bodyB);
+			DrawCompliance("Compliance", joint.compliance);
+			DrawDamping("Linear damping", joint.linearDamping);
+			DrawDamping("Angular damping", joint.angularDamping);
+
+			ImGui::TextDisabled("Limits (the angle about the hinge axis)");
+			DrawLimit("Min", joint.minLimit, -180.0f, 180.0f);
+			DrawLimit("Max", joint.maxLimit, -180.0f, 180.0f);
+
+			ImGui::TextDisabled("Motor");
+			int mode = (int)joint.motor.mode;
+			if (ImGui::Combo("Mode", &mode, kMotorModeNames, IM_ARRAYSIZE(kMotorModeNames)))
+				joint.motor.mode = (Quanta::JointMotor::Mode)mode;
+
+			ImGui::BeginDisabled(joint.motor.mode == Quanta::JointMotor::Mode::Off);
+			if (joint.motor.mode == Quanta::JointMotor::Mode::Position)
+				ImGui::SliderAngle("Target angle", &joint.motor.target, -180.0f, 180.0f);
+			else
+				ImGui::DragFloat("Target speed", &joint.motor.target, 0.05f, -50.0f, 50.0f, "%.2f rad/s");
+			ImGui::DragFloat("Max torque", &joint.motor.maxForce, 0.1f, 0.0f, 1000.0f, "%.1f N m", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			if (joint.motor.mode == Quanta::JointMotor::Mode::Position)
+				DrawCompliance("Motor compliance", joint.motor.compliance);
+			ImGui::EndDisabled();
+		}
+
+		// One side of a distance limit: on/off, the distance, its compliance.
+		void DrawDistanceLimit(const char* label, Quanta::JointLimit& limit)
+		{
+			ImGui::PushID(label);
+
+			ImGui::Checkbox("##enabled", &limit.enabled);
+			ImGui::SameLine();
+
+			ImGui::BeginDisabled(!limit.enabled);
+			ImGui::DragFloat(label, &limit.limit, 0.01f, -100.0f, 100.0f, "%.3f m");
+			ImGui::Indent();
+			DrawCompliance("Compliance", limit.compliance);
+			ImGui::Unindent();
+			ImGui::EndDisabled();
+
+			ImGui::PopID();
+		}
+
+		void DrawSliderJoint(Quanta::SliderJoint& joint)
+		{
+			Row("Type", "Slider");
+			DrawConnected(joint.bodyB);
+			DrawCompliance("Compliance", joint.compliance);
+			DrawDamping("Linear damping", joint.linearDamping);
+			DrawDamping("Angular damping", joint.angularDamping);
+
+			ImGui::TextDisabled("Limits (the distance along the slide axis)");
+			DrawDistanceLimit("Min", joint.minLimit);
+			DrawDistanceLimit("Max", joint.maxLimit);
+
+			ImGui::TextDisabled("Motor");
+			int mode = (int)joint.motor.mode;
+			if (ImGui::Combo("Mode", &mode, kMotorModeNames, IM_ARRAYSIZE(kMotorModeNames)))
+				joint.motor.mode = (Quanta::JointMotor::Mode)mode;
+
+			ImGui::BeginDisabled(joint.motor.mode == Quanta::JointMotor::Mode::Off);
+			if (joint.motor.mode == Quanta::JointMotor::Mode::Position)
+				ImGui::DragFloat("Target position", &joint.motor.target, 0.01f, -100.0f, 100.0f, "%.3f m");
+			else
+				ImGui::DragFloat("Target speed", &joint.motor.target, 0.01f, -50.0f, 50.0f, "%.2f m/s");
+			ImGui::DragFloat("Max force", &joint.motor.maxForce, 0.1f, 0.0f, 10000.0f, "%.1f N", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			if (joint.motor.mode == Quanta::JointMotor::Mode::Position)
+				DrawCompliance("Motor compliance", joint.motor.compliance);
+			ImGui::EndDisabled();
+		}
+
+		// The joints whose main body is this rigidbody. A joint shows on its main body only, not on the connected one.
+		void DrawRigidbodyJoints(Quanta::PhysicsWorld& world, Quanta::RigidbodyHandle body)
+		{
+			using namespace Quanta;
+
+			ImGui::SeparatorText("Joints");
+
+			std::vector<int> seen;   // a joint between a body and itself is listed twice
+			int shown = 0;
+
+			for (const JointHandle handle : world.rigidbodies.GetAttachedJoints(body))
+			{
+				if (std::find(seen.begin(), seen.end(), (int)handle) != seen.end())
+					continue;
+				seen.push_back((int)handle);
+
+				const JointMemoryLocation& memLoc = world.joints.handleToMemoryLocation[handle];
+				JointSet& set = world.joints.jointSets[memLoc.GetSetIndex()];
+				const int index = memLoc.GetIndex();
+
+				ImGui::PushID((int)handle);
+
+				switch (memLoc.GetJointType())
+				{
+				case (int)JointType::DistanceRigidRigid:
+				{
+					const DistanceJointRef joint = world.GetJointReference<DistanceJointRef>(handle);
+					if (joint.GetEndA().rigidbody != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawDistanceJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				case (int)JointType::FixedJoint:
+				{
+					FixedJoint& joint = set.GetTypeSet<FixedJoint>().joints[index];
+					if (joint.bodyA != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawFixedJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				case (int)JointType::BallJoint:
+				{
+					BallJoint& joint = set.GetTypeSet<BallJoint>().joints[index];
+					if (joint.bodyA != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawBallJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				case (int)JointType::HingeJoint:
+				{
+					HingeJoint& joint = set.GetTypeSet<HingeJoint>().joints[index];
+					if (joint.bodyA != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawHingeJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				case (int)JointType::SliderJoint:
+				{
+					SliderJoint& joint = set.GetTypeSet<SliderJoint>().joints[index];
+					if (joint.bodyA != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawSliderJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				default:
+					break;   // Soft-rigid links show on the softbody, their main body.
+				}
+
+				ImGui::PopID();
+			}
+
+			if (shown == 0)
+				ImGui::TextDisabled("None. (A joint shows on its main body only.)");
+		}
+
+		// The joints whose main body is this softbody.
+		void DrawSoftbodyJoints(Quanta::PhysicsWorld& world, Quanta::SoftbodyHandle body)
+		{
+			using namespace Quanta;
+
+			ImGui::SeparatorText("Joints");
+
+			std::vector<int> seen;
+			int shown = 0;
+
+			for (const JointHandle handle : world.softbodies.GetAttachedJoints(body))
+			{
+				if (std::find(seen.begin(), seen.end(), (int)handle) != seen.end())
+					continue;
+				seen.push_back((int)handle);
+
+				const JointMemoryLocation& memLoc = world.joints.handleToMemoryLocation[handle];
+				JointSet& set = world.joints.jointSets[memLoc.GetSetIndex()];
+				const int index = memLoc.GetIndex();
+
+				ImGui::PushID((int)handle);
+
+				switch (memLoc.GetJointType())
+				{
+				case (int)JointType::DistanceParticleRigid:
+				case (int)JointType::DistanceParticleParticle:
+				{
+					// End A is always a particle for these: the joint shows on that particle's softbody.
+					const DistanceJointRef joint = world.GetJointReference<DistanceJointRef>(handle);
+					if (joint.GetEndA().softbody != body)
+						break;
+
+					shown++;
+					if (ImGui::TreeNodeEx("joint", ImGuiTreeNodeFlags_DefaultOpen, "Joint %d", (int)handle))
+					{
+						DrawDistanceJoint(joint);
+						ImGui::TreePop();
+					}
+					break;
+				}
+				default:
+					break;
+				}
+
+				ImGui::PopID();
+			}
+
+			if (shown == 0)
+				ImGui::TextDisabled("None. (A joint shows on its main body only.)");
 		}
 	}
 
@@ -172,6 +512,8 @@ namespace QuantaRenderer::UI
 			body.SetAngularVelocity(Math::Vector3::Zero());
 		}
 		ImGui::SetItemTooltip("Zero both velocities.");
+
+		DrawRigidbodyJoints(world, RigidbodyHandle(bodyHandle));
 	}
 
 	// ------ Softbody ------
@@ -227,6 +569,8 @@ namespace QuantaRenderer::UI
 		}
 
 		ImGui::TextDisabled("Compliance changes apply at the next step.");
+
+		DrawSoftbodyJoints(world, SoftbodyHandle(bodyHandle));
 	}
 
 	// ------ Collider ------

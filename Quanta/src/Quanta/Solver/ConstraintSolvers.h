@@ -301,79 +301,67 @@ namespace Quanta::ConstraintSolvers
 		d.pos += lambda * d.invMass * gD;
 	}
 
-	// Solves a link joint between a softbody particle and a world anchor.
-	inline void SolveLinkJoint_SoftWorld(Quanta::Particle& a, const Math::Vector3& worldAnchor, float length, float compliance, float invDtSqr)
-	{
-		using Quanta::Math::Vector3;
+	// ------------------ Distance joints ---------------
+	// Each keeps the distance between its two points within [minDistance, maxDistance]: when it's outside,
+	// the points are pulled to the nearest end of the range along the line between them.
 
-		const float w = a.invMass;
-		if (w < 1e-6f)
+	// Two rigidbody anchors (a or b may be nullptr: the world, whose anchor is already in world space).
+	inline void SolveDistanceJoint(RigidbodyState* a, const Math::Vector3& localAnchorA, RigidbodyState* b, const Math::Vector3& localAnchorB,
+		const DistanceJointSettings& settings, float invDtSqr)
+	{
+		const Math::Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, localAnchorA) : localAnchorA;
+		const Math::Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, localAnchorB) : localAnchorB;
+
+		const Math::Vector3 d = pA - pB;
+		const float distance = d.Length();
+		const float target = settings.Target(distance);
+		if (target == distance || distance < 1e-6f)
+			return;   // within the range, or no direction to pull along
+
+		// The existing corrections move A against deltaP, toward B.
+		const Math::Vector3 deltaP = ((distance - target) / distance) * d;
+		ApplyLinearCorrectionAny(a, pA, b, pB, deltaP, settings.compliance, invDtSqr);
+	}
+
+	// A particle and a rigidbody anchor (b may be nullptr: the world, whose anchor is already in world space).
+	inline void SolveDistanceJoint(Particle& particle, RigidbodyState* b, const Math::Vector3& localAnchorB, const DistanceJointSettings& settings, float invDtSqr)
+	{
+		using Math::Vector3;
+
+		const Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, localAnchorB) : localAnchorB;
+
+		const Vector3 d = pB - particle.pos;
+		const float distance = d.Length();
+		const float target = settings.Target(distance);
+		if (target == distance || distance < 1e-6f)
 			return;
 
-		Vector3 gradient = a.pos - worldAnchor;
-		const float currLength = gradient.Length();
-		if (currLength < 1e-5f)
+		// Pointing from the particle to B: the body moves against it, the particle along it.
+		const Vector3 deltaP = ((distance - target) / distance) * d;
+
+		if (b != nullptr)
+		{
+			ApplyLinearCorrection(*b, particle, pB, deltaP, settings.compliance, invDtSqr);
+			return;
+		}
+
+		// The world doesn't move: only the particle does.
+		const float w = particle.invMass + settings.compliance * invDtSqr;
+		if (particle.invMass < 1e-12f || w < 1e-12f)
 			return;
 
-		gradient = (1.0f / currLength) * gradient;
-
-		const float c = currLength - length;
-		const float s = -c / (w + compliance * invDtSqr);
-
-		a.pos += s * a.invMass * gradient;
+		particle.pos += (particle.invMass / w) * deltaP;
 	}
 
-	// Solves a link joint between two softbody particles.
-	inline void SolveLinkJoint_SoftSoft(Quanta::Particle& a, Quanta::Particle& b, float length, float compliance, float invDtSqr)
+	// Two particles.
+	inline void SolveDistanceJoint(Particle& a, Particle& b, const DistanceJointSettings& settings, float invDtSqr)
 	{
-		SolveDistanceConstraint(a, b, length, compliance, invDtSqr);
-	}
+		const float distance = (a.pos - b.pos).Length();
+		const float target = settings.Target(distance);
+		if (target == distance)
+			return;
 
-	// Solves a link joint between a rigidbody and a world anchor.
-	inline void SolveLinkJoint_RigidRigid(RigidbodyState& a, RigidbodyState& b, const Math::Vector3& localAnchorA, const Math::Vector3& localAnchorB, float length, float compliance, float invDtSqr)
-	{
-		// World positions of the two anchors
-		const Math::Vector3 p1 = LocalToWorldPoint(a, localAnchorA);
-		const Math::Vector3 p2 = LocalToWorldPoint(b, localAnchorB);
-
-		// A link of length L: the error is how much the current distance differs from L, along the line between them.
-		const Math::Vector3 d = p1 - p2;
-		const float distance = d.Length();
-		if (distance > 1e-6f)
-		{
-			const Math::Vector3 deltaP = ((distance - length) / distance) * d;
-			ApplyLinearCorrection(a, b, p1, p2, deltaP, compliance, invDtSqr);
-		}
-	}
-
-	inline void SolveLinkJoint_RigidWorld(RigidbodyState& a, const Math::Vector3& localAnchorA, const Math::Vector3& worldAnchor, float length, float compliance, float invDtSqr)
-	{
-		// World positions of the two anchors
-		const Math::Vector3 p1 = LocalToWorldPoint(a, localAnchorA);
-
-		// A link of length L: the error is how much the current distance differs from L, along the line between them.
-		const Math::Vector3 d = p1 - worldAnchor;
-		const float distance = d.Length();
-		if (distance > 1e-6f)
-		{
-			const Math::Vector3 deltaP = ((distance - length) / distance) * d;
-			ApplyLinearCorrection(a, p1, worldAnchor, deltaP, compliance, invDtSqr);
-		}
-	}
-
-	inline void SolveLinkJoint_RigidSoft(RigidbodyState& a, const Math::Vector3& localAnchorA, Particle& b, float length, float compliance, float invDtSqr)
-	{
-		// World position of the rigidbody's anchor
-		const Math::Vector3 p1 = LocalToWorldPoint(a, localAnchorA);
-
-		// A link of length L: the error is how much the current distance differs from L, along the line between them.
-		const Math::Vector3 d = p1 - b.pos;
-		const float distance = d.Length();
-		if (distance > 1e-6f)
-		{
-			const Math::Vector3 deltaP = ((distance - length) / distance) * d;
-			ApplyLinearCorrection(a, b, p1, deltaP, compliance, invDtSqr);
-		}
+		SolveDistanceConstraint(a, b, target, settings.compliance, invDtSqr);
 	}
 
 	// Brings two anchors together (a or b may be nullptr: the world, whose anchor is already in world space).
@@ -689,10 +677,10 @@ namespace Quanta::ConstraintSolvers
 		}
 	}
 
-	// Damps a link between two rigid anchors (a or b may be nullptr: the world).
-	// Only the direction along the link is damped, so the bodies still swing freely.
-	// A zero-length link constrains every direction, so there the whole relative velocity is damped.
-	inline void DampLink(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, float length, float damping, float h)
+	// Damps a distance joint between two rigid anchors (a or b may be nullptr: the world).
+	// Only the direction along the joint is damped, so the bodies still swing freely.
+	// A zero-length joint (a pin) constrains every direction, so there the whole relative velocity is damped.
+	inline void DampDistance(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, float length, float damping, float h)
 	{
 		using Math::Vector3;
 
@@ -723,8 +711,8 @@ namespace Quanta::ConstraintSolvers
 		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (dv / w) * n);
 	}
 
-	// Damps a link from a particle (side A) to a rigidbody, the world (b and particleVelB both nullptr) or another particle.
-	inline void DampParticleLink(const Math::Vector3& pA, Math::Vector3& velA, float invMassA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, Math::Vector3* particleVelB, float invMassB,float length, float damping, float h)
+	// Damps a distance joint from a particle (side A) to a rigidbody, the world (b and particleVelB both nullptr) or another particle.
+	inline void DampParticleDistance(const Math::Vector3& pA, Math::Vector3& velA, float invMassA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, Math::Vector3* particleVelB, float invMassB,float length, float damping, float h)
 	{
 		using Math::Vector3;
 

@@ -1,0 +1,284 @@
+#include "qtpch.h"
+#include "DistanceJointRef.h"
+
+#include <Quanta/PhysicsWorld.h>
+#include <Quanta/Joints/Joint.h>
+#include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Softbodies/Softbody.h>
+
+#include <algorithm>
+
+namespace Quanta
+{
+	namespace
+	{
+		constexpr float kTolerance = 1e-4f;
+	}
+
+	DistanceJointRef::DistanceJointRef(JointHandle handle, PhysicsWorld* physicsWorld)
+		: JointRefBase(handle, physicsWorld)
+	{}
+
+	bool DistanceJointRef::IsValid() const
+	{
+		if (!JointRefBase::IsValid())
+			return false;
+
+		const int type = GetMemoryLocation().GetJointType();
+		return type == (int)JointType::DistanceRigidRigid || type == (int)JointType::DistanceParticleRigid || type == (int)JointType::DistanceParticleParticle;
+	}
+
+	JointType DistanceJointRef::GetType() const
+	{
+		return IsValid() ? (JointType)GetMemoryLocation().GetJointType() : JointType::DistanceRigidRigid;
+	}
+
+	DistanceJointSettings& DistanceJointRef::GetSettings() const
+	{
+		JointCollection& joints = physicsWorld->joints;
+
+		switch (GetType())
+		{
+		case JointType::DistanceParticleRigid:    return joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle).settings;
+		case JointType::DistanceParticleParticle: return joints.GetInternalJoint<DistanceJoint_ParticleParticle>(handle).settings;
+		default:                                  return joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle).settings;
+		}
+	}
+
+	// ---- Connection ----
+
+	// The stored rigid anchors are in the body's mass frame: these convert a point to and from the body's origin.
+	namespace
+	{
+		Math::Pose PointPose(const Math::Vector3& point) { return Math::Pose(point, Math::Quaternion::Identity()); }
+	}
+
+	DistanceJointEnd DistanceJointRef::GetEndA() const
+	{
+		if (!IsValid())
+			return DistanceJointEnd();
+
+		JointCollection& joints = physicsWorld->joints;
+
+		switch (GetType())
+		{
+		case JointType::DistanceRigidRigid:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+			return DistanceJointEnd::Rigidbody(joint.bodyA, MassToBody(joint.bodyA, PointPose(joint.localAnchorA)).position);
+		}
+		case JointType::DistanceParticleRigid:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+			return DistanceJointEnd::Particle(joint.softbody, joint.particle);
+		}
+		default:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleParticle>(handle);
+			return DistanceJointEnd::Particle(joint.softbodyA, joint.particleA);
+		}
+		}
+	}
+
+	DistanceJointEnd DistanceJointRef::GetEndB() const
+	{
+		if (!IsValid())
+			return DistanceJointEnd();
+
+		JointCollection& joints = physicsWorld->joints;
+
+		// A rigid end with an invalid body is the world: its anchor is already in world space.
+		auto rigidEnd = [&](RigidbodyHandle body, const Math::Vector3& localAnchor)
+			{
+				return body.IsValid()
+					? DistanceJointEnd::Rigidbody(body, MassToBody(body, PointPose(localAnchor)).position)
+					: DistanceJointEnd::World(localAnchor);
+			};
+
+		switch (GetType())
+		{
+		case JointType::DistanceRigidRigid:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+			return rigidEnd(joint.bodyB, joint.localAnchorB);
+		}
+		case JointType::DistanceParticleRigid:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+			return rigidEnd(joint.body, joint.localAnchor);
+		}
+		default:
+		{
+			const auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleParticle>(handle);
+			return DistanceJointEnd::Particle(joint.softbodyB, joint.particleB);
+		}
+		}
+	}
+
+	void DistanceJointRef::SetAnchorA(const Math::Vector3& anchor) const
+	{
+		if (!IsValid() || GetType() != JointType::DistanceRigidRigid)
+			return;   // only a rigidbody end has an anchor; end A is a particle otherwise
+
+		auto& joint = physicsWorld->joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+		joint.localAnchorA = BodyToMass(joint.bodyA, PointPose(anchor)).position;
+	}
+
+	void DistanceJointRef::SetAnchorB(const Math::Vector3& anchor) const
+	{
+		if (!IsValid())
+			return;
+
+		JointCollection& joints = physicsWorld->joints;
+
+		switch (GetType())
+		{
+		case JointType::DistanceRigidRigid:
+		{
+			auto& joint = joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+			joint.localAnchorB = BodyToMass(joint.bodyB, PointPose(anchor)).position;   // the world keeps it in world space
+			break;
+		}
+		case JointType::DistanceParticleRigid:
+		{
+			auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+			joint.localAnchor = BodyToMass(joint.body, PointPose(anchor)).position;
+			break;
+		}
+		default:
+			break;   // end B is a particle: it has no anchor
+		}
+	}
+
+	// ---- Parameters ----
+
+	float DistanceJointRef::GetMinDistance() const { return IsValid() ? GetSettings().minDistance : 0.0f; }
+	float DistanceJointRef::GetMaxDistance() const { return IsValid() ? GetSettings().maxDistance : 0.0f; }
+
+	void DistanceJointRef::SetMinDistance(float distance) const
+	{
+		if (!IsValid() || distance < 0.0f || distance > GetSettings().maxDistance)
+			return;
+
+		GetSettings().minDistance = distance;
+	}
+
+	void DistanceJointRef::SetMaxDistance(float distance) const
+	{
+		if (!IsValid() || distance < GetSettings().minDistance)
+			return;
+
+		GetSettings().maxDistance = distance;
+	}
+
+	void DistanceJointRef::SetLength(float length) const
+	{
+		SetRange(length, length);
+	}
+
+	void DistanceJointRef::SetRange(float min, float max) const
+	{
+		if (!IsValid() || min < 0.0f || min > max)
+			return;
+
+		DistanceJointSettings& settings = GetSettings();
+		settings.minDistance = min;
+		settings.maxDistance = max;
+	}
+
+	float DistanceJointRef::GetCompliance() const
+	{
+		return IsValid() ? GetSettings().compliance : 0.0f;
+	}
+
+	void DistanceJointRef::SetCompliance(float compliance) const
+	{
+		if (!IsValid() || compliance < 0.0f)
+			return;
+
+		GetSettings().compliance = compliance;
+	}
+
+	float DistanceJointRef::GetDamping() const
+	{
+		return IsValid() ? GetSettings().damping : 0.0f;
+	}
+
+	void DistanceJointRef::SetDamping(float damping) const
+	{
+		if (!IsValid() || damping < 0.0f)
+			return;
+
+		GetSettings().damping = damping;
+	}
+
+	void DistanceJointRef::EnableCollision(bool enabled) const
+	{
+		if (!IsValid())
+			return;
+
+		auto ownerOf = [](const DistanceJointEnd& end)
+			{
+				switch (end.kind)
+				{
+				case DistanceJointEnd::Kind::Rigidbody: return OwnerOf(end.rigidbody);
+				case DistanceJointEnd::Kind::Particle:  return OwnerHandle(end.softbody);
+				default:                                return OwnerHandle();   // the world
+				}
+			};
+
+		SetIgnoreJointColliders(ownerOf(GetEndA()), ownerOf(GetEndB()), !enabled);
+	}
+
+	// ---- State read-outs ----
+
+	Math::Vector3 DistanceJointRef::WorldPosition(const DistanceJointEnd& end) const
+	{
+		switch (end.kind)
+		{
+		case DistanceJointEnd::Kind::Rigidbody:
+		{
+			// The end's anchor is relative to the body's origin: the body's pose takes it to the world.
+			const RigidbodyState* state = GetRigidbodyState(end.rigidbody);
+			if (state == nullptr)
+				return end.anchor;
+
+			const Math::Vector3 massAnchor = BodyToMass(end.rigidbody, PointPose(end.anchor)).position;
+			return state->position + state->rotation.Rotate(massAnchor);
+		}
+		case DistanceJointEnd::Kind::Particle:
+			return physicsWorld->softbodies.GetInternalSoftbody(end.softbody).particles[end.particle].pos;
+		default:
+			return end.anchor;
+		}
+	}
+
+	float DistanceJointRef::GetDistance() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return Math::Vector3::Distance(WorldPosition(GetEndA()), WorldPosition(GetEndB()));
+	}
+
+	float DistanceJointRef::GetRangeError() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		const float distance = GetDistance();
+		return std::abs(distance - GetSettings().Target(distance));
+	}
+
+	// ---- Limit status ----
+
+	bool DistanceJointRef::IsAtMinDistance() const
+	{
+		return IsValid() && GetDistance() <= GetSettings().minDistance + kTolerance;
+	}
+
+	bool DistanceJointRef::IsAtMaxDistance() const
+	{
+		return IsValid() && GetDistance() >= GetSettings().maxDistance - kTolerance;
+	}
+}

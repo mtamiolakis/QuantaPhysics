@@ -6,11 +6,9 @@ namespace Quanta
 {
 	enum class JointType : uint16_t
 	{
-		LinkSoftWorld,
-		LinkSoftSoft,
-		LinkRigidWorld,
-		LinkRigidRigid,
-		LinkSoftRigid,
+		DistanceRigidRigid,         // rigidbody to rigidbody, or to the world
+		DistanceParticleRigid,      // particle to rigidbody, or to the world
+		DistanceParticleParticle,
 		FixedJoint,
 		BallJoint,
 		HingeJoint,

@@ -14,7 +14,7 @@
 #include <Quanta/Collisions/CollisionFilter.h>
 
 // Descriptions
-#include <Quanta/Joints/Descriptions/LinkJointDescription.h>
+#include <Quanta/Joints/Descriptions/DistanceJointDescription.h>
 #include <Quanta/Joints/Descriptions/FixedJointDescription.h>
 #include <Quanta/Joints/Descriptions/BallJointDescription.h>
 #include <Quanta/Joints/Descriptions/HingeJointDescription.h>
@@ -108,111 +108,81 @@ namespace Quanta
 			return jointSets[memLoc.GetSetIndex()].GetTypeSet<T>().joints[memLoc.GetIndex()];
 		}
 
-		// Adds the joint. Also adds the joint from the lookup arrays on each affected body.
-		JointHandle Add(const LinkJointDescription& desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
+		// Adds the joint. Also adds the joint to the lookup arrays on each affected body.
+		JointHandle Add(const DistanceJointDescription& desc, SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, CollisionFilter& collisionFilter)
 		{
-			JointSet& activeSet = GetActiveSet();
+			using Kind = DistanceJointEnd::Kind;
 
+			JointSet& activeSet = GetActiveSet();
 			JointHandle handle = JointHandle(idPool.Get());
 
-			switch (desc.GetJointType())
+			const DistanceJointEnd& a = desc.GetEndA();
+			const DistanceJointEnd& b = desc.GetEndB();
+			const DistanceJointSettings settings = { desc.minDistance, desc.maxDistance, desc.compliance, desc.damping };
+
+			// Rigid anchors are given relative to the body's origin: the solver works in the mass frame. World anchors stay as they are.
+			auto anchorOf = [&](const DistanceJointEnd& end)
+				{
+					return end.kind == Kind::Rigidbody ? rigidbodies.GetLocalMassPose(end.rigidbody).WorldToLocal(end.anchor) : end.anchor;
+				};
+			auto rigidOf = [](const DistanceJointEnd& end)
+				{
+					return end.kind == Kind::Rigidbody ? end.rigidbody : RigidbodyHandle(-1);
+				};
+
+			// The description always puts a particle or a body on end A (see its constructor).
+			OwnerHandle ownerA, ownerB;
+			JointType type;
+			int indexInTypeSet;
+
+			if (a.kind == Kind::Particle && b.kind == Kind::Particle)
 			{
-			case LinkJointDescription::LinkJointType::RigidWorld:
-				{
-					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
-					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
+				DistanceJoint_ParticleParticle joint = { a.softbody, a.particle, b.softbody, b.particle, settings };
+				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleParticle>().Add(joint, handle);
+				type = JointType::DistanceParticleParticle;
 
-					LinkJoint_RigidWorld joint = {desc.GetRigidbody(), anchor, desc.GetConnectedAnchor(), desc.length, desc.compliance, desc.damping};
-
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidWorld>().Add(joint, handle);
-
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidWorld, indexInTypeSet);
-
-					SaveHandleToMemoryLocationMapping(handle, memLoc);
-
-					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
-					
-				}
-				break;
-			case LinkJointDescription::LinkJointType::RigidRigid:
-				{
-					// Anchor are expressed in the frame of the rigidbody origin. Convert them to mass frame.
-					const Math::Vector3 anchorA = rigidbodies.GetLocalMassPose(desc.GetRigidbody()).WorldToLocal(desc.GetAnchor());
-					const Math::Vector3 anchorB = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
-
-					LinkJoint_RigidRigid joint = { desc.GetRigidbody(), anchorA, desc.GetConnectedRigidbody(), anchorB, desc.length, desc.compliance, desc.damping };
-
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_RigidRigid>().Add(joint, handle);
-
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkRigidRigid, indexInTypeSet);
-
-					SaveHandleToMemoryLocationMapping(handle, memLoc);
-
-
-					rigidbodies.AddAttachedJoint(desc.GetRigidbody(), handle);
-					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
-
-					// Disable collisions
-					if (!desc.enableCollision)
-						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetRigidbody()), OwnerHandle(desc.GetConnectedRigidbody()));
-				}
-				break;
-			case LinkJointDescription::LinkJointType::SoftRigid:
-				{
-					// Anchor was expressed in the frame of the rigidbody origin. Convert it to mass frame.
-					const Math::Vector3 anchor = rigidbodies.GetLocalMassPose(desc.GetConnectedRigidbody()).WorldToLocal(desc.GetConnectedAnchor());
-
-					LinkJoint_SoftRigid joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedRigidbody(), anchor, desc.length, desc.compliance, desc.damping };
-
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftRigid>().Add(joint, handle);
-
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftRigid, indexInTypeSet);
-
-					SaveHandleToMemoryLocationMapping(handle, memLoc);
-
-
-					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
-					rigidbodies.AddAttachedJoint(desc.GetConnectedRigidbody(), handle);
-
-					// Disable collisions
-					if (!desc.enableCollision)
-						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetSoftbody()), OwnerHandle(desc.GetConnectedRigidbody()));
-				}
-				break;
-			case LinkJointDescription::LinkJointType::SoftWorld:
-				{
-					LinkJoint_SoftWorld joint = {desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedAnchor(), desc.length, desc.compliance, desc.damping };
-				
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftWorld>().Add(joint, handle);
-					
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftWorld, indexInTypeSet);
-
-					SaveHandleToMemoryLocationMapping(handle, memLoc);
-
-
-					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
-				}
-				break;
-			case LinkJointDescription::LinkJointType::SoftSoft:
-				{
-					LinkJoint_SoftSoft joint = { desc.GetSoftbody(), desc.GetParticleIndex(), desc.GetConnectedSoftbody(), desc.GetConnectedParticleIndex(), desc.length, desc.compliance, desc.damping };
-
-					int indexInTypeSet = activeSet.GetTypeSet<LinkJoint_SoftSoft>().Add(joint, handle);
-
-					JointMemoryLocation memLoc = JointMemoryLocation(0, (int)JointType::LinkSoftSoft, indexInTypeSet);
-
-					SaveHandleToMemoryLocationMapping(handle, memLoc);
-				
-			
-					softbodies.AddAttachedJoint(desc.GetSoftbody(), handle);
-					softbodies.AddAttachedJoint(desc.GetConnectedSoftbody(), handle);
-
-					// Disable collisions
-					if (!desc.enableCollision)
-						collisionFilter.DisableJointCollisions(handle, OwnerHandle(desc.GetSoftbody()), OwnerHandle(desc.GetConnectedSoftbody()));
-				}
-				break;
+				softbodies.AddAttachedJoint(a.softbody, handle);
+				softbodies.AddAttachedJoint(b.softbody, handle);
+				ownerA = OwnerHandle(a.softbody);
+				ownerB = OwnerHandle(b.softbody);
 			}
+			else if (a.kind == Kind::Particle)
+			{
+				const RigidbodyHandle body = rigidOf(b);
+				DistanceJoint_ParticleRigid joint = { a.softbody, a.particle, body, anchorOf(b), settings };
+				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleRigid>().Add(joint, handle);
+				type = JointType::DistanceParticleRigid;
+
+				softbodies.AddAttachedJoint(a.softbody, handle);
+				ownerA = OwnerHandle(a.softbody);
+				if (body.IsValid())
+				{
+					rigidbodies.AddAttachedJoint(body, handle);
+					ownerB = OwnerHandle(body);
+				}
+			}
+			else
+			{
+				assert(a.kind == Kind::Rigidbody);
+				const RigidbodyHandle bodyB = rigidOf(b);
+				DistanceJoint_RigidRigid joint = { a.rigidbody, anchorOf(a), bodyB, anchorOf(b), settings };
+				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_RigidRigid>().Add(joint, handle);
+				type = JointType::DistanceRigidRigid;
+
+				rigidbodies.AddAttachedJoint(a.rigidbody, handle);
+				ownerA = OwnerHandle(a.rigidbody);
+				if (bodyB.IsValid())
+				{
+					rigidbodies.AddAttachedJoint(bodyB, handle);
+					ownerB = OwnerHandle(bodyB);
+				}
+			}
+
+			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)type, indexInTypeSet));
+
+			// A joint to the world has no pair to filter.
+			if (!desc.enableCollision && ownerB.GetOwnerType() != OwnerType::None)
+				collisionFilter.DisableJointCollisions(handle, ownerA, ownerB);
 
 			return handle;
 		}
@@ -369,23 +339,17 @@ namespace Quanta
 
 				switch (memLoc.GetJointType())
 				{
-				case (int)JointType::LinkRigidWorld:
+				case (int)JointType::DistanceRigidRigid:
 				{
-					auto& joint = GetInternalJoint<LinkJoint_RigidWorld>(handle);
-					remapV(joint.anchor);
-					break;
-				}
-				case (int)JointType::LinkRigidRigid:
-				{
-					auto& joint = GetInternalJoint<LinkJoint_RigidRigid>(handle);
+					auto& joint = GetInternalJoint<DistanceJoint_RigidRigid>(handle);
 					if (joint.bodyA == body) remapV(joint.localAnchorA);
 					if (joint.bodyB == body) remapV(joint.localAnchorB);
 					break;
 				}
-				case (int)JointType::LinkSoftRigid:
+				case (int)JointType::DistanceParticleRigid:
 				{
-					auto& joint = GetInternalJoint<LinkJoint_SoftRigid>(handle);
-					remapV(joint.localAnchorRb);
+					auto& joint = GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+					if (joint.body == body) remapV(joint.localAnchor);
 					break;
 				}
 				case (int)JointType::FixedJoint:
@@ -431,49 +395,33 @@ namespace Quanta
 
 			switch (memLoc.GetJointType())
 			{
-			case (int)JointType::LinkRigidWorld:
+			case (int)JointType::DistanceRigidRigid:
 			{
-				auto& joint = GetInternalJoint<LinkJoint_RigidWorld>(handle);
-				rigidbodies.RemoveAttachedJoint(joint.body, handle);
-
-				RemoveSwapBack<LinkJoint_RigidWorld>(handle);
-			}
-				break;
-			case (int)JointType::LinkRigidRigid:
-			{
-				auto& joint = GetInternalJoint<LinkJoint_RigidRigid>(handle);
-
+				auto& joint = GetInternalJoint<DistanceJoint_RigidRigid>(handle);
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
-				rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
+				if (joint.bodyB.IsValid())
+					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
 
-				RemoveSwapBack<LinkJoint_RigidRigid>(handle);
+				RemoveSwapBack<DistanceJoint_RigidRigid>(handle);
 			}
 				break;
-			case (int)JointType::LinkSoftRigid:
+			case (int)JointType::DistanceParticleRigid:
 			{
-				auto& joint = GetInternalJoint<LinkJoint_SoftRigid>(handle);
+				auto& joint = GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+				softbodies.RemoveAttachedJoint(joint.softbody, handle);
+				if (joint.body.IsValid())
+					rigidbodies.RemoveAttachedJoint(joint.body, handle);
 
-				softbodies.RemoveAttachedJoint(joint.sb, handle);
-				rigidbodies.RemoveAttachedJoint(joint.rb, handle);
-
-				RemoveSwapBack<LinkJoint_SoftRigid>(handle);
+				RemoveSwapBack<DistanceJoint_ParticleRigid>(handle);
 			}
 				break;
-			case (int)JointType::LinkSoftWorld:
+			case (int)JointType::DistanceParticleParticle:
 			{
-				auto& joint = GetInternalJoint<LinkJoint_SoftWorld>(handle);
-				softbodies.RemoveAttachedJoint(joint.body, handle);
+				auto& joint = GetInternalJoint<DistanceJoint_ParticleParticle>(handle);
+				softbodies.RemoveAttachedJoint(joint.softbodyA, handle);
+				softbodies.RemoveAttachedJoint(joint.softbodyB, handle);
 
-				RemoveSwapBack<LinkJoint_SoftWorld>(handle);
-			}
-				break;
-			case (int)JointType::LinkSoftSoft:
-			{
-				auto& joint = GetInternalJoint<LinkJoint_SoftSoft>(handle);
-				softbodies.RemoveAttachedJoint(joint.bodyA, handle);
-				softbodies.RemoveAttachedJoint(joint.bodyB, handle);
-
-				RemoveSwapBack<LinkJoint_SoftSoft>(handle);
+				RemoveSwapBack<DistanceJoint_ParticleParticle>(handle);
 			}
 				break;
 			case (int)JointType::FixedJoint:
