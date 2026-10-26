@@ -781,6 +781,27 @@ namespace Quanta::ConstraintSolvers
 		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
 	}
 
+	// Damps the relative angular velocity about 'axis' only (a hinge's free rotation).
+	inline void DampAngularAlongAxis(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float damping, float h)
+	{
+		using Math::Vector3;
+
+		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
+		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
+
+		const float dw = Vector3::Dot(wB - wA, axis) * std::min(damping * h, 1.0f);
+		if (std::abs(dw) < 1e-9f)
+			return;
+
+		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, axis) : 0.0f);
+		if (w < 1e-12f)
+			return;
+
+		const Vector3 p = (dw / w) * axis;
+		if (a != nullptr) velA->angularVel += ApplyInverseInertia(*a, p);
+		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
+	}
+
 	// Damps the anchors' relative velocity except along 'axis' (the motion a slider allows).
 	inline void DampLinearPerpendicular(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
 	{
