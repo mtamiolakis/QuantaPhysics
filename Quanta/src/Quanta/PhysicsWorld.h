@@ -50,6 +50,9 @@
 
 #include <Quanta/Collisions/Overlap/Overlap.h>
 
+#include <Quanta/Joints/Refs/JointRefBase.h>
+#include <type_traits>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -324,6 +327,13 @@ namespace Quanta
 		JointHandle Add(const SliderJointDescription& desc)
 		{
 			return joints.Add(desc, rigidbodies, collisionFilter);
+		}
+
+		template <typename TJointRef>
+		TJointRef GetJointReference(const JointHandle handle)
+		{
+			static_assert(std::is_base_of_v<JointRefBase, TJointRef>, "TJointRef must be a joint reference type.");
+			return TJointRef(handle, this);
 		}
 
 		void Remove(const JointHandle handle)
