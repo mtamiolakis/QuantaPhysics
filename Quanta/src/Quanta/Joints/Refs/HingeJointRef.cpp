@@ -1,0 +1,299 @@
+#include "qtpch.h"
+#include "HingeJointRef.h"
+
+#include <Quanta/PhysicsWorld.h>
+#include <Quanta/Joints/Joint.h>
+#include <Quanta/Rigidbodies/Rigidbody.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace Quanta
+{
+	HingeJointRef::HingeJointRef(JointHandle handle, PhysicsWorld* physicsWorld)
+		: JointRefBase(handle, physicsWorld)
+	{}
+
+	bool HingeJointRef::IsValid() const
+	{
+		return JointRefBase::IsValid() && GetMemoryLocation().GetJointType() == (int)kJointType;
+	}
+
+	JointType HingeJointRef::GetType() const
+	{
+		return kJointType;
+	}
+
+	HingeJoint& HingeJointRef::GetInternalJoint() const
+	{
+		return physicsWorld->joints.GetInternalJoint<HingeJoint>(handle);
+	}
+
+	// ---- Connection ----
+
+	RigidbodyHandle HingeJointRef::GetBody() const
+	{
+		if (!IsValid())
+			return RigidbodyHandle(); // Invalid handle
+
+		return GetInternalJoint().bodyA;
+	}
+
+	RigidbodyHandle HingeJointRef::GetConnectedBody() const
+	{
+		if (!IsValid())
+			return RigidbodyHandle(); // Invalid handle
+
+		return GetInternalJoint().bodyB;
+	}
+
+	Math::Pose HingeJointRef::GetAnchor() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		const HingeJoint& joint = GetInternalJoint();
+		return MassToBody(joint.bodyA, joint.localAnchorA);
+	}
+
+	Math::Pose HingeJointRef::GetConnectedAnchor() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		const HingeJoint& joint = GetInternalJoint();
+		return MassToBody(joint.bodyB, joint.localAnchorB);
+	}
+
+	void HingeJointRef::SetAnchor(const Math::Pose& anchor) const
+	{
+		if (!IsValid())
+			return;
+
+		HingeJoint& joint = GetInternalJoint();
+		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+	}
+
+	void HingeJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
+	{
+		if (!IsValid())
+			return;
+
+		HingeJoint& joint = GetInternalJoint();
+		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+	}
+
+	// ---- Parameters ----
+
+	float HingeJointRef::GetCompliance() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalJoint().compliance;
+	}
+
+	void HingeJointRef::SetCompliance(float compliance) const
+	{
+		if (!IsValid() || compliance < 0.0f)
+			return;
+
+		GetInternalJoint().compliance = compliance;
+	}
+
+	float HingeJointRef::GetLinearDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalJoint().linearDamping;
+	}
+
+	void HingeJointRef::SetLinearDamping(float damping) const
+	{
+		if (!IsValid() || damping < 0.0f)
+			return;
+
+		GetInternalJoint().linearDamping = damping;
+	}
+
+	float HingeJointRef::GetAngularDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalJoint().angularDamping;
+	}
+
+	void HingeJointRef::SetAngularDamping(float damping) const
+	{
+		if (!IsValid() || damping < 0.0f)
+			return;
+
+		GetInternalJoint().angularDamping = damping;
+	}
+
+	void HingeJointRef::EnableCollision(bool enabled) const
+	{
+		if (!IsValid())
+			return;
+
+		const HingeJoint& joint = GetInternalJoint();
+		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+	}
+
+	// ---- Limits ----
+
+	void HingeJointRef::SetLimits(float min, float max, float compliance, float restitution) const
+	{
+		if (!IsValid() || min > max)
+			return;
+
+		HingeJoint& joint = GetInternalJoint();
+		joint.minLimit = { true, restitution, min, compliance };
+		joint.maxLimit = { true, restitution, max, compliance };
+	}
+
+	void HingeJointRef::DisableLimits() const
+	{
+		if (!IsValid())
+			return;
+
+		HingeJoint& joint = GetInternalJoint();
+		joint.minLimit.enabled = false;
+		joint.maxLimit.enabled = false;
+	}
+
+	JointLimit HingeJointRef::GetMinLimit() const { return IsValid() ? GetInternalJoint().minLimit : JointLimit(); }
+	JointLimit HingeJointRef::GetMaxLimit() const { return IsValid() ? GetInternalJoint().maxLimit : JointLimit(); }
+
+	void HingeJointRef::SetMinLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().minLimit = limit; }
+	void HingeJointRef::SetMaxLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().maxLimit = limit; }
+
+	// ---- Motor ----
+
+	JointMotor HingeJointRef::GetMotor() const
+	{
+		return IsValid() ? GetInternalJoint().motor : JointMotor();
+	}
+
+	void HingeJointRef::SetMotor(const JointMotor& motor) const
+	{
+		if (!IsValid() || motor.maxForce < 0.0f || motor.compliance < 0.0f)
+			return;
+
+		GetInternalJoint().motor = motor;
+	}
+
+	void HingeJointRef::SetMotorPosition(float angle, float maxTorque, float compliance) const
+	{
+		SetMotor({ JointMotor::Mode::Position, angle, maxTorque, compliance });
+	}
+
+	void HingeJointRef::SetMotorVelocity(float speed, float maxTorque) const
+	{
+		SetMotor({ JointMotor::Mode::Velocity, speed, maxTorque, 0.0f });
+	}
+
+	void HingeJointRef::DisableMotor() const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalJoint().motor.mode = JointMotor::Mode::Off;
+	}
+
+	// ---- State read-outs ----
+
+	void HingeJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
+	{
+		const HingeJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
+	}
+
+	float HingeJointRef::GetAngle() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+
+		Math::Vector3 axis;
+		return HingeJoint::HingeAngle(qA, qB, axis);
+	}
+
+	float HingeJointRef::GetAngularVelocity() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		const HingeJoint& joint = GetInternalJoint();
+		const RigidbodyVelocity* velA = GetRigidbodyVelocity(joint.bodyA);
+		const RigidbodyVelocity* velB = GetRigidbodyVelocity(joint.bodyB);
+		const Math::Vector3 wA = velA != nullptr ? velA->angularVel : Math::Vector3::Zero();
+		const Math::Vector3 wB = velB != nullptr ? velB->angularVel : Math::Vector3::Zero();
+
+		// About the hinge axis, which comes from A's frame like in the solver.
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+		const Math::Vector3 axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+
+		return Math::Vector3::Dot(wB - wA, axis);
+	}
+
+	float HingeJointRef::GetSeparation() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		// The stored anchors are in each body's mass frame, which is where the body state is.
+		const HingeJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		const Math::Vector3 pA = a != nullptr ? a->position + a->rotation.Rotate(joint.localAnchorA.position) : joint.localAnchorA.position;
+		const Math::Vector3 pB = b != nullptr ? b->position + b->rotation.Rotate(joint.localAnchorB.position) : joint.localAnchorB.position;
+
+		return Math::Vector3::Distance(pA, pB);
+	}
+
+	float HingeJointRef::GetAxisMisalignment() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		Math::Quaternion qA, qB;
+		GetFrames(qA, qB);
+
+		const Math::Vector3 axisA = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+		const Math::Vector3 axisB = qB.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+
+		return std::atan2(Math::Vector3::Cross(axisA, axisB).Length(), Math::Vector3::Dot(axisA, axisB));
+	}
+
+	// ---- Limit status ----
+	// The same tests as the solver, with a small tolerance: the solver leaves the joint at the limit, not past it.
+
+	bool HingeJointRef::IsAtMinLimit() const
+	{
+		if (!IsValid())
+			return false;
+
+		const JointLimit& limit = GetInternalJoint().minLimit;
+		return limit.enabled && GetAngle() <= limit.limit + 1e-3f;
+	}
+
+	bool HingeJointRef::IsAtMaxLimit() const
+	{
+		if (!IsValid())
+			return false;
+
+		const JointLimit& limit = GetInternalJoint().maxLimit;
+		return limit.enabled && GetAngle() >= limit.limit - 1e-3f;
+	}
+}
