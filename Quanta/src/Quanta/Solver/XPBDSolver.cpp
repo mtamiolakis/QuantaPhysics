@@ -954,6 +954,9 @@ namespace Quanta
 			if (joint.motor.mode == JointMotor::Mode::Velocity)
 				ConstraintSolvers::DriveAngularVelocity(a.state, a.vel, b.state, b.vel, axis, joint.motor.target, joint.motor.maxForce * h);
 
+			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
+				ConstraintSolvers::DampAngularAlongAxis(a.state, a.vel, b.state, b.vel, axis, joint.motor.damping, h);
+
 			if (joint.linearDamping > 0.0f)
 			{
 				const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();

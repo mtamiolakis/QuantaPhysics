@@ -18,8 +18,9 @@ namespace Quanta
 		enum class Mode : uint8_t { Off, Velocity, Position };
 
 		Mode mode = Mode::Off;
-		float target = 0.0f;       // target velocity (rad/s or m/s) or target position (rad or m)
-		float maxForce = FLT_MAX;  // the most force (or torque) the motor may apply: a weak motor gives way
-		float compliance = 0.0f;   // Position mode: 0 holds exactly, higher acts like a spring toward the target
+		float target = 0.0f;		// target velocity (rad/s or m/s) or target position (rad or m)
+		float maxForce = FLT_MAX;	// the most force (or torque) the motor may apply: a weak motor gives way
+		float compliance = 0.0f;	// Position mode: 0 holds exactly, higher acts like a spring toward the target
+		float damping = 0.0f;		// The motor damping (Used in position mode)
 	};
 }
