@@ -339,7 +339,7 @@ namespace Quanta
 	
 	bool RigidbodyCollection::RigidbodyExists(const RigidbodyHandle handle) const
 	{
-		return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
+		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 	}
 	
 	void RigidbodyCollection::Clear()

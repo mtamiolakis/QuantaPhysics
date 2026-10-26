@@ -43,6 +43,11 @@ namespace Quanta
 			: OwnerHandle(OwnerType::Softbody, handle)
 		{}
 
+		bool IsValid()
+		{
+			return GetOwnerHandle() >= 0;
+		}
+
 		OwnerType GetOwnerType() const
 		{
 			return (OwnerType)((packedValue & 0xF0000000) >> 28);
