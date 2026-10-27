@@ -123,7 +123,7 @@ namespace Quanta
 			// Rigid anchors are given relative to the body's origin: the solver works in the mass frame. World anchors stay as they are.
 			auto anchorOf = [&](const DistanceJointEnd& end)
 				{
-					return end.kind == Kind::Rigidbody ? rigidbodies.GetLocalMassPose(end.rigidbody).WorldToLocal(end.anchor) : end.anchor;
+					return end.kind == Kind::Rigidbody ? rigidbodies.GetInternalLocalMassPose(end.rigidbody).WorldToLocal(end.anchor) : end.anchor;
 				};
 			auto rigidOf = [](const DistanceJointEnd& end)
 				{
@@ -200,8 +200,8 @@ namespace Quanta
 
 			assert(body.IsValid()); // Body should always be valid.
 
-			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
-			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
+			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
 			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
 
@@ -231,8 +231,8 @@ namespace Quanta
 			assert(body.IsValid());
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
-			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
-			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
+			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax };
@@ -261,8 +261,8 @@ namespace Quanta
 			assert(body.IsValid());
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
-			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
-			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
+			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
@@ -290,8 +290,8 @@ namespace Quanta
 			assert(body.IsValid());
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
-			const Math::Pose anchor = rigidbodies.GetLocalMassPose(body).WorldToLocal(desc.GetAnchor());
-			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
+			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
+			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			SliderJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };

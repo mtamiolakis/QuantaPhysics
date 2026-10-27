@@ -14,6 +14,7 @@ namespace Quanta
 	struct RigidColliderDescription
 	{
 		friend class ColliderCollection;
+		friend class PhysicsWorld;
 
 	private:
 		OwnerHandle owner;

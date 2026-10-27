@@ -6,7 +6,6 @@
 #include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Rigidbodies/RigidbodySet.h>
-#include <Quanta/Rigidbodies/RigidbodyRef.h>
 
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ColliderHandle.h>
@@ -14,6 +13,8 @@
 #include <Quanta/Handles/ShapeHandle.h>
 
 #include <Quanta/Joints/JointCollection.h>
+
+#include <Quanta/Rigidbodies/InertiaTensor.h>
 
 namespace Quanta
 {
@@ -107,7 +108,6 @@ namespace Quanta
 		RigidbodyHandle handle(idPool.Get());
 
 		// Add to active bodies for now.
-		// TODO: Add option to add sleeping body
 		int index = GetActiveSet().Add(desc, spawnPose, handle);
 
 		RigidbodyMemoryLocation memLoc(0, index);
@@ -116,21 +116,75 @@ namespace Quanta
 		return handle;
 	}
 
-	// Computes the center of mass and inertia tensor
-	// by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
+	void RigidbodyCollection::UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes)
 	{
-		RecalculateCenterOfMass(handle, colliders, shapes, joints);
-		RecalculateInertiaTensor(handle, colliders, shapes, joints);
+		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
+		const int index = memLoc.GetIndex();
+
+		RigidbodyDescriptionProperties& properties = set.descriptionProperties[index];
+		const bool kinematic = set.currState[index].invMass == 0.0f;
+
+		// No colliders (or no volume): nothing to compute from, keep the current values.
+		float totalVolume = 0.0f;
+		for (const ColliderHandle c : set.attachedColliders[index])
+			totalVolume += shapes.ComputeVolume(colliders.colliders[c].shape);
+		if (totalVolume <= 0.0f)
+			return;
+
+		// The centre first: the inertia below is taken about the centre the body ends up with.
+		properties.automaticCenterOfMass = ComputeAutomaticCenterOfMass(handle, colliders, shapes);
+		if (properties.automaticCenterOfMassEnabled)
+			SetMassFrame(handle, Math::Pose(properties.automaticCenterOfMass, set.localMassPose[index].rotation), colliders, joints);
+
+		properties.automaticUnitInertiaTensor = ComputeUnitAutomaticInertiaTensor(handle, colliders, shapes);
+		if (properties.automaticInertiaTensorEnabled)
+		{
+			// The mass frame's axes become the principal axes; the centre stays where it is.
+			SetMassFrame(handle, Math::Pose(set.localMassPose[index].position, properties.automaticUnitInertiaTensor.inertiaTensorRotation), colliders, joints);
+		}
+
+		ApplyMassProperties(handle, kinematic);
 	}
 
-	// Computes the center of mass by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
+	// Writes the body's stored mass and inertia into its state (the solver's inverses). Kinematic bodies get zeros.
+	void RigidbodyCollection::ApplyMassProperties(const RigidbodyHandle handle, bool kinematic)
+	{
+		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
+		const int index = memLoc.GetIndex();
+
+		RigidbodyState& state = set.currState[index];
+		const RigidbodyDescriptionProperties& properties = set.descriptionProperties[index];
+
+		if (kinematic || properties.mass <= 0.0f)
+		{
+			state.invMass = 0.0f;
+			state.invInertia = Math::Vector3::Zero();
+			return;
+		}
+
+		// The inertia in the mass frame's axes: the automatic one scales with the mass, a custom one is used as given.
+		const Math::Vector3 inertia = properties.automaticInertiaTensorEnabled
+			? properties.mass * properties.automaticUnitInertiaTensor.inertiaTensor
+			: properties.inertia.inertiaTensor;
+
+		auto inverse = [](float moment) { return 1.0f / std::max(moment, 1e-12f); };
+		state.invMass = 1.0f / properties.mass;
+		state.invInertia = Math::Vector3(inverse(inertia.x), inverse(inertia.y), inverse(inertia.z));
+	}
+
+	// Computes the center of mass (relative to the body origin) by splitting the object's mass to its colliders by volume.
+	Math::Vector3 RigidbodyCollection::ComputeAutomaticCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes) const
 	{
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
+		const std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
+
+		if (attachedColliders.empty())
+			return Math::Vector3::Zero();
+
 		// Get all colliders volume
-		std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
@@ -144,31 +198,27 @@ namespace Quanta
 		{
 			const ColliderHandle col = attachedColliders[i];
 			const ShapeHandle& shape = colliders.colliders[col].shape;
-			center = center + shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * colliders.colliders[col].localPose).position;
+			center += shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * colliders.colliders[col].localPose).position;
 		}
 		center = center * (1.0f / totalColVolume);
 
-		// Only the centre moves; the inertia rotation stays.
-		const Math::Quaternion inertiaRotation = bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()].rotation;
-
-		SetMassFrame(handle, Math::Pose(center, inertiaRotation), colliders, joints);
+		return center;
 	}
 
-	// Computes the inertia tensor by splitting the object's mass to its colliders by volume.
-	void RigidbodyCollection::RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints)
+	// Computes the inertia tensor for a mass of 1 (relative to the body origin) by splitting the object's mass to its colliders by volume.
+	InertiaTensor RigidbodyCollection::ComputeUnitAutomaticInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes) const
 	{
 		using Math::Vector3;
 
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
-		RigidbodyState& state = set.currState[memLoc.GetIndex()];
+		const RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 
-		// Kinematic bodies have no mass to split, and infinite inertia whatever their shape.
-		if (state.invMass == 0.0f)
-			return;
+		const std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
+
+		if (attachedColliders.empty())
+			return set.descriptionProperties[memLoc.GetIndex()].automaticUnitInertiaTensor;
 
 		// Get all colliders volume
-		std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
@@ -178,9 +228,8 @@ namespace Quanta
 		}
 
 		if (totalColVolume <= 0.0f)
-			return;
+			return set.descriptionProperties[memLoc.GetIndex()].automaticUnitInertiaTensor;
 
-		const float mass = 1.0f / state.invMass;
 		const Vector3 center = set.localMassPose[memLoc.GetIndex()].position;   // the current centre, in the body's frame
 
 		Math::Matrix3x3 inertia = Math::Matrix3x3::Diagonal(Vector3::Zero());
@@ -192,7 +241,7 @@ namespace Quanta
 
 			const float partVolume = shapes.ComputeVolume(shape);
 
-			const float partMass = mass * partVolume / totalColVolume;
+			const float partMass = partVolume / totalColVolume;
 
 			// Local pose from the body origin
 			const Math::Pose bodyLocalPose = (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * colliders.colliders[col].localPose);
@@ -210,10 +259,7 @@ namespace Quanta
 		Math::Matrix3x3 axes;
 		Math::DiagonalizeSymmetric(inertia, moments, axes);
 
-		auto inverse = [](float moment) { return 1.0f / std::max(moment, 1e-12f); };
-		state.invInertia = Vector3(inverse(moments.x), inverse(moments.y), inverse(moments.z));
-
-		SetMassFrame(handle, Math::Pose(center, axes.Rotation()), colliders, joints);
+		return { moments, axes.Rotation() };
 	}
 
 	// Adds the joint to the internal bookeeping arrays for the specified body.
@@ -282,61 +328,25 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 	}
 	
-	const Math::Pose& RigidbodyCollection::GetLocalMassPose(const RigidbodyHandle handle) const
-	{
-		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-		return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
-	}
-
 	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
 	{
 		// Remove Swap Back
-		RigidbodyMemoryLocation memLoc = handleToMemoryLocation[handle];
+		RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
 
 		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 
-		const int index = memLoc.GetIndex();
-		const int lastIndex = (int)set.Size() - 1;
-
-		// If not the last one, we swap the last element to the removed element pos.
-		if (index != lastIndex)
+		RigidbodyHandle swappedBodyHandle;
+		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
 		{
-			const RigidbodyHandle movedHandle = set.indexToHandle[lastIndex];
-
-			set.currState[index] = std::move(set.currState[lastIndex]);
-			set.vel[index] = std::move(set.vel[lastIndex]);
-			set.prevVel[index] = std::move(set.vel[lastIndex]);
-			set.collisionDetectionMode[index] = std::move(set.collisionDetectionMode[lastIndex]);
-			set.localMassPose[index] = std::move(set.localMassPose[lastIndex]);
-			set.prevPose[index] = std::move(set.prevPose[lastIndex]);
-			set.attachedJoints[index] = std::move(set.attachedJoints[lastIndex]);
-			set.attachedColliders[index] = std::move(set.attachedColliders[lastIndex]);
-			set.indexToHandle[index] = movedHandle;
-
-			handleToMemoryLocation[movedHandle] = memLoc;
+			// Fix the swapped body handle (index -> removed body index)
+			handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
+			
+			// Invalidate the removed body's memory location.
+			handleToMemoryLocation[handle].Invalidate();
+			idPool.Release(handle);
 		}
-
-		set.currState.pop_back();
-		set.vel.pop_back();
-		set.prevVel.pop_back();
-		set.prevPose.pop_back();
-
-		set.collisionDetectionMode.pop_back();
-		set.localMassPose.pop_back();
-		set.attachedJoints.pop_back();
-		set.attachedColliders.pop_back();
-		set.indexToHandle.pop_back();
-
-		// Invalidate the removed joint's handle.
-		handleToMemoryLocation[handle].Invalidate();
-		idPool.Release(handle);
 	}
-	
-	RigidbodyRef RigidbodyCollection::GetRigidbodyReference(const RigidbodyHandle handle)
-	{
-		return RigidbodyRef(handle, *this);
-	}
-	
+		
 	bool RigidbodyCollection::RigidbodyExists(const RigidbodyHandle handle) const
 	{
 		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
@@ -355,4 +365,104 @@ namespace Quanta
 
 		idPool.Clear();
 	}
+
+	// ----- Getters for internal data -----
+	RigidbodyMemoryLocation& RigidbodyCollection::GetMemoryLocation(const RigidbodyHandle handle)
+	{
+		return handleToMemoryLocation[handle];
+	}
+
+	RigidbodyState& RigidbodyCollection::GetInternalBodyState(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+	}
+	
+	RigidbodyVelocity& RigidbodyCollection::GetInternalVelocity(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+	}
+	
+	Math::Pose& RigidbodyCollection::GetInternalLocalMassPose(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+	}
+	
+	Math::Pose& RigidbodyCollection::GetInternalPrevPose(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
+	}
+	
+	RigidbodyVelocity& RigidbodyCollection::GetInternalPrevVelocity(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+	}
+	
+	CollisionDetectionMode& RigidbodyCollection::GetInternalCollisionDetectionMode(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
+	}
+
+	RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
+	}
+
+	
+
+	const RigidbodyMemoryLocation& RigidbodyCollection::GetMemoryLocation(const RigidbodyHandle handle) const
+	{
+		return handleToMemoryLocation[handle];
+	}
+
+	const RigidbodyState& RigidbodyCollection::GetInternalBodyState(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+	}
+
+	const RigidbodyVelocity& RigidbodyCollection::GetInternalVelocity(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+	}
+
+	const Math::Pose& RigidbodyCollection::GetInternalLocalMassPose(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+	}
+
+	const Math::Pose& RigidbodyCollection::GetInternalPrevPose(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
+	}
+
+	const RigidbodyVelocity& RigidbodyCollection::GetInternalPrevVelocity(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+	}
+
+	const CollisionDetectionMode& RigidbodyCollection::GetInternalCollisionDetectionMode(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
+	}
+
+	const RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
+	}
+
 }

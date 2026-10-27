@@ -42,12 +42,12 @@ namespace Quanta
 
 	Math::Pose JointRefBase::MassToBody(RigidbodyHandle body, const Math::Pose& massFrame) const
 	{
-		return body.IsValid() ? physicsWorld->rigidbodies.GetLocalMassPose(body).LocalToWorld(massFrame) : massFrame;
+		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).LocalToWorld(massFrame) : massFrame;
 	}
 
 	Math::Pose JointRefBase::BodyToMass(RigidbodyHandle body, const Math::Pose& bodyFrame) const
 	{
-		return body.IsValid() ? physicsWorld->rigidbodies.GetLocalMassPose(body).WorldToLocal(bodyFrame) : bodyFrame;
+		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(bodyFrame) : bodyFrame;
 	}
 
 	OwnerHandle JointRefBase::OwnerOf(RigidbodyHandle body)

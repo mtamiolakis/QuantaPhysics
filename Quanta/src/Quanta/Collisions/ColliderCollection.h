@@ -67,11 +67,8 @@ namespace Quanta
 				break;
 			case OwnerType::Rigidbody:
 			{
-				const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[desc.owner.GetOwnerHandle()];
-				const RigidbodySet& set = rigidbodies.bodySets[memLoc.GetSetIndex()];
-
-				const RigidbodyState& state = set.currState[memLoc.GetIndex()];
-				const Math::Pose& localMassPose = set.localMassPose[memLoc.GetIndex()];
+				const RigidbodyState& state = rigidbodies.GetInternalBodyState(desc.owner.GetOwnerHandle());
+				const Math::Pose& localMassPose = rigidbodies.GetInternalLocalMassPose(desc.owner.GetOwnerHandle());
 
 				// The collider is given as a local pose relative to the rb origin.
 				// We convert it to be relative to the mass frame before storing it:
@@ -205,7 +202,7 @@ namespace Quanta
 		}
 	
 		// Updates the rigidbody collider positions and their bounds in the broad phase.
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
+		void UpdateAllRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -258,6 +255,39 @@ namespace Quanta
 					// Update proxy
 					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 				}
+			}
+		}
+
+		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset)
+		{
+			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
+
+			// Iterate over colliders
+			for (int j = 0; j < bodyColliderHandles.size(); j++)
+			{
+				const ColliderHandle handle = bodyColliderHandles[j];
+
+				const Collider& collider = colliders[handle];
+
+				// Update world pose
+				const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+
+				const Math::Pose world(
+					state.position + state.rotation.Rotate(local.position),
+					state.rotation * local.rotation);
+
+				worldPose[handle] = world;
+
+				// Compute Bounds
+				Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+
+				// Add contact offset to bounds
+				bounds.min -= contactOffset;
+				bounds.max += contactOffset;
+
+				// Update proxy
+				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 			}
 		}
 

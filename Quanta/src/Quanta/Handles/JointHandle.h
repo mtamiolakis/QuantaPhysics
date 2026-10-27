@@ -6,11 +6,18 @@ namespace Quanta {
 	public:
 		int value;
 
-		JointHandle(int val)
-		{
-			this->value = val;
-		}
+		JointHandle()
+			:value(-1)
+		{}
 
+		JointHandle(int val)
+			:value(val)
+		{}
+
+		bool IsValid() const
+		{
+			return value != -1;
+		}
 
 		operator int() const
 		{

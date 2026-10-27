@@ -7,6 +7,9 @@
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Rigidbodies/InertiaTensor.h>
+
+#include <stdint.h>
 
 namespace Quanta {
 
@@ -22,6 +25,7 @@ namespace Quanta {
 		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
 		// --- Cold data for each body ---
+		std::vector<RigidbodyDescriptionProperties> descriptionProperties; // The properties the body is set up with.
 
 		// The mass frame relative to the body frame, needed to convert back when the user asks for the body's pose.
 		std::vector<Math::Pose> localMassPose;
@@ -62,6 +66,9 @@ namespace Quanta {
 		{
 			const uint32_t index = (uint32_t)indexToHandle.size();
 
+			// Keep the description settings, we may need them in some cases, to restore defaults.
+			descriptionProperties.push_back({ desc.mass, desc.centerOfMass, desc.inertia, desc.centerOfMass, desc.inertia, desc.automaticCenterOfMass, desc.automaticInertiaTensor});
+
 			// Kinematic bodies have infinite mass and inertia: the solver can never move them.
 			float invMass = 0.0f;
 			Math::Vector3 invInertia = Math::Vector3::Zero();
@@ -69,10 +76,10 @@ namespace Quanta {
 			if (!desc.isKinematic)
 			{
 				assert(desc.mass > 0.0f);
-				assert(desc.inertiaTensor.x > 0.0f && desc.inertiaTensor.y > 0.0f && desc.inertiaTensor.z > 0.0f);
+				assert(desc.inertia.inertiaTensor.x > 0.0f && desc.inertia.inertiaTensor.y > 0.0f && desc.inertia.inertiaTensor.z > 0.0f);
 
 				invMass = 1.0f / desc.mass;
-				invInertia = Math::Vector3(1.0f / desc.inertiaTensor.x, 1.0f / desc.inertiaTensor.y, 1.0f / desc.inertiaTensor.z);
+				invInertia = Math::Vector3(1.0f / desc.inertia.inertiaTensor.x, 1.0f / desc.inertia.inertiaTensor.y, 1.0f / desc.inertia.inertiaTensor.z);
 			}
 
 			// The solver works in the mass frame: origin at the center of mass, axes along the principal axes of inertia.
@@ -80,7 +87,7 @@ namespace Quanta {
 			const Math::Quaternion bodyRotation = spawnPose.rotation.Normalized();
 
 			const Math::Vector3 massPosition = Math::Pose(spawnPose.position, bodyRotation).LocalToWorld(desc.centerOfMass);
-			const Math::Quaternion massRotation = (bodyRotation * desc.inertiaTensorRotation).Normalized();
+			const Math::Quaternion massRotation = (bodyRotation * desc.inertia.inertiaTensorRotation).Normalized();
 
 			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
@@ -89,14 +96,12 @@ namespace Quanta {
 
 			collisionDetectionMode.push_back(desc.collisionDetectionMode);
 
-			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertiaTensorRotation));
+			localMassPose.push_back(Math::Pose(desc.centerOfMass, desc.inertia.inertiaTensorRotation));
 
 			attachedJoints.push_back({});
 			attachedColliders.push_back({});
 
 			indexToHandle.push_back(handle);
-
-			// TODO: Actually calculate inertia tensor and center of mass based on colliders
 
 			return index;
 		}
@@ -104,6 +109,56 @@ namespace Quanta {
 		uint32_t Size()
 		{
 			return indexToHandle.size();
+		}
+
+		/// <summary>
+		/// Removes the body at the given 'index'
+		/// </summary>
+		/// <param name="index"></param>
+		/// <param name="handle"></param>
+		/// <param name="movedBodyIndex"></param>
+		/// <param name="movedBodyHandle"></param>
+		bool RemoveAtSwapBack(int index, RigidbodyHandle& swappedBody)
+		{
+			if (index >= Size())
+			{
+				return false;
+			}
+
+			const int lastIndex = Size() - 1;
+
+			// Swap if not last
+			if (index != lastIndex)
+			{
+				swappedBody = indexToHandle[lastIndex];
+
+				currState[index] = std::move(currState[lastIndex]);
+				vel[index] = std::move(vel[lastIndex]);
+				prevVel[index] = std::move(vel[lastIndex]);
+				collisionDetectionMode[index] = std::move(collisionDetectionMode[lastIndex]);
+				localMassPose[index] = std::move(localMassPose[lastIndex]);
+				prevPose[index] = std::move(prevPose[lastIndex]);
+				attachedJoints[index] = std::move(attachedJoints[lastIndex]);
+				attachedColliders[index] = std::move(attachedColliders[lastIndex]);
+				descriptionProperties[index] = std::move(descriptionProperties[lastIndex]);
+
+				indexToHandle[index] = swappedBody;
+			}
+
+			currState.pop_back();
+			vel.pop_back();
+			prevVel.pop_back();
+			prevPose.pop_back();
+
+			collisionDetectionMode.pop_back();
+			localMassPose.pop_back();
+			attachedJoints.pop_back();
+			attachedColliders.pop_back();
+			descriptionProperties.pop_back();
+
+			indexToHandle.pop_back();
+
+			return true;
 		}
 
 		void Clear()
@@ -121,6 +176,8 @@ namespace Quanta {
 
 			attachedJoints.clear();
 			attachedColliders.clear();
+
+			descriptionProperties.clear();
 		}
 	};
 }
