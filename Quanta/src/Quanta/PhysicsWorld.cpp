@@ -93,7 +93,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Update colliders
 	{
 		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
+		colliders.UpdateAllRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
 
 		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
 	}

@@ -1,148 +1,311 @@
 #include "qtpch.h"
 #include "RigidbodyRef.h"
 
+#include <Quanta/PhysicsWorld.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Handles/JointHandle.h>
 
 namespace Quanta
 {
-	RigidbodyState& RigidbodyRef::GetInternalBodyState() const
+	RigidbodyRef::RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld)
+		: handle(handle), physicsWorld(physicsWorld)
+	{}
+
+	void RigidbodyRef::UpdateBodyColliders() const
 	{
-		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		physicsWorld->colliders.UpdateRigidbodyColliders(handle, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.contactOffset);
 	}
 
-	RigidbodyVelocity& RigidbodyRef::GetInternalVelocity() const
+	// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
+	void RigidbodyRef::UpdateMassProperties() const
 	{
-		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
-	}
-
-	Math::Pose& RigidbodyRef::GetInternalLocalMassPose() const
-	{
-		const RigidbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+		// Also applies the result (and keeps a kinematic body kinematic).
+		physicsWorld->rigidbodies.UpdateAutomaticMassProperties(handle, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
 	}
 
 	bool RigidbodyRef::IsValid() const
 	{
-		return collection->RigidbodyExists(handle);
+		return physicsWorld!=nullptr && physicsWorld->rigidbodies.RigidbodyExists(handle);
 	}
 
 	bool RigidbodyRef::IsKinematic() const
 	{
-		return GetInternalBodyState().invMass == 0;
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->rigidbodies.GetInternalBodyState(handle).invMass == 0;
+	}
+
+	void RigidbodyRef::SetIsKinematic(bool enabled) const
+	{
+		if (!IsValid() || enabled == IsKinematic())
+			return;
+
+		physicsWorld->rigidbodies.ApplyMassProperties(handle, enabled);
 	}
 
 	float RigidbodyRef::GetMass() const
 	{
-		if (IsKinematic())
-		{
+		if (!IsValid())
 			return 0;
-		}
 
-		return 1.0f / GetInternalBodyState().invMass;
+		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).mass;
+	}
+
+	void RigidbodyRef::SetMass(float mass) const
+	{
+		// Sets the body's mass. An automatic inertia tensor scales with it; a custom one is kept as set.
+		// A kinematic body keeps the mass for when it's switched back to dynamic.
+
+		if (!IsValid() || mass <= 0.0f)
+			return;
+
+		const bool kinematic = IsKinematic();   // read before the state changes
+
+		physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).mass = mass;
+		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
+	}
+
+	// ---- Centre of mass ----
+
+	Math::Vector3 RigidbodyRef::GetCenterOfMass() const
+	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		return physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).position;
+	}
+
+	Math::Vector3 RigidbodyRef::GetWorldCenterOfMass() const
+	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		return physicsWorld->rigidbodies.GetInternalBodyState(handle).position;
+	}
+
+	bool RigidbodyRef::GetIsAutomaticCenterOfMassEnabled() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).automaticCenterOfMassEnabled;
+	}
+
+	void RigidbodyRef::SetAutomaticCenterOfMass(bool enabled) const
+	{
+		if (!IsValid())
+			return;
+
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		if (properties.automaticCenterOfMassEnabled == enabled)
+			return;
+
+		properties.automaticCenterOfMassEnabled = enabled;
+
+		if (enabled)
+			UpdateMassProperties();   // moves the centre, and recomputes an automatic inertia about it
+		else
+			properties.centerOfMass = GetCenterOfMass();
+	}
+
+	void RigidbodyRef::SetCenterOfMass(Math::Vector3 pos) const
+	{
+		if (!IsValid())
+			return;
+
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		properties.automaticCenterOfMassEnabled = false;
+		properties.centerOfMass = pos;
+
+		// The body's origin, colliders and joint anchors stay where they are in the world.
+		const Math::Quaternion axes = physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).rotation;
+		physicsWorld->rigidbodies.SetMassFrame(handle, Math::Pose(pos, axes), physicsWorld->colliders, physicsWorld->joints);
+
+		// An automatic inertia is taken about the centre: recompute it about the new one.
+		if (properties.automaticInertiaTensorEnabled)
+			UpdateMassProperties();
+	}
+
+	// ---- Inertia tensor ----
+
+	InertiaTensor RigidbodyRef::GetInertiaTensor() const
+	{
+		if (!IsValid())
+			return { Math::Vector3::Zero(), Math::Quaternion::Identity() };
+
+		// The automatic tensor is stored for a mass of 1; a custom one includes the mass.
+		const RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		const Math::Vector3 moments = properties.automaticInertiaTensorEnabled
+			? properties.mass * properties.automaticUnitInertiaTensor.inertiaTensor
+			: properties.inertia.inertiaTensor;
+
+		return { moments, physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).rotation };
+	}
+
+	bool RigidbodyRef::GetIsAutomaticInertiaTensorEnabled() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).automaticInertiaTensorEnabled;
+	}
+
+	void RigidbodyRef::SetAutomaticInertiaTensor(bool enabled) const
+	{
+		if (!IsValid())
+			return;
+
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		if (properties.automaticInertiaTensorEnabled == enabled)
+			return;
+
+		if (enabled)
+		{
+			properties.automaticInertiaTensorEnabled = true;
+			UpdateMassProperties();
+		}
+		else
+		{
+			properties.inertia = GetInertiaTensor();   // read while it's still automatic
+			properties.automaticInertiaTensorEnabled = false;
+		}
+	}
+
+	void RigidbodyRef::SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const
+	{
+		if (!IsValid() || moments.x <= 0.0f || moments.y <= 0.0f || moments.z <= 0.0f)
+			return;
+
+		const bool kinematic = IsKinematic();   // read before the state changes
+
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		properties.automaticInertiaTensorEnabled = false;
+		properties.inertia = { moments, rotation.Normalized() };
+
+		// The mass frame's axes become the tensor's; the centre stays where it is.
+		physicsWorld->rigidbodies.SetMassFrame(handle, Math::Pose(GetCenterOfMass(), properties.inertia.inertiaTensorRotation), physicsWorld->colliders, physicsWorld->joints);
+		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
 	}
 
 	Math::Pose RigidbodyRef::GetPose() const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
-		const Math::Pose& local = GetInternalLocalMassPose();
+		if (!IsValid())
+			return Math::Pose::Identity();
 
-		// body = mass * inverse(local)
-		const Math::Quaternion rotation = state.rotation * local.rotation.Inverse();
-		return Math::Pose(state.position - rotation.Rotate(local.position), rotation);
+		// The mass frame sits at localMassPose from the origin: origin = mass * inverse(local).
+		return GetMassFramePose() * physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).Inverse();
 	}
 
 	void RigidbodyRef::SetPose(Math::Pose pose) const
 	{
-		const Math::Pose& local = GetInternalLocalMassPose();
-		const Math::Quaternion bodyRotation = pose.rotation.Normalized();
+		if (!IsValid())
+			return;
 
-		RigidbodyState& state = GetInternalBodyState();
-		state.position = Math::Pose(pose.position, bodyRotation).LocalToWorld(local.position);
-		state.rotation = (bodyRotation * local.rotation).Normalized();
-	}
-
-	void RigidbodyRef::SetPosition(Math::Vector3 pos) const
-	{
-		SetPose(Math::Pose(pos, GetRotation()));
+		pose.rotation = pose.rotation.Normalized();
+		// mass = origin * local. Also updates the colliders.
+		SetMassFramePose(pose * physicsWorld->rigidbodies.GetInternalLocalMassPose(handle));
 	}
 
 	Math::Vector3 RigidbodyRef::GetPosition() const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
-		const Math::Pose& local = GetInternalLocalMassPose();
+		return GetPose().position;
+	}
 
-		const Math::Quaternion rotation = state.rotation * local.rotation.Inverse();
-		return state.position - rotation.Rotate(local.position);
+	void RigidbodyRef::SetPosition(Math::Vector3 pos) const
+	{
+		Math::Pose pose = GetPose();
+		pose.position = pos;
+		SetPose(pose);
 	}
 
 	Math::Quaternion RigidbodyRef::GetRotation() const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
-		const Math::Pose& local = GetInternalLocalMassPose();
-
-		return state.rotation * local.rotation.Inverse();
+		return GetPose().rotation;
 	}
 
 	void RigidbodyRef::SetRotation(Math::Quaternion rot) const
 	{
-		SetPose(Math::Pose(GetPosition(), rot));
+		Math::Pose pose = GetPose();
+		pose.rotation = rot;
+		SetPose(pose);
 	}
 
-	Math::Pose RigidbodyRef::GetRigidbodyPose() const
+	Math::Pose RigidbodyRef::GetMassFramePose() const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 		return Math::Pose(state.position, state.rotation);
 	}
 
-	Math::Quaternion RigidbodyRef::GetRigidbodyRotation()
+	void RigidbodyRef::SetMassFramePose(const Math::Pose& pose) const
 	{
-		return GetInternalBodyState().rotation;
-	}
+		if (!IsValid())
+			return;
 
-	void RigidbodyRef::SetRigidbodyRotation(const Math::Quaternion& rot) const
-	{
-		GetInternalBodyState().rotation = rot;
-	}
-
-	void RigidbodyRef::SetRigidbodyPose(const Math::Pose& pose) const
-	{
-		RigidbodyState& state = GetInternalBodyState();
-
+		RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 		state.position = pose.position;
-		state.rotation = pose.rotation;
+		state.rotation = pose.rotation.Normalized();
+
+		UpdateBodyColliders();
 	}
 
-	Math::Vector3 RigidbodyRef::GetRigidbodyPosition() const
+	Math::Quaternion RigidbodyRef::GetMassFrameRotation() const
 	{
-		return GetInternalBodyState().position;
+		return GetMassFramePose().rotation;
 	}
 
-	void RigidbodyRef::SetRigidbodyPosition(const Math::Vector3& pos) const
+	void RigidbodyRef::SetMassFrameRotation(const Math::Quaternion& rot) const
 	{
-		GetInternalBodyState().position = pos;
+		Math::Pose pose = GetMassFramePose();
+		pose.rotation = rot;
+		SetMassFramePose(pose);
+	}
+
+	Math::Vector3 RigidbodyRef::GetMassFramePosition() const
+	{
+		return GetMassFramePose().position;
+	}
+
+	void RigidbodyRef::SetMassFramePosition(const Math::Vector3& pos) const
+	{
+		Math::Pose pose = GetMassFramePose();
+		pose.position = pos;
+		SetMassFramePose(pose);
 	}
 
 	Math::Vector3 RigidbodyRef::GetLinearVelocity() const
 	{
-		return GetInternalVelocity().linearVel;
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		return physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel;
 	}
 
 	void RigidbodyRef::SetLinearVelocity(const Math::Vector3& vel) const
 	{
-		GetInternalVelocity().linearVel = vel;
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel = vel;
 	}
 
 	Math::Vector3 RigidbodyRef::GetAngularVelocity() const
 	{
-		return GetInternalVelocity().angularVel;
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		return physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel;
 	}
 
 	void RigidbodyRef::SetAngularVelocity(const Math::Vector3& angVel) const
 	{
-		GetInternalVelocity().angularVel = angVel;
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel = angVel;
 	}
 
 	/// <summary>
@@ -152,7 +315,10 @@ namespace Quanta
 	/// <returns>The velocity of that point, in world space.</returns>
 	Math::Vector3 RigidbodyRef::GetPointVelocity(const Math::Vector3& worldPoint) const
 	{
-		return GetLinearVelocity() + Math::Vector3::Cross(GetAngularVelocity(), worldPoint - GetRigidbodyPosition());
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		return GetLinearVelocity() + Math::Vector3::Cross(GetAngularVelocity(), worldPoint - GetMassFramePosition());
 	}
 
 	/// <summary>
@@ -162,35 +328,47 @@ namespace Quanta
 	/// <returns>The velocity of that point, in world space.</returns>
 	Math::Vector3 RigidbodyRef::GetLocalPointVelocity(const Math::Vector3& localPoint) const
 	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
 		return GetPointVelocity(GetPose().LocalToWorld(localPoint));
 	}
 
 	// Changes the linear velocity as if a push 'impulse' (mass * velocity, world space) was applied at the center of mass.
 	void RigidbodyRef::ApplyLinearImpulse(const Math::Vector3& impulse) const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
+		if (!IsValid())
+			return;
+
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
 		// v += impulse / mass
-		GetInternalVelocity().linearVel += state.invMass * impulse;
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += state.invMass * impulse;
 	}
 
 	// Changes the angular velocity as if a twist 'impulse' (world space) was applied to the body.
 	void RigidbodyRef::ApplyAngularImpulse(const Math::Vector3& impulse) const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
+		if (!IsValid())
+			return;
+
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
 		// w += I^-1 * impulse. The inverse inertia is diagonal in the mass frame,
 		// so rotate the impulse into that frame, scale it, and rotate the result back to world space.
 		const Math::Vector3 localImpulse = state.rotation.Inverse().Rotate(impulse);
 		const Math::Vector3 deltaAngularVel = state.rotation.Rotate(localImpulse * state.invInertia);
 
-		GetInternalVelocity().angularVel += deltaAngularVel;
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += deltaAngularVel;
 	}
 
 	// Applies 'impulse' at 'worldPoint'.
 	void RigidbodyRef::ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint) const
 	{
-		const RigidbodyState& state = GetInternalBodyState();
+		if (!IsValid())
+			return;
+
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
 		ApplyLinearImpulse(impulse);
 
@@ -198,8 +376,45 @@ namespace Quanta
 		ApplyAngularImpulse(Math::Vector3::Cross(worldPoint - state.position, impulse));
 	}
 
-	const std::vector<JointHandle>& RigidbodyRef::GetAttachedJoints() const
+	int RigidbodyRef::GetAttachedJointCount() const
 	{
-		return collection->GetAttachedJoints(handle);
+		if (!IsValid())
+			return 0;
+
+		return (int)physicsWorld->rigidbodies.GetAttachedJoints(handle).size();
+	}
+
+	JointHandle RigidbodyRef::GetAttachedJoint(int jointIndex) const
+	{
+		if (!IsValid())
+			return JointHandle();
+
+		const auto& joints = physicsWorld->rigidbodies.GetAttachedJoints(handle);
+
+		if (jointIndex < 0 || jointIndex >= (int)joints.size())
+			return JointHandle();
+
+		return joints[jointIndex];
+	}
+	
+	int RigidbodyRef::GetColliderCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return (int)physicsWorld->rigidbodies.GetAttachedColliders(handle).size();
+	}
+
+	ColliderHandle RigidbodyRef::GetCollider(int colliderIndex) const
+	{
+		if (!IsValid())
+			return ColliderHandle();
+
+		const auto& colliders = physicsWorld->rigidbodies.GetAttachedColliders(handle);
+
+		if (colliderIndex < 0 || colliderIndex >= (int)colliders.size())
+			return ColliderHandle();
+
+		return colliders[colliderIndex];
 	}
 }

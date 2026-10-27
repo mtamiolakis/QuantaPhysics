@@ -4,6 +4,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/InertiaTensor.h>
 
 #include <cassert>
 
@@ -23,8 +24,7 @@ namespace Quanta
 		Math::Vector3 centerOfMass = Math::Vector3::Zero(); // The center of mass relative to the object's origin pose.
 
 		bool automaticInertiaTensor = true;
-		Math::Quaternion inertiaTensorRotation = Math::Quaternion::Identity(); // The rotation of the inertia tensor
-		Math::Vector3 inertiaTensor = Math::Vector3::One(); // The inertia tensor of this body, in a reference frame positioned at this body's center of mass and rotated by inertiaTensorRotation
+		InertiaTensor inertia = { Math::Vector3::One(), Math::Quaternion::Identity() };
 
 		CollisionDetectionMode collisionDetectionMode = CollisionDetectionMode::Speculative;
 
@@ -79,8 +79,7 @@ namespace Quanta
 		void SetInertiaTensor(Math::Vector3 inertiaTensor, Math::Quaternion inertiaTensorRotation)
 		{
 			assert(inertiaTensor > 0);
-			this->inertiaTensor = inertiaTensor;
-			this->inertiaTensorRotation = inertiaTensorRotation;
+			this->inertia = { inertiaTensor, inertiaTensorRotation };
 
 			automaticInertiaTensor = false;
 		}

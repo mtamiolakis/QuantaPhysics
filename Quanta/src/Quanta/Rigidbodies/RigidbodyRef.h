@@ -5,62 +5,108 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Handles/RigidbodyHandle.h>
-#include <Quanta/Rigidbodies/Rigidbody.h>
-#include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
+#include <Quanta/Rigidbodies/InertiaTensor.h>
 
 namespace Quanta
 {
-	class RigidbodyCollection;
+	class PhysicsWorld;
+	struct ColliderHandle;
 	struct JointHandle;
-
 
 	class QUANTA_API RigidbodyRef
 	{
 	private:
 		RigidbodyHandle handle;
-		RigidbodyCollection* collection;
+		PhysicsWorld* physicsWorld;
 
-		RigidbodyState& GetInternalBodyState() const;
+		// Updates the colliders' poses
+		void UpdateBodyColliders() const;
 
-		RigidbodyVelocity& GetInternalVelocity() const;
-
-		Math::Pose& GetInternalLocalMassPose() const;
+		// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
+		void UpdateMassProperties() const;
 
 	public:
 
-		RigidbodyRef(RigidbodyHandle handle, RigidbodyCollection& collection)
-			: handle(handle), collection(&collection)
-		{}
+		RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
+		RigidbodyHandle GetHandle() const;
+
 		bool IsKinematic() const;
 
+		void SetIsKinematic(bool enabled) const;
+
 		float GetMass() const;
+
+		void SetMass(float mass) const;
+
+		// ---- Centre of mass ----
+
+		// The centre of mass, relative to the body's origin.
+		Math::Vector3 GetCenterOfMass() const;
+
+		// The centre of mass in world space.
+		Math::Vector3 GetWorldCenterOfMass() const;
+
+		bool GetIsAutomaticCenterOfMassEnabled() const;
+
+		// true: the centre of mass follows the colliders (recomputed now, and whenever they change).
+		// false: the current centre is kept as a custom one; nothing moves.
+		void SetAutomaticCenterOfMass(bool enabled) const;
+
+		// A custom centre of mass, relative to the body's origin. Turns the automatic centre of mass off.
+		// An automatic inertia tensor is recomputed about the new centre; a custom one is kept as set.
+		void SetCenterOfMass(Math::Vector3 pos) const;
+
+		// ---- Inertia tensor ----
+
+		// The inertia about the centre of mass (kg m^2, the mass included), diagonal in the returned rotation (relative to the body's origin).
+		InertiaTensor GetInertiaTensor() const;
+
+		bool GetIsAutomaticInertiaTensorEnabled() const;
+
+		// true: the inertia follows the colliders and the mass (recomputed now, and whenever they change).
+		// false: the current inertia is kept as a custom one.
+		void SetAutomaticInertiaTensor(bool enabled) const;
+
+		// A custom inertia tensor about the centre of mass: the moments include the mass (kg m^2), the rotation is
+		// relative to the body's origin. Turns the automatic inertia tensor off. Changing the mass later keeps it as set.
+		void SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const;
+
+		CollisionDetectionMode GetCollisionDetectionMode()
+		{
+			return physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle);
+		}
+
+		void SetCollisionDetectionMode(CollisionDetectionMode mode)
+		{
+			physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
+		}
 
 		Math::Pose GetPose() const;
 
 		void SetPose(Math::Pose pose) const;
 
-		void SetPosition(Math::Vector3 pos) const;
-
 		Math::Vector3 GetPosition() const;
+
+		void SetPosition(Math::Vector3 pos) const;
 		
 		Math::Quaternion GetRotation() const;
 
 		void SetRotation(Math::Quaternion rot) const;
 
-		Math::Pose GetRigidbodyPose() const;
+		Math::Pose GetMassFramePose() const;
 
-		Math::Quaternion GetRigidbodyRotation();
+		void SetMassFramePose(const Math::Pose& pose) const;
+
+		Math::Vector3 GetMassFramePosition() const;
+
+		void SetMassFramePosition(const Math::Vector3& pos) const;
+
+		Math::Quaternion GetMassFrameRotation() const;
 		
-		void SetRigidbodyRotation(const Math::Quaternion& rot) const;
-		
-		void SetRigidbodyPose(const Math::Pose& pose) const;
-
-		Math::Vector3 GetRigidbodyPosition() const;
-
-		void SetRigidbodyPosition(const Math::Vector3& pos) const;
+		void SetMassFrameRotation(const Math::Quaternion& rot) const;
 
 		Math::Vector3 GetLinearVelocity() const;
 		
@@ -93,7 +139,13 @@ namespace Quanta
 		// Applies 'impulse' at 'worldPoint'.
 		void ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint) const;
 	
-		const std::vector<JointHandle>& GetAttachedJoints() const;
+		int GetAttachedJointCount() const;
+
+		JointHandle GetAttachedJoint(int jointIndex) const;
+
+		int GetColliderCount() const;
+
+		ColliderHandle GetCollider(int colliderIndex) const;
 	};
 
 }

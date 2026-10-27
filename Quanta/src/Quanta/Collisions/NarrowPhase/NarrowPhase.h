@@ -50,7 +50,7 @@ namespace Quanta
 			if (owner.GetOwnerType() != OwnerType::Rigidbody)
 				return Math::Vector3::Zero();
 
-			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.GetMemoryLocation(owner.GetOwnerHandle());
 			const RigidbodySet& set = rigidbodies.bodySets[memLoc.GetSetIndex()];
 
 			if (set.collisionDetectionMode[memLoc.GetIndex()] != CollisionDetectionMode::Speculative)

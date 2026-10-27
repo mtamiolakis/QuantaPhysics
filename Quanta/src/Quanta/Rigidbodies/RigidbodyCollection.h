@@ -5,10 +5,11 @@
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Rigidbodies/RigidbodyMemoryLocation.h>
 #include <Quanta/Rigidbodies/RigidbodySet.h>
-#include <Quanta/Rigidbodies/RigidbodyRef.h>
 
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/ShapeHandle.h>
+
+#include <Quanta/Rigidbodies/InertiaTensor.h>
 
 namespace Quanta {
 
@@ -24,12 +25,6 @@ namespace Quanta {
 
 		void SaveHandleToMemoryLocationMapping(RigidbodyHandle handle, RigidbodyMemoryLocation memLoc);
 
-		// Sets the mass frame local pose,
-		// without changing the pose of the object's origin.
-		// Also adjusts the collider positions for the new local mass frame so that they don't
-		// move relative to the object's origin.
-		void SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders, JointCollection& joints);
-
 	public:
 		std::vector<RigidbodyMemoryLocation> handleToMemoryLocation;
 		
@@ -43,15 +38,25 @@ namespace Quanta {
 
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
 
-		// Computes the center of mass and inertia tensor
-		// by splitting the object's mass to its colliders by volume.
-		void RecalculateMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
+		// Sets the mass frame local pose,
+		// without changing the pose of the object's origin.
+		// Also adjusts the collider positions for the new local mass frame so that they don't
+		// move relative to the object's origin.
+		void SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders, JointCollection& joints);
+
+		// Recomputes the automatic centre of mass and unit inertia tensor from the colliders, applies whichever the body uses,
+		// and writes the result into the solver's state. The automatic inertia is taken about the centre the body uses,
+		// custom or automatic. The computed values are always stored, so switching to automatic later needs no recompute.
+		void UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes);
+
+		// Writes the body's stored mass and inertia into its state (the solver's inverses). Kinematic bodies get zeros.
+		void ApplyMassProperties(const RigidbodyHandle handle, bool kinematic);
 
 		// Computes the center of mass by splitting the object's mass to its colliders by volume.
-		void RecalculateCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
+		Math::Vector3 ComputeAutomaticCenterOfMass(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes) const;
 
 		// Computes the inertia tensor by splitting the object's mass to its colliders by volume.
-		void RecalculateInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes, JointCollection& joints);
+		InertiaTensor ComputeUnitAutomaticInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes) const;
 
 		// Adds the joint to the internal bookeeping arrays for the specified body.
 		void AddAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle);
@@ -68,15 +73,43 @@ namespace Quanta {
 
 		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle rbHandle) const;
 
-		// The mass frame (centre of mass and principal axes) relative to the body's origin.
-		const Math::Pose& GetLocalMassPose(const RigidbodyHandle handle) const;
-		
 		void Remove(const RigidbodyHandle handle);
-
-		RigidbodyRef GetRigidbodyReference(const RigidbodyHandle handle);
 
 		bool RigidbodyExists(const RigidbodyHandle handle) const;
 
 		void Clear();
+
+		// ----- Getters for internal data -----
+		RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle);
+		
+		RigidbodyState& GetInternalBodyState(const RigidbodyHandle handle);
+
+		RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle);
+
+		Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle);
+
+		Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle);
+
+		RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle);
+
+		CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle);
+
+		RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle);
+
+		const RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle) const;
+
+		const RigidbodyState& GetInternalBodyState(const RigidbodyHandle handle) const;
+
+		const RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle) const;
+
+		const Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle) const;
+
+		const Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle) const;
+
+		const RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle) const;
+
+		const CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle) const;
+
+		const RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const;
 	};
 }

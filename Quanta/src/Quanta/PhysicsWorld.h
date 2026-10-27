@@ -274,33 +274,12 @@ namespace Quanta
 
 		RigidbodyRef GetReference(const RigidbodyHandle handle)
 		{
-			return rigidbodies.GetRigidbodyReference(handle);
+			return RigidbodyRef(handle, this);
 		}
 
 		const std::vector<ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const
 		{
 			return rigidbodies.GetAttachedColliders(handle);
-		}
-
-		// Recalculates the inertia tensor and center of mass of the body
-		// based on the attached colliders.
-		void RecalculateMassProperties(const RigidbodyHandle handle)
-		{
-			rigidbodies.RecalculateMassProperties(handle, colliders, shapes, joints);
-		}
-
-		// Recalculates the center of mass of the body
-		// based on the attached colliders.
-		void RecalculateCenterOfMass(const RigidbodyHandle handle)
-		{
-			rigidbodies.RecalculateCenterOfMass(handle, colliders, shapes, joints);
-		}
-
-		// Recalculates the inertia tensor of the body
-		// based on the attached colliders.
-		void RecalculateInertiaTensor(const RigidbodyHandle handle)
-		{
-			rigidbodies.RecalculateInertiaTensor(handle, colliders, shapes, joints);
 		}
 
 		// ------ Joints -------
@@ -378,7 +357,13 @@ namespace Quanta
 		// ------ Colliders -------
 		ColliderHandle Add(const RigidColliderDescription& desc)
 		{
-			return colliders.Add(desc, shapes, rigidbodies, broadPhase);
+			auto handle = colliders.Add(desc, shapes, rigidbodies, broadPhase);
+
+			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
+			if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
+				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+
+			return handle;
 		}
 
 		ColliderHandle Add(const SoftColliderDescription& desc)
@@ -393,7 +378,13 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle)
 		{
+			const OwnerHandle owner = colliders.colliders[handle].owner;
+
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+
+			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
+			if (owner.GetOwnerType() == OwnerType::Rigidbody)
+				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
 		}
 
 		// ------ Queries ------

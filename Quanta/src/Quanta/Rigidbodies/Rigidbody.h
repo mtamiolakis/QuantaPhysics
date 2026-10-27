@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Rigidbodies/InertiaTensor.h>
 
 namespace Quanta
 {
@@ -19,6 +20,22 @@ namespace Quanta
 	{
 		Math::Vector3 linearVel;
 		Math::Vector3 angularVel;
+	};
+
+	// Cold data properties.
+	// Not used by the solver, but needed to revert changes
+	struct RigidbodyDescriptionProperties
+	{
+		float mass;
+
+		Math::Vector3 centerOfMass;
+		InertiaTensor inertia;
+
+		Math::Vector3 automaticCenterOfMass;
+		InertiaTensor automaticUnitInertiaTensor;
+
+		bool automaticCenterOfMassEnabled;
+		bool automaticInertiaTensorEnabled;
 	};
 
 	enum class CollisionDetectionMode : uint8_t
