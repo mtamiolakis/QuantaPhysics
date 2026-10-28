@@ -111,6 +111,13 @@ namespace Quanta
 			proxies[index.GetTreeIndex()].bounds[index.GetLeafIndex()] = b;
 		}
 	
+		Math::Bounds GetBounds(const BroadPhaseProxyIndex index) const
+		{
+			assert(proxies[index.GetTreeIndex()].isSlotUsed[index.GetLeafIndex()]);
+
+			return proxies[index.GetTreeIndex()].bounds[index.GetLeafIndex()];
+		}
+
 		void GeneratePairs()
 		{
 			const ProxyArray& active = proxies[kActiveIndex];
