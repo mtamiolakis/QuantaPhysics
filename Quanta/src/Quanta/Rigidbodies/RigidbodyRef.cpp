@@ -42,6 +42,14 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, enabled);
+
+		// Stop body in place
+		if (enabled)
+		{
+			RigidbodyVelocity& vel = physicsWorld->rigidbodies.GetInternalVelocity(handle);
+			vel.linearVel = Math::Vector3::Zero();
+			vel.angularVel = Math::Vector3::Zero();
+		}
 	}
 
 	float RigidbodyRef::GetMass() const
@@ -188,12 +196,12 @@ namespace Quanta
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
 	}
 
-	CollisionDetectionMode RigidbodyRef::GetCollisionDetectionMode()
+	CollisionDetectionMode RigidbodyRef::GetCollisionDetectionMode() const
 	{
 		return physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle);
 	}
 
-	void RigidbodyRef::SetCollisionDetectionMode(CollisionDetectionMode mode)
+	void RigidbodyRef::SetCollisionDetectionMode(CollisionDetectionMode mode) const
 	{
 		physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
 	}

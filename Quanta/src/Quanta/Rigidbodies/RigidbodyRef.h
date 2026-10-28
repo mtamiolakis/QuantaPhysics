@@ -76,9 +76,9 @@ namespace Quanta
 		// relative to the body's origin. Turns the automatic inertia tensor off. Changing the mass later keeps it as set.
 		void SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const;
 
-		CollisionDetectionMode GetCollisionDetectionMode();
+		CollisionDetectionMode GetCollisionDetectionMode() const;
 
-		void SetCollisionDetectionMode(CollisionDetectionMode mode);
+		void SetCollisionDetectionMode(CollisionDetectionMode mode) const;
 
 		Math::Pose GetPose() const;
 
