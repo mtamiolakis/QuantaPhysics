@@ -188,6 +188,16 @@ namespace Quanta
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
 	}
 
+	CollisionDetectionMode RigidbodyRef::GetCollisionDetectionMode()
+	{
+		return physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle);
+	}
+
+	void RigidbodyRef::SetCollisionDetectionMode(CollisionDetectionMode mode)
+	{
+		physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
+	}
+
 	Math::Pose RigidbodyRef::GetPose() const
 	{
 		if (!IsValid())
