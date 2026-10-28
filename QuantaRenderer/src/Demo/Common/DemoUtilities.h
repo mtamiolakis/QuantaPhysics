@@ -220,7 +220,7 @@ namespace QuantaRenderer::Demos::Utilities
 		// ---- Torso and head ----
 		part(Ragdoll::Pelvis, capsule(0.12f, 0.14f), Vector3(0.0f, 0.98f, 0.0f), sideways, kPelvisMass);
 		part(Ragdoll::Abdomen, capsule(0.11f, 0.12f), Vector3(0.0f, 1.18f, 0.0f), sideways, kAbdomenMass);
-		part(Ragdoll::Chest, capsule(0.13f, 0.16f), Vector3(0.0f, 1.40f, 0.0f), sideways, kChestMass);
+		part(Ragdoll::Chest, capsule(0.13f, 0.17f), Vector3(0.0f, 1.40f, 0.0f), sideways, kChestMass);
 		part(Ragdoll::Head, Sphere(scale * 0.11f), Vector3(0.0f, 1.67f, 0.0f), upright, kHeadMass);
 
 		// The spine bends a little at each segment, the neck more. The twist axes run up the body.
@@ -246,7 +246,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 		for (const Side& s : sides)
 		{
-			const float armX = s.x * 0.27f;
+			const float armX = s.x * 0.24f;
 			const float legX = s.x * 0.10f;
 
 			// Arm, hanging at the side: shoulder at the chest's corner, then the elbow; the forearm runs to the fingertips.
