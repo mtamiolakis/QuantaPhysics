@@ -124,6 +124,158 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnCapsule(physicsWorld, pose, 0.5f, 2.0f);
 	}
 
+	// A dynamic body with one collider of 'shape', its inertia from the shape and mass.
+	template <typename TShape>
+	inline Quanta::RigidbodyHandle SpawnShapeBody(Quanta::PhysicsWorld* physicsWorld, const TShape& shape, const Quanta::Math::Pose& pose, float mass, int layer, Quanta::SurfaceMaterialHandle material)
+	{
+		using namespace Quanta;
+
+		RigidbodyDescription desc = {};
+		desc.SetMass(mass);
+		desc.SetCenterOfMass(Math::Vector3::Zero());
+		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
+
+		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
+		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		return body;
+	}
+
+	// ------ Ragdoll ------
+
+	// The bodies and joints of a ragdoll spawned by SpawnRagdoll. Left and right are the ragdoll's own.
+	struct Ragdoll
+	{
+		enum Part
+		{
+			Pelvis, Abdomen, Chest, Head,
+			UpperArmLeft, ForearmLeft,
+			UpperArmRight, ForearmRight,
+			ThighLeft, ShinLeft, FootLeft,
+			ThighRight, ShinRight, FootRight,
+			PartCount
+		};
+
+		enum Joint
+		{
+			Waist, Spine, Neck,
+			ShoulderLeft, ElbowLeft,
+			ShoulderRight, ElbowRight,
+			HipLeft, KneeLeft, AnkleLeft,
+			HipRight, KneeRight, AnkleRight,
+			JointCount
+		};
+
+		Quanta::RigidbodyHandle parts[PartCount];
+		Quanta::JointHandle joints[JointCount];   // ball joints, except the elbows, knees and ankles (hinges)
+	};
+
+	// Spawns a ragdoll standing at 'root': its feet on the root's origin, facing the root's +z, its left along +x.
+	// Approximately 1.8 m tall at scale 1.
+	inline Ragdoll SpawnRagdoll(Quanta::PhysicsWorld* physicsWorld, const Quanta::Math::Pose& root, float scale, float totalMass, int layer, Quanta::SurfaceMaterialHandle material)
+	{
+		using namespace Quanta;
+		using Math::Vector3;
+		using Math::Quaternion;
+
+		Ragdoll ragdoll = {};
+
+		// Fractions of the total mass (sum 1, both sides together for the limbs).
+		constexpr float kPelvisMass = 0.14f, kAbdomenMass = 0.14f, kChestMass = 0.22f, kHeadMass = 0.08f;
+		constexpr float kUpperArmMass = 0.028f, kForearmMass = 0.022f;   // the forearm includes the hand
+		constexpr float kThighMass = 0.10f, kShinMass = 0.0465f, kFootMass = 0.0145f;
+
+		const Quaternion upright = Quaternion::Identity();          // a capsule along y
+		const Quaternion sideways = Quaternion::Euler(0.0f, 0.0f, 90.0f);   // a capsule along x; also a joint frame with x pointing up
+		const Quaternion down = Quaternion::Euler(0.0f, 0.0f, -90.0f);      // a joint frame with x pointing down
+
+		// Sizes and positions below are for scale 1, in the ragdoll's frame (feet at the origin).
+		auto part = [&](Ragdoll::Part id, const auto& shape, const Vector3& center, const Quaternion& rotation, float massFraction)
+			{
+				const Math::Pose pose = root.LocalToWorld(Math::Pose(scale * center, rotation));
+				ragdoll.parts[id] = SpawnShapeBody(physicsWorld, shape, pose, massFraction * totalMass, layer, material);
+			};
+		auto capsule = [&](float radius, float height) { return Capsule(scale * radius, scale * height); };   // height: the straight part
+		auto frame = [&](const Vector3& point, const Quaternion& rotation) { return root.LocalToWorld(Math::Pose(scale * point, rotation)); };
+
+		// Both bodies get the same world frame, so each joint starts satisfied at its neutral pose.
+		auto anchorOf = [&](RigidbodyHandle body, const Math::Pose& worldFrame) { return physicsWorld->GetReference(body).GetPose().WorldToLocal(worldFrame); };
+
+		// The frame's x axis is the twist axis: swing tilts it, twist turns about it.
+		auto ball = [&](Ragdoll::Joint id, Ragdoll::Part a, Ragdoll::Part b, const Math::Pose& worldFrame, float swing, float twist)
+			{
+				BallJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
+				desc.SetSwingLimit(swing);
+				desc.SetTwistLimit(-twist, twist);
+				ragdoll.joints[id] = physicsWorld->Add(desc);
+			};
+
+		// The frame's x axis is the hinge axis; the angle is b's turn relative to a, 0 as placed.
+		auto hinge = [&](Ragdoll::Joint id, Ragdoll::Part a, Ragdoll::Part b, const Math::Pose& worldFrame, float minAngle, float maxAngle)
+			{
+				HingeJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
+				desc.SetLimits(minAngle, maxAngle);
+				ragdoll.joints[id] = physicsWorld->Add(desc);
+			};
+
+		// ---- Torso and head ----
+		part(Ragdoll::Pelvis, capsule(0.12f, 0.14f), Vector3(0.0f, 0.98f, 0.0f), sideways, kPelvisMass);
+		part(Ragdoll::Abdomen, capsule(0.11f, 0.12f), Vector3(0.0f, 1.18f, 0.0f), sideways, kAbdomenMass);
+		part(Ragdoll::Chest, capsule(0.13f, 0.16f), Vector3(0.0f, 1.40f, 0.0f), sideways, kChestMass);
+		part(Ragdoll::Head, Sphere(scale * 0.11f), Vector3(0.0f, 1.67f, 0.0f), upright, kHeadMass);
+
+		// The spine bends a little at each segment, the neck more. The twist axes run up the body.
+		ball(Ragdoll::Waist, Ragdoll::Pelvis, Ragdoll::Abdomen, frame(Vector3(0.0f, 1.10f, 0.0f), sideways), 0.3f, 0.3f);
+		ball(Ragdoll::Spine, Ragdoll::Abdomen, Ragdoll::Chest, frame(Vector3(0.0f, 1.29f, 0.0f), sideways), 0.3f, 0.3f);
+		ball(Ragdoll::Neck, Ragdoll::Chest, Ragdoll::Head, frame(Vector3(0.0f, 1.55f, 0.0f), sideways), 0.6f, 0.7f);
+
+		// ---- Limbs: left (+x) then right (-x) ----
+		struct Side
+		{
+			float x;
+			Ragdoll::Part upperArm, forearm, thigh, shin, foot;
+			Ragdoll::Joint shoulder, elbow, hip, knee, ankle;
+		};
+
+		const Side sides[2] =
+		{
+			{  1.0f, Ragdoll::UpperArmLeft, Ragdoll::ForearmLeft, Ragdoll::ThighLeft, Ragdoll::ShinLeft, Ragdoll::FootLeft,
+			   Ragdoll::ShoulderLeft, Ragdoll::ElbowLeft, Ragdoll::HipLeft, Ragdoll::KneeLeft, Ragdoll::AnkleLeft },
+			{ -1.0f, Ragdoll::UpperArmRight, Ragdoll::ForearmRight, Ragdoll::ThighRight, Ragdoll::ShinRight, Ragdoll::FootRight,
+			   Ragdoll::ShoulderRight, Ragdoll::ElbowRight, Ragdoll::HipRight, Ragdoll::KneeRight, Ragdoll::AnkleRight },
+		};
+
+		for (const Side& s : sides)
+		{
+			const float armX = s.x * 0.27f;
+			const float legX = s.x * 0.10f;
+
+			// Arm, hanging at the side: shoulder at the chest's corner, then the elbow; the forearm runs to the fingertips.
+			part(s.upperArm, capsule(0.045f, 0.21f), Vector3(armX, 1.33f, 0.0f), upright, kUpperArmMass);
+			part(s.forearm, capsule(0.04f, 0.25f), Vector3(armX, 1.015f, 0.0f), upright, kForearmMass);
+
+			// A cone of about 45 degrees: wider lets a bent arm fold the forearm into the chest.
+			ball(s.shoulder, Ragdoll::Chest, s.upperArm, frame(Vector3(armX, 1.48f, 0.0f), down), 0.8f, 0.4f);
+
+			// The elbow's axis runs across the body (x): it bends the forearm forward (+z), a negative angle about +x.
+			hinge(s.elbow, s.upperArm, s.forearm, frame(Vector3(armX, 1.18f, 0.0f), upright), -2.4f, 0.05f);
+
+			// Leg: hip, knee, ankle, a box foot pointing forward.
+			part(s.thigh, capsule(0.07f, 0.28f), Vector3(legX, 0.71f, 0.0f), upright, kThighMass);
+			part(s.shin, capsule(0.055f, 0.31f), Vector3(legX, 0.29f, 0.0f), upright, kShinMass);
+			part(s.foot, Box::FromSize(scale * Vector3(0.10f, 0.07f, 0.24f)), Vector3(legX, 0.035f, 0.05f), upright, kFootMass);
+
+			ball(s.hip, Ragdoll::Pelvis, s.thigh, frame(Vector3(legX, 0.92f, 0.0f), down), 1.0f, 0.3f);
+
+			// The knee bends the other way to the elbow: the shin goes back (-z), a positive angle about +x.
+			hinge(s.knee, s.thigh, s.shin, frame(Vector3(legX, 0.50f, 0.0f), upright), -0.05f, 2.4f);
+
+			// The ankle tips the foot up and down about the same axis.
+			hinge(s.ankle, s.shin, s.foot, frame(Vector3(legX, 0.08f, 0.0f), upright), -0.6f, 0.6f);
+		}
+
+		return ragdoll;
+	}
+
 	// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
 	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc)
 	{
