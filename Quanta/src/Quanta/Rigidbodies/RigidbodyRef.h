@@ -7,6 +7,8 @@
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
+#include <Quanta/Rigidbodies/Rigidbody.h>
+
 namespace Quanta
 {
 	class PhysicsWorld;
@@ -74,15 +76,9 @@ namespace Quanta
 		// relative to the body's origin. Turns the automatic inertia tensor off. Changing the mass later keeps it as set.
 		void SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const;
 
-		CollisionDetectionMode GetCollisionDetectionMode()
-		{
-			return physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle);
-		}
+		CollisionDetectionMode GetCollisionDetectionMode();
 
-		void SetCollisionDetectionMode(CollisionDetectionMode mode)
-		{
-			physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
-		}
+		void SetCollisionDetectionMode(CollisionDetectionMode mode);
 
 		Math::Pose GetPose() const;
 
