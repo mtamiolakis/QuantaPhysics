@@ -1,0 +1,171 @@
+#include "qtpch.h"
+#include "ColliderRef.h"
+
+#include <Quanta/PhysicsWorld.h>
+
+namespace Quanta
+{
+	Math::Pose ColliderRef::MassToBody(RigidbodyHandle body, const Math::Pose& massFrame) const
+	{
+		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).LocalToWorld(massFrame) : massFrame;
+	}
+	
+	Math::Pose ColliderRef::BodyToMass(RigidbodyHandle body, const Math::Pose& bodyFrame) const
+	{
+		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(bodyFrame) : bodyFrame;
+	}
+
+	bool ColliderRef::IsValid() const
+	{
+		return physicsWorld != nullptr && physicsWorld->colliders.ColliderExists(handle);
+	}
+
+	ColliderHandle ColliderRef::GetHandle() const
+	{
+		return handle;
+	}
+
+	OwnerHandle ColliderRef::GetOwner() const
+	{
+		if (!IsValid())
+			return OwnerHandle();
+
+		return physicsWorld->colliders.GetInternalCollider(handle).owner;
+	}
+
+	ShapeHandle ColliderRef::GetShape() const
+	{
+		if (!IsValid())
+			return ShapeHandle();
+
+		return physicsWorld->colliders.GetInternalCollider(handle).shape;
+	}
+
+	Math::Pose ColliderRef::GetLocalPose() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		auto& col = physicsWorld->colliders.GetInternalCollider(handle);
+
+		// Only rigidbodies have local pose.
+		if (col.owner.GetOwnerType() == OwnerType::Rigidbody)
+		{
+			return MassToBody(col.owner.GetOwnerHandle(), col.localPose);
+		}
+
+		return col.localPose; // Should be either world pose for statics or 0 for softbodies.
+	}
+
+	void ColliderRef::SetLocalPose(const Math::Pose& pose) const
+	{
+		if (!IsValid())
+			return;
+
+		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
+		const Math::Pose normalized(pose.position, pose.rotation.Normalized());
+
+		switch (col.owner.GetOwnerType())
+		{
+		case OwnerType::Rigidbody:
+		{
+			const RigidbodyHandle body = col.owner.GetOwnerHandle();
+
+			// Stored relative to the body's mass frame.
+			col.localPose = BodyToMass(body, normalized);
+
+			// Apply new bounds
+			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.contactOffset);
+
+			// The collider moved, recalculate automatic centre of mass and inertia if needed.
+			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+			break;
+		}
+		case OwnerType::None:
+		{
+			// Static: the pose is its world pose.
+			col.localPose = normalized;
+			physicsWorld->colliders.GetInternalColliderWorldPose(handle) = normalized;
+			physicsWorld->broadPhase.UpdateProxy(col.broadPhaseProxy, physicsWorld->shapes.ComputeBounds(col.shape, normalized));
+			break;
+		}
+		default:
+			break;   // A softbody's collider is its particles, so nothing to set.
+		}
+	}
+
+	Math::Pose ColliderRef::GetWorldPose() const
+	{
+		if (!IsValid())
+			return Math::Pose::Identity();
+
+		return physicsWorld->colliders.GetInternalColliderWorldPose(handle);
+	}
+
+	Math::Bounds ColliderRef::GetBounds() const
+	{
+		if (!IsValid())
+			return Math::Bounds();
+
+		return physicsWorld->broadPhase.GetBounds(physicsWorld->colliders.GetInternalCollider(handle).broadPhaseProxy);
+	}
+
+	int ColliderRef::GetLayer() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return physicsWorld->colliders.GetInternalCollider(handle).GetLayer();
+	}
+
+	void ColliderRef::SetLayer(int layer) const
+	{
+		if (!IsValid())
+			return;
+
+		// Invalid layer index
+		if (layer < 0 || layer > 31)
+			return;
+
+		physicsWorld->colliders.GetInternalCollider(handle).SetLayer(layer);
+	}
+
+	bool ColliderRef::IsTrigger() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->colliders.GetInternalCollider(handle).GetIsTrigger();
+	}
+
+	void ColliderRef::SetIsTrigger(bool trigger) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
+	}
+
+	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const
+	{
+		if (!IsValid())
+			return SurfaceMaterialHandle(0);
+
+		return physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial;
+	}
+
+	void ColliderRef::SetSurfaceMaterial(SurfaceMaterialHandle material) const
+	{
+		if (!IsValid())
+			return;
+
+		// Check material exists
+		if (!physicsWorld->surfaceMaterials.MaterialExists(material))
+			return;
+
+		physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial = material;
+	}
+
+
+
+}

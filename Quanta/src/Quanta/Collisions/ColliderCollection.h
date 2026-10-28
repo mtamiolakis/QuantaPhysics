@@ -149,7 +149,7 @@ namespace Quanta
 
 			// Softbodies do not have a world pose for their colliders.
 			worldPose[index] = {};
-			colliders[index] = { OwnerHandle(desc.body), {}, {}, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial, 0u };
+			colliders[index] = { OwnerHandle(desc.body), ShapeHandle(), Math::Pose::Identity(), broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial, 0u};
 
 			colliders[index].SetLayer(desc.layer);
 			colliders[index].SetIsTrigger(desc.isTrigger);
@@ -201,6 +201,11 @@ namespace Quanta
 			idPool.Release(handle);
 		}
 	
+		bool ColliderExists(const ColliderHandle handle) const
+		{
+			return idPool.IsIdUsed(handle);
+		}
+
 		// Updates the rigidbody collider positions and their bounds in the broad phase.
 		void UpdateAllRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
@@ -369,6 +374,29 @@ namespace Quanta
 				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 			}
 		}
+	
+		// Internal getters
+
+		Collider& GetInternalCollider(const ColliderHandle handle)
+		{
+			return colliders[handle];
+		}
+
+		const Collider& GetInternalCollider(const ColliderHandle handle) const
+		{
+			return colliders[handle];
+		}
+
+		Math::Pose& GetInternalColliderWorldPose(const ColliderHandle handle)
+		{
+			return worldPose[handle];
+		}
+
+		const Math::Pose& GetInternalColliderWorldPose(const ColliderHandle handle) const
+		{
+			return worldPose[handle];
+		}
+
 	};
 
 }

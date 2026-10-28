@@ -1,0 +1,51 @@
+#pragma once
+
+#include <QUANTA_API.h>
+
+#include <Quanta/Math/Math.h>
+
+#include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Handles/OwnerHandle.h>
+#include <Quanta/Handles/ShapeHandle.h>
+#include <Quanta/Handles/SurfaceMaterialHandle.h>
+
+namespace Quanta
+{
+	class PhysicsWorld;
+
+	class QUANTA_API ColliderRef
+	{
+	private:
+		ColliderHandle handle;
+		PhysicsWorld* physicsWorld;
+
+		Math::Pose MassToBody(RigidbodyHandle body, const Math::Pose& massFrame) const;
+
+		Math::Pose BodyToMass(RigidbodyHandle body, const Math::Pose& bodyFrame) const;
+
+	public:
+		ColliderRef(ColliderHandle handle, PhysicsWorld* physicsWorld);
+
+		bool IsValid() const;
+		ColliderHandle GetHandle() const;
+		OwnerHandle GetOwner() const;
+
+		ShapeHandle GetShape() const;
+
+		Math::Pose GetLocalPose() const;					// relative to the owner body's origin.
+		void SetLocalPose(const Math::Pose& pose) const;	// also triggers the automatic mass recalculation
+
+		Math::Pose GetWorldPose() const;
+		Math::Bounds GetBounds() const;						// the broad-phase bounds
+
+		int GetLayer() const;
+		void SetLayer(int layer) const;
+		
+		bool IsTrigger() const;
+		void SetIsTrigger(bool trigger) const;
+		
+		SurfaceMaterialHandle GetSurfaceMaterial() const;
+		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;
+	};
+
+}
