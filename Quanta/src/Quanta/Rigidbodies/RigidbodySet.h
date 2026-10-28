@@ -134,7 +134,7 @@ namespace Quanta {
 
 				currState[index] = std::move(currState[lastIndex]);
 				vel[index] = std::move(vel[lastIndex]);
-				prevVel[index] = std::move(vel[lastIndex]);
+				prevVel[index] = std::move(prevVel[lastIndex]);
 				collisionDetectionMode[index] = std::move(collisionDetectionMode[lastIndex]);
 				localMassPose[index] = std::move(localMassPose[lastIndex]);
 				prevPose[index] = std::move(prevPose[lastIndex]);

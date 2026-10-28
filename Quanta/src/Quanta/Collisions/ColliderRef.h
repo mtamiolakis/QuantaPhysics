@@ -32,8 +32,11 @@ namespace Quanta
 
 		ShapeHandle GetShape() const;
 
-		Math::Pose GetLocalPose() const;					// relative to the owner body's origin.
-		void SetLocalPose(const Math::Pose& pose) const;	// also triggers the automatic mass recalculation
+		// Gets the local pose, relative to the owner body's origin.
+		Math::Pose GetLocalPose() const;
+
+		// Sets the local pose, relative to the owner body's origin.
+		void SetLocalPose(const Math::Pose& pose) const;
 
 		Math::Pose GetWorldPose() const;
 		Math::Bounds GetBounds() const;						// the broad-phase bounds

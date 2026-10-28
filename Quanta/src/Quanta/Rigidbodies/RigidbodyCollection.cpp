@@ -339,7 +339,8 @@ namespace Quanta
 		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
 		{
 			// Fix the swapped body handle (index -> removed body index)
-			handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
+			if (swappedBodyHandle.IsValid())
+				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
 			
 			// Invalidate the removed body's memory location.
 			handleToMemoryLocation[handle].Invalidate();
