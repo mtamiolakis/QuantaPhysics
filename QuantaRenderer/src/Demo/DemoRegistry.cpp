@@ -25,6 +25,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Rigidbodies", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
 		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
