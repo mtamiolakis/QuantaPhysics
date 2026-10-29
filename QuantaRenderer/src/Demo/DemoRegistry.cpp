@@ -9,6 +9,8 @@
 #include <Demo/Rigidbodies/DzhanibekovEffect.h>
 #include <Demo/Rigidbodies/RollingResistance.h>
 #include <Demo/Rigidbodies/Restitution.h>
+#include <Demo/Rigidbodies/RigidJoints.h>
+#include <Demo/Rigidbodies/RagdollTumbler.h>
 
 
 // Softbodies
@@ -25,13 +27,14 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
-		{ "Rigidbodies", "Ragdoll Tumbler", &Create<RagdollTumbler>},
+		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
+		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
+		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
 		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
 		{ "Rigidbodies", "DzhanibekovEffect", &Create<DzhanibekovEffect>,},
-		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
-		{ "Queries", "Raycasts", &Create<Raycasts> },
+		{ "Rigidbodies", "RigidJoints", &Create<RigidJoints> },
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
 		{ "Rigidbodies", "Friction", &Create<Ramps> },
 		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
