@@ -11,7 +11,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options), threadPool(allocOptions.workerCount)
 {
 }
 
@@ -71,7 +71,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
 
 			// Build contact lists
-			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h);
+			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h, threadPool);
 		}
 
 		{

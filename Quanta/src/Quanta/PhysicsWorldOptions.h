@@ -56,12 +56,17 @@ namespace Quanta
 		// Softbody Options
 		int initialSoftbodyAllocationSize;
 
+		// Multithreading
+		int	workerCount;
+
 		static PhysicsWorldMemoryAllocationOptions Default()
 		{
 			PhysicsWorldMemoryAllocationOptions allocOptions;
 			allocOptions.initialRigidbodyAllocationSize = 2048;
 			
 			allocOptions.initialSoftbodyAllocationSize = 16;
+
+			allocOptions.workerCount = 16;
 
 			return allocOptions;
 		}
