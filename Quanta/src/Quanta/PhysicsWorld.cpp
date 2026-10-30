@@ -101,6 +101,17 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt);
 	}
 
+	// Detect trigger events
+	// We do not detect trigger events in the narrow pass,
+	// since users find it more convenient to receive callbacks
+	// on the main thread and not on worker threads. Additionally,
+	// testing for trigger events after solving we only test once, and we send
+	// the events based on the updated states of the colliders.
+	{
+		QT_PROFILE_SCOPE("Triggers");
+		triggers.Update(*this, threadPool);
+	}
+
 	// TODO: Sleep bodies
 
 	QT_STEP_END();

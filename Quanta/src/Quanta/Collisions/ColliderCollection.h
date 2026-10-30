@@ -206,7 +206,7 @@ namespace Quanta
 			return idPool.IsIdUsed(handle);
 		}
 
-		// Updates the rigidbody collider positions and their bounds in the broad phase.
+		// Updates the rigidbody collider positions and their bounds in the broad phase and their world pose.
 		void UpdateAllRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
@@ -375,6 +375,12 @@ namespace Quanta
 			}
 		}
 	
+		void Clear()
+		{
+			colliders.clear();
+			worldPose.clear();
+		}
+
 		// Internal getters
 
 		Collider& GetInternalCollider(const ColliderHandle handle)

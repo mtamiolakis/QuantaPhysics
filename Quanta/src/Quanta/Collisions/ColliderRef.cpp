@@ -144,6 +144,9 @@ namespace Quanta
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
+
+		// Update trigger system
+		trigger ? physicsWorld->triggers.AddTrigger(handle) : physicsWorld->triggers.RemoveTrigger(handle);
 	}
 
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const

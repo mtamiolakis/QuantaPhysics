@@ -256,6 +256,11 @@ namespace Quanta
 				const Collider& colA = colliders.colliders[pair.colA];
 				const Collider& colB = colliders.colliders[pair.colB];
 
+				// Triggers should not collide.
+				// We will prepare the hash maps if needed, at the trigger state.
+				if (colA.GetIsTrigger() || colB.GetIsTrigger())
+					continue;
+
 				// If their layers do not collide, continue.
 				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
 					continue;
@@ -339,15 +344,15 @@ namespace Quanta
 						if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
 							continue;
 
+						// Triggers should not collide
+						if (colA.GetIsTrigger() || colB.GetIsTrigger())
+							continue;
+
 						// Rigid-Rigid contacts
 						if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
 						{
 							ContactManifold manifold;
 							if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
-								continue;
-
-							// TODO: Handle Trigger Contacts
-							if (colA.GetIsTrigger() || colB.GetIsTrigger())
 								continue;
 
 							// Get materials
@@ -386,10 +391,6 @@ namespace Quanta
 						// Soft-Soft contacts
 						else if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 						{
-							// TODO: Handle Trigger Contacts
-							if (colA.GetIsTrigger() || colB.GetIsTrigger())
-								continue;
-
 							const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
 							const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
 
@@ -470,10 +471,6 @@ namespace Quanta
 									if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
 										continue;
 
-									// TODO: Handle Trigger Contacts
-									if (colA.GetIsTrigger() || colB.GetIsTrigger())
-										continue;
-
 									RigidParticleContact contact =
 									{
 										soft.owner.GetOwnerHandle(),
@@ -503,10 +500,6 @@ namespace Quanta
 
 									ContactPoint hit;
 									if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
-										continue;
-
-									// TODO: Handle Trigger Contacts
-									if (colA.GetIsTrigger() || colB.GetIsTrigger())
 										continue;
 
 									RigidParticleContact contact =
@@ -544,10 +537,6 @@ namespace Quanta
 									if (!Collide(shapes, rigid.shape, rigidPose, p, thickness, margin, hit))
 										continue;
 
-									// TODO: Handle Trigger Contacts
-									if (colA.GetIsTrigger() || colB.GetIsTrigger())
-										continue;
-
 									blockScratchContacts[worker].rigidParticleContacts.push_back(RigidParticleContact{
 										soft.owner.GetOwnerHandle(), particleIndex, rigid.owner,
 										ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
@@ -579,10 +568,6 @@ namespace Quanta
 
 									TriangleContactManifold hits;
 									if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))    // Dispatch on sphere / capsule
-										continue;
-
-									// TODO: Handle Trigger Contacts
-									if (colA.GetIsTrigger() || colB.GetIsTrigger())
 										continue;
 
 									for (int h = 0; h < hits.count; h++)

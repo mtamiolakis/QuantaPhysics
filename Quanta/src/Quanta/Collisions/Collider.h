@@ -20,7 +20,7 @@ namespace Quanta
 		
 		SurfaceMaterialHandle surfaceMaterial;
 
-		uint8_t flags; // Packed Value: Layer & IsTrigger (2-bits free, use them if needed)
+		uint8_t flags; // Packed Value: Layer & IsTrigger (1-bit free, use it if needed)
 
 		uint8_t GetLayer() const
 		{
@@ -44,6 +44,19 @@ namespace Quanta
 				flags |= 0b00100000;
 			else
 				flags &= ~0b00100000;
+		}
+
+		bool GetEnableTriggerEvents() const
+		{
+			return (bool)(flags & 0b01000000);
+		}
+
+		void SetEnableTriggerEvents(bool enable)
+		{
+			if (enable)
+				flags |= 0b01000000;
+			else
+				flags &= ~0b01000000;
 		}
 	};
 }
