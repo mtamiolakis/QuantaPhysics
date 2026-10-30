@@ -29,6 +29,7 @@
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collisions/RigidColliderDescription.h>
+#include <Quanta/Collisions/ColliderRef.h>
 
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
@@ -51,11 +52,12 @@
 #include <Quanta/Collisions/Overlap/Overlap.h>
 
 #include <Quanta/Joints/Refs/JointRefBase.h>
-#include <type_traits>
 
 #include <Quanta/Collections/ThreadPool.h>
 
 #include <Quanta/Collisions/TriggerSystem.h>
+
+#include <type_traits>
 
 namespace Quanta
 {
@@ -400,6 +402,11 @@ namespace Quanta
 				triggers.AddTrigger(handle);
 
 			return handle;
+		}
+
+		ColliderRef GetReference(ColliderHandle handle)
+		{
+			return ColliderRef(handle, this);
 		}
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
