@@ -706,8 +706,8 @@ namespace QuantaRenderer::UI
 			Row("Self collision", body.collision.selfCollision ? "yes" : "no");
 
 			// Contacts read it every substep.
-			ImGui::DragFloat("Thickness", &body.collision.thickness, 0.001f, 0.001f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
-			ImGui::SetItemTooltip("The particles' radius, or half the surface's thickness.");
+			ImGui::DragFloat("Contact Radius", &body.collision.contactRadius, 0.001f, 0.001f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
+			ImGui::SetItemTooltip("The particles' radius, or the surface's thickness.");
 		}
 		else
 		{

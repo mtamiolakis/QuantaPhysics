@@ -17,7 +17,7 @@ namespace Quanta
 		ColliderHandle collider;
 		SoftbodyCollisionType collisionType;
 
-		float thickness = 0.05f;
+		float contactRadius = 0.05f; // The particle radius or the thickness of the triangles.
 		bool selfCollision = false;
 
 		std::vector<uint32_t> surfaceTriangles;
@@ -29,4 +29,14 @@ namespace Quanta
 		Collections::UniformSpatialHashGrid hashGrid;
 		std::vector<Math::Vector3> hashGridPositionsPacked;
 	};
+
+	// Compute automatic contact radius, based on the mesh's average surface edge.
+	inline float AutomaticContactRadius(SoftbodyCollisionType type, float averageSurfaceEdge)
+	{
+		// Triangles already close the surface: a thin skin is enough.
+		// Particles alone are spheres, which must touch their neighbours, or bodies slip between them.
+		return type == SoftbodyCollisionType::SurfaceTriangles
+			? 0.05f * averageSurfaceEdge
+			: 0.5f * averageSurfaceEdge;
+	}
 }

@@ -5,6 +5,10 @@
 
 namespace Quanta
 {
+	ColliderRef::ColliderRef(ColliderHandle handle, PhysicsWorld* physicsWorld)
+		: handle(handle), physicsWorld(physicsWorld)
+	{}
+
 	Math::Pose ColliderRef::MassToBody(RigidbodyHandle body, const Math::Pose& massFrame) const
 	{
 		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).LocalToWorld(massFrame) : massFrame;
@@ -14,6 +18,7 @@ namespace Quanta
 	{
 		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(bodyFrame) : bodyFrame;
 	}
+
 
 	bool ColliderRef::IsValid() const
 	{
@@ -144,6 +149,9 @@ namespace Quanta
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
+
+		// Update trigger system
+		trigger ? physicsWorld->triggers.AddTrigger(handle) : physicsWorld->triggers.RemoveTrigger(handle);
 	}
 
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const

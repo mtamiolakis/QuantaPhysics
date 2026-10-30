@@ -67,5 +67,11 @@ namespace Quanta
 		{
 			return idPool.IsIdUsed(handle);
 		}
+
+		void Clear()
+		{
+			materials.clear();
+			idPool.Clear();
+		}
 	};
 }

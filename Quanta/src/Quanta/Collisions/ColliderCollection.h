@@ -121,28 +121,22 @@ namespace Quanta
 			sb.hasCollision = true;
 			sb.collision.collisionType = desc.type;
 			sb.collision.collider = handle;
-			sb.collision.thickness = desc.thickness;
 			sb.collision.selfCollision = desc.selfCollision;
 
-			// Generate additional collision data used per collision type
-			if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceParticles)
-			{
-				std::vector<uint32_t> surfaceTriangles = {};
-				sb.ComputeSurfaceTriangles(surfaceTriangles);
+			// The surface: kept for SurfaceTriangles, used to find the surface particles, and to measure the mesh in every mode.
+			std::vector<uint32_t> surfaceTriangles = {};
+			sb.ComputeSurfaceTriangles(surfaceTriangles);
+			sb.collision.averageSurfaceEdge = sb.ComputeAverageEdgeLength(surfaceTriangles);
 
+			if (desc.type != SoftbodyCollisionType::Particles)
 				sb.ComputeSurfaceParticles(surfaceTriangles, sb.collision.surfaceParticles);
 
-				sb.collision.averageSurfaceEdge = sb.ComputeAverageEdgeLength(surfaceTriangles);
-			}
-			else if (sb.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles)
-			{
-				sb.ComputeSurfaceTriangles(sb.collision.surfaceTriangles);
+			if (desc.type == SoftbodyCollisionType::SurfaceTriangles)
+				sb.collision.surfaceTriangles = std::move(surfaceTriangles);
 
-				// We need the particles too, for collision detection.
-				sb.ComputeSurfaceParticles(sb.collision.surfaceTriangles, sb.collision.surfaceParticles);
-			
-				sb.collision.averageSurfaceEdge = sb.ComputeAverageEdgeLength(sb.collision.surfaceTriangles);
-			}
+			sb.collision.contactRadius = desc.contactRadius < 0.0f
+				? AutomaticContactRadius(desc.type, sb.collision.averageSurfaceEdge)
+				: desc.contactRadius;
 
 			// Compute bounds
 			Math::Bounds bounds = sb.ComputeCollisionBounds(0.0f);
@@ -206,7 +200,7 @@ namespace Quanta
 			return idPool.IsIdUsed(handle);
 		}
 
-		// Updates the rigidbody collider positions and their bounds in the broad phase.
+		// Updates the rigidbody collider positions and their bounds in the broad phase and their world pose.
 		void UpdateAllRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
@@ -375,6 +369,12 @@ namespace Quanta
 			}
 		}
 	
+		void Clear()
+		{
+			colliders.clear();
+			worldPose.clear();
+		}
+
 		// Internal getters
 
 		Collider& GetInternalCollider(const ColliderHandle handle)

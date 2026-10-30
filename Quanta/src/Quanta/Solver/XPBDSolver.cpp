@@ -739,10 +739,10 @@ namespace Quanta
 		SolveJointVelocities(worldOptions, h);
 
 
-		SolveJointVelocities(worldOptions, h);
+		SolveSoftContactVelocities();
 	}
 
-	inline void XPBDSolver::SolveSoftContactVelocities()
+	void XPBDSolver::SolveSoftContactVelocities()
 	{
 		using Math::Vector3;
 
