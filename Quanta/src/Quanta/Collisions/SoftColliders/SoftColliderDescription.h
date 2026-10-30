@@ -44,7 +44,7 @@ namespace Quanta
 			this->layer = (uint8_t)layer;
 		}
 
-		int GetLayer()
+		int GetLayer() const
 		{
 			return (int)this->layer;
 		}
@@ -54,7 +54,7 @@ namespace Quanta
 			this->isTrigger = isTrigger;
 		}
 
-		bool GetIsTrigger()
+		bool GetIsTrigger() const
 		{
 			return this->isTrigger;
 		}

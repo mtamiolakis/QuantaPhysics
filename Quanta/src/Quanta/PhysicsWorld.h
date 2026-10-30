@@ -55,11 +55,15 @@
 
 #include <Quanta/Collections/ThreadPool.h>
 
+#include <Quanta/Collisions/TriggerSystem.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
 	{
+		friend class TriggerSystem; // For overlap checks
+
 	private:
 		PhysicsWorldMemoryAllocationOptions allocationOptions;
 
@@ -197,6 +201,7 @@ namespace Quanta
 		NarrowPhase narrowPhase;
 		SurfaceMaterialCollection surfaceMaterials;
 		CollisionFilter collisionFilter;
+		TriggerSystem triggers;
 
 		// Integration & Solving
 		XPBDSolver solver;
@@ -235,6 +240,9 @@ namespace Quanta
 
 			if (sb.hasCollision)
 			{
+				// Remove from trigger system first
+				triggers.OnColliderRemoved(sb.collision.collider);
+
 				colliders.Remove(sb.collision.collider, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
@@ -270,7 +278,12 @@ namespace Quanta
 			std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
 			for (int c = attachedColliders.size() - 1; c >= 0; c--)
 			{
-				colliders.Remove(attachedColliders[c], shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+				const ColliderHandle col = attachedColliders[c];
+
+				// Remove from triggers
+				triggers.OnColliderRemoved(col);
+
+				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
 			// Remove the body itself.
@@ -368,12 +381,25 @@ namespace Quanta
 			if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
 				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
 
+			// Add to triggers if the added collider is trigger.
+			if (desc.isTrigger)
+				triggers.AddTrigger(handle);
+
 			return handle;
 		}
 
 		ColliderHandle Add(const SoftColliderDescription& desc)
 		{
-			return colliders.Add(desc, softbodies, broadPhase);
+			auto handle = colliders.Add(desc, softbodies, broadPhase);
+
+			// TODO: support soft colliders as triggers
+			assert(!desc.GetIsTrigger());
+
+			// Add to triggers if the added collider is trigger.
+			if (desc.GetIsTrigger())
+				triggers.AddTrigger(handle);
+
+			return handle;
 		}
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
@@ -385,12 +411,18 @@ namespace Quanta
 		{
 			const OwnerHandle owner = colliders.colliders[handle].owner;
 
+			// Remove first from trigger system
+			triggers.OnColliderRemoved(handle);
+
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 
 			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 			if (owner.GetOwnerType() == OwnerType::Rigidbody)
 				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
 		}
+
+		const TriggerEvents& GetTriggerEvents() const { return triggers.GetEvents(); }
+		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const { return triggers.GetOverlaps(trigger); }
 
 		// ------ Queries ------
 		// Closest hit.
@@ -539,10 +571,20 @@ namespace Quanta
 		// Clears the simulation of all bodies.
 		void Clear()
 		{
+			// Bodies
 			softbodies.Clear();
 			rigidbodies.Clear();
 
-			// TODO: Clear all collections.
+			// Collisions
+			shapes.Clear();
+			colliders.Clear();
+			triggers.Clear();
+			collisionFilter.Clear();
+			surfaceMaterials.Clear();
+			broadPhase.Clear();
+
+			// Joints
+			joints.Clear();
 		}
 	};
 }

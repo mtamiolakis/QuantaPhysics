@@ -118,6 +118,8 @@ namespace Quanta
 
 	void RigidbodyCollection::UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes)
 	{
+		// TODO: Ignore trigger colliders from mass calculations.
+
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 		const int index = memLoc.GetIndex();

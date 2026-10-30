@@ -60,5 +60,11 @@ namespace Quanta
 
 			idPool.Release(index);
 		}
+
+		void Clear()
+		{
+			shapes.clear();
+			idPool.Clear();
+		}
 	};
 }

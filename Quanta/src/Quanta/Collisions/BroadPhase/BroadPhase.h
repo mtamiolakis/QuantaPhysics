@@ -55,6 +55,14 @@ namespace Quanta
 				idPool.Release(index);
 				isSlotUsed[index] = false;
 			}
+		
+			void Clear()
+			{
+				bounds.clear();
+				isSlotUsed.clear();
+				collider.clear();
+				idPool.Clear();
+			}
 		};
 
 		std::vector<ProxyArray> proxies;
@@ -192,6 +200,16 @@ namespace Quanta
 		{
 			if(!QueryActive(test, visit))
 				QueryStatic(test, visit);
+		}
+	
+		void Clear()
+		{
+			broadPhasePairs.clear();
+
+			for (int i = 0; i < proxies.size(); i++)
+			{
+				proxies[i].Clear();
+			}
 		}
 	};
 }
