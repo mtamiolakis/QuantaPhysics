@@ -25,6 +25,8 @@
 
 #include <Quanta/Profiler/Profiler.h>
 
+#include <Quanta/Collections/ThreadPool.h>
+
 namespace Quanta
 {
 	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
@@ -132,37 +134,36 @@ namespace Quanta
 	}
 
 
-	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h)
+	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Solve internal softbody constraints
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
 
-		// Solve each body in another thread.
-		// Only active bodies: non active bodies are static, so no need to solve.
-		std::for_each(std::execution::par, activeSoftbodySet.bodies.begin(), activeSoftbodySet.bodies.end(),
-			[this, invHSqr](Softbody& body)
+		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker)
 			{
-				SolveSoftbodyConstraints(body, invHSqr);
+				for (int i = start; i < end; i++)
+				{
+					SolveSoftbodyConstraints(worldOptions, activeSoftbodySet.bodies[i], invHSqr);
+				}
 			});
 
 		// Solve Joints
 		SolveJoints(worldOptions, h);
 	}
 
-	void Quanta::XPBDSolver::SolveSoftbodyConstraints(Softbody& body, float invHSqr)
+	void Quanta::XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr)
 	{
+
 		// Solve Distance Constraints
-		for (int i = 0; i < body.distanceConstraintSets.size(); i++)
-		{
-			SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
-		}
+		if(worldOptions.solveDistanceConstraints)
+			for (int i = 0; i < body.distanceConstraintSets.size(); i++)
+				SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
 
 		// Solve Volume Constraints
-		for (int i = 0; i < body.volumeConstraintSets.size(); i++)
-		{
-			SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
-		}
+		if(worldOptions.solveVolumeConstraints)
+			for (int i = 0; i < body.volumeConstraintSets.size(); i++)
+				SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
 	}
 
 	void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
@@ -490,7 +491,7 @@ namespace Quanta
 
 			const float wTriangle = b[0] * b[0] * c[0]->invMass + b[1] * b[1] * c[1]->invMass + b[2] * b[2] * c[2]->invMass;
 			const float w = p.invMass + wTriangle;
-			if (w < 1e-12f)
+			if (w == 0.0f)
 				continue;
 
 			const float lambda = depth / w;
@@ -736,6 +737,69 @@ namespace Quanta
 
 		// Solve velocities for restitution and damping of joints.
 		SolveJointVelocities(worldOptions, h);
+
+
+		SolveJointVelocities(worldOptions, h);
+	}
+
+	inline void XPBDSolver::SolveSoftContactVelocities()
+	{
+		using Math::Vector3;
+
+		// Pushing a particle out of an overlap moves it 'depth' within one substep, which UpdateVelocities turns into a speed of depth / h:
+		// at small h, a few millimetres become metres per second. Like the rigid contacts' velocity pass (here without restitution),
+		// remove the normal velocity of every contact that was pushed apart this substep: the push fixes the overlap without launching anything.
+
+		for (const ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
+		{
+			if (contact.correctionLambda <= 0.0f)
+				continue;
+
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.particleBody);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.triangleBody);
+
+			const Vector3& b = contact.bar;
+			const uint32_t* c = contact.corners;
+
+			const float wP = particleBody.particles[contact.particle].invMass;
+			const float wC[3] = { triangleBody.particles[c[0]].invMass, triangleBody.particles[c[1]].invMass, triangleBody.particles[c[2]].invMass };
+			const float w = wP + b[0] * b[0] * wC[0] + b[1] * b[1] * wC[1] + b[2] * b[2] * wC[2];
+			if (w < 1e-12f)
+				continue;
+
+			const Vector3 vTriangle = b[0] * triangleBody.vel[c[0]] + b[1] * triangleBody.vel[c[1]] + b[2] * triangleBody.vel[c[2]];
+			const float vn = Vector3::Dot(particleBody.vel[contact.particle] - vTriangle, contact.normal);
+			const float lambda = -vn / w;
+
+			particleBody.vel[contact.particle] += (lambda * wP) * contact.normal;
+			for (int k = 0; k < 3; k++)
+				triangleBody.vel[c[k]] -= (lambda * b[k] * wC[k]) * contact.normal;
+		}
+
+		for (const ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+		{
+			if (contact.correctionLambda <= 0.0f)
+				continue;
+
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+
+			const Particle& a = bodyA.particles[contact.particleA];
+			const Particle& b = bodyB.particles[contact.particleB];
+
+			const Vector3 d = a.pos - b.pos;
+			const float length = d.Length();
+			const float w = a.invMass + b.invMass;
+			if (length < 1e-9f || w < 1e-12f)
+				continue;
+
+			const Vector3 n = d / length;   // From B towards A
+			const float vn = Vector3::Dot(bodyA.vel[contact.particleA] - bodyB.vel[contact.particleB], n);
+			const float lambda = -vn / w;
+
+			bodyA.vel[contact.particleA] += (lambda * a.invMass) * n;
+			bodyB.vel[contact.particleB] -= (lambda * b.invMass) * n;
+		}
 	}
 
 	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)

@@ -17,6 +17,11 @@ namespace Quanta
 	struct RigidbodyVelocity;
 	struct OwnerHandle;
 
+	namespace Collections
+	{
+		class ThreadPool;
+	}
+
 	namespace Math
 	{
 		struct Pose;
@@ -35,7 +40,7 @@ namespace Quanta
 		void UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h);
 
 		// Softbody internal constraints
-		void SolveSoftbodyConstraints(Softbody& body, float invHSqr);
+		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr);
 		void SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr);
 		void SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr);
 
@@ -81,10 +86,12 @@ namespace Quanta
 
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h);
+
+		void SolveSoftContactVelocities();
 	};
 
 }
