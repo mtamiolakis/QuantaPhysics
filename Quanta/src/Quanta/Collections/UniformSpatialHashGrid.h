@@ -42,17 +42,6 @@ namespace Quanta::Collections
 			return (uint32_t)(std::llabs(h) % tableSize);
 		}
 
-		// Starts a query: increments the query number, clearing the marks when it wraps around.
-		uint32_t BeginQuery()
-		{
-			if (++queryNumber == 0)
-			{
-				std::fill(lastQuery.begin(), lastQuery.end(), 0u);
-				queryNumber = 1;
-			}
-			return queryNumber;
-		}
-
 	public:
 		// Hashes 'count' points.
 		void Build(const Math::Vector3* positions, uint32_t count, float newCellSize)
@@ -108,28 +97,32 @@ namespace Quanta::Collections
 		}
 
 		// Calls f(pointIndex) once for every point in the cells that the bounds cover.
-		// Due to the nature of the table, the points are not guaranteed to be within the bounds given. 
+		// Due to the nature of the table, the points are not guaranteed to be within the bounds given.
 		// Some may lie in other cells that share a slot, so the caller should test them.
+		// Read-only: safe to call from several threads at once.
 		template <typename F>
-		void Query(const Math::Bounds& bounds, F&& f)
+		void Query(const Math::Bounds& bounds, F&& f) const
 		{
 			if (pointCount == 0)
 				return;
-
-			const uint32_t query = BeginQuery();
 
 			const int x0 = CellCoordinate(bounds.min.x), x1 = CellCoordinate(bounds.max.x);
 			const int y0 = CellCoordinate(bounds.min.y), y1 = CellCoordinate(bounds.max.y);
 			const int z0 = CellCoordinate(bounds.min.z), z1 = CellCoordinate(bounds.max.z);
 
-			// Bounds covering more cells than the table has slots: every slot would be visited anyway, so go through all points.
+			// A point is in exactly one slot, so removing duplicate slots reports each point once.
+			// Bounds covering more cells than that, or than the table has slots: go through all the points instead.
+			constexpr int kMaxQuerySlots = 128;
 			const int64_t cellCount = (int64_t)(x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1);
-			if (cellCount >= (int64_t)tableSize)
+			if (cellCount > kMaxQuerySlots || cellCount >= (int64_t)tableSize)
 			{
 				for (uint32_t i = 0; i < pointCount; i++)
 					f(i);
 				return;
 			}
+
+			uint32_t visited[kMaxQuerySlots];
+			int visitedCount = 0;
 
 			for (int z = z0; z <= z1; z++)
 			{
@@ -139,15 +132,15 @@ namespace Quanta::Collections
 					{
 						const uint32_t slot = Slot(x, y, z);
 
-						for (uint32_t e = cellStart[slot]; e < cellStart[slot + 1]; e++)
-						{
-							const uint32_t point = cellEntries[e];
-							if (lastQuery[point] == query)
-								continue;   // Already reported by this query
+						bool seen = false;
+						for (int v = 0; v < visitedCount && !seen; v++)
+							seen = visited[v] == slot;
+						if (seen)
+							continue;   // Another cell of this query shares the slot: its points were already reported
+						visited[visitedCount++] = slot;
 
-							lastQuery[point] = query;
-							f(point);
-						}
+						for (uint32_t e = cellStart[slot]; e < cellStart[slot + 1]; e++)
+							f(cellEntries[e]);
 					}
 				}
 			}
