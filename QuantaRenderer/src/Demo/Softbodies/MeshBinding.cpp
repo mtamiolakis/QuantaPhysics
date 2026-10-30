@@ -55,7 +55,7 @@ namespace QuantaRenderer::Demos
 
 		// Now add the body to the physics world
 		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
-		physicsWorld.Add(SoftColliderDescription(softbody, SoftbodyCollisionType::SurfaceTriangles, 0.03f, false));
+		physicsWorld.Add(SoftColliderDescription(softbody, SoftbodyCollisionType::SurfaceTriangles, false));
 	}
 
 	MeshBinding::~MeshBinding()

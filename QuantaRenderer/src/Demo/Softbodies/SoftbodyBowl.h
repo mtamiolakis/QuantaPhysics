@@ -54,7 +54,8 @@ namespace QuantaRenderer::Demos
 		// Spawn settings, applied to the next spawns.
 		int selectedType = kTypeCount;            // an index into the types, or kTypeCount: random
 		int collisionType = 2;                    // SoftbodyCollisionType: surface triangles
-		float thickness = 0.03f;
+		bool autoContactRadius = true;
+		float contactRadius = 0.03f;
 
 		int targetCount = 10;                     // the slider: how many the Spawn button fills the bowl up to
 		int spawnTarget = 0;                      // what's being filled up to now (0: not spawning)

@@ -139,5 +139,10 @@ namespace Quanta
 				return 0.0f;
 			}
 		}
+	
+		void Clear()
+		{
+			GetTypeSet<Sphere>().Clear();
+		}
 	};
 }
