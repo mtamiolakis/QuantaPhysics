@@ -56,6 +56,9 @@ namespace Quanta
 		std::vector<ParticleTriangleContact>	particleTriangleContacts;
 		std::vector<ParticleParticleContact>	particleParticleContacts;
 
+		// Softbodies that their spatial hash grid needs rebuild this frame
+		std::vector<SoftbodyHandle> softbodiesToPrepare;
+
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
 		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
 		{
@@ -230,13 +233,16 @@ namespace Quanta
 		// Builds internal acceleration structures for soft contacts
 		// After the broad phase: hashes the surface particles of every softbody that is in a softbody - softbody pair
 		// or has self collision. The others keep their old hash, unused.
-		void NarrowPhase::PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
+		void PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies, Collections::ThreadPool& threadPool)
 		{
 			// Clear last step's flag on the active softbodies, then build for pairs and self collision.
 			for (Softbody& body : softbodies.GetActiveSet().bodies)
 				body.InvalidateCollisionHash();
 
-			// Prepare softbodies that have possible collisions (are in the broad phase pairs)
+			// Clear data
+			softbodiesToPrepare.clear();
+
+			// Mark for prepare softbodies that have possible collisions (are in the broad phase pairs)
 			for (const BroadPhasePair& pair : broadPhase.GetPairs())
 			{
 				const OwnerHandle ownerA = colliders.colliders[pair.colA].owner;
@@ -254,27 +260,43 @@ namespace Quanta
 				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
 					continue;
 
-				// Body A
 				if (ownerA.GetOwnerType() == OwnerType::Softbody)
 				{
-					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerA.GetOwnerHandle()];
-					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
+					softbodiesToPrepare.push_back(SoftbodyHandle(ownerA.GetOwnerHandle()));
 				}
 
-				// Body B
 				if (ownerB.GetOwnerType() == OwnerType::Softbody)
 				{
-					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerB.GetOwnerHandle()];
-					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
+					softbodiesToPrepare.push_back(SoftbodyHandle(ownerB.GetOwnerHandle()));
+				}
+			}
+			
+			// Mark for prepare self-colliding bodies
+			const SoftbodySet& activeSet = softbodies.GetActiveSet();
+			for (int i=0; i<activeSet.Size(); i++)
+			{
+				const Softbody& body = activeSet.bodies[i];
+
+				if (body.hasCollision && body.collision.selfCollision)
+				{
+					softbodiesToPrepare.push_back(activeSet.indexToHandle[i]);
 				}
 			}
 
-			// Prepare self-colliding bodies
-			for (Softbody& body : softbodies.GetActiveSet().bodies)
-			{
-				if (body.hasCollision && body.collision.selfCollision)
-					body.BuildCollisionHash();
-			}
+			// A body can be in several pairs: keep each body once
+			std::sort(softbodiesToPrepare.begin(), softbodiesToPrepare.end(),
+				[](SoftbodyHandle a, SoftbodyHandle b) { return (int)a < (int)b; });
+			softbodiesToPrepare.erase(std::unique(softbodiesToPrepare.begin(), softbodiesToPrepare.end()), softbodiesToPrepare.end());
+
+			// Prepare bodies
+			Utilities::ParallelFor(threadPool, softbodiesToPrepare.size(), 1, [&](int start, int end, int worker)
+				{
+					for (int i = start; i < end; i++)
+					{
+
+						softbodies.GetInternalSoftbody(softbodiesToPrepare[i]).BuildCollisionHash();
+					}
+				});
 		}
 
 		void GenerateContacts(const PhysicsWorldOptions& options, const CollisionFilter& collisionFilter, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)

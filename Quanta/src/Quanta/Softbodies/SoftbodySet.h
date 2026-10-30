@@ -16,7 +16,7 @@ namespace Quanta {
 
 		SoftbodySet(int expectedBodyCount);
 
-		uint32_t Size();
+		uint32_t Size() const;
 
 		uint32_t Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle);
 
