@@ -73,7 +73,7 @@ namespace Quanta
 			
 			allocOptions.initialSoftbodyAllocationSize = 16;
 
-			allocOptions.workerCount = 1;
+			allocOptions.workerCount = 16;
 
 			return allocOptions;
 		}

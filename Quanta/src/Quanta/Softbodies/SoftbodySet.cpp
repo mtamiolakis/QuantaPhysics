@@ -9,7 +9,7 @@ Quanta::SoftbodySet::SoftbodySet(int expectedBodyCount)
 	indexToHandle.reserve(expectedBodyCount);
 }
 
-uint32_t Quanta::SoftbodySet::Size()
+uint32_t Quanta::SoftbodySet::Size() const
 {
 	return bodies.size();
 }

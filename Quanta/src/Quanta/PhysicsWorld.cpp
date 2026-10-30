@@ -50,10 +50,10 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-		QT_PROFILE_SCOPE("Solve Constraints");
+			QT_PROFILE_SCOPE("Solve Constraints");
 
-		// Solve constraints
-		solver.SolveConstraints(options, h);
+			// Solve constraints
+			solver.SolveConstraints(options, h, threadPool);
 		}
 
 		// Update only the positions of the colliders from the broadphase
@@ -64,12 +64,15 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Narrow Phase");
+			QT_PROFILE_SCOPE("Narrow - Prepare Soft");
 			// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
 			// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
 			// which is far cheaper than building once per step and growing every query by how far the particles may move.
-			narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies);
+			narrowPhase.PrepareSoftContacts(options, broadPhase, colliders, softbodies, threadPool);
+		}
 
+		{
+			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
 			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h, threadPool);
 		}
