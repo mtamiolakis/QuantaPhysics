@@ -16,13 +16,15 @@ namespace QuantaRenderer::Demos
 
 		constexpr const char* kSurfaceMeshPath = "./resources/Jelly.glb";
 
-		constexpr const char* kTetMeshPath = "./resources/Jelly.msh";
+		constexpr const char* kTetMeshPath = "./resources/Jelly_low.msh";
 	}
 
 	MeshBinding::MeshBinding()
 		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default()), softbody(0)
 	{
 		using namespace Quanta;
+
+		physicsWorld.options.solverSubsteps = 6;
 
 		// Where the camera starts: beside the row.
 		Application::context.cameraView.position = { 0.0f , 8.0f, 15.0f };

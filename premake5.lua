@@ -113,6 +113,10 @@ project "Quanta"
 		}
 		runtime "Release"
 		optimize "Speed"
+		buildoptions { "/Ob3", "/GS" } 
+		intrinsics "On"
+		linktimeoptimization "On"
+		vectorextensions "AVX2"
 
 
 	filter "configurations:Profile"
@@ -122,6 +126,10 @@ project "Quanta"
 		}
 		runtime "Release"
 		optimize "Speed"
+		buildoptions { "/Ob3", "/GS" } 
+		intrinsics "On"
+		linktimeoptimization "On"
+		vectorextensions "AVX2"
 
 project "QuantaRenderer"
 	location "QuantaRenderer"

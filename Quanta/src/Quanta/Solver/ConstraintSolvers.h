@@ -245,12 +245,12 @@ namespace Quanta::ConstraintSolvers
 		using Quanta::Math::Vector3;
 
 		const float w = a.invMass + b.invMass;
-		if (w < 1e-6f)
+		if (w == 0.0f)
 			return;
 
 		Vector3 gradient = a.pos - b.pos;
 		const float length = gradient.Length();
-		if (length < 1e-5f)
+		if (length == 0.0f)
 			return;
 
 		gradient = (1.0f / length) * gradient;
@@ -287,7 +287,7 @@ namespace Quanta::ConstraintSolvers
 		const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() +
 			c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();
 
-		if (w < 1e-20f)
+		if (w == 0.0f)
 			return;
 
 		// dot(gD, pd - pa) is 6 times the current volume.

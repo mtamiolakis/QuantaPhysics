@@ -53,6 +53,8 @@
 #include <Quanta/Joints/Refs/JointRefBase.h>
 #include <type_traits>
 
+#include <Quanta/Collections/ThreadPool.h>
+
 namespace Quanta
 {
 	// Holds all the physics data
@@ -198,6 +200,9 @@ namespace Quanta
 
 		// Integration & Solving
 		XPBDSolver solver;
+
+		// Multithreading
+		Quanta::Collections::ThreadPool threadPool;
 
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options);

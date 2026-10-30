@@ -12,6 +12,10 @@ namespace Quanta
 		Math::Vector3 gravity = {};
 
 		int solverSubsteps = 1;
+		
+		// Softbody Options
+		bool solveDistanceConstraints;
+		bool solveVolumeConstraints;
 
 		// Collision Options
 		float contactOffset = 0.02f;
@@ -35,6 +39,9 @@ namespace Quanta
 
 			pw.solverSubsteps = 4;
 
+			pw.solveDistanceConstraints = true;
+			pw.solveVolumeConstraints = true;
+
 			pw.contactOffset = 0.02f;
 
 			pw.collisionMatrix = CollisionMatrix();
@@ -56,12 +63,17 @@ namespace Quanta
 		// Softbody Options
 		int initialSoftbodyAllocationSize;
 
+		// Multithreading
+		int	workerCount;
+
 		static PhysicsWorldMemoryAllocationOptions Default()
 		{
 			PhysicsWorldMemoryAllocationOptions allocOptions;
 			allocOptions.initialRigidbodyAllocationSize = 2048;
 			
 			allocOptions.initialSoftbodyAllocationSize = 16;
+
+			allocOptions.workerCount = 16;
 
 			return allocOptions;
 		}

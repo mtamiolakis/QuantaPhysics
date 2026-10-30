@@ -43,6 +43,11 @@ namespace QuantaRenderer::UI
 
 		ImGui::TextDisabled("Substep: %.3f ms", 1000.0f * context.fixedDt / options.solverSubsteps);
 
+		ImGui::Checkbox("Solve Distance Constraints", &options.solveDistanceConstraints);
+		ImGui::Checkbox("Solve Volume Constraints", &options.solveVolumeConstraints);
+
+
+
 		ImGui::SeparatorText("Forces");
 
 		ImGui::DragFloat3("Gravity", &options.gravity.x, 0.05f, -100.0f, 100.0f, "%.2f");

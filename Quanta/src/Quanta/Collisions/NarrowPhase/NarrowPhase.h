@@ -21,16 +21,43 @@
 
 #include <Quanta/Profiler/Profiler.h>
 
+#include <Quanta/Collections/ThreadPool.h>
+#include <Quanta/Utilities/ParallelFor.h>
+
 namespace Quanta
 {
 	class NarrowPhase
 	{
 	private:
-		std::vector<RigidContactManifold> rigidContacts;
-		std::vector<RigidParticleContact> rigidParticleContacts;
-		std::vector<RigidTriangleContact> rigidTriangleContacts;
-		std::vector<ParticleTriangleContact> particleTriangleContacts;
-		std::vector<ParticleParticleContact> particleParticleContacts;
+
+		struct alignas(64) BlockContacts
+		{
+			std::vector<RigidContactManifold> rigidContacts;
+			std::vector<RigidParticleContact> rigidParticleContacts;
+			std::vector<RigidTriangleContact> rigidTriangleContacts;
+			std::vector<ParticleTriangleContact> particleTriangleContacts;
+			std::vector<ParticleParticleContact> particleParticleContacts;
+
+			void Clear()
+			{
+				rigidContacts.clear();
+				rigidParticleContacts.clear();
+				rigidTriangleContacts.clear();
+				particleTriangleContacts.clear();
+				particleParticleContacts.clear();
+			}
+		};
+
+		std::vector<BlockContacts> blockScratchContacts;
+
+		std::vector<RigidContactManifold>		rigidContacts;
+		std::vector<RigidParticleContact>		rigidParticleContacts;
+		std::vector<RigidTriangleContact>		rigidTriangleContacts;
+		std::vector<ParticleTriangleContact>	particleTriangleContacts;
+		std::vector<ParticleParticleContact>	particleParticleContacts;
+
+		// Softbodies that their spatial hash grid needs rebuild this frame
+		std::vector<SoftbodyHandle> softbodiesToPrepare;
 
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
 		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
@@ -62,7 +89,7 @@ namespace Quanta
 		// Contacts between the surface particles of 'particleBody' and the surface triangles of 'triangleBody'.
 		// The same body twice means self collision: then mesh neighbours are skipped.
 		void GenerateParticleTriangleContacts(Softbody& particleBody, SoftbodyHandle particleHandle,
-			const Softbody& triangleBody, SoftbodyHandle triangleHandle, float staticFriction, float kineticFriction, float margin)
+			const Softbody& triangleBody, SoftbodyHandle triangleHandle, float staticFriction, float kineticFriction, float margin, std::vector<ParticleTriangleContact>& out)
 		{
 			using Math::Vector3;
 
@@ -112,7 +139,7 @@ namespace Quanta
 						if (!Collide(particleBody.particles[particle].pos, a, b, c, outward, thickness, margin, bar, normal))
 							return;
 
-						particleTriangleContacts.push_back(ParticleTriangleContact{
+						out.push_back(ParticleTriangleContact{
 							particleHandle, particle, triangleHandle, { i0, i1, i2 }, bar, normal, thickness,
 							staticFriction, kineticFriction, 0.0f });
 					});
@@ -121,7 +148,7 @@ namespace Quanta
 
 		// Contacts between the collision particles of A and those of B, as spheres. The same body twice means self collision.
 		void GenerateParticleParticleContacts(Softbody& bodyA, SoftbodyHandle handleA, Softbody& bodyB, SoftbodyHandle handleB,
-			float staticFriction, float kineticFriction, float margin)
+			float staticFriction, float kineticFriction, float margin, std::vector<ParticleParticleContact>& out)
 		{
 			using Math::Vector3;
 
@@ -156,23 +183,66 @@ namespace Quanta
 						if ((bodyA.particles[particleA].pos - pB).LengthSqr() > reach * reach)
 							return;
 
-						particleParticleContacts.push_back(ParticleParticleContact{
+						out.push_back(ParticleParticleContact{
 							handleA, particleA, handleB, particleB, distance, staticFriction, kineticFriction, 0.0f });
 					});
 			}
+		}
+
+		void PrepareGenerateContactWorkers(int workerCount)
+		{
+			// Ensure Scratch copies are enough
+
+			while (blockScratchContacts.size() < workerCount)
+			{
+				blockScratchContacts.push_back({});
+			}
+
+			// Clear all scratch copies
+			for (int i = 0; i < blockScratchContacts.size(); i++)
+			{
+				blockScratchContacts[i].Clear();
+			}
+		}
+
+		template<typename T>
+		static void Gather(std::vector<T>& destination, std::vector<BlockContacts>& workers, std::vector<T> BlockContacts::* list)
+		{
+			size_t total = destination.size();
+			for (const BlockContacts& w : workers)
+				total += (w.*list).size();
+
+			destination.reserve(total);
+			for (const BlockContacts& w : workers)
+				destination.insert(destination.end(), (w.*list).begin(), (w.*list).end());
+		}
+
+		void GatherContacts()
+		{
+			// TODO: We may improve this by copying the data in parallel.
+
+			// Gather all contacts, in one contiguous array.
+			Gather(rigidContacts, blockScratchContacts, &BlockContacts::rigidContacts);
+			Gather(rigidParticleContacts, blockScratchContacts, &BlockContacts::rigidParticleContacts);
+			Gather(rigidTriangleContacts, blockScratchContacts, &BlockContacts::rigidTriangleContacts);
+			Gather(particleTriangleContacts, blockScratchContacts, &BlockContacts::particleTriangleContacts);
+			Gather(particleParticleContacts, blockScratchContacts, &BlockContacts::particleParticleContacts);
 		}
 
 	public:
 		// Builds internal acceleration structures for soft contacts
 		// After the broad phase: hashes the surface particles of every softbody that is in a softbody - softbody pair
 		// or has self collision. The others keep their old hash, unused.
-		void NarrowPhase::PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies)
+		void PrepareSoftContacts(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders, SoftbodyCollection& softbodies, Collections::ThreadPool& threadPool)
 		{
 			// Clear last step's flag on the active softbodies, then build for pairs and self collision.
 			for (Softbody& body : softbodies.GetActiveSet().bodies)
 				body.InvalidateCollisionHash();
 
-			// Prepare softbodies that have possible collisions (are in the broad phase pairs)
+			// Clear data
+			softbodiesToPrepare.clear();
+
+			// Mark for prepare softbodies that have possible collisions (are in the broad phase pairs)
 			for (const BroadPhasePair& pair : broadPhase.GetPairs())
 			{
 				const OwnerHandle ownerA = colliders.colliders[pair.colA].owner;
@@ -190,30 +260,46 @@ namespace Quanta
 				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
 					continue;
 
-				// Body A
 				if (ownerA.GetOwnerType() == OwnerType::Softbody)
 				{
-					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerA.GetOwnerHandle()];
-					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
+					softbodiesToPrepare.push_back(SoftbodyHandle(ownerA.GetOwnerHandle()));
 				}
 
-				// Body B
 				if (ownerB.GetOwnerType() == OwnerType::Softbody)
 				{
-					const SoftbodyMemoryLocation memLoc = softbodies.handleToMemoryLocation[ownerB.GetOwnerHandle()];
-					softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].BuildCollisionHash();
+					softbodiesToPrepare.push_back(SoftbodyHandle(ownerB.GetOwnerHandle()));
+				}
+			}
+			
+			// Mark for prepare self-colliding bodies
+			const SoftbodySet& activeSet = softbodies.GetActiveSet();
+			for (int i=0; i<activeSet.Size(); i++)
+			{
+				const Softbody& body = activeSet.bodies[i];
+
+				if (body.hasCollision && body.collision.selfCollision)
+				{
+					softbodiesToPrepare.push_back(activeSet.indexToHandle[i]);
 				}
 			}
 
-			// Prepare self-colliding bodies
-			for (Softbody& body : softbodies.GetActiveSet().bodies)
-			{
-				if (body.hasCollision && body.collision.selfCollision)
-					body.BuildCollisionHash();
-			}
+			// A body can be in several pairs: keep each body once
+			std::sort(softbodiesToPrepare.begin(), softbodiesToPrepare.end(),
+				[](SoftbodyHandle a, SoftbodyHandle b) { return (int)a < (int)b; });
+			softbodiesToPrepare.erase(std::unique(softbodiesToPrepare.begin(), softbodiesToPrepare.end()), softbodiesToPrepare.end());
+
+			// Prepare bodies
+			Utilities::ParallelFor(threadPool, softbodiesToPrepare.size(), 1, [&](int start, int end, int worker)
+				{
+					for (int i = start; i < end; i++)
+					{
+
+						softbodies.GetInternalSoftbody(softbodiesToPrepare[i]).BuildCollisionHash();
+					}
+				});
 		}
 
-		void GenerateContacts(const PhysicsWorldOptions& options, const CollisionFilter& collisionFilter, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt)
+		void GenerateContacts(const PhysicsWorldOptions& options, const CollisionFilter& collisionFilter, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -222,295 +308,308 @@ namespace Quanta
 			particleTriangleContacts.clear();
 			particleParticleContacts.clear();
 
+			PrepareGenerateContactWorkers(threadPool.GetWorkerCount());
+
+			// Parallely detect contacts
 			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
-
-			for (const BroadPhasePair& pair : pairs)
+			Utilities::ParallelFor(threadPool, pairs.size(), 4, [&](int start, int end, int worker)
 			{
+					// TODO: To achieve deterministic results, we may store the results indexed by blocks,
+					// instead of by worker index.
 
-				const Collider& colA = colliders.colliders[pair.colA];
-				const Collider& colB = colliders.colliders[pair.colB];
+					for (int i = start; i < end; i++)
+					{
+						const BroadPhasePair& pair = pairs[i];
 
-				// Same body colliders should not collide with each other.
-				if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-					continue;
+						const Collider& colA = colliders.colliders[pair.colA];
+						const Collider& colB = colliders.colliders[pair.colB];
+
+						// Same body colliders should not collide with each other.
+						if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
+							continue;
 				
-				// Check if the colliders should collide based on their layers
-				// TODO: Since most objects will be left at the default layer, investigate if checking if their layer is the same
-				//		 before referring to the collision matrix, saves us any time.
-				// TODO: Check if we get any significan performance, by using handles and layer packed in the broad phase pairs.
-				if (!options.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-					continue;
+						// Check if the colliders should collide based on their layers
+						// TODO: Since most objects will be left at the default layer, investigate if checking if their layer is the same
+						//		 before referring to the collision matrix, saves us any time.
+						// TODO: Check if we get any significan performance, by using handles and layer packed in the broad phase pairs.
+						if (!options.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+							continue;
 
-				// Check if colliders should collide, based on additional per collider filter.
-				if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
-					continue;
+						// Check if colliders should collide, based on additional per collider filter.
+						if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
+							continue;
 
-				// Rigid-Rigid contacts
-				if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
-				{
-					ContactManifold manifold;
-					if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
-						continue;
-
-					// TODO: Handle Trigger Contacts
-					if (colA.GetIsTrigger() || colB.GetIsTrigger())
-						continue;
-
-					// Get materials
-					const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
-					const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
-
-					const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
-
-					RigidContactManifold contact = {};
-					contact.ownerA = colA.owner;
-					contact.ownerB = colB.owner;
-					contact.normal = manifold.normal;
-					contact.pointCount = manifold.pointCount;
-
-
-					contact.staticFriction = combined.staticFriction;
-					contact.kineticFriction = combined.kineticFriction;
-
-					contact.restitution = combined.restitution;
-					contact.rollingResistance = combined.rollingResistance;
-
-					for (int i = 0; i < manifold.pointCount; i++)
-					{
-						// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
-						const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
-						const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
-
-						contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
-						contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
-						contact.points[i].correctionLambda = 0.0f;
-					}
-
-					rigidContacts.push_back(contact);
-				}
-
-				// Soft-Soft contacts
-				else if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
-				{
-					// TODO: Handle Trigger Contacts
-					if (colA.GetIsTrigger() || colB.GetIsTrigger())
-						continue;
-
-					const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
-					const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
-
-					Softbody& bodyA = softbodies.GetInternalSoftbody(colA.owner.GetOwnerHandle());
-					Softbody& bodyB = softbodies.GetInternalSoftbody(colB.owner.GetOwnerHandle());
-
-					// Get materials
-					const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
-					const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
-
-					const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
-
-					const float staticFriction = combined.staticFriction;
-					const float kineticFriction = combined.kineticFriction;
-
-					const bool trianglesA = bodyA.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
-					const bool trianglesB = bodyB.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
-
-					if (trianglesA && trianglesB)
-					{
-						GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
-						GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
-					}
-					else if (trianglesA)        // B is particles
-					{
-						GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
-						GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
-					}
-					else if (trianglesB)        // A is particles
-					{
-						GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
-						GenerateParticleParticleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin);
-					}
-					else
-					{
-						GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin);
-					}
-				}
-
-				// Soft-Rigid contacts
-				else
-				{
-					const ColliderHandle softHandle = colA.owner.GetOwnerType() == OwnerType::Softbody ? pair.colA : pair.colB;
-					const ColliderHandle rigidHandle = colA.owner.GetOwnerType() == OwnerType::Softbody ? pair.colB : pair.colA;
-
-					const Collider& soft = colliders.colliders[softHandle];
-					const Collider& rigid = colliders.colliders[rigidHandle];
-
-					const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[soft.owner.GetOwnerHandle()];
-					const Softbody& body = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-					const float radius = body.collision.thickness;
-
-					// Only particles inside the rigid collider's bounds can touch it.
-					const Math::Pose& rigidPose = colliders.worldPose[rigidHandle];
-					Math::Bounds bounds = shapes.ComputeBounds(rigid.shape, rigidPose);
-					bounds.min -= radius + margin;
-					bounds.max += radius + margin;
-
-					const SurfaceMaterial& matSoft = surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial);
-					const SurfaceMaterial& matRigid = surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial);
-
-					const SurfaceMaterial combined = SurfaceMaterial::Combine(matSoft, matRigid);
-
-					const float staticFriction = combined.staticFriction;
-					const float kineticFriction = combined.kineticFriction;
-
-					switch (body.collision.collisionType)
-					{
-					case SoftbodyCollisionType::Particles:
-					{
-						for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
+						// Rigid-Rigid contacts
+						if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
 						{
-							const Math::Vector3& p = body.particles[i].pos;
-							if (!bounds.Contains(p))
-								continue;
-
-							ContactPoint hit;
-							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+							ContactManifold manifold;
+							if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
 								continue;
 
 							// TODO: Handle Trigger Contacts
 							if (colA.GetIsTrigger() || colB.GetIsTrigger())
 								continue;
 
-							RigidParticleContact contact =
+							// Get materials
+							const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
+							const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
+
+							const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
+
+							RigidContactManifold contact = {};
+							contact.ownerA = colA.owner;
+							contact.ownerB = colB.owner;
+							contact.normal = manifold.normal;
+							contact.pointCount = manifold.pointCount;
+
+
+							contact.staticFriction = combined.staticFriction;
+							contact.kineticFriction = combined.kineticFriction;
+
+							contact.restitution = combined.restitution;
+							contact.rollingResistance = combined.rollingResistance;
+
+							for (int i = 0; i < manifold.pointCount; i++)
 							{
-								soft.owner.GetOwnerHandle(),
-								i,
-								rigid.owner,
-								ToBodyLocal(rigidbodies, rigid.owner, hit.point),
-								hit.normal,
-								radius,
-								staticFriction,
-								kineticFriction,
-								0.0f
-							};
+								// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
+								const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
+								const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
 
-							rigidParticleContacts.push_back(contact);
-						}
-						break;
-					}
-					case SoftbodyCollisionType::SurfaceParticles:
-					{
-						int particleIndex;
-						for (uint32_t i = 0; i < (uint32_t)body.collision.surfaceParticles.size(); i++)
-						{
-							particleIndex = body.collision.surfaceParticles[i];
-							const Math::Vector3& p = body.particles[particleIndex].pos;
-							if (!bounds.Contains(p))
-								continue;
+								contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
+								contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
+								contact.points[i].correctionLambda = 0.0f;
+							}
 
-							ContactPoint hit;
-							if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
-								continue;
-
-							// TODO: Handle Trigger Contacts
-							if (colA.GetIsTrigger() || colB.GetIsTrigger())
-								continue;
-
-							RigidParticleContact contact =
-							{
-								soft.owner.GetOwnerHandle(),
-								particleIndex,
-								rigid.owner,
-								ToBodyLocal(rigidbodies, rigid.owner, hit.point),
-								hit.normal,
-								radius,
-								staticFriction,
-								kineticFriction,
-								0.0f
-							};
-
-							rigidParticleContacts.push_back(contact);
-						}
-						break;
-					}
-					case SoftbodyCollisionType::SurfaceTriangles:
-					{
-						const float thickness = body.collision.thickness;
-						const std::vector<uint32_t>& tris = body.collision.surfaceTriangles;
-
-						// Vertex contacts: each surface particle against the shape, like SurfaceParticles mode.
-						// One contact per particle with one normal, so a particle shared by several triangles
-						// isn't pushed in different directions by each of them.
-						for (const uint32_t particleIndex : body.collision.surfaceParticles)
-						{
-							const Math::Vector3& p = body.particles[particleIndex].pos;
-							if (!bounds.Contains(p))
-								continue;
-
-							ContactPoint hit;
-							if (!Collide(shapes, rigid.shape, rigidPose, p, thickness, margin, hit))
-								continue;
-
-							// TODO: Handle Trigger Contacts
-							if (colA.GetIsTrigger() || colB.GetIsTrigger())
-								continue;
-
-							rigidParticleContacts.push_back(RigidParticleContact{
-								soft.owner.GetOwnerHandle(), particleIndex, rigid.owner,
-								ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
-								staticFriction, kineticFriction, 0.0f });
+							blockScratchContacts[worker].rigidContacts.push_back(contact);
 						}
 
-						for (size_t t = 0; t < tris.size(); t += 3)
+						// Soft-Soft contacts
+						else if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 						{
-							const uint32_t i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
-							const Math::Vector3& a = body.particles[i0].pos;
-							const Math::Vector3& b = body.particles[i1].pos;
-							const Math::Vector3& c = body.particles[i2].pos;
-
-							// Cheap rejection: the triangle's bounds, grown by its thickness and the margin, against the rigid collider's bounds.
-							Math::Bounds triBounds(a, Math::Vector3::Zero());
-							triBounds.Encapsulate(b);
-							triBounds.Encapsulate(c);
-							triBounds.min -= thickness + margin;
-							triBounds.max += thickness + margin;
-							if (!triBounds.Overlaps(bounds))
-								continue;
-
-							// Outward, because the surface triangles are wound outwards.
-							const Math::Vector3 cross = Math::Vector3::Cross(b - a, c - a);
-							const float area2 = cross.Length();
-							if (area2 < 1e-12f)
-								continue;   // Collapsed triangle
-							const Math::Vector3 outward = cross / area2;
-
-							TriangleContactManifold hits;
-							if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))    // Dispatch on sphere / capsule
-								continue;
-
 							// TODO: Handle Trigger Contacts
 							if (colA.GetIsTrigger() || colB.GetIsTrigger())
 								continue;
 
-							for (int h = 0; h < hits.count; h++)
+							const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
+							const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
+
+							Softbody& bodyA = softbodies.GetInternalSoftbody(colA.owner.GetOwnerHandle());
+							Softbody& bodyB = softbodies.GetInternalSoftbody(colB.owner.GetOwnerHandle());
+
+							// Get materials
+							const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
+							const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
+
+							const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
+
+							const float staticFriction = combined.staticFriction;
+							const float kineticFriction = combined.kineticFriction;
+
+							const bool trianglesA = bodyA.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
+							const bool trianglesB = bodyB.collision.collisionType == SoftbodyCollisionType::SurfaceTriangles;
+
+							if (trianglesA && trianglesB)
 							{
-								const TriangleContact& hit = hits.contacts[h];
-
-								// A hit at a triangle corner is that particle's vertex contact, already made above.
-								constexpr float kVertex = 1.0f - 1e-4f;
-								if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
-									continue;
-
-								rigidTriangleContacts.push_back(RigidTriangleContact{
-									soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
-									rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
-									staticFriction, kineticFriction, 0.0f });
+								GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleTriangleContacts);
+								GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleTriangleContacts);
+							}
+							else if (trianglesA)        // B is particles
+							{
+								GenerateParticleTriangleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleTriangleContacts);
+								GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleParticleContacts);
+							}
+							else if (trianglesB)        // A is particles
+							{
+								GenerateParticleTriangleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleTriangleContacts);
+								GenerateParticleParticleContacts(bodyB, handleB, bodyA, handleA, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleParticleContacts);
+							}
+							else
+							{
+								GenerateParticleParticleContacts(bodyA, handleA, bodyB, handleB, staticFriction, kineticFriction, margin, blockScratchContacts[worker].particleParticleContacts);
 							}
 						}
-						break;
+
+						// Soft-Rigid contacts
+						else
+						{
+							const ColliderHandle softHandle = colA.owner.GetOwnerType() == OwnerType::Softbody ? pair.colA : pair.colB;
+							const ColliderHandle rigidHandle = colA.owner.GetOwnerType() == OwnerType::Softbody ? pair.colB : pair.colA;
+
+							const Collider& soft = colliders.colliders[softHandle];
+							const Collider& rigid = colliders.colliders[rigidHandle];
+
+							const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[soft.owner.GetOwnerHandle()];
+							const Softbody& body = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+							const float radius = body.collision.thickness;
+
+							// Only particles inside the rigid collider's bounds can touch it.
+							const Math::Pose& rigidPose = colliders.worldPose[rigidHandle];
+							Math::Bounds bounds = shapes.ComputeBounds(rigid.shape, rigidPose);
+							bounds.min -= radius + margin;
+							bounds.max += radius + margin;
+
+							const SurfaceMaterial& matSoft = surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial);
+							const SurfaceMaterial& matRigid = surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial);
+
+							const SurfaceMaterial combined = SurfaceMaterial::Combine(matSoft, matRigid);
+
+							const float staticFriction = combined.staticFriction;
+							const float kineticFriction = combined.kineticFriction;
+
+							switch (body.collision.collisionType)
+							{
+							case SoftbodyCollisionType::Particles:
+							{
+								for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
+								{
+									const Math::Vector3& p = body.particles[i].pos;
+									if (!bounds.Contains(p))
+										continue;
+
+									ContactPoint hit;
+									if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+										continue;
+
+									// TODO: Handle Trigger Contacts
+									if (colA.GetIsTrigger() || colB.GetIsTrigger())
+										continue;
+
+									RigidParticleContact contact =
+									{
+										soft.owner.GetOwnerHandle(),
+										i,
+										rigid.owner,
+										ToBodyLocal(rigidbodies, rigid.owner, hit.point),
+										hit.normal,
+										radius,
+										staticFriction,
+										kineticFriction,
+										0.0f
+									};
+
+									blockScratchContacts[worker].rigidParticleContacts.push_back(contact);
+								}
+								break;
+							}
+							case SoftbodyCollisionType::SurfaceParticles:
+							{
+								int particleIndex;
+								for (uint32_t i = 0; i < (uint32_t)body.collision.surfaceParticles.size(); i++)
+								{
+									particleIndex = body.collision.surfaceParticles[i];
+									const Math::Vector3& p = body.particles[particleIndex].pos;
+									if (!bounds.Contains(p))
+										continue;
+
+									ContactPoint hit;
+									if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+										continue;
+
+									// TODO: Handle Trigger Contacts
+									if (colA.GetIsTrigger() || colB.GetIsTrigger())
+										continue;
+
+									RigidParticleContact contact =
+									{
+										soft.owner.GetOwnerHandle(),
+										particleIndex,
+										rigid.owner,
+										ToBodyLocal(rigidbodies, rigid.owner, hit.point),
+										hit.normal,
+										radius,
+										staticFriction,
+										kineticFriction,
+										0.0f
+									};
+
+									blockScratchContacts[worker].rigidParticleContacts.push_back(contact);
+								}
+								break;
+							}
+							case SoftbodyCollisionType::SurfaceTriangles:
+							{
+								const float thickness = body.collision.thickness;
+								const std::vector<uint32_t>& tris = body.collision.surfaceTriangles;
+
+								// Vertex contacts: each surface particle against the shape, like SurfaceParticles mode.
+								// One contact per particle with one normal, so a particle shared by several triangles
+								// isn't pushed in different directions by each of them.
+								for (const uint32_t particleIndex : body.collision.surfaceParticles)
+								{
+									const Math::Vector3& p = body.particles[particleIndex].pos;
+									if (!bounds.Contains(p))
+										continue;
+
+									ContactPoint hit;
+									if (!Collide(shapes, rigid.shape, rigidPose, p, thickness, margin, hit))
+										continue;
+
+									// TODO: Handle Trigger Contacts
+									if (colA.GetIsTrigger() || colB.GetIsTrigger())
+										continue;
+
+									blockScratchContacts[worker].rigidParticleContacts.push_back(RigidParticleContact{
+										soft.owner.GetOwnerHandle(), particleIndex, rigid.owner,
+										ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
+										staticFriction, kineticFriction, 0.0f });
+								}
+
+								for (size_t t = 0; t < tris.size(); t += 3)
+								{
+									const uint32_t i0 = tris[t], i1 = tris[t + 1], i2 = tris[t + 2];
+									const Math::Vector3& a = body.particles[i0].pos;
+									const Math::Vector3& b = body.particles[i1].pos;
+									const Math::Vector3& c = body.particles[i2].pos;
+
+									// Cheap rejection: the triangle's bounds, grown by its thickness and the margin, against the rigid collider's bounds.
+									Math::Bounds triBounds(a, Math::Vector3::Zero());
+									triBounds.Encapsulate(b);
+									triBounds.Encapsulate(c);
+									triBounds.min -= thickness + margin;
+									triBounds.max += thickness + margin;
+									if (!triBounds.Overlaps(bounds))
+										continue;
+
+									// Outward, because the surface triangles are wound outwards.
+									const Math::Vector3 cross = Math::Vector3::Cross(b - a, c - a);
+									const float area2 = cross.Length();
+									if (area2 < 1e-12f)
+										continue;   // Collapsed triangle
+									const Math::Vector3 outward = cross / area2;
+
+									TriangleContactManifold hits;
+									if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))    // Dispatch on sphere / capsule
+										continue;
+
+									// TODO: Handle Trigger Contacts
+									if (colA.GetIsTrigger() || colB.GetIsTrigger())
+										continue;
+
+									for (int h = 0; h < hits.count; h++)
+									{
+										const TriangleContact& hit = hits.contacts[h];
+
+										// A hit at a triangle corner is that particle's vertex contact, already made above.
+										constexpr float kVertex = 1.0f - 1e-4f;
+										if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
+											continue;
+
+										blockScratchContacts[worker].rigidTriangleContacts.push_back(RigidTriangleContact{
+											soft.owner.GetOwnerHandle(), {i0, i1, i2}, hit.bar,
+											rigid.owner, ToBodyLocal(rigidbodies, rigid.owner, hit.point), hit.normal, thickness,
+											staticFriction, kineticFriction, 0.0f });
+									}
+								}
+								break;
+							}
+							}
+						}				
+			
 					}
-					}
-				}				
-			}
+
+			});
+
+			GatherContacts();
 		}
 
 		std::vector<RigidContactManifold>& GetRigidContacts()

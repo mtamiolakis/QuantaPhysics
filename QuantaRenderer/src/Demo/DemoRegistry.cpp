@@ -11,6 +11,7 @@
 #include <Demo/Rigidbodies/Restitution.h>
 #include <Demo/Rigidbodies/RigidJoints.h>
 #include <Demo/Rigidbodies/RagdollTumbler.h>
+#include <Demo/Softbodies/SoftbodyBowl.h>
 
 
 // Softbodies
@@ -27,6 +28,7 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Softbodies", "Softbody Bowl", &Create<SoftbodyBowl> },
 		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
