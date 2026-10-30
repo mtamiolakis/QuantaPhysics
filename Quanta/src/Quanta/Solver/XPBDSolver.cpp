@@ -490,7 +490,7 @@ namespace Quanta
 
 			const float wTriangle = b[0] * b[0] * c[0]->invMass + b[1] * b[1] * c[1]->invMass + b[2] * b[2] * c[2]->invMass;
 			const float w = p.invMass + wTriangle;
-			if (w < 1e-12f)
+			if (w == 0.0f)
 				continue;
 
 			const float lambda = depth / w;

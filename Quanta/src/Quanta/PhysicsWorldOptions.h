@@ -12,6 +12,10 @@ namespace Quanta
 		Math::Vector3 gravity = {};
 
 		int solverSubsteps = 1;
+		
+		// Softbody Options
+		bool solveDistanceConstraints;
+		bool solveVolumeConstraints;
 
 		// Collision Options
 		float contactOffset = 0.02f;
@@ -34,6 +38,9 @@ namespace Quanta
 			pw.gravity = Quanta::Math::Vector3(0.0f, -9.81f, 0.0f);
 
 			pw.solverSubsteps = 4;
+
+			pw.solveDistanceConstraints = true;
+			pw.solveVolumeConstraints = true;
 
 			pw.contactOffset = 0.02f;
 
@@ -66,7 +73,7 @@ namespace Quanta
 			
 			allocOptions.initialSoftbodyAllocationSize = 16;
 
-			allocOptions.workerCount = 16;
+			allocOptions.workerCount = 1;
 
 			return allocOptions;
 		}
