@@ -46,8 +46,8 @@ namespace QuantaRenderer::Demos
 			{ "Ball",  "./resources/Ball.msh",  "./resources/Ball.glb",  0.5f, 1.0f, qm::Vector3(0.0f, 0.0f, 0.0f), ORANGE },
 		};
 
-		constexpr float kDistanceCompliance = 0.0001f;
-		constexpr float kVolumeCompliance = 0.0f;
+		constexpr float kDistanceCompliance = 0.01f;
+		constexpr float kVolumeCompliance = 0.00000001f;
 
 		// ---- Spawning: a 2 x 2 grid of spots above the bowl's opening ----
 		constexpr int kMaxSoftbodies = 30;
@@ -224,7 +224,12 @@ namespace QuantaRenderer::Demos
 		Instance instance = {};
 		instance.type = typeIndex;
 		instance.body = physicsWorld.Add(type.desc, qm::Pose(origin, rotation));
-		physicsWorld.Add(SoftColliderDescription(instance.body, (SoftbodyCollisionType)collisionType, thickness, false));
+		auto colDesc = SoftColliderDescription(instance.body, (SoftbodyCollisionType)collisionType, false);
+		if (autoContactRadius)
+			colDesc.SetAutomaticContactRadius();
+		else
+			colDesc.SetContactRadius(contactRadius);
+		physicsWorld.Add(colDesc);
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
 		// The vertices are overwritten from the particles every frame, so they aren't scaled here.
@@ -323,8 +328,14 @@ namespace QuantaRenderer::Demos
 
 		ImGui::Combo("Type", &selectedType, typeNames, kTypeCount + 1);
 		ImGui::Combo("Collision", &collisionType, kCollisionTypeNames, IM_ARRAYSIZE(kCollisionTypeNames));
-		ImGui::SliderFloat("Thickness", &thickness, 0.005f, 0.1f, "%.3f m");
-		ImGui::SetItemTooltip("The particle radius, or the surface thickness for triangles.");
+
+		ImGui::Checkbox("Automatic Contact Radius", &autoContactRadius);
+
+		if (!autoContactRadius)
+		{
+			ImGui::SliderFloat("Thickness", &contactRadius, 0.005f, 0.1f, "%.3f m");
+			ImGui::SetItemTooltip("The particle radius, or the surface thickness for triangles.");
+		}
 		ImGui::TextDisabled("Applied to the next spawns.");
 
 		ImGui::SeparatorText("Softbodies");

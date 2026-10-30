@@ -97,7 +97,7 @@ namespace Quanta
 			SoftbodyCollisionShape& particleShape = particleBody.collision;
 			const SoftbodyCollisionShape& triangleShape = triangleBody.collision;
 
-			const float thickness = particleShape.thickness + triangleShape.thickness;
+			const float thickness = particleShape.contactRadius + triangleShape.contactRadius;
 
 			// The hash is rebuilt every substep, after the particles moved: the queries only need the surfaces' thickness and the margin.
 			const float grow = thickness + margin;
@@ -156,7 +156,7 @@ namespace Quanta
 			SoftbodyCollisionShape& shapeA = bodyA.collision;
 			const SoftbodyCollisionShape& shapeB = bodyB.collision;
 
-			const float distance = shapeA.thickness + shapeB.thickness;
+			const float distance = shapeA.contactRadius + shapeB.contactRadius;
 			const float reach = distance + margin;
 
 			// Each of B's particles looks for A's particles around it, in A's hash.
@@ -441,7 +441,7 @@ namespace Quanta
 
 							const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[soft.owner.GetOwnerHandle()];
 							const Softbody& body = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-							const float radius = body.collision.thickness;
+							const float radius = body.collision.contactRadius;
 
 							// Only particles inside the rigid collider's bounds can touch it.
 							const Math::Pose& rigidPose = colliders.worldPose[rigidHandle];
@@ -521,7 +521,7 @@ namespace Quanta
 							}
 							case SoftbodyCollisionType::SurfaceTriangles:
 							{
-								const float thickness = body.collision.thickness;
+								const float thickness = body.collision.contactRadius;
 								const std::vector<uint32_t>& tris = body.collision.surfaceTriangles;
 
 								// Vertex contacts: each surface particle against the shape, like SurfaceParticles mode.

@@ -58,7 +58,7 @@ namespace Quanta
 		Math::Vector3 bar;              // Barycentric weights of the contact point on the triangle
 
 		Math::Vector3 normal;           // From the triangle towards the particle
-		float thickness;                // The particle's radius plus the surface's half thickness
+		float thickness;                // The particle's radius plus the surface's thickness
 
 		float staticFriction;
 		float kineticFriction;

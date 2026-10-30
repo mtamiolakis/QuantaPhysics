@@ -372,8 +372,8 @@ namespace Quanta
 			}
 
 			// Particles are spheres, and the surface is a sheet, of this half thickness.
-			bounds.min -= collision.thickness;
-			bounds.max += collision.thickness;
+			bounds.min -= collision.contactRadius;
+			bounds.max += collision.contactRadius;
 
 			return bounds;
 		}
@@ -528,7 +528,7 @@ namespace Quanta
 					collision.hashGridPositionsPacked[i] = particles[i].pos;
 			}
 
-			collision.hashGrid.Build(collision.hashGridPositionsPacked.data(), (uint32_t)collision.hashGridPositionsPacked.size(), collision.averageSurfaceEdge + 2.0f * collision.thickness);
+			collision.hashGrid.Build(collision.hashGridPositionsPacked.data(), (uint32_t)collision.hashGridPositionsPacked.size(), collision.averageSurfaceEdge + 2.0f * collision.contactRadius);
 
 			collision.hasHashGridBuilt = true;
 		}
@@ -553,7 +553,7 @@ namespace Quanta
 			bool found = false;
 
 			// One particle as a sphere (Ericson, 5.3.2).
-			const float radius = collision.thickness;
+			const float radius = collision.contactRadius;
 			auto testParticle = [&](uint32_t p)
 				{
 					const Vector3& center = particles[p].pos;
@@ -683,7 +683,7 @@ namespace Quanta
 						const Particle& particle = particles[pIndex];
 
 						// TODO: Optimize with early exit
-						if (TestOverlap(shape, pose, particle.pos, collision.thickness))
+						if (TestOverlap(shape, pose, particle.pos, collision.contactRadius))
 						{
 							found = true;
 						}
@@ -703,7 +703,7 @@ namespace Quanta
 						const Particle& particle = particles[pIndex];
 
 						// TODO: Optimize with early exit
-						if (TestOverlap(shape, pose, particle.pos, collision.thickness))
+						if (TestOverlap(shape, pose, particle.pos, collision.contactRadius))
 						{
 							found = true;
 						}
@@ -714,8 +714,8 @@ namespace Quanta
 			{
 
 				// Add the triangle thickness to the bounds.
-				shapeBounds.min -= Math::Vector3::FromNumber(collision.thickness);
-				shapeBounds.max += Math::Vector3::FromNumber(collision.thickness);
+				shapeBounds.min -= Math::Vector3::FromNumber(collision.contactRadius);
+				shapeBounds.max += Math::Vector3::FromNumber(collision.contactRadius);
 
 				for (int tri = 0; tri < collision.surfaceTriangles.size(); tri += 3)
 				{
@@ -730,7 +730,7 @@ namespace Quanta
 					if (!shapeBounds.Contains(triBounds)) // Cheap early-dismiss by checking AABBs first.
 						continue;
 
-					if (TestOverlap(shape, pose, pA.pos, pB.pos, pC.pos, collision.thickness))
+					if (TestOverlap(shape, pose, pA.pos, pB.pos, pC.pos, collision.contactRadius))
 					{
 						return true;
 					}
@@ -761,9 +761,9 @@ namespace Quanta
 
 			// The hash grid is built with particle extents of 'collision.thickness'.
 			// If the query radius is larger, expand the query bounds so we don't miss particles.
-			if (collision.thickness < particleRadius)
+			if (collision.contactRadius < particleRadius)
 			{
-				const float expansion = particleRadius - collision.thickness;
+				const float expansion = particleRadius - collision.contactRadius;
 				shapeBounds.min -= Math::Vector3::FromNumber(expansion);
 				shapeBounds.max += Math::Vector3::FromNumber(expansion);
 			}

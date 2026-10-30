@@ -9,12 +9,14 @@ namespace Quanta
 	struct SoftColliderDescription
 	{
 		friend class ColliderCollection;
+	public:
+		static constexpr float kAutomaticContactRadius = -1.0f;
 
 	private:
 		SoftbodyHandle body;
 		SoftbodyCollisionType type;
 
-		float thickness = 0.05f; // Particle Radius, or maybe surface thickness
+		float contactRadius = kAutomaticContactRadius; // Particle Radius, or surface thickness (-1.0f for automatic value based on mesh)
 		bool selfCollision = false;
 
 		// Collision Options
@@ -23,18 +25,18 @@ namespace Quanta
 
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
-		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, float thickness, bool selfCollision, int layer, bool isTrigger)
-			: body(body), type(collisionType), thickness(thickness), selfCollision(selfCollision), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
+		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, float contactRadius, bool selfCollision, int layer, bool isTrigger)
+			: body(body), type(collisionType), contactRadius(contactRadius), selfCollision(selfCollision), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
 		{
 			SetLayer(layer);
 		}
 		
-		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, float thickness, bool selfCollision)
-			: SoftColliderDescription(body, collisionType, surfaceMaterial, thickness, selfCollision, 0u, false)
+		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, const SurfaceMaterialHandle surfaceMaterial, bool selfCollision)
+			: SoftColliderDescription(body, collisionType, surfaceMaterial, kAutomaticContactRadius, selfCollision, 0u, false)
 		{}
 
-		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, float thickness, bool selfCollision)
-			: SoftColliderDescription(body, collisionType, 0, thickness, selfCollision)
+		SoftColliderDescription(const SoftbodyHandle body, const SoftbodyCollisionType collisionType, bool selfCollision)
+			: SoftColliderDescription(body, collisionType, 0, selfCollision)
 		{}
 
 		void SetLayer(int layer)
@@ -57,6 +59,16 @@ namespace Quanta
 		bool GetIsTrigger() const
 		{
 			return this->isTrigger;
+		}
+
+		void SetAutomaticContactRadius()
+		{
+			contactRadius = kAutomaticContactRadius;
+		}
+
+		void SetContactRadius(float value)
+		{
+			contactRadius = value;
 		}
 	};
 }

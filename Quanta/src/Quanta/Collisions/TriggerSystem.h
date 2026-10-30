@@ -1,8 +1,11 @@
 #pragma once
 
+#include <QUANTA_API.h>
+
 #include <Quanta/Collisions/TriggerEvents.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collections/ThreadPool.h>
+
 
 #include <vector>
 
@@ -11,7 +14,7 @@ namespace Quanta
 {
 	class PhysicsWorld;
 
-	class TriggerSystem
+	class QUANTA_API TriggerSystem
 	{
 	private:
 		struct TriggerState
