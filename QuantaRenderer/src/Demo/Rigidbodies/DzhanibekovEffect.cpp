@@ -39,8 +39,8 @@ namespace QuantaRenderer::Demos
 		// Object
 		
 		// Capsule Descriptions
-		const Capsule bigCapsule = Capsule(kBigCapsuleRadius, kBigCapsuleHeight);
-		const Capsule smallCapsule = Capsule(kSmallCapsuleRadius, kSmallCapsuleHeight);
+		const CapsuleDescription bigCapsule = CapsuleDescription(kBigCapsuleRadius, kBigCapsuleHeight);
+		const CapsuleDescription smallCapsule = CapsuleDescription(kSmallCapsuleRadius, kSmallCapsuleHeight);
 
 		// Rigidbody
 		RigidbodyDescription desc = {};
@@ -50,8 +50,8 @@ namespace QuantaRenderer::Demos
 		body = physicsWorld.Add(desc, kSpawnPose);
 
 		// Add colliders
-		physicsWorld.Add(RigidColliderDescription(body, physicsWorld.Add(bigCapsule), Quanta::Math::Pose::Identity(), 0, 0, false));
-		physicsWorld.Add(RigidColliderDescription(body, physicsWorld.Add(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
+		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(bigCapsule), Quanta::Math::Pose::Identity(), 0, 0, false));
+		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
 	
 		// Add initial velocity
 		RigidbodyRef ref = physicsWorld.GetReference(body);

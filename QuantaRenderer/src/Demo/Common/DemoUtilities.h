@@ -10,9 +10,9 @@ namespace QuantaRenderer::Demos::Utilities
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		// Static floor: a collider without a body.
-		const Quanta::ShapeHandle floorShape = physicsWorld->Add(Quanta::Box::FromSize(Quanta::Math::Vector3(width, kFloorHeight, length)));
+		const Quanta::ShapeHandle floorShape = physicsWorld->Add(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
 
-		return physicsWorld->Add(Quanta::RigidColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
+		return physicsWorld->Add(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
 	}
 
 	// Adds a box as floor 
@@ -31,16 +31,14 @@ namespace QuantaRenderer::Demos::Utilities
 	{
 		using namespace Quanta;
 
-		const Box shape = Box::FromSize(size);
+		const BoxDescription shape = BoxDescription(size);
 		const float mass = 1.0f;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -63,16 +61,14 @@ namespace QuantaRenderer::Demos::Utilities
 	{
 		using namespace Quanta;
 
-		const Sphere shape = Sphere(radius);
+		const SphereDescription shape = SphereDescription(radius);
 		const float mass = 1.0f;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -96,16 +92,14 @@ namespace QuantaRenderer::Demos::Utilities
 	{
 		using namespace Quanta;
 
-		const Capsule shape = Capsule(radius, height);
+		const CapsuleDescription shape = CapsuleDescription(radius, height);
 		const float mass = 1.0f;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -132,11 +126,9 @@ namespace QuantaRenderer::Demos::Utilities
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(RigidColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -194,7 +186,7 @@ namespace QuantaRenderer::Demos::Utilities
 				const Math::Pose pose = root.LocalToWorld(Math::Pose(scale * center, rotation));
 				ragdoll.parts[id] = SpawnShapeBody(physicsWorld, shape, pose, massFraction * totalMass, layer, material);
 			};
-		auto capsule = [&](float radius, float height) { return Capsule(scale * radius, scale * height); };   // height: the straight part
+		auto capsule = [&](float radius, float height) { return CapsuleDescription(scale * radius, scale * height); };   // height: the straight part
 		auto frame = [&](const Vector3& point, const Quaternion& rotation) { return root.LocalToWorld(Math::Pose(scale * point, rotation)); };
 
 		// Both bodies get the same world frame, so each joint starts satisfied at its neutral pose.
@@ -221,7 +213,7 @@ namespace QuantaRenderer::Demos::Utilities
 		part(Ragdoll::Pelvis, capsule(0.12f, 0.14f), Vector3(0.0f, 0.98f, 0.0f), sideways, kPelvisMass);
 		part(Ragdoll::Abdomen, capsule(0.11f, 0.12f), Vector3(0.0f, 1.18f, 0.0f), sideways, kAbdomenMass);
 		part(Ragdoll::Chest, capsule(0.13f, 0.17f), Vector3(0.0f, 1.40f, 0.0f), sideways, kChestMass);
-		part(Ragdoll::Head, Sphere(scale * 0.11f), Vector3(0.0f, 1.67f, 0.0f), upright, kHeadMass);
+		part(Ragdoll::Head, SphereDescription(scale * 0.11f), Vector3(0.0f, 1.67f, 0.0f), upright, kHeadMass);
 
 		// The spine bends a little at each segment, the neck more. The twist axes run up the body.
 		ball(Ragdoll::Waist, Ragdoll::Pelvis, Ragdoll::Abdomen, frame(Vector3(0.0f, 1.10f, 0.0f), sideways), 0.3f, 0.3f);
@@ -262,7 +254,7 @@ namespace QuantaRenderer::Demos::Utilities
 			// Leg: hip, knee, ankle, a box foot pointing forward.
 			part(s.thigh, capsule(0.07f, 0.28f), Vector3(legX, 0.71f, 0.0f), upright, kThighMass);
 			part(s.shin, capsule(0.055f, 0.31f), Vector3(legX, 0.29f, 0.0f), upright, kShinMass);
-			part(s.foot, Box::FromSize(scale * Vector3(0.10f, 0.07f, 0.24f)), Vector3(legX, 0.035f, 0.05f), upright, kFootMass);
+			part(s.foot, BoxDescription(scale * Vector3(0.10f, 0.07f, 0.24f)), Vector3(legX, 0.035f, 0.05f), upright, kFootMass);
 
 			ball(s.hip, Ragdoll::Pelvis, s.thigh, frame(Vector3(legX, 0.92f, 0.0f), down), 1.0f, 0.3f);
 

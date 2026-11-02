@@ -168,17 +168,15 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		// Kinematic: contacts don't move it; it only turns at the velocity it's given.
-		const Box shape = Box::FromSize(kBoxSize);
+		const BoxDescription shape = BoxDescription(kBoxSize);
 		const float mass = 1.0f;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 		desc.SetKinematic(true);
 
 		box = physicsWorld.Add(desc, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
-		physicsWorld.Add(RigidColliderDescription(box, physicsWorld.Add(shape), Math::Pose::Identity()));
+		physicsWorld.Add(ColliderDescription(box, physicsWorld.Add(shape), Math::Pose::Identity()));
 		physicsWorld.GetReference(box).SetAngularVelocity(kBoxAngularVelocity);
 
 		hasBox = true;
@@ -189,12 +187,15 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		ball = physicsWorld.Add(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
-		ballCollider = physicsWorld.Add(SoftColliderDescription(ball, ballCollisionType, kBallThickness, false));
+
+		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball));
+
+		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
 
 		hasBall = true;
 	}
 
-	void Raycasts::SetBallCollisionType(Quanta::SoftbodyCollisionType type)
+	void Raycasts::SetBallCollisionType(int type)
 	{
 		ballCollisionType = type;
 
@@ -203,7 +204,29 @@ namespace QuantaRenderer::Demos
 
 		// A softbody has one collider: replace it with one of the new type.
 		physicsWorld.Remove(ballCollider);
-		ballCollider = physicsWorld.Add(Quanta::SoftColliderDescription(ball, ballCollisionType, kBallThickness, false));
+		physicsWorld.Remove(ballShape);
+
+		if (type == 0)
+		{
+			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball));
+		}
+		else if (type == 1)
+		{
+			auto bodyRef = physicsWorld.GetReference(ball);
+
+			std::vector<uint32_t> surfTri;
+			bodyRef.ComputeSurfaceTriangles(surfTri);
+			std::vector<uint32_t> surfPart;
+			bodyRef.ComputeTriangleParticles(surfTri, surfPart);
+
+			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart));
+		}
+		else if (type == 2)
+		{
+			ballShape = physicsWorld.Add(Quanta::SoftbodyTrianglesShapeDescription(ball));
+		}
+
+		ballCollider = physicsWorld.Add(Quanta::ColliderDescription(ball, ballShape));
 	}
 
 	void Raycasts::Update()
@@ -327,9 +350,9 @@ namespace QuantaRenderer::Demos
 
 		if (bodyType == BodyType::Soft)
 		{
-			int collisionType = (int)ballCollisionType;
+			int collisionType = ballCollisionType;
 			if (ImGui::Combo("Collision type", &collisionType, kCollisionTypeNames, IM_ARRAYSIZE(kCollisionTypeNames)))
-				SetBallCollisionType((Quanta::SoftbodyCollisionType)collisionType);
+				SetBallCollisionType(collisionType);
 			ImGui::SetItemTooltip("Rays test what collisions use: particles as spheres, or the surface triangles.");
 		}
 

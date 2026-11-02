@@ -28,7 +28,7 @@
 
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ColliderHandle.h>
-#include <Quanta/Collisions/RigidColliderDescription.h>
+#include <Quanta/Collisions/ColliderDescription.h>
 #include <Quanta/Collisions/ColliderRef.h>
 
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
@@ -71,64 +71,19 @@ namespace Quanta
 
 		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit)
 		{
-
-			const Math::Pose worldPose = colliders.worldPose[colHandle];
-
-			// Test against rigid shape
-			if (col.owner.GetOwnerType() == OwnerType::Rigidbody || col.owner.GetOwnerType() == OwnerType::None)
-			{
-				RayShapeHit shapeHit;
-				if (RaycastShape(r, col.shape, worldPose, shapes, shapeHit))
-				{
-					hit.collider = colHandle;
-					hit.owner = col.owner;
-					hit.distance = shapeHit.distance;
-					hit.worldPosition = shapeHit.worldPosition;
-					hit.worldNormal = shapeHit.worldNormal;
-
-					return true;
-				}
-
-				// No hit
+			RayShapeHit shapeHit;
+			if (!RaycastShape(r, col.shape, colliders.worldPose[colHandle], shapes, shapeHit))
 				return false;
-			}
 
-			// Test against softbody
-			else
-			{
-				// Get the body.
-				Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
-				
-				RaySoftbodyHit softHit;
+			hit.collider = colHandle;
+			hit.owner = col.owner;
+			hit.distance = shapeHit.distance;
+			hit.worldPosition = shapeHit.worldPosition;
+			hit.worldNormal = shapeHit.worldNormal;
+			hit.index = shapeHit.index;
+			hit.barycentric = shapeHit.barycentric;
 
-				if (body.Raycast(r, softHit))
-				{
-					hit.collider = colHandle;
-					hit.owner = col.owner;
-					hit.distance = softHit.distance;
-					hit.worldPosition = softHit.worldPosition;
-					hit.worldNormal = softHit.worldNormal;
-
-					// Hit particle
-					if (softHit.particleIndex != -1)
-					{
-						hit.index = softHit.particleIndex;
-						hit.barycentric = Math::Vector3::FromNumber(-1.0f);
-					}
-
-					// Hit triangle
-					else
-					{
-						hit.index = softHit.triangleIndex;
-						hit.barycentric = softHit.barycentric;
-					}
-
-					return true;
-				}
-
-				// No hit
-				return false;
-			}
+			return true;
 		}
 
 		template <typename T>
@@ -142,13 +97,10 @@ namespace Quanta
 				return Overlap(shape, shapePose, col.shape, worldPose, shapes);
 			}
 
-			// Test against softbody
+			// Test against dynamic shape
 			else
 			{
-				// Get the body.
-				Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
-
-				return body.Overlap(shape, shapePose);
+				return OverlapDynamic(shape, shapePose, col.shape, shapes);
 			}
 		}
 
@@ -240,12 +192,16 @@ namespace Quanta
 			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[handle];
 			const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
 
-			if (sb.hasCollision)
+			// Remove body colliders if any.
+			std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
+			for (int c = attachedColliders.size() - 1; c >= 0; c--)
 			{
-				// Remove from trigger system first
-				triggers.OnColliderRemoved(sb.collision.collider);
+				const ColliderHandle col = attachedColliders[c];
 
-				colliders.Remove(sb.collision.collider, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+				// Remove from triggers
+				triggers.OnColliderRemoved(col);
+
+				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
 			// Remove the body itself.
@@ -254,7 +210,7 @@ namespace Quanta
 
 		SoftbodyRef GetReference(const SoftbodyHandle handle)
 		{
-			return softbodies.GetSoftbodyReference(handle);
+			return SoftbodyRef(handle, this);
 		}
 
 		// ------ Rigidbodies -------
@@ -342,15 +298,21 @@ namespace Quanta
 		}
 
 		// ------ Shapes -------
-		template <typename T>
-		ShapeHandle Add(const T& shape)
+		template <typename ShapeDesc>
+		ShapeHandle Add(const ShapeDesc& shape)
 		{
-			return shapes.Add<T>(shape);
+			return shapes.Add(shape);
 		}
 
 		void Remove(const ShapeHandle handle)
 		{
 			shapes.Remove(handle);
+		}
+
+		template <typename ShapeDesc>
+		ShapeDesc GetDescription(ShapeHandle handle) const
+		{
+			return shapes.GetDescription<ShapeDesc>(handle);
 		}
 
 		// ------ Surface Materials -------
@@ -369,15 +331,15 @@ namespace Quanta
 			surfaceMaterials.Remove(handle);
 		}
 
-		SurfaceMaterialDescription ExtractDescription(const SurfaceMaterialHandle handle)
+		SurfaceMaterialDescription GetDescription(const SurfaceMaterialHandle handle)
 		{
-			return surfaceMaterials.ExtractDescripion(handle);
+			return surfaceMaterials.GetDescription(handle);
 		}
 
 		// ------ Colliders -------
-		ColliderHandle Add(const RigidColliderDescription& desc)
+		ColliderHandle Add(const ColliderDescription& desc)
 		{
-			auto handle = colliders.Add(desc, shapes, rigidbodies, broadPhase);
+			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
 			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 			if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
@@ -385,20 +347,6 @@ namespace Quanta
 
 			// Add to triggers if the added collider is trigger.
 			if (desc.isTrigger)
-				triggers.AddTrigger(handle);
-
-			return handle;
-		}
-
-		ColliderHandle Add(const SoftColliderDescription& desc)
-		{
-			auto handle = colliders.Add(desc, softbodies, broadPhase);
-
-			// TODO: support soft colliders as triggers
-			assert(!desc.GetIsTrigger());
-
-			// Add to triggers if the added collider is trigger.
-			if (desc.GetIsTrigger())
 				triggers.AddTrigger(handle);
 
 			return handle;

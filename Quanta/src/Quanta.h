@@ -16,8 +16,7 @@
 // Descriptions
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
-#include <Quanta/Collisions/RigidColliderDescription.h>
-#include <Quanta/Collisions/SoftColliders/SoftColliderDescription.h>
+#include <Quanta/Collisions/ColliderDescription.h>
 #include <Quanta/Joints/Descriptions/DistanceJointDescription.h>
 #include <Quanta/Joints/Descriptions/FixedJointDescription.h>
 #include <Quanta/Joints/Descriptions/BallJointDescription.h>
@@ -32,9 +31,12 @@
 #include <Quanta/Joints/Refs/SliderJointRef.h>
 
 // Shapes
-#include <Quanta/Shapes/Box.h>
-#include <Quanta/Shapes/Capsule.h>
-#include <Quanta/Shapes/Sphere.h>
+#include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/BoxDescription.h>
+#include <Quanta/Shapes/CapsuleDescription.h>
+#include <Quanta/Shapes/SphereDescription.h>
+#include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
+#include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
 // Materials
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>

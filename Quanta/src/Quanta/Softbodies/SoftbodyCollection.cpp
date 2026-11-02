@@ -3,7 +3,6 @@
 #include "SoftbodyCollection.h"
 
 #include <Quanta/Handles/SoftbodyHandle.h>
-#include <Quanta/Softbodies/SoftbodyRef.h>
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/JointHandle.h>
 
@@ -68,6 +67,13 @@ namespace Quanta
 		bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints.push_back(jointHandle);
 	}
 
+	void SoftbodyCollection::AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle)
+	{
+		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+
+		bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders.push_back(colHandle);
+	}
+
 
 	// Removes the joint from the internal bookeeping arrays for the specified body.
 	void Quanta::SoftbodyCollection::RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
@@ -87,6 +93,32 @@ namespace Quanta
 			}
 		}
 	}
+
+	void SoftbodyCollection::RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle)
+	{
+		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+
+		std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
+
+		// Remove swap back from attached joints vector.
+		for (size_t i = 0; i < attachedColliders.size(); i++)
+		{
+			if (attachedColliders[i] == colHandle)
+			{
+				attachedColliders[i] = std::move(attachedColliders.back());
+				attachedColliders.pop_back();
+				break;
+			}
+		}
+	}
+
+	const std::vector<Quanta::ColliderHandle>& SoftbodyCollection::GetAttachedColliders(const SoftbodyHandle sbHandle) const
+	{
+		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+
+		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
+	}
+
 
 	// Gets a readonly list of the attached joints of this body.
 	const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const
@@ -124,13 +156,6 @@ namespace Quanta
 		// Invalidate the removed joint's handle.
 		handleToMemoryLocation[handle].Invalidate();
 		idPool.Release(handle);
-	}
-
-	Quanta::SoftbodyRef Quanta::SoftbodyCollection::GetSoftbodyReference(const SoftbodyHandle handle)
-	{
-		assert(SoftbodyExists(handle));
-
-		return SoftbodyRef(handle, *this);
 	}
 
 	bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle handle) const {

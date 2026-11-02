@@ -33,7 +33,8 @@ namespace Quanta
 			return idPool.IsIdUsed(index);
 		}
 
-		uint32_t Add(const T& shape)
+		template <typename ShapeDesc>
+		uint32_t Add(const ShapeDesc& shape)
 		{
 			// Place the shape in the first free slot.
 
@@ -45,7 +46,7 @@ namespace Quanta
 				shapes.resize(index + 1);
 			}
 
-			shapes[index] = shape;
+			shapes[index] = {shape};
 
 			return index;
 		}

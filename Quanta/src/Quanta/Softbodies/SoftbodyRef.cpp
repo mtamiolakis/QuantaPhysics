@@ -2,6 +2,8 @@
 
 #include "SoftbodyRef.h"
 
+#include <Quanta/PhysicsWorld.h>
+
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 
 #include <Quanta//Softbodies/Softbody.h>
@@ -13,28 +15,25 @@
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
 
+#include <Quanta/Collisions/Overlap/Overlap.h>
+
+#include <Quanta/Utilities/SoftbodyUtilities.h>
+
 namespace Quanta
 {
 	// ========= Softbody Ref ===========
 
 	SoftbodyRef::SoftbodyRef()
-		: handle(0), collection()
+		: handle(0), physicsWorld(nullptr)
 	{}
 
-	SoftbodyRef::SoftbodyRef(SoftbodyHandle handle, SoftbodyCollection& collection)
-		: handle(handle), collection(&collection)
-	{
-	}
+	SoftbodyRef::SoftbodyRef(SoftbodyHandle handle, PhysicsWorld* physicsWorld)
+		: handle(handle), physicsWorld(physicsWorld)
+	{}
 
 	Softbody& SoftbodyRef::GetInternalBody() const
 	{
-		const SoftbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-	}
-
-	const SoftbodyMemoryLocation& SoftbodyRef::GetMemoryLocation() const
-	{
-		return collection->handleToMemoryLocation[handle];
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
 	}
 
 	const SoftbodyHandle& Quanta::SoftbodyRef::GetHandle() const
@@ -44,25 +43,22 @@ namespace Quanta
 
 	bool SoftbodyRef::IsValid() const
 	{
-		return collection!= nullptr && collection->SoftbodyExists(handle);
+		return physicsWorld!= nullptr && physicsWorld->softbodies.SoftbodyExists(handle);
 	}
 
 	int SoftbodyRef::ParticleCount() const
 	{
-		SoftbodyMemoryLocation memLoc = GetMemoryLocation();
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].ParticleCount();
+		return GetInternalBody().ParticleCount();
 	}
 
 	int SoftbodyRef::DistanceConstraintCount() const
 	{
-		SoftbodyMemoryLocation memLoc = GetMemoryLocation();
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].DistanceConstraintCount();
+		return GetInternalBody().DistanceConstraintCount();
 	}
 
 	int SoftbodyRef::VolumeConstraintCount() const
 	{
-		SoftbodyMemoryLocation memLoc = GetMemoryLocation();
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].VolumeConstraintCount();
+		return GetInternalBody().VolumeConstraintCount();
 	}
 
 	const Particle* SoftbodyRef::GetInternalParticles() const
@@ -87,17 +83,17 @@ namespace Quanta
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const
 	{
-		return ParticleRef(handle, index, *collection);
+		return ParticleRef(handle, index, physicsWorld);
 	}
 
 	DistanceConstraintRef SoftbodyRef::GetDistanceConstraintRef(int index) const
 	{
-		return DistanceConstraintRef(handle, index, *collection);
+		return DistanceConstraintRef(handle, index, physicsWorld);
 	}
 
 	VolumeConstraintRef SoftbodyRef::GetVolumeConstraintRef(int index) const
 	{
-		return VolumeConstraintRef(handle, index, *collection);
+		return VolumeConstraintRef(handle, index, physicsWorld);
 	}
 
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const
@@ -113,7 +109,7 @@ namespace Quanta
 
 	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
 	{
-		return collection->GetAttachedJoints(handle);
+		return GetInternalBody().attachedJoints;
 	}
 
 	Math::Bounds SoftbodyRef::ComputeBounds() const
@@ -123,29 +119,64 @@ namespace Quanta
 		return body.ComputeBounds();
 	}
 
-	bool SoftbodyRef::Overlap(const Sphere& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
-	bool SoftbodyRef::Overlap(const Box& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
-	bool SoftbodyRef::Overlap(const Capsule& shape, const Math::Pose& pose) const { return GetInternalBody().Overlap(shape, pose); }
+	void SoftbodyRef::ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const
+	{
+		Utilities::ComputeSurfaceTriangles(GetInternalBody().GetView(), outTriangles);
+	}
 
-	int SoftbodyRef::OverlapParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+	void SoftbodyRef::ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const
 	{
-		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
+		Utilities::ComputeTriangleParticles(triangles, GetInternalBody().particles.size(), outParticles);
 	}
-	int SoftbodyRef::OverlapParticles(const Box& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+
+	float SoftbodyRef::ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
 	{
-		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
+		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
 	}
-	int SoftbodyRef::OverlapParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const
+
+	// The particles of the body inside the shape, each grown by the radius.Appends to out, returns how many it added.
+	template <typename T>
+	static int QueryBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out)
 	{
-		return GetInternalBody().OverlapParticles(shape, pose, particleRadius, surfaceOnly, out);
+		// Cheap rejection: only particles inside the shape's bounds, grown by the radius, can be inside it.
+		Math::Bounds bounds = shape.ComputeBounds(pose);
+		bounds.min -= particleRadius;
+		bounds.max += particleRadius;
+
+		const size_t before = out.size();
+		for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
+		{
+			const Math::Vector3& p = body.particles[i].pos;
+			if (!bounds.Contains(p))
+				continue;
+
+			if (TestOverlap(shape, pose, p, particleRadius))
+				out.push_back(i);
+		}
+
+		return (int)(out.size() - before);
+	}
+
+	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	{
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+	}
+
+	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	{
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+	}
+
+	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	{
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
 	// ========= Particle Ref ===========
 
 	Softbody& ParticleRef::GetParticleBody() const
 	{
-		SoftbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
 	}
 
 	Particle& ParticleRef::GetInternalParticle() const
@@ -154,10 +185,9 @@ namespace Quanta
 		return body.particles[index];
 	}
 
-	ParticleRef::ParticleRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection)
-		: handle(bodyHandle), collection(&collection), index(constraintIndex)
-	{
-	}
+	ParticleRef::ParticleRef(SoftbodyHandle bodyHandle, int particleIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(particleIndex)
+	{}
 
 	bool ParticleRef::IsValid() const
 	{
@@ -179,8 +209,7 @@ namespace Quanta
 
 	Softbody& DistanceConstraintRef::GetConstraintBody() const
 	{
-		SoftbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
 	}
 
 	DistanceConstraint& DistanceConstraintRef::GetInternalConstraint() const
@@ -189,10 +218,9 @@ namespace Quanta
 		return body.distanceConstraints[body.distanceConstraintHandleToMaterialIndex[index]];
 	}
 
-	DistanceConstraintRef::DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection)
-		: handle(bodyHandle), collection(&collection), index(constraintIndex)
-	{
-	}
+	DistanceConstraintRef::DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(constraintIndex)
+	{}
 
 	bool DistanceConstraintRef::IsValid() const
 	{
@@ -239,8 +267,7 @@ namespace Quanta
 
 	Softbody& VolumeConstraintRef::GetConstraintBody() const
 	{
-		SoftbodyMemoryLocation& memLoc = collection->handleToMemoryLocation[handle];
-		return collection->bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
 	}
 
 	VolumeConstraint& VolumeConstraintRef::GetInternalConstraint() const
@@ -249,10 +276,9 @@ namespace Quanta
 		return body.volumeConstraints[body.volumeConstraintHandleToMaterialIndex[index]];
 	}
 
-	VolumeConstraintRef::VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection)
-		: handle(bodyHandle), collection(&collection), index(constraintIndex)
-	{
-	}
+	VolumeConstraintRef::VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(constraintIndex)
+	{}
 	
 	bool VolumeConstraintRef::IsValid() const
 	{
