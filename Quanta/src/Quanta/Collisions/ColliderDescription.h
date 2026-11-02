@@ -11,7 +11,7 @@
 
 namespace Quanta
 {
-	struct RigidColliderDescription
+	struct ColliderDescription
 	{
 		friend class ColliderCollection;
 		friend class PhysicsWorld;
@@ -29,20 +29,20 @@ namespace Quanta
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
 		// Creates a static collider.
-		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
+		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
 			: owner(OwnerType::None, 0), shape(shape), pose(worldPose), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
 		{
 			SetLayer(layer);
 		}
 		
 		// Creates a static collider.
-		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
-			: RigidColliderDescription(shape, worldPose, surfaceMaterial, 0u, false)
+		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose, SurfaceMaterialHandle surfaceMaterial)
+			: ColliderDescription(shape, worldPose, surfaceMaterial, 0u, false)
 		{}
 		
 		// Creates a static collider.
-		RigidColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
-			: RigidColliderDescription(shape, worldPose, 0)
+		ColliderDescription(const ShapeHandle shape, const Math::Pose& worldPose)
+			: ColliderDescription(shape, worldPose, 0)
 		{}
 
 		/// <summary>
@@ -54,7 +54,7 @@ namespace Quanta
 		/// <param name="surfaceMaterial">The surface material of the collider.</param>
 		/// <param name="layer">The collision layer.</param>
 		/// <param name="isTrigger">If set the object will only receive contact events, but will not collide.</param>
-		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
+		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
 			: owner(OwnerType::Rigidbody, body), shape(shape), pose(localPose), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
 		{
 			SetLayer(layer);
@@ -67,8 +67,8 @@ namespace Quanta
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
 		/// <param name="surfaceMaterial">The surface material of the collider.</param>
-		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial)
-			: RigidColliderDescription(body, shape, localPose, surfaceMaterial, 0u, false)
+		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose, SurfaceMaterialHandle surfaceMaterial)
+			: ColliderDescription(body, shape, localPose, surfaceMaterial, 0u, false)
 		{}
 
 		/// <summary>
@@ -77,8 +77,22 @@ namespace Quanta
 		/// <param name="body">The rigidbody handle.</param>
 		/// <param name="shape">The collider shape.</param>
 		/// <param name="localPose">The local pose of the collider relative to the rigidbody's pose.</param>
-		RigidColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
-			: RigidColliderDescription(body, shape, localPose, 0)
+		ColliderDescription(const RigidbodyHandle body, const ShapeHandle shape, const Math::Pose& localPose)
+			: ColliderDescription(body, shape, localPose, 0)
+		{}
+
+		ColliderDescription(const SoftbodyHandle body, const ShapeHandle shape, SurfaceMaterialHandle surfaceMaterial, int layer, bool isTrigger)
+			: owner(OwnerType::Softbody, body), shape(shape), pose(Math::Pose::Identity()), surfaceMaterial(surfaceMaterial), layer(0u), isTrigger(isTrigger)
+		{
+			SetLayer(layer);
+		}
+
+		ColliderDescription(const SoftbodyHandle body, const ShapeHandle shape, SurfaceMaterialHandle surfaceMaterial)
+			: ColliderDescription(body, shape, surfaceMaterial, 0u, false)
+		{}
+
+		ColliderDescription(const SoftbodyHandle body, const ShapeHandle shape)
+			: ColliderDescription(body, shape, 0)
 		{}
 
 		void SetLayer(int layer)

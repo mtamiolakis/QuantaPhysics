@@ -7,7 +7,6 @@
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Softbodies/SoftbodySet.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
-#include <Quanta/Softbodies/SoftbodyRef.h>
 
 #include <assert.h>
 
@@ -39,15 +38,19 @@ namespace Quanta {
 	
 		// Adds the joint to the internal bookeeping arrays for the specified body.
 		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
+		
+		void AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle);
 
 		// Removes the joint from the internal bookeeping arrays for the specified body.
 		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
 
-		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
-		
-		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
+		void RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle);
 
-		SoftbodyRef GetSoftbodyReference(const SoftbodyHandle handle);
+		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
+
+		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const SoftbodyHandle sbHandle) const;
+
+		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
 
 		bool SoftbodyExists(const SoftbodyHandle handle) const;
 

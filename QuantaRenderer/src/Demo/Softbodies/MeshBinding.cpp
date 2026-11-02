@@ -3,8 +3,6 @@
 #include <Demo/Common/DemoUtilities.h>
 #include <Rendering/MeshUtilities.h>
 
-#include <Quanta/Softbodies/Softbody.h>
-
 namespace QuantaRenderer::Demos
 {
 	namespace
@@ -55,7 +53,13 @@ namespace QuantaRenderer::Demos
 
 		// Now add the body to the physics world
 		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
-		physicsWorld.Add(SoftColliderDescription(softbody, SoftbodyCollisionType::SurfaceTriangles, false));
+
+		auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f);
+
+		ShapeHandle shape = physicsWorld.Add(descPart);
+
+		// Add collider
+		physicsWorld.Add(ColliderDescription(softbody, shape));
 	}
 
 	MeshBinding::~MeshBinding()

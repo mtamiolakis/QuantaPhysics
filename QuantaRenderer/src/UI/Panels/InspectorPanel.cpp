@@ -13,7 +13,7 @@ namespace QuantaRenderer::UI
 {
 	namespace
 	{
-		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
+		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "Softbody Particles", "Softbody Triangles" };
 
 		// Names in CombineMode's order.
 		const char* const kCombineModeNames[] = { "Average", "Geometric mean", "Minimum", "Multiply", "Maximum" };
@@ -686,49 +686,59 @@ namespace QuantaRenderer::UI
 	}
 
 	// ------ Collider ------
-	// TODO: no public API for colliders, shapes or softbody collision settings yet (a ColliderRef):
-	// this section still reads the engine's collections directly.
 
 	void InspectorPanel::DrawCollider(Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
 	{
 		using namespace Quanta;
 
-		Collider& collider = world.colliders.colliders[handle];
+		ColliderRef collider = world.GetReference(handle);
+		ShapeHandle colShapeHandle = collider.GetShape();
 
 		ImGui::SeparatorText("Collider");
 		Row("Handle", "%d", (int)handle);
+		Row("Type", "%s", kShapeTypeNames[(int)colShapeHandle.GetShapeType()]);
 
-		if (collider.owner.GetOwnerType() == OwnerType::Softbody)
+		if (collider.GetShape().GetShapeType() == ShapeType::SoftbodyParticles)
 		{
-			Softbody& body = world.softbodies.GetInternalSoftbody(SoftbodyHandle(collider.owner.GetOwnerHandle()));
-
-			Row("Type", "%s", kCollisionTypeNames[(int)body.collision.collisionType]);
-			Row("Self collision", body.collision.selfCollision ? "yes" : "no");
-
-			// Contacts read it every substep.
-			ImGui::DragFloat("Contact Radius", &body.collision.contactRadius, 0.001f, 0.001f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
-			ImGui::SetItemTooltip("The particles' radius, or the surface's thickness.");
+			// TODO: Add more info.
+		}
+		else if (collider.GetShape().GetShapeType() == ShapeType::SoftbodyTriangles)
+		{
+			// TODO: Add more info.
 		}
 		else
 		{
-			switch (collider.shape.GetShapeType())
+			const Math::Pose pose = collider.GetLocalPose();
+
+			float position[3] = { pose.position.x, pose.position.y, pose.position.z };
+			if (ImGui::DragFloat3("Collider Position", position, 0.01f, 0.0f, 0.0f, "%.3f"))
+				collider.SetLocalPose(Math::Pose(Math::Vector3(position[0], position[1], position[2]), pose.rotation));
+			ImGui::SetItemTooltip("Local position of the collider, relative to the body origin.");
+
+			const Math::Vector3 euler = pose.rotation.ToEuler();
+			float angles[3] = { euler.x, euler.y, euler.z };
+			if (ImGui::DragFloat3("Collider Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg"))
+				collider.SetLocalPose(Math::Pose(pose.position, Math::Quaternion::Euler(angles[0], angles[1], angles[2])));
+			ImGui::SetItemTooltip("Local roation of the collider, relative to the body origin.");
+
+			switch (colShapeHandle.GetShapeType())
 			{
 			case ShapeType::Box:
 			{
-				const Box& box = world.shapes.Get<Box>(collider.shape);
-				Row("Shape", "Box  %.3f x %.3f x %.3f m", 2.0f * box.halfExtents.x, 2.0f * box.halfExtents.y, 2.0f * box.halfExtents.z);
+				const BoxDescription box = world.GetDescription<BoxDescription>(colShapeHandle);
+				Row("Shape", "Box  %.3f x %.3f x %.3f m", box.extents.x, box.extents.y,box.extents.z);
 				break;
 			}
 			case ShapeType::Sphere:
 			{
-				const Sphere& sphere = world.shapes.Get<Sphere>(collider.shape);
+				const SphereDescription sphere = world.GetDescription<SphereDescription>(colShapeHandle);
 				Row("Shape", "Sphere  r %.3f m", sphere.radius);
 				break;
 			}
 			case ShapeType::Capsule:
 			{
-				const Capsule& capsule = world.shapes.Get<Capsule>(collider.shape);
-				Row("Shape", "Capsule  r %.3f m, length %.3f m", capsule.radius, 2.0f * capsule.halfHeight);
+				const CapsuleDescription capsule = world.GetDescription<CapsuleDescription>(colShapeHandle);
+				Row("Shape", "Capsule  r %.3f m, length %.3f m", capsule.radius, capsule.height);
 				break;
 			}
 			default:
@@ -747,8 +757,6 @@ namespace QuantaRenderer::UI
 			collider.SetIsTrigger(isTrigger);
 	}
 
-	// TODO: no public API yet for a collider's material, a material's existence, or reading one without
-	// ExtractDescription: the handle and the existence check still go through the engine's collections.
 	void InspectorPanel::DrawSurfaceMaterial(Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
 	{
 		using namespace Quanta;
@@ -767,7 +775,7 @@ namespace QuantaRenderer::UI
 			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "Shared: changes apply to all %d colliders.", users);
 
 		// Read and written through the world.
-		SurfaceMaterialDescription desc = world.ExtractDescription(materialHandle);
+		SurfaceMaterialDescription desc = world.GetDescription(materialHandle);
 
 		bool changed = false;
 		changed |= ImGui::DragFloat("Static friction", &desc.staticFriction, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);

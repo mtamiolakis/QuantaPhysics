@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Shapes/CapsuleDescription.h>
+
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
@@ -18,9 +20,13 @@ namespace Quanta
 
 		Capsule() = default;
 
-		Capsule(const float radius, const float height)
-			: radius(radius), halfHeight(height/2.0f)
+		Capsule(const CapsuleDescription& desc)
+			: radius(desc.radius), halfHeight(desc.height * 0.5f)
+		{}
+
+		CapsuleDescription ToDescription() const
 		{
+			return CapsuleDescription(radius, 2.0f * halfHeight);
 		}
 
 		// Computes the bounds.

@@ -727,7 +727,7 @@ namespace Quanta
 			largestSqr = std::max(largestSqr, v.LengthSqr());
 		}
 
-		body.largestParticleVelocity = std::sqrt(largestSqr);
+		//body.largestParticleVelocity = std::sqrt(largestSqr);
 	}
 
 	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)

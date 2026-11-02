@@ -135,7 +135,7 @@ namespace Quanta
 		physicsWorld->colliders.GetInternalCollider(handle).SetLayer(layer);
 	}
 
-	bool ColliderRef::IsTrigger() const
+	bool ColliderRef::GetIsTrigger() const
 	{
 		if (!IsValid())
 			return false;
