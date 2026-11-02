@@ -4,11 +4,20 @@
 #include <Quanta/Shapes/ShapeMemoryLocation.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
+// Descriptions
+#include <Quanta/Shapes/SphereDescription.h>
+#include <Quanta/Shapes/BoxDescription.h>
+#include <Quanta/Shapes/CapsuleDescription.h>
+#include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
+#include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
+
 // Shapes
 #include <Quanta/Shapes/ShapeTypeSet.h>
 #include <Quanta/Shapes/Sphere.h>
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
+#include <Quanta/Shapes/SoftbodyParticlesShape.h>
+#include <Quanta/Shapes/SoftbodyTrianglesShape.h>
 
 #include <tuple>
 
@@ -23,15 +32,22 @@ namespace Quanta
 			return std::get<ShapeTypeSet<T>>(typeSets);
 		}
 
+		template <typename T>
+		const ShapeTypeSet<T>& GetTypeSet() const
+		{
+			return std::get<ShapeTypeSet<T>>(typeSets);
+		}
+
 		// We never iterate over shapes directly. So it is acceptable to allow empty slots
 		// within the shape arrays. This eliminates one extra lookup compared to the way we
 		// handle mapping on other collections
 
-		// Warning: The items in the tuple must match the ShapeType numbering.
 		std::tuple<
 			ShapeTypeSet<Sphere>,
 			ShapeTypeSet<Box>,
-			ShapeTypeSet<Capsule>
+			ShapeTypeSet<Capsule>,
+			ShapeTypeSet<SoftbodyParticlesShape>,
+			ShapeTypeSet<SoftbodyTrianglesShape>
 		> typeSets;
 
 	public:
@@ -39,12 +55,39 @@ namespace Quanta
 		{
 		}
 
-		template <typename T>
-		ShapeHandle Add(const T& shape)
+		ShapeHandle Add(const BoxDescription& desc)
 		{
-			const int index = GetTypeSet<T>().Add(shape);
+			const int index = GetTypeSet<Box>().Add(desc);
 
-			return ShapeHandle(T::Type, index);
+			return ShapeHandle(Box::Type, index);
+		}
+
+		ShapeHandle Add(const SphereDescription& desc)
+		{
+			const int index = GetTypeSet<Sphere>().Add(desc);
+
+			return ShapeHandle(Sphere::Type, index);
+		}
+
+		ShapeHandle Add(const CapsuleDescription& desc)
+		{
+			const int index = GetTypeSet<Capsule>().Add(desc);
+
+			return ShapeHandle(Capsule::Type, index);
+		}
+
+		ShapeHandle Add(const SoftbodyParticlesShapeDescription& desc)
+		{
+			const int index = GetTypeSet<SoftbodyParticlesShape>().Add(desc);
+
+			return ShapeHandle(SoftbodyParticlesShape::Type, index);
+		}
+
+		ShapeHandle Add(const SoftbodyTrianglesShapeDescription& desc)
+		{
+			const int index = GetTypeSet<SoftbodyTrianglesShape>().Add(desc);
+
+			return ShapeHandle(SoftbodyTrianglesShape::Type, index);
 		}
 
 		void Remove(const ShapeHandle handle)
@@ -56,24 +99,47 @@ namespace Quanta
 			switch (handle.GetShapeType())
 			{
 				case ShapeType::Sphere:  
-					std::get<(size_t)ShapeType::Sphere>(typeSets).Remove(shapeIndex);
+					GetTypeSet<Sphere>().Remove(shapeIndex);
 					break;
 				case ShapeType::Box:     
-					std::get<(size_t)ShapeType::Box>(typeSets).Remove(shapeIndex);
+					GetTypeSet<Box>().Remove(shapeIndex);
 					break;
 				case ShapeType::Capsule:
-					std::get<(size_t)ShapeType::Capsule>(typeSets).Remove(shapeIndex);
+					GetTypeSet<Capsule>().Remove(shapeIndex);
+					break;
+				case ShapeType::SoftbodyParticles:
+					GetTypeSet<SoftbodyParticlesShape>().Remove(shapeIndex);
+					break;
+				case ShapeType::SoftbodyTriangles:
+					GetTypeSet<SoftbodyTrianglesShape>().Remove(shapeIndex);
 					break;
 				default: assert(false); break;
 			}
 		}
 
-		template <typename T>
-		const T& Get(const ShapeHandle handle) const
+		template <typename ShapeDesc>
+		ShapeDesc GetDescription(const ShapeHandle handle) const
 		{
-			assert(handle.GetShapeType() == T::Type);
+			constexpr ShapeType type = ShapeDesc::Type;
+			assert(handle.GetShapeType() == type);
 
-			return std::get<ShapeTypeSet<T>>(typeSets).shapes[handle.GetIndex()];
+			return std::get<(size_t)type>(typeSets).shapes[handle.GetIndex()].ToDescription();
+		}
+
+		template <typename Shape>
+		const Shape& Get(const ShapeHandle handle) const
+		{
+			assert(handle.GetShapeType() == Shape::Type);
+
+			return std::get<ShapeTypeSet<Shape>>(typeSets).shapes[handle.GetIndex()];
+		}
+
+		template <typename Shape>
+		Shape& Get(const ShapeHandle handle)
+		{
+			assert(handle.GetShapeType() == Shape::Type);
+
+			return std::get<ShapeTypeSet<Shape>>(typeSets).shapes[handle.GetIndex()];
 		}
 
 		Math::Bounds ComputeBounds(const ShapeHandle handle, const Math::Pose& worldPose) const
@@ -90,6 +156,10 @@ namespace Quanta
 				return 	std::get<(size_t)ShapeType::Box>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::Capsule:
 				return std::get<(size_t)ShapeType::Capsule>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::SoftbodyParticles:
+				return std::get<ShapeTypeSet<SoftbodyParticlesShape>>(typeSets).shapes[shapeIndex].GetBounds();
+			case ShapeType::SoftbodyTriangles:
+				return std::get<ShapeTypeSet<SoftbodyTrianglesShape>>(typeSets).shapes[shapeIndex].GetBounds();
 			default: assert(false); break;
 			}
 
@@ -139,10 +209,54 @@ namespace Quanta
 				return 0.0f;
 			}
 		}
+
+		// ----- Dynamic Shapes -----
+
+		static bool IsDynamic(const ShapeType type)
+		{
+			return type == ShapeType::SoftbodyParticles ||
+				   type == ShapeType::SoftbodyTriangles;
+		}
+
+		// Calls f(shape) with the dynamic shape as its own type: f is a generic lambda (auto& shape).
+		// Adding a dynamic shape type means adding a case here.
+		template <typename F>
+		void VisitDynamic(const ShapeHandle handle, F&& f)
+		{
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::SoftbodyParticles:
+				f(GetTypeSet<SoftbodyParticlesShape>().shapes[handle.GetIndex()]);
+				break;
+			case ShapeType::SoftbodyTriangles:
+				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);
+				break;
+			default:
+				assert(false && "Not a dynamic shape");
+				break;
+			}
+		}
+
+		template <typename F>
+		void VisitDynamic(const ShapeHandle handle, F&& f) const
+		{
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::SoftbodyParticles:
+				f(GetTypeSet<SoftbodyParticlesShape>().shapes[handle.GetIndex()]);
+				break;
+			case ShapeType::SoftbodyTriangles:
+				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);
+				break;
+			default:
+				assert(false && "Not a dynamic shape");
+				break;
+			}
+		}
 	
 		void Clear()
 		{
-			GetTypeSet<Sphere>().Clear();
+			std::apply([](auto&... sets) { (sets.Clear(), ...); }, typeSets);
 		}
 	};
 }

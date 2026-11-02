@@ -100,24 +100,22 @@ namespace QuantaRenderer::Demos
 			Math::Quaternion::Euler(0.0f, 0.0f, rampAngle));
 		const Math::Pose rampPose = spawnPose * rampLocal;
 
-		const ShapeHandle rampShape = physicsWorld.Add(Box::FromSize(kRampSize));
-		ramps.push_back(physicsWorld.Add(RigidColliderDescription(rampShape, rampPose, material)));
+		const ShapeHandle rampShape = physicsWorld.Add(BoxDescription(kRampSize));
+		ramps.push_back(physicsWorld.Add(ColliderDescription(rampShape, rampPose, material)));
 
 		// The box: at the high end, resting on the surface (with a small gap) and aligned with it.
 		const float margin = 0.1f;
 		const Math::Vector3 boxLocal(halfLength - 0.5f * kBoxSize.x - margin, halfThickness + 0.5f * kBoxSize.y + 0.005f, 0.0f);
 		const Math::Pose boxPose(rampPose.LocalToWorld(boxLocal), rampPose.rotation);
 
-		const Box boxShape = Box::FromSize(kBoxSize);
+		const BoxDescription boxShape = BoxDescription(kBoxSize);
 		const float mass = 1.0f;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * boxShape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 
 		const RigidbodyHandle body = physicsWorld.Add(desc, boxPose);
-		physicsWorld.Add(RigidColliderDescription(body, physicsWorld.Add(boxShape), Math::Pose::Identity(), material));
+		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(boxShape), Math::Pose::Identity(), material));
 		boxes.push_back(body);
 
 		// The label: above the high end, straight up in world space.

@@ -41,8 +41,9 @@ namespace QuantaRenderer::Demos
 		// Soft: a ball floating in place (no gravity in this demo), loaded once from Ball.msh.
 		bool hasBall = false;
 		Quanta::SoftbodyHandle ball = -1;
+		Quanta::ShapeHandle ballShape;
 		Quanta::ColliderHandle ballCollider = {};
-		Quanta::SoftbodyCollisionType ballCollisionType = Quanta::SoftbodyCollisionType::SurfaceTriangles;
+		int ballCollisionType = 0; // 0=Particles, 1=SurfaceParticles, 2=Surface Triangles
 		Quanta::SoftbodyDescription ballDescription = {};
 		bool ballLoaded = false;
 
@@ -61,7 +62,7 @@ namespace QuantaRenderer::Demos
 		void SetBodyType(BodyType type);
 		void SpawnBox();
 		void SpawnBall();
-		void SetBallCollisionType(Quanta::SoftbodyCollisionType type);
+		void SetBallCollisionType(int type);
 		bool LoadBall();
 
 		void CastRays();

@@ -1,6 +1,8 @@
 #include "Overlaps.h"
 
 #include <Quanta/Softbodies/Softbody.h>
+#include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
+#include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
 #include <Demo/Common/DemoUtilities.h>
 
@@ -25,7 +27,6 @@ namespace QuantaRenderer::Demos
 		const char* kBallPath = "./resources/Ball.msh";
 		constexpr float kBallDiameter = 2.0f;
 		constexpr float kBallMass = 1.0f;
-		constexpr float kBallThickness = 0.05f;
 
 		constexpr float kRingRadius = 4.0f;
 		constexpr float kFloorSize = 16.0f;
@@ -36,7 +37,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kPathBob = 1.2f;
 
 		const char* kProbeNames[] = { "Sphere", "Box", "Capsule" };
-		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
+		const char* kBallColliderNames[] = { "All particles", "Surface particles", "Surface triangles" };
 
 		const Color kSceneColor = { 200, 200, 210, 255 };
 		const Color kTriggerColor = { 170, 120, 220, 255 };
@@ -102,6 +103,8 @@ namespace QuantaRenderer::Demos
 			case Quanta::ShapeType::Sphere:  return "Sphere";
 			case Quanta::ShapeType::Box:     return "Box";
 			case Quanta::ShapeType::Capsule: return "Capsule";
+			case Quanta::ShapeType::SoftbodyParticles: return "Softbody particles";
+			case Quanta::ShapeType::SoftbodyTriangles: return "Softbody triangles";
 			default:                         return "?";
 			}
 		}
@@ -126,7 +129,15 @@ namespace QuantaRenderer::Demos
 		if (ballLoaded)
 		{
 			ball = physicsWorld.Add(ballDescription, Math::Pose(kBallCenter, Math::Quaternion::Identity()));
-			ballCollider = physicsWorld.Add(SoftColliderDescription(ball, ballCollisionType, kBallThickness, false));
+
+			// The surface, for the surface collider and the 'surface only' filter, and the particles' radius from its edges.
+			const SoftbodyRef ref = physicsWorld.GetReference(ball);
+			std::vector<uint32_t> surfaceTriangles;
+			ref.ComputeSurfaceTriangles(surfaceTriangles);
+			ref.ComputeTriangleParticles(surfaceTriangles, ballSurfaceParticles);   // In index order: sorted
+			ballParticleRadius = 0.5f * ref.ComputeAverageEdgeLength(surfaceTriangles);
+
+			SetBallCollider(ballColliderType);
 		}
 
 		simulate = true;
@@ -141,7 +152,7 @@ namespace QuantaRenderer::Demos
 		{
 			const ShapeHandle handle = physicsWorld.Add(shape);
 			const Math::Pose pose(position, Math::Quaternion::Euler(euler.x, euler.y, euler.z));
-			sceneColliders.push_back({ physicsWorld.Add(RigidColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger });
+			sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger });
 		};
 
 		// A ring of eight shapes around the ball, alternating types.
@@ -153,14 +164,14 @@ namespace QuantaRenderer::Demos
 
 			switch (i % 3)
 			{
-			case 0: addStatic(Sphere(0.6f), position, euler, false); break;
-			case 1: addStatic(Box::FromSize(Math::Vector3(1.2f, 0.8f, 1.0f)), position, euler, false); break;
-			case 2: addStatic(Capsule(0.35f, 1.2f), position, euler, false); break;
+			case 0: addStatic(SphereDescription(0.6f), position, euler, false); break;
+			case 1: addStatic(BoxDescription(Math::Vector3(1.2f, 0.8f, 1.0f)), position, euler, false); break;
+			case 2: addStatic(CapsuleDescription(0.35f, 1.2f), position, euler, false); break;
 			}
 		}
 
 		// A trigger, to check the 'hit triggers' option.
-		addStatic(Box::FromSize(Math::Vector3(1.0f, 1.0f, 1.0f)), Math::Vector3(0.0f, 0.6f, kRingRadius + 1.6f), Math::Vector3(0.0f, 45.0f, 0.0f), true);
+		addStatic(BoxDescription(Math::Vector3(1.0f, 1.0f, 1.0f)), Math::Vector3(0.0f, 0.6f, kRingRadius + 1.6f), Math::Vector3(0.0f, 45.0f, 0.0f), true);
 	}
 
 	bool Overlaps::LoadBall()
@@ -178,16 +189,52 @@ namespace QuantaRenderer::Demos
 		return ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
 	}
 
-	void Overlaps::SetBallCollisionType(Quanta::SoftbodyCollisionType type)
+	void Overlaps::SetBallCollider(BallCollider type)
 	{
-		ballCollisionType = type;
+		using namespace Quanta;
+
+		ballColliderType = type;
 
 		if (!ballLoaded)
 			return;
 
-		// A softbody has one collider: replace it with one of the new type.
-		physicsWorld.Remove(ballCollider);
-		ballCollider = physicsWorld.Add(Quanta::SoftColliderDescription(ball, ballCollisionType, kBallThickness, false));
+		// Replace the collider and its shape: a dynamic shape belongs to one collider.
+		if (ballCollider.IsValid())
+		{
+			physicsWorld.Remove(ballCollider);
+			physicsWorld.Remove(ballShape);
+		}
+
+		switch (type)
+		{
+		case BallCollider::AllParticles:
+			ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, ballParticleRadius));
+			break;
+		case BallCollider::SurfaceParticles:
+			ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, ballSurfaceParticles, ballParticleRadius));
+			break;
+		case BallCollider::SurfaceTriangles:
+			ballShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(ball));   // The surface, with the automatic thickness
+			break;
+		}
+
+		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
+	}
+
+	float Overlaps::ColliderRadius() const
+	{
+		if (!ballLoaded)
+			return 0.0f;
+
+		// The radius the shape uses: the particles' radius, or the triangles' thickness.
+		float radius = 0.0f;
+		physicsWorld.shapes.VisitDynamic(ballShape, [&](const auto& shape) { radius = shape.GetRadius(); });
+		return radius;
+	}
+
+	float Overlaps::QueryParticleRadius() const
+	{
+		return useColliderRadius ? ColliderRadius() : particleRadius;
 	}
 
 	void Overlaps::Update()
@@ -218,26 +265,29 @@ namespace QuantaRenderer::Demos
 
 		hits.clear();
 		overlappedParticles.clear();
-		ballDirectHit = false;
 
 		const Math::Pose pose = ProbePose();
 		const LayerMask mask = LayerMask::All();
 
 		const auto start = std::chrono::high_resolution_clock::now();
 
-		// The ball's own queries, through its reference: the same for every probe shape.
-		// Overlap: does the probe touch the ball (what the world query reports for it).
-		// OverlapParticles: which of its particles are inside the probe (what a grab would pin).
+		// The ball's particles inside the probe, through its reference (what a grab would pin).
+		// Independent of its collider: every particle of the body, with the radius given here.
 		auto queryBall = [&](const auto& shape)
 		{
-			if (!ballLoaded)
+			if (!ballLoaded || !queryParticles)
 				return;
 
 			const SoftbodyRef ref = physicsWorld.GetReference(ball);
-			ballDirectHit = ref.Overlap(shape, pose);
+			ref.QueryParticles(shape, pose, QueryParticleRadius(), overlappedParticles);
 
-			if (queryParticles)
-				ref.OverlapParticles(shape, pose, particleRadius, surfaceOnly, overlappedParticles);
+			// The query has no surface option: keep only the surface particles here.
+			if (surfaceOnly)
+			{
+				overlappedParticles.erase(std::remove_if(overlappedParticles.begin(), overlappedParticles.end(),
+					[&](uint32_t p) { return !std::binary_search(ballSurfaceParticles.begin(), ballSurfaceParticles.end(), p); }),
+					overlappedParticles.end());
+			}
 		};
 
 		// The world query: every collider the probe overlaps.
@@ -245,21 +295,21 @@ namespace QuantaRenderer::Demos
 		{
 		case ProbeType::Sphere:
 		{
-			const Sphere shape(probeRadius);
+			const Sphere shape{ SphereDescription(probeRadius) };   // Braces: with parentheses this declares a function
 			physicsWorld.OverlapSphere(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
 		}
 		case ProbeType::Box:
 		{
-			const Box shape(probeHalfExtents);
+			const Box shape{ BoxDescription(2.0f * probeHalfExtents) };   // The description takes the full size
 			physicsWorld.OverlapBox(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
 		}
 		case ProbeType::Capsule:
 		{
-			const Capsule shape(probeRadius, probeHeight);
+			const Capsule shape{ CapsuleDescription(probeRadius, probeHeight) };
 			physicsWorld.OverlapCapsule(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
@@ -423,25 +473,47 @@ namespace QuantaRenderer::Demos
 
 		ImGui::BeginDisabled(!ballLoaded);
 
-		int collisionType = (int)ballCollisionType;
-		if (ImGui::Combo("Collision type", &collisionType, kCollisionTypeNames, IM_ARRAYSIZE(kCollisionTypeNames)))
-			SetBallCollisionType((Quanta::SoftbodyCollisionType)collisionType);
-		ImGui::SetItemTooltip("The world query tests what collisions use: particles as spheres, or the surface triangles.");
+		int colliderType = (int)ballColliderType;
+		if (ImGui::Combo("Collider", &colliderType, kBallColliderNames, IM_ARRAYSIZE(kBallColliderNames)))
+			SetBallCollider((BallCollider)colliderType);
+		ImGui::SetItemTooltip("What the ball's collider is made of: spheres on its particles, or its surface triangles. The world query tests these.");
 
-		// The ball's own test should agree with the world query's answer for it.
-		const bool worldHit = ballLoaded && IsHit(ballCollider);
-		ImGui::Text("Ball overlap (direct): %s", ballDirectHit ? "yes" : "no");
-		if (ballLoaded && ballDirectHit != worldHit)
-			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "Differs from the world query (%s): they should match.", worldHit ? "yes" : "no");
+		const bool trianglesCollider = ballColliderType == BallCollider::SurfaceTriangles;
+		ImGui::Text("Collider %s: %.3f m", trianglesCollider ? "thickness" : "particle radius", ColliderRadius());
 
 		ImGui::Checkbox("Query particles", &queryParticles);
-		ImGui::SetItemTooltip("Which particles are inside the probe: what a grab would pin.");
+		ImGui::SetItemTooltip("Which particles are inside the probe: what a grab would pin. Uses every particle of the body, not the collider.");
 		if (queryParticles)
 		{
-			ImGui::SliderFloat("Particle radius", &particleRadius, 0.0f, 0.3f, "%.3f m");
-			ImGui::SetItemTooltip("0 tests the particle centres only.");
+			ImGui::Checkbox("Use collider radius", &useColliderRadius);
+			if (!useColliderRadius)
+			{
+				ImGui::SliderFloat("Particle radius", &particleRadius, 0.0f, 0.3f, "%.3f m");
+				ImGui::SetItemTooltip("0 tests the particle centres only.");
+			}
 			ImGui::Checkbox("Surface only", &surfaceOnly);
 			ImGui::Text("Particles inside: %d", (int)overlappedParticles.size());
+
+			// Querying the same particles with the same radius as the collider must agree with the world query.
+			// Not for the triangles collider: the world query tests its triangles, which reach between the particles.
+			const bool sameParticles = surfaceOnly == (ballColliderType == BallCollider::SurfaceParticles);
+			if (trianglesCollider)
+			{
+				ImGui::TextDisabled("The triangles collider tests its surface, not particles: the world query can hit between them.");
+			}
+			else if (ballLoaded && useColliderRadius && sameParticles)
+			{
+				const bool worldHit = IsHit(ballCollider);
+				const bool particlesHit = !overlappedParticles.empty();
+				if (worldHit != particlesHit)
+					ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "World query (%s) and particles (%s) differ: they should match.", worldHit ? "hit" : "no hit", particlesHit ? "hit" : "no hit");
+				else
+					ImGui::TextDisabled("Agrees with the world query.");
+			}
+			else
+			{
+				ImGui::TextDisabled("Use the collider radius, and 'Surface only' to match the collider, to compare with the world query.");
+			}
 		}
 
 		ImGui::EndDisabled();

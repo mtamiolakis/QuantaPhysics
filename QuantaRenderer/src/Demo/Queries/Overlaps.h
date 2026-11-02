@@ -22,6 +22,9 @@ namespace QuantaRenderer::Demos
 	private:
 		enum class ProbeType { Sphere, Box, Capsule };
 
+		// The ball's collider: spheres on its particles (all, or the surface ones), or its surface triangles.
+		enum class BallCollider { AllParticles, SurfaceParticles, SurfaceTriangles };
+
 		// The static shapes in the scene, drawn red while the probe overlaps them.
 		struct SceneCollider
 		{
@@ -36,7 +39,10 @@ namespace QuantaRenderer::Demos
 		bool ballLoaded = false;
 		Quanta::SoftbodyHandle ball = -1;   // handles have no default constructor
 		Quanta::ColliderHandle ballCollider = {};
-		Quanta::SoftbodyCollisionType ballCollisionType = Quanta::SoftbodyCollisionType::SurfaceTriangles;
+		Quanta::ShapeHandle ballShape = {};
+		BallCollider ballColliderType = BallCollider::SurfaceParticles;
+		float ballParticleRadius = 0.0f;                 // The particle colliders': half the average surface edge
+		std::vector<uint32_t> ballSurfaceParticles;      // Sorted
 		Quanta::SoftbodyDescription ballDescription = {};
 
 		// The probe.
@@ -58,13 +64,13 @@ namespace QuantaRenderer::Demos
 		bool hitTriggers = true;
 
 		bool queryParticles = true;
+		bool useColliderRadius = true;            // Query the particles with the collider's radius: then it agrees with the world query
 		float particleRadius = 0.0f;
 		bool surfaceOnly = false;
 
 		// Results of this frame's queries, made in Submit so they match what's drawn.
 		std::vector<Quanta::ColliderHandle> hits;
 		std::vector<uint32_t> overlappedParticles;
-		bool ballDirectHit = false;               // the ball's own Overlap, through its reference
 		float queryMicroseconds = 0.0f;           // smoothed, both queries together
 
 		Quanta::Math::Pose ProbePose() const;
@@ -73,7 +79,9 @@ namespace QuantaRenderer::Demos
 
 		void SpawnScene();
 		bool LoadBall();
-		void SetBallCollisionType(Quanta::SoftbodyCollisionType type);
+		void SetBallCollider(BallCollider type);
+		float ColliderRadius() const;
+		float QueryParticleRadius() const;
 
 		void DrawProbe(Color color) const;
 		void DrawBallWireframe(Color color) const;

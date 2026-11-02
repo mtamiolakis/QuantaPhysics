@@ -28,6 +28,16 @@ namespace Quanta
 			const Capsule& shape = shapes.Get<Capsule>(handle);
 			return shape.Raycast(r, worldPose, outHit);
 		}
+		case ShapeType::SoftbodyParticles:
+		{
+			const SoftbodyParticlesShape& shape = shapes.Get<SoftbodyParticlesShape>(handle);
+			return shape.Raycast(r, worldPose, outHit);
+		}
+		case ShapeType::SoftbodyTriangles:
+		{
+			const SoftbodyTrianglesShape& shape = shapes.Get<SoftbodyTrianglesShape>(handle);
+			return shape.Raycast(r, worldPose, outHit);
+		}
 		}
 
 		assert(false);
