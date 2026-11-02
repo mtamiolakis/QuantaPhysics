@@ -13,9 +13,9 @@ namespace Quanta
 		//ConvexHull = 6,
 
 		// Softbodies
-		//Particles,
-		//// Non - Convex
-		//TriangleSet, // A triangle set, used for exact collisions with softbodies. 
+		SoftbodyParticles,
+		SoftbodyTriangles,
+
 		Count,
 	};
 }

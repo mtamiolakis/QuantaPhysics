@@ -97,7 +97,7 @@ namespace QuantaRenderer::Demos
 
 		// Wide enough to close the corners at the top; past the corners, each wall is hidden behind its neighbours.
 		const float wallWidth = kBowlBottom + 2.0f * kWallLength * c + 2.0f * kWallThickness;
-		const ShapeHandle wallShape = physicsWorld.Add(Box::FromSize(qm::Vector3(kWallLength, kWallThickness, wallWidth)));
+		const ShapeHandle wallShape = physicsWorld.Add(BoxDescription(qm::Vector3(kWallLength, kWallThickness, wallWidth)));
 
 		// The wall on the +x side: its local x up the slope, its local y the inner surface's normal.
 		// Its inner lower edge is on the floor, at the edge of the bottom square.
@@ -111,7 +111,7 @@ namespace QuantaRenderer::Demos
 			const qm::Quaternion yaw = qm::Quaternion::Euler(0.0f, 90.0f * i, 0.0f);
 			const qm::Pose pose(yaw.Rotate(center), yaw * tilt);
 
-			bowlWalls.push_back(physicsWorld.Add(RigidColliderDescription(wallShape, pose, 0, 0, false)));
+			bowlWalls.push_back(physicsWorld.Add(ColliderDescription(wallShape, pose, 0, 0, false)));
 		}
 	}
 
@@ -178,7 +178,7 @@ namespace QuantaRenderer::Demos
 
 	int SoftbodyBowl::SpawnSoftbodies(int count)
 	{
-		const Quanta::Box spot = Quanta::Box::FromSize(kSpotSize);
+		const Quanta::BoxDescription spot = Quanta::BoxDescription(kSpotSize);
 		std::vector<Quanta::ColliderHandle> overlapping;
 		int spawned = 0;
 
@@ -224,12 +224,49 @@ namespace QuantaRenderer::Demos
 		Instance instance = {};
 		instance.type = typeIndex;
 		instance.body = physicsWorld.Add(type.desc, qm::Pose(origin, rotation));
-		auto colDesc = SoftColliderDescription(instance.body, (SoftbodyCollisionType)collisionType, false);
-		if (autoContactRadius)
-			colDesc.SetAutomaticContactRadius();
-		else
-			colDesc.SetContactRadius(contactRadius);
-		physicsWorld.Add(colDesc);
+
+		if (collisionType == 0)
+		{
+			if (autoContactRadius)
+			{
+				instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body));
+			}
+			else
+			{
+				instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, contactRadius));
+			}
+		}
+		else if (collisionType == 1)
+		{
+			auto bodyRef = physicsWorld.GetReference(instance.body);
+			std::vector<uint32_t> shapeTris;
+			bodyRef.ComputeSurfaceTriangles(shapeTris);
+
+			std::vector<uint32_t> shapePart;
+			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
+
+			if (autoContactRadius)
+			{
+				instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart));
+			}
+			else
+			{
+				instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart, contactRadius));
+			}
+		}
+		else if (collisionType == 2)
+		{
+			if (autoContactRadius)
+			{
+				instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body));
+			}
+			else
+			{
+				instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, contactRadius));
+			}
+		}
+
+		physicsWorld.Add(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
 		// The vertices are overwritten from the particles every frame, so they aren't scaled here.
@@ -246,6 +283,7 @@ namespace QuantaRenderer::Demos
 		for (Instance& instance : instances)
 		{
 			physicsWorld.Remove(instance.body);
+			physicsWorld.Remove(instance.shape);
 			UnloadModel(instance.model);
 		}
 

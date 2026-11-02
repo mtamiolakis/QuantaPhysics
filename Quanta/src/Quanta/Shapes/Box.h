@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Shapes/BoxDescription.h>
+
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
@@ -21,18 +23,13 @@ namespace Quanta
 
 		Box() = default;
 
-		Box(const Math::Vector3& halfExtents)
-			: halfExtents(halfExtents)
+		Box(const BoxDescription& desc)
+			: halfExtents(0.5f *desc.extents)
 		{}
 
-		static Box FromSize(const Math::Vector3& size)
+		BoxDescription ToDescription() const
 		{
-			return Box(0.5f * size);
-		}
-
-		Math::Vector3 Size() const
-		{
-			return 2.0f * halfExtents;
+			return BoxDescription(2.0f * halfExtents);
 		}
 
 		// Computes the bounds.

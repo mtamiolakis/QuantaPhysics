@@ -41,6 +41,7 @@ namespace QuantaRenderer::Demos
 		struct Instance
 		{
 			Quanta::SoftbodyHandle body;
+			Quanta::ShapeHandle shape;
 			int type;
 			Model model;
 		};
@@ -53,7 +54,7 @@ namespace QuantaRenderer::Demos
 
 		// Spawn settings, applied to the next spawns.
 		int selectedType = kTypeCount;            // an index into the types, or kTypeCount: random
-		int collisionType = 2;                    // SoftbodyCollisionType: surface triangles
+		int collisionType = 2;                    // Surface Triangles
 		bool autoContactRadius = true;
 		float contactRadius = 0.03f;
 

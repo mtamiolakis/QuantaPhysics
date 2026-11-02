@@ -66,7 +66,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kRagdollFirstHeight = 1.0f;        // the lowest ragdoll's centre, lying
 		constexpr float kRagdollSpacing = 0.6f;            // between the lying ragdolls, upward
 		constexpr float kRagdollCenterHeight = 0.9f;       // standing, its middle above its feet
-		constexpr float kRagdollMass = 70.0f;              // kg, split over its parts
+		constexpr float kRagdollMass = 20.0f;              // kg, split over its parts
 
 		const Color kHolderColor = { 120, 120, 130, 255 };
 		const Color kDistanceColor = { 220, 150, 60, 255 };
@@ -127,19 +127,17 @@ namespace QuantaRenderer::Demos
 
 	// ---- Scene building ----
 
-	template <typename TShape>
-	Quanta::RigidbodyHandle RigidJoints::SpawnBody(const TShape& shape, const qm::Pose& pose, float mass, bool kinematic, Color color)
+	template <typename TShapeDesc>
+	Quanta::RigidbodyHandle RigidJoints::SpawnBody(const TShapeDesc& shape, const qm::Pose& pose, float mass, bool kinematic, Color color)
 	{
 		using namespace Quanta;
 
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
-		desc.SetCenterOfMass(Math::Vector3::Zero());
-		desc.SetInertiaTensor(mass * shape.ComputeUnitInertiaTensor(), Math::Quaternion::Identity());
 		desc.SetKinematic(kinematic);
 
 		const RigidbodyHandle body = physicsWorld.Add(desc, pose);
-		physicsWorld.Add(RigidColliderDescription(body, physicsWorld.Add(shape), Math::Pose::Identity()));
+		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(shape), Math::Pose::Identity()));
 		bodies.push_back({ body, color });
 		return body;
 	}
@@ -215,12 +213,12 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		const RigidbodyHandle holder = SpawnBody(Box::FromSize(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
+		const RigidbodyHandle holder = SpawnBody(BoxDescription(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
 
 		// The rod hangs from the holder's bottom; the box starts level with it, toward the camera.
 		const qm::Vector3 hook = center - qm::Vector3(0.0f, 0.5f * kHolderSize.y, 0.0f);
 		const qm::Vector3 boxCenter = hook + qm::Vector3(0.0f, 0.0f, kPendulumLength);
-		const RigidbodyHandle box = SpawnBody(Box::FromSize(kPendulumSize), qm::Pose(boxCenter, qm::Quaternion::Identity()), 1.0f, false, kDistanceColor);
+		const RigidbodyHandle box = SpawnBody(BoxDescription(kPendulumSize), qm::Pose(boxCenter, qm::Quaternion::Identity()), 1.0f, false, kDistanceColor);
 
 		AddDistance(box, boxCenter, holder, hook, kPendulumLength, kPendulumLength);
 
@@ -231,12 +229,12 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		const RigidbodyHandle holder = SpawnBody(Box::FromSize(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
+		const RigidbodyHandle holder = SpawnBody(BoxDescription(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
 
 		// Welded to the holder's +x face.
 		const qm::Vector3 face = center + qm::Vector3(0.5f * kHolderSize.x, 0.0f, 0.0f);
 		const qm::Vector3 beamCenter = face + qm::Vector3(0.5f * kBeamSize.x, 0.0f, 0.0f);
-		const RigidbodyHandle beam = SpawnBody(Box::FromSize(kBeamSize), qm::Pose(beamCenter, qm::Quaternion::Identity()), 1.0f, false, kWeldColor);
+		const RigidbodyHandle beam = SpawnBody(BoxDescription(kBeamSize), qm::Pose(beamCenter, qm::Quaternion::Identity()), 1.0f, false, kWeldColor);
 
 		AddFixed(beam, holder, face);
 
@@ -247,11 +245,11 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		const RigidbodyHandle holder = SpawnBody(Box::FromSize(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
+		const RigidbodyHandle holder = SpawnBody(BoxDescription(kHolderSize), qm::Pose(center, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
 
 		const qm::Vector3 socket = center - qm::Vector3(0.0f, 0.5f * kHolderSize.y, 0.0f);
 		const qm::Vector3 armCenter = socket - qm::Vector3(0.0f, 0.5f * kArmSize.y, 0.0f);
-		const RigidbodyHandle arm = SpawnBody(Box::FromSize(kArmSize), qm::Pose(armCenter, qm::Quaternion::Identity()), 1.0f, false, kBallColor);
+		const RigidbodyHandle arm = SpawnBody(BoxDescription(kArmSize), qm::Pose(armCenter, qm::Quaternion::Identity()), 1.0f, false, kBallColor);
 
 		// The frame's x axis runs down the arm (x turned down by 90 degrees about z).
 		AddBall(arm, holder, qm::Pose(socket, qm::Quaternion::Euler(0.0f, 0.0f, -90.0f)), kArmSwing, kArmSwing, kArmTwist);
@@ -270,12 +268,12 @@ namespace QuantaRenderer::Demos
 
 		// The post stands on the floor below the holders' height.
 		const qm::Vector3 postCenter(center.x, 0.5f * kPostSize.y, center.z);
-		const RigidbodyHandle post = SpawnBody(Box::FromSize(kPostSize), qm::Pose(postCenter, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
+		const RigidbodyHandle post = SpawnBody(BoxDescription(kPostSize), qm::Pose(postCenter, qm::Quaternion::Identity()), 1.0f, true, kHolderColor);
 
 		// The door: closed along +x from the post's edge, its bottom off the floor.
 		const float hingeX = center.x + 0.5f * kPostSize.x + kDoorGap;
 		const qm::Vector3 doorCenter(hingeX + 0.5f * kDoorSize.x, postCenter.y, center.z);
-		const RigidbodyHandle door = SpawnBody(Box::FromSize(kDoorSize), qm::Pose(doorCenter, qm::Quaternion::Identity()), 1.0f, false, kDoorColor);
+		const RigidbodyHandle door = SpawnBody(BoxDescription(kDoorSize), qm::Pose(doorCenter, qm::Quaternion::Identity()), 1.0f, false, kDoorColor);
 
 		// The hinge axis: vertical along the door's edge (x turned up by 90 degrees about z).
 		AddHinge(door, post, qm::Pose(qm::Vector3(hingeX, postCenter.y, center.z), qm::Quaternion::Euler(0.0f, 0.0f, 90.0f)), -kDoorLimit, kDoorLimit);
@@ -292,10 +290,10 @@ namespace QuantaRenderer::Demos
 
 		const qm::Vector3 portCenter(center.x, kPortHeight, center.z);
 		const qm::Quaternion tilt = qm::Quaternion::Euler(0.0f, 0.0f, kPortTilt);
-		const RigidbodyHandle port = SpawnBody(Box::FromSize(kPortSize), qm::Pose(portCenter, tilt), 1.0f, true, kHolderColor);
+		const RigidbodyHandle port = SpawnBody(BoxDescription(kPortSize), qm::Pose(portCenter, tilt), 1.0f, true, kHolderColor);
 
 		// The shaft: centred in the port, along its axis (a capsule's axis is its local y).
-		const RigidbodyHandle shaft = SpawnBody(Capsule(kShaftRadius, kShaftLength), qm::Pose(portCenter, tilt), 1.0f, false, kShaftColor);
+		const RigidbodyHandle shaft = SpawnBody(CapsuleDescription(kShaftRadius, kShaftLength), qm::Pose(portCenter, tilt), 1.0f, false, kShaftColor);
 
 		// The slide axis: along the shaft, pointing out of the port (y turned onto x, then tilted with the port).
 		AddSlider(shaft, port, qm::Pose(portCenter, qm::Quaternion::Euler(0.0f, 0.0f, kPortTilt + 90.0f)), -kShaftLimit, kShaftLimit);
@@ -311,8 +309,8 @@ namespace QuantaRenderer::Demos
 		const float blockHalfX = 0.5f * kBlockSize.x;
 		const qm::Vector3 leftCenter = kBridgeCenter + qm::Vector3(-0.5f * kBlockSpacing, 0.5f * kBlockSize.y, 0.0f);
 		const qm::Vector3 rightCenter = kBridgeCenter + qm::Vector3(0.5f * kBlockSpacing, 0.5f * kBlockSize.y, 0.0f);
-		const RigidbodyHandle leftBlock = SpawnBody(Box::FromSize(kBlockSize), qm::Pose(leftCenter, qm::Quaternion::Identity()), 1.0f, true, kConcreteColor);
-		const RigidbodyHandle rightBlock = SpawnBody(Box::FromSize(kBlockSize), qm::Pose(rightCenter, qm::Quaternion::Identity()), 1.0f, true, kConcreteColor);
+		const RigidbodyHandle leftBlock = SpawnBody(BoxDescription(kBlockSize), qm::Pose(leftCenter, qm::Quaternion::Identity()), 1.0f, true, kConcreteColor);
+		const RigidbodyHandle rightBlock = SpawnBody(BoxDescription(kBlockSize), qm::Pose(rightCenter, qm::Quaternion::Identity()), 1.0f, true, kConcreteColor);
 
 		// The planks start in a straight line between the blocks' inner faces, flush with their tops, evenly spaced.
 		// The ropes are a little longer than the gaps, so the bridge sags when it starts.
@@ -330,7 +328,7 @@ namespace QuantaRenderer::Demos
 		{
 			const float leftEdge = previousEdge + gap;
 			const qm::Vector3 plankCenter(leftEdge + 0.5f * kPlankSize.x, deckY, kBridgeCenter.z);
-			const RigidbodyHandle plank = SpawnBody(Box::FromSize(kPlankSize), qm::Pose(plankCenter, qm::Quaternion::Identity()), 1.0f, false, kPlankColor);
+			const RigidbodyHandle plank = SpawnBody(BoxDescription(kPlankSize), qm::Pose(plankCenter, qm::Quaternion::Identity()), 1.0f, false, kPlankColor);
 
 			// Two ropes, one at each side of the deck: slack up to their length, never pushing.
 			for (float z : ropeZ)
@@ -351,7 +349,7 @@ namespace QuantaRenderer::Demos
 		// Each new box a little off the last, so they don't land on each other exactly.
 		const float offset = 0.6f * (float)((droppedBoxes % 5) - 2);
 		const qm::Vector3 position = kBridgeCenter + qm::Vector3(offset, kDropBoxHeight, 0.0f);
-		SpawnBody(Quanta::Box::FromSize(kDropBoxSize), qm::Pose(position, qm::Quaternion::Euler(0.0f, 15.0f * droppedBoxes, 0.0f)), kDropBoxMass, false, kDropBoxColor);
+		SpawnBody(Quanta::BoxDescription(kDropBoxSize), qm::Pose(position, qm::Quaternion::Euler(0.0f, 15.0f * droppedBoxes, 0.0f)), kDropBoxMass, false, kDropBoxColor);
 
 		droppedBoxes++;
 	}

@@ -44,7 +44,7 @@ namespace Quanta
 		int GetLayer() const;
 		void SetLayer(int layer) const;
 		
-		bool IsTrigger() const;
+		bool GetIsTrigger() const;
 		void SetIsTrigger(bool trigger) const;
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;

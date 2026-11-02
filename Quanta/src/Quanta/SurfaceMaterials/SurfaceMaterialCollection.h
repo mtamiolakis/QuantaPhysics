@@ -52,9 +52,9 @@ namespace Quanta
 		}
 
 		// Converts the internal material values to a description.
-		SurfaceMaterialDescription ExtractDescripion(const SurfaceMaterialHandle handle) const
+		SurfaceMaterialDescription GetDescription(const SurfaceMaterialHandle handle) const
 		{
-			return materials[handle].ExtractDescription();
+			return materials[handle].ToDescription();
 		}
 
 		const SurfaceMaterial& GetInternalMaterial(const SurfaceMaterialHandle handle) const

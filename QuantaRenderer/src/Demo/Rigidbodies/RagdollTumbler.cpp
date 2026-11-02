@@ -85,7 +85,7 @@ namespace QuantaRenderer::Demos
 
 		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, Color color, bool drawn)
 			{
-				const ColliderHandle collider = physicsWorld.Add(RigidColliderDescription(drum, physicsWorld.Add(Box::FromSize(size)), localPose));
+				const ColliderHandle collider = physicsWorld.Add(ColliderDescription(drum, physicsWorld.Add(BoxDescription(size)), localPose));
 				if (drawn)
 					drumParts.push_back({ collider, color });
 			};
@@ -169,7 +169,7 @@ namespace QuantaRenderer::Demos
 
 	int RagdollTumbler::SpawnRagdolls(int count)
 	{
-		const Quanta::Box spot = Quanta::Box::FromSize(kSpotSize);
+		const Quanta::BoxDescription spot = Quanta::BoxDescription(kSpotSize);
 		std::vector<Quanta::ColliderHandle> overlapping;
 		int spawned = 0;
 

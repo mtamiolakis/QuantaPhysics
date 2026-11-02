@@ -24,11 +24,13 @@ namespace Quanta
 
 	struct JointHandle;
 
+	class PhysicsWorld;
+
 	class QUANTA_API ParticleRef
 	{
 	private:
 		SoftbodyHandle handle;
-		SoftbodyCollection* collection;
+		PhysicsWorld* physicsWorld;
 		int index;
 
 		Softbody& GetParticleBody() const;
@@ -36,7 +38,7 @@ namespace Quanta
 		Particle& GetInternalParticle() const;
 
 	public:
-		ParticleRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection);
+		ParticleRef(SoftbodyHandle bodyHandle, int particleIndex, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
@@ -49,7 +51,7 @@ namespace Quanta
 	{
 	private:
 		SoftbodyHandle handle;
-		SoftbodyCollection* collection;
+		PhysicsWorld* physicsWorld;
 		int index;
 
 		Softbody& GetConstraintBody() const;
@@ -57,7 +59,7 @@ namespace Quanta
 		DistanceConstraint& GetInternalConstraint() const;
 
 	public:
-		DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection);
+		DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
@@ -78,7 +80,7 @@ namespace Quanta
 	{
 	private:
 		SoftbodyHandle handle;
-		SoftbodyCollection* collection;
+		PhysicsWorld* physicsWorld;
 		int index;
 
 		Softbody& GetConstraintBody() const;
@@ -86,7 +88,7 @@ namespace Quanta
 		VolumeConstraint& GetInternalConstraint() const;
 
 	public:
-		VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, SoftbodyCollection& collection);
+		VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
@@ -119,16 +121,14 @@ namespace Quanta
 	{
 	private:
 		SoftbodyHandle handle;
-		SoftbodyCollection* collection;
+		PhysicsWorld* physicsWorld;
 
 		Softbody& GetInternalBody() const;
-
-		const SoftbodyMemoryLocation& GetMemoryLocation() const;
 
 	public:
 		SoftbodyRef();
 
-		SoftbodyRef(SoftbodyHandle handle, SoftbodyCollection& collection);
+		SoftbodyRef(SoftbodyHandle handle, PhysicsWorld* physicsWorld);
 
 		const SoftbodyHandle& GetHandle() const;
 
@@ -199,16 +199,40 @@ namespace Quanta
 		/// <param name="material">The new material description.</param>
 		void SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const;
 	
+		/// <summary>
+		/// Gets a list of all the attached joints for this body.
+		/// </summary>
+		/// <returns>The attached joints.</returns>
 		const std::vector<JointHandle>& GetAttachedJoints() const;
 
+		/// <summary>
+		/// Computes the body's bounds.
+		/// </summary>
+		/// <returns>The bounds.</returns>
 		Math::Bounds ComputeBounds() const;
 
-		bool Overlap(const Sphere& shape, const Math::Pose& pose) const;
-		bool Overlap(const Box& shape, const Math::Pose& pose) const;
-		bool Overlap(const Capsule& shape, const Math::Pose& pose) const;
+		/// <summary>
+		/// Computes the body's surface triangles: the tetrahedron faces that aren't shared with another tetrahedron.
+		/// Wound outwards: (b - a) x (c - a) points out of the body.
+		/// </summary>
+		/// <param name="outTriangles">Receives 3 particle indices per triangle. It is not cleared first.</param>
+		void ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const;
 
-		int OverlapParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
-		int OverlapParticles(const Box& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
-		int OverlapParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, bool surfaceOnly, std::vector<uint32_t>& out) const;
+		/// <summary>
+		/// Computes the particles the given triangles use, each once, in index order.
+		/// </summary>
+		/// <param name="triangles">3 particle indices per triangle, e.g. from ComputeSurfaceTriangles.</param>
+		/// <param name="outParticles">Receives the particle indices. It is not cleared first.</param>
+		void ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const;
+
+		/// <summary>
+		/// Computes the average edge length of the given triangles, at the particles' current positions.
+		/// </summary>
+		/// <param name="triangles">3 particle indices per triangle, e.g. from ComputeSurfaceTriangles.</param>
+		float ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const;
+
+		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
+		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
+		int QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 	};
 }

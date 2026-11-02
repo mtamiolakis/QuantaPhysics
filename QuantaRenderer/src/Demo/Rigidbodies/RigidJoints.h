@@ -66,7 +66,7 @@ namespace QuantaRenderer::Demos
 		Quanta::RigidbodyHandle dragBody = -1;
 		Quanta::Math::Vector3 dragAnchor = {};    // the grabbed point, relative to the body's origin
 		float dragDistance = 0.0f;                // from the camera, kept while dragging
-		float dragCompliance = 0.05f;             // 0: rigid; higher: a softer, springy pull
+		float dragCompliance = 0.01f;             // 0: rigid; higher: a softer, springy pull
 
 		bool showJoints = true;
 

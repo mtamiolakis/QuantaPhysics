@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Shapes/SphereDescription.h>
+
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
@@ -19,9 +21,14 @@ namespace Quanta
 
 		Sphere() = default;
 
-		Sphere(const float radius)
-			: radius(radius)
+		Sphere(const SphereDescription& desc)
+			: radius(desc.radius)
 		{}
+
+		SphereDescription ToDescription() const
+		{
+			return SphereDescription(radius);
+		}
 
 		// Computes the bounds.
 		Math::Bounds ComputeBounds(const Math::Pose& worldPose) const

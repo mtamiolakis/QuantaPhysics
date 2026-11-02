@@ -44,7 +44,7 @@ namespace Quanta
 					 desc.frictionCombine, desc.restitutionCombine, desc.rollingCombine };
 		}
 
-		SurfaceMaterialDescription ExtractDescription() const
+		SurfaceMaterialDescription ToDescription() const
 		{
 			SurfaceMaterialDescription desc(staticFriction, kineticFriction, restitution, rollingResistance);
 			desc.frictionCombine = frictionCombine;

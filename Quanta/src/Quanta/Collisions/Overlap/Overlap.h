@@ -11,6 +11,7 @@
 #include <Quanta/Math/Geometry.h>
 
 #include <cassert>
+#include <type_traits>
 
 namespace Quanta
 {
@@ -65,7 +66,6 @@ namespace Quanta
 
 		return Math::CapsuleOverlapsCapsule(capASegA, capASegB, a.radius, capBSegA, capBSegB, b.radius);
 	}
-
 
 	// ----- Shapes vs Particles -----
 
@@ -264,4 +264,85 @@ namespace Quanta
 		default: return false;
 		}
 	}
+
+	// ----- Shapes vs Dynamic shapes -----
+
+	// The points of a dynamic shape whose spheres overlap a rigid shape. f(point) for each: return false to stop.
+	// Returns whether any did.
+	template <typename T, typename Dynamic, typename F>
+	inline bool OverlapPoints(const T& shape, const Math::Pose& pose, const Dynamic& dynamic, F&& f)
+	{
+		const float radius = dynamic.GetRadius();
+
+		Math::Bounds query = shape.ComputeBounds(pose);
+		query.min -= radius;
+		query.max += radius;
+
+		if (!query.Overlaps(dynamic.GetBounds()))
+			return false;
+
+		bool any = false;
+		dynamic.ForEachCandidatePoint(query, [&](uint32_t point)
+			{
+				const Math::Vector3& p = dynamic.PointPosition(point);
+				if (!query.Contains(p) || !TestOverlap(shape, pose, p, radius))
+					return true;
+
+				any = true;
+				return f(point);
+			});
+
+		return any;
+	}
+
+	// A rigid shape against a dynamic shape's triangles (with their thickness).
+	template <typename T, typename Dynamic>
+	inline bool OverlapTriangles(const T& shape, const Math::Pose& pose, const Dynamic& dynamic)
+	{
+		const float thickness = dynamic.GetRadius();
+
+		Math::Bounds query = shape.ComputeBounds(pose);
+		query.min -= thickness;
+		query.max += thickness;
+
+		if (!query.Overlaps(dynamic.GetBounds()))
+			return false;
+
+		bool overlaps = false;
+		dynamic.QueryTriangles(query, [&](uint32_t t)
+			{
+				uint32_t v0, v1, v2;
+				dynamic.TriangleCorners(t, v0, v1, v2);
+
+				if (TestOverlap(shape, pose, dynamic.PointPosition(v0), dynamic.PointPosition(v1), dynamic.PointPosition(v2), thickness))
+				{
+					overlaps = true;
+					return false;   // The first one is enough
+				}
+				return true;
+			});
+
+		return overlaps;
+	}
+
+	// A rigid shape against a dynamic shape.
+	template <typename T>
+	inline bool OverlapDynamic(const T& shape, const Math::Pose& pose, ShapeHandle dynamicShape, const ShapeCollection& shapes)
+	{
+		bool overlaps = false;
+		shapes.VisitDynamic(dynamicShape, [&](const auto& dynamic)
+			{
+				using Dynamic = std::decay_t<decltype(dynamic)>;
+
+				if constexpr (Dynamic::kHasTriangles)
+					overlaps = OverlapTriangles(shape, pose, dynamic);
+				else if constexpr (Dynamic::kHasPoints)
+					overlaps = OverlapPoints(shape, pose, dynamic, [](uint32_t) { return false; });
+				else
+					static_assert(sizeof(Dynamic) == 0, "No overlap test for this dynamic shape yet");
+			});
+
+		return overlaps;
+	}
+
 }

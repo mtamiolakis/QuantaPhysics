@@ -165,7 +165,7 @@ namespace QuantaRenderer::Demos
 			{
 				const Quanta::Box& shape = physicsWorld.shapes.Get<Quanta::Box>(collider.shape);
 				
-				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, shape.Size()), color });
+				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, 2.0f * shape.halfExtents), color });
 				break;
 			}
 			case Quanta::ShapeType::Sphere:
