@@ -14,6 +14,11 @@ namespace Quanta::Collections
     {
         NodeChild ChildA;
         NodeChild ChildB;
+
+        NodeChild& GetChild(int index)
+        {
+            return index == 0 ? ChildA : ChildB;
+        }
     };
 
     static_assert(sizeof(Node) == 64, "Node must fill one cache line");

@@ -208,6 +208,25 @@ namespace Quanta::Collections
             }
         }
 
+        /// <summary>
+        /// Goes up the tree to refit the bounding boxes and decrement the leaf count.
+        /// </summary>
+        /// <param name="nodeIndex">The node index to start from.</param>
+        void RefitAndUpdateLeafCount(int nodeIndex)
+        {
+            while (nodesMetadata[nodeIndex].IsSet())
+            {
+                const NodeMetadata meta = nodesMetadata[nodeIndex];
+                const Node& node = nodes[nodeIndex];
+
+                NodeChild& childInParent = nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent());
+                childInParent.SetBounds(Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds()));
+                childInParent.leafCount--;
+
+                nodeIndex = meta.GetParentNodeIndex();
+            }
+        }
+
     public:
         /// <summary>
         /// Initializes a new instance of the <see cref="BoundingVolumeHierarchy"/> struct.
@@ -349,6 +368,219 @@ namespace Quanta::Collections
             }
 
             return newLeafIndex;
+        }
+
+        /// <summary>
+        /// Refits all the way up to the root node, updating all the AABBs.
+        /// </summary>
+        /// <param name="nodeIndex">The node index to start refitting from.</param>
+        void RefitUp(int nodeIndex)
+        {
+            using namespace Simd;
+
+            while (nodesMetadata[nodeIndex].IsSet())
+            {
+                const NodeMetadata meta = nodesMetadata[nodeIndex];
+                const Node& node = nodes[nodeIndex];
+
+                nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent())
+                    .SetBounds(Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds()));
+
+                nodeIndex = meta.GetParentNodeIndex();
+            }
+        }
+
+        /// <summary>
+        /// Recursively refit this node and all its children with a depth-first traversal.
+        /// </summary>
+        /// <param name="nodeIndex">The node index to start refitting from.</param>
+        Simd::Bounds4 RefitDown(int nodeIndex)
+        {
+            Node& node = nodes[nodeIndex];
+
+            if (node.ChildA.IsNode())
+                node.ChildA.SetBounds(RefitDown(node.ChildA.GetNodeIndex()));
+            if (node.ChildB.IsNode())
+                node.ChildB.SetBounds(RefitDown(node.ChildB.GetNodeIndex()));
+
+            return Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds());
+        }
+
+        /// <summary>
+        /// Refits the whole tree recursively with a breadth-first manner.
+        /// </summary>
+        void Refit()
+        {
+            if (leaves.size() < 2)
+                return;   // the root's leaf children are the whole tree: nothing to refit
+
+            RefitDown(0);
+        }
+
+        /// <summary>
+        /// Refits all the way up to the root node, updating all the AABBs.
+        /// </summary>
+        /// <param name="leafIndex">The leaf to start refitting from.</param>
+        void RefitUpFromLeaf(int leafIndex)
+        {
+            RefitUp(leaves[leafIndex].GetParentNodeIndex());
+        }
+
+        /// <summary>
+        /// Removes the node at index <paramref name="nodeIndex"/>.
+        /// If the node to be removed is not at the end of the nodes array, the last node will be moved to the current index.
+        /// </summary>
+        /// <param name="nodeIndex">The index of the node to remove.</param>
+        void RemoveNode(int nodeIndex)
+        {
+            if (nodeIndex < nodes.size() - 1)
+            {
+                Node& node = nodes[nodeIndex];
+                node = nodes[nodes.size() - 1];
+
+                NodeMetadata& metaNode = nodesMetadata[nodeIndex];
+                metaNode = nodesMetadata[nodes.size() - 1];
+
+                nodes[metaNode.GetParentNodeIndex()].GetChild(metaNode.GetChildIndexInParent()).SetNodeIndex(nodeIndex);
+
+                for (int i = 0; i < 2; i++)
+                {
+                    NodeChild& child = node.GetChild(i);
+                    if (child.IsNode())
+                    {
+                        // Child is a node.
+                        nodesMetadata[child.index].SetParent(nodeIndex, i);
+                    }
+                    else
+                    {
+                        // Child is a leaf.
+                        leaves[child.GetLeafIndex()] = Leaf(nodeIndex, i);
+                    }
+                }
+            }
+
+            // Finally resize the list.
+            nodes.pop_back();
+            nodesMetadata.pop_back();
+        }
+
+        /// <summary>
+        /// Removes the leaf with the given index.
+        /// If the leaf to be removed is not at the end of the leaves array the last leaf will be moved to the removed leaf slot.
+        /// </summary>
+        /// <param name="leafIndex">The index of the leaf to remove.</param>
+        /// <returns>The former index of the leaf that was moved into the removed leaf slot. If the removed leaf was the last one in the list -1 is returned.</returns>
+        int RemoveAtSwapBack(int leafIndex)
+        {
+            assert(leafIndex >= 0 && leafIndex < leaves.size() && "Leaf index out of range of [0,{leafList.Length - 1}].");
+
+            Leaf leaf = leaves[leafIndex];
+
+            // Remove the leaf from the leaves list.
+
+            // If it is not the last element swap.
+            if (leafIndex < leaves.size() - 1)
+            {
+                Leaf lastLeaf = leaves[leaves.size()-1];
+                leaves[leafIndex] = std::move(leaves[leaves.size()-1]);
+
+                // Fix swapped leaf parent
+                Node& parentNode = nodes[lastLeaf.GetParentNodeIndex()];
+                NodeChild& parentNodeChild = parentNode.GetChild(lastLeaf.GetChildIndexInParent());
+                parentNodeChild.SetLeafIndex(leafIndex);
+            }
+            leaves.pop_back();
+
+
+            // Decrement the leaf count.
+            {
+                // Remove the leaf from the parent node.
+                Node& node = nodes[leaf.GetParentNodeIndex()];
+                NodeMetadata& metaNode = nodesMetadata[leaf.GetParentNodeIndex()];
+                NodeChild& nodeChild = node.GetChild(leaf.GetChildIndexInParent());
+
+                int survivorChildIndexInNode = leaf.GetChildIndexInParent() == 0 ? 1 : 0;
+                NodeChild& survivorChild = node.GetChild(survivorChildIndexInNode);
+
+                Node& parentNode = nodes[metaNode.GetParentNodeIndex()];
+
+                // Should the node collapse?
+                if (metaNode.IsSet())
+                {
+                    // This is a non-root internal node.
+                    // Since there are only two children in the node, then the node containing the removed leaf will collapse.
+
+                    // Move the other node into the first slot that used to point to the collapsing internal node.
+                    NodeChild& childInParent = parentNode.GetChild(metaNode.GetChildIndexInParent());
+                    childInParent = survivorChild;
+
+                    if (survivorChild.IsLeaf())
+                    {
+                        // It's a leaf. Update the leaf in the leaves list.
+                        leaves[survivorChild.GetLeafIndex()] = Leaf(metaNode.GetParentNodeIndex(), metaNode.GetChildIndexInParent());
+                    }
+                    else
+                    {
+                        // It's an internal node. Update the parent node.
+                        NodeMetadata& survivorMetaNode = nodesMetadata[survivorChild.GetNodeIndex()];
+                        survivorMetaNode.SetParent(metaNode.GetParentNodeIndex(), metaNode.GetChildIndexInParent());
+                    }
+
+                    // Go up the tree starting from the parent to refit and decrement leaf count.
+                    RefitAndUpdateLeafCount(metaNode.GetParentNodeIndex());
+
+                    // Remove the collapsed node.
+                    RemoveNode(leaf.GetParentNodeIndex());
+                }
+                else
+                {
+                    // This is the root node. It should not collapse.
+                    // If the other child is an internal node then it should become the new root.
+                    if (leaves.size() > 0)
+                    {
+                        // If the surviving child of the root is an internal node, then it should become the new root.
+                        if (survivorChild.IsNode())
+                        {
+                            // The survivor child is an internal node.
+                            int pulledNodeIndex = survivorChild.GetNodeIndex();
+                            nodes[0] = nodes[pulledNodeIndex]; // Move it to the root.
+                            nodesMetadata[0].Clear();
+
+                            // Update the parent.
+                            for (int i = 0; i < 2; i++)
+                            {
+                                NodeChild& child = nodes[0].GetChild(i);
+                                if (child.IsNode())
+                                {
+                                    // Child is a node.
+                                    nodesMetadata[child.GetNodeIndex()].SetParent(0, i);
+                                }
+                                else
+                                {
+                                    // Child is a leaf.
+                                    leaves[child.GetLeafIndex()] = Leaf(0, i);
+                                }
+                            }
+
+                            RemoveNode(pulledNodeIndex);
+                        }
+                        else
+                        {
+                            // The survivor child is a leaf, ensure it is on the 0 slot.
+                            if (survivorChildIndexInNode > 0)
+                            {
+                                NodeChild& firstChild = node.GetChild(0);
+                                firstChild = nodes[0].ChildB;
+
+                                // Update the leaf parent
+                                leaves[survivorChild.GetLeafIndex()] = Leaf(0, 0);
+                            }
+                        }
+                    }
+                }
+            }
+
+            return leafIndex < leaves.size() ? leaves.size() : -1;
         }
 
         /// <summary>
