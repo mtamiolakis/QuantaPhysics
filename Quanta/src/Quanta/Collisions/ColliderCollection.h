@@ -170,7 +170,7 @@ namespace Quanta
 		}
 
 		// Updates the rigidbody collider positions and their bounds in the broad phase and their world pose.
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt)
+		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -204,8 +204,8 @@ namespace Quanta
 					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
 					
 					// Add contact offset to bounds
-					bounds.min -= contactOffset;
-					bounds.max += contactOffset;
+					bounds.min -= broadPhaseMargin;
+					bounds.max += broadPhaseMargin;
 
 					// Expand bounds more based on current velocity
 					if (collisionMode == CollisionDetectionMode::Speculative)
@@ -226,7 +226,7 @@ namespace Quanta
 			}
 		}
 
-		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset)
+		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin)
 		{
 			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
 			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
@@ -251,8 +251,8 @@ namespace Quanta
 				Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
 
 				// Add contact offset to bounds
-				bounds.min -= contactOffset;
-				bounds.max += contactOffset;
+				bounds.min -= broadPhaseMargin;
+				bounds.max += broadPhaseMargin;
 
 				// Update proxy
 				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
@@ -311,7 +311,7 @@ namespace Quanta
 		}
 
 		// Updates the bounds of the softbodies in the broad phase
-		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float contactOffset, const float dt, Collections::ThreadPool& threadPool)
+		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float dt, Collections::ThreadPool& threadPool)
 		{
 			const SoftbodySet& activeSet = softbodies.GetActiveSetReadOnly();
 
@@ -340,8 +340,8 @@ namespace Quanta
 							const Collider& collider = colliders[handle];
 
 							Math::Bounds bounds = shapes.ComputeBounds(collider.shape, Math::Pose::Identity());
-							bounds.min -= contactOffset;
-							bounds.max += contactOffset;
+							bounds.min -= broadPhaseMargin;
+							bounds.max += broadPhaseMargin;
 
 							broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 						}

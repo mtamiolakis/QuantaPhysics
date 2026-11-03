@@ -68,13 +68,13 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
 			// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
 			// which is far cheaper than building once per step and growing every query by how far the particles may move.
-			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.contactOffset, threadPool);
+			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.speculativeDistance, threadPool);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
-			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.contactOffset, h, threadPool);
+			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
 		}
 
 		{
@@ -96,9 +96,9 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Update colliders (bounds & world positions)
 	{
 		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.contactOffset, dt);
+		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, dt);
 
-		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.contactOffset, dt, threadPool);
+		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, dt, threadPool);
 	}
 
 	// Detect trigger events
