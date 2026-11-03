@@ -124,4 +124,7 @@ namespace Quanta::Simd
 		const float32x4_t m = vmulq_f32(a.v, b.v);
 		return vaddvq_f32(vsetq_lane_f32(0.0f, m, 3));
 	}
+
+	// a.xyz with b.w.
+	inline Float4 WithW(const Float4 a, const Float4 b) { return { vcopyq_laneq_f32(a.v, 3, b.v, 3) }; }
 }

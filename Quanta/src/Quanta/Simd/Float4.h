@@ -10,7 +10,7 @@
 // Zero, Splat, Set, Load, LoadUnaligned, Store, StoreUnaligned,
 // Add, Sub, Mul, Div, Neg, Min, Max, Abs, Sqrt, MulAdd, NegMulAdd,
 // Less, LessEqual, Greater, GreaterEqual, Equal, And, Or, AndNot, Not, Select, MoveMask, Any, All,
-// Swizzle, SplatLane, GetLane, GetX, Transpose, Dot3.
+// Swizzle, SplatLane, GetLane, GetX, Transpose, Dot3, WithW.
 #if defined(QT_SIMD_SSE4)
 #include <Quanta/Simd/Backends/Float4Sse.h>
 #elif defined(QT_SIMD_NEON)

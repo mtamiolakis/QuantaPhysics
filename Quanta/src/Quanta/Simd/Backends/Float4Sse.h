@@ -106,4 +106,7 @@ namespace Quanta::Simd
 		const __m128 z = _mm_shuffle_ps(m, m, _MM_SHUFFLE(2, 2, 2, 2));
 		return _mm_cvtss_f32(_mm_add_ss(_mm_add_ss(m, y), z));
 	}
+
+	// a.xyz with b.w.
+	inline Float4 WithW(const Float4 a, const Float4 b) { return { _mm_blend_ps(a.v, b.v, 0b1000) }; }
 }
