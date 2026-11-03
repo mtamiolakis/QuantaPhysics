@@ -690,6 +690,33 @@ namespace Quanta::Math
 		Bounds(const Vector3& center, const Vector3& halfExtents)
 			: min(center - halfExtents), max(center + halfExtents) {}
 
+		// Creates a bounding box that encapsulates both given bounds.
+		static Bounds Combine(const Bounds& a, const Bounds& b)
+		{
+			return
+			{
+				Vector3(std::min(a.min.x, b.min.x), std::min(a.min.y, b.min.y), std::min(a.min.z, b.min.z)),
+				Vector3(std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z))
+			};
+		}
+
+		static Bounds FromMinMax(const Vector3& min, const Vector3& max)
+		{
+			Bounds b;
+			b.min = min;
+			b.max = max;
+			return b;
+		}
+
+		static Bounds Zero()
+		{
+			Bounds b;
+			b.min = Vector3::Zero();
+			b.max = Vector3::Zero();
+
+			return b;
+		}
+
 		Vector3 Center() const
 		{
 			return Vector3((min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f);
@@ -843,6 +870,16 @@ namespace Quanta::Math
 		}
 
 		/// <summary>
+		/// The surface area of the box's six faces.
+		/// </summary>
+		/// <returns>The surface area of the box's six faces.</returns>
+		float SurfaceArea() const
+		{
+			const Vector3 d = max - min;
+			return 2.0f * (d.x * d.y + d.y * d.z + d.z * d.x);
+		}
+
+		/// <summary>
 		/// Checks if the bounding box overlaps with another bounding box.
 		/// </summary>
 		/// <param name="other">The other bounding box to test against</param>
@@ -854,6 +891,13 @@ namespace Quanta::Math
 				min.z <= other.max.z && max.z >= other.min.z;
 		}
 
+		/// <summary>
+		/// Gets if a ray hits this bounding box.
+		/// </summary>
+		/// <param name="origin"></param>
+		/// <param name="direction"></param>
+		/// <param name="maxDistance"></param>
+		/// <returns></returns>
 		bool Raycast(const Math::Vector3& origin, const Math::Vector3 direction, float maxDistance) const
 		{
 			float tMin = 0.0f;
@@ -884,34 +928,8 @@ namespace Quanta::Math
 
 			return true;
 		}
-
-		// Creates a bounding box that encapsulates both given bounds.
-		static Bounds Combine(const Bounds& a, const Bounds& b)
-		{
-			return
-			{
-				Vector3(std::min(a.min.x, b.min.x), std::min(a.min.y, b.min.y), std::min(a.min.z, b.min.z)),
-				Vector3(std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z))
-			};
-		}
-
-		static Bounds FromMinMax(const Vector3& min, const Vector3& max)
-		{
-			Bounds b;
-			b.min = min;
-			b.max = max;
-			return b;
-		}
-
-		static Bounds Zero()
-		{
-			Bounds b;
-			b.min = Vector3::Zero();
-			b.max = Vector3::Zero();
-
-			return b;
-		}
 	};
 
 #pragma endregion
+
 }
