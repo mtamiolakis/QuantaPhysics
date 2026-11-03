@@ -244,7 +244,7 @@ namespace Quanta::Collections
         /// Gets the number of items(leaves) of the BVH.
         /// </summary>
         /// <returns>The number of items(leaves) of the BVH.</returns>
-        int ItemCount() const
+        int LeafCount() const
         {
             return leaves.size();
         }
@@ -255,9 +255,11 @@ namespace Quanta::Collections
         /// <param name="bounds">The bounding box to add to the BVH.</param>
         /// <param name="refinement">How to refine the BVH tree after adding.</param>
         /// <returns>The index of the leaf this bounding box will be located in.</returns>
-        int Add(Simd::Bounds4 bounds, RefinementOptions refinement = RefinementOptions::NoRefinement)
+        int Add(Math::Bounds bounds, RefinementOptions refinement = RefinementOptions::NoRefinement)
         {
             using namespace Simd;
+
+            Bounds4 bounds4 = Bounds4::FromBounds(bounds);
 
             int newLeafIndex = -1;
 
@@ -265,7 +267,7 @@ namespace Quanta::Collections
             if (leaves.size() < 2)
             {
                 NodeChild& leafChild = leaves.empty() ? nodes[0].ChildA : nodes[0].ChildB;
-                leafChild.SetBounds(bounds);
+                leafChild.SetBounds(bounds4);
                 newLeafIndex = AddLeaf(0, leaves.size());
                 leafChild.leafCount = 1;
                 leafChild.SetLeafIndex(newLeafIndex);
@@ -291,8 +293,8 @@ namespace Quanta::Collections
                     Node& node = nodes[nodeIndex];
 
                     // Calculate the new subtree bounds if the new item is added to them.
-                    Bounds4 combinedA = Bounds4::Combine(bounds, node.ChildA.GetBounds());
-                    Bounds4 combinedB = Bounds4::Combine(bounds, node.ChildB.GetBounds());
+                    Bounds4 combinedA = Bounds4::Combine(bounds4, node.ChildA.GetBounds());
+                    Bounds4 combinedB = Bounds4::Combine(bounds4, node.ChildB.GetBounds());
 
                     // Compute quality decrease.
                     float boundsMetricIncreaseA = ComputeBoundsCostMetric(combinedA) - ComputeBoundsCostMetric(node.ChildA.GetBounds());
@@ -318,7 +320,7 @@ namespace Quanta::Collections
                         newNodeMetadata.SetParent(nodeIndex, useSubtreeA ? 0 : 1);
 
                         // Add the new bounds as the first child-leaf of the new node.
-                        newNode.ChildA.SetBounds(bounds);
+                        newNode.ChildA.SetBounds(bounds4);
                         newNode.ChildA.leafCount = 1;
                         newNode.ChildA.SetLeafIndex(newLeafIndex);
 
@@ -368,6 +370,42 @@ namespace Quanta::Collections
             }
 
             return newLeafIndex;
+        }
+
+        /// <summary>
+        /// Updates the bounds of the given leaf.
+        /// Does not refit.
+        /// </summary>
+        /// <param name="leafIndex">The leaf index.</param>
+        /// <param name="min">The bounds min.</param>
+        /// <param name="max">The bounds max.</param>
+        void Update(int leafIndex, const Math::Vector3& min, const Math::Vector3& max)
+        {
+            Leaf& leaf = leaves[leafIndex];
+
+            Node& parentNode = nodes[leaf.GetParentNodeIndex()];
+
+            NodeChild& child = parentNode.GetChild(leaf.GetChildIndexInParent());
+
+            child.min = min;
+            child.max = max;
+        }
+
+        /// <summary>
+        /// Updates the bounds of the given leaf.
+        /// Does not refit.
+        /// </summary>
+        /// <param name="leafIndex">The leaf index.</param>
+        /// <param name="max">The bounds.</param>
+        void Update(int leafIndex, const Simd::Bounds4 bounds)
+        {
+            Leaf& leaf = leaves[leafIndex];
+
+            Node& parentNode = nodes[leaf.GetParentNodeIndex()];
+
+            NodeChild& child = parentNode.GetChild(leaf.GetChildIndexInParent());
+
+            child.SetBounds(bounds);
         }
 
         /// <summary>
@@ -591,5 +629,89 @@ namespace Quanta::Collections
             leaves.clear();
             InitializeRoot();
         }
-	};
+	
+        /// <summary>
+        /// Checks every invariant of the tree and asserts on the first one that is broken. Debug builds only.
+        /// Call it after Add, RemoveAtSwapBack and Refit. Between Update and Refit the node bounds are stale,
+        /// so pass checkBounds = false there.
+        /// </summary>
+        /// <param name="checkBounds">Also check that every node's bounds contain its children's.</param>
+        void Validate(bool checkBounds = true) const
+        {
+        #if defined(QT_DEBUG)
+            const int leafCount = LeafCount();
+            const int nodeCount = (int)nodes.size();
+
+            assert(nodesMetadata.size() == nodes.size() && "Node and metadata arrays differ in size");
+            assert(nodeCount == std::max(1, leafCount - 1) && "Wrong node count for the leaf count");
+            assert(!nodesMetadata[0].IsSet() && "The root has a parent");
+
+            // How many child slots point at each node and leaf: must be exactly 1 for every non-root node and every leaf.
+            std::vector<int> nodeReferences(nodeCount, 0);
+            std::vector<int> leafReferences(leafCount, 0);
+
+            for (int n = 0; n < nodeCount; n++)
+            {
+                const Node& node = nodes[n];
+
+                // The root uses as many slots as there are leaves (up to 2); every other node uses both.
+                const int childCount = n == 0 ? std::min(leafCount, 2) : 2;
+
+                if (n != 0)
+                    assert(nodesMetadata[n].IsSet() && "A non-root node has no parent");
+
+                for (int i = 0; i < childCount; i++)
+                {
+                    const NodeChild& child = i == 0 ? node.ChildA : node.ChildB;
+
+                    if (child.IsLeaf())
+                    {
+                        const int leafIndex = child.GetLeafIndex();
+                        assert(leafIndex >= 0 && leafIndex < leafCount && "Leaf index out of range");
+                        assert(child.leafCount == 1 && "A leaf child must have a leaf count of 1");
+                        assert(leaves[leafIndex].GetParentNodeIndex() == n && leaves[leafIndex].GetChildIndexInParent() == i
+                            && "Leaf doesn't point back at the slot holding it");
+
+                        leafReferences[leafIndex]++;
+                    }
+                    else
+                    {
+                        // Also catches zeroed slots: index 0 would point at the root.
+                        const int childNodeIndex = child.GetNodeIndex();
+                        assert(childNodeIndex > 0 && childNodeIndex < nodeCount && "Node index out of range, or points at the root");
+
+                        const NodeMetadata meta = nodesMetadata[childNodeIndex];
+                        assert(meta.IsSet() && meta.GetParentNodeIndex() == n && meta.GetChildIndexInParent() == i
+                            && "Node metadata doesn't point back at the slot holding it");
+
+                        const Node& childNode = nodes[childNodeIndex];
+                        assert(child.leafCount == childNode.ChildA.leafCount + childNode.ChildB.leafCount
+                            && "Leaf count isn't the sum of the children's");
+
+                        // Exact containment: Refit combines with min/max, so no tolerance is needed. NaN bounds fail here too.
+                        if (checkBounds)
+                        {
+                            const Simd::Bounds4 bounds = child.GetBounds();
+                            assert(bounds.Contains(childNode.ChildA.GetBounds()) && bounds.Contains(childNode.ChildB.GetBounds())
+                                && "Bounds don't contain the children's bounds");
+                        }
+
+                        nodeReferences[childNodeIndex]++;
+                    }
+                }
+            }
+
+            for (int n = 1; n < nodeCount; n++)
+                assert(nodeReferences[n] == 1 && "A node is referenced by no slot or by several");
+
+            for (int l = 0; l < leafCount; l++)
+                assert(leafReferences[l] == 1 && "A leaf is referenced by no slot or by several");
+
+            int rootLeafCount = 0;
+            if (leafCount > 0) rootLeafCount += nodes[0].ChildA.leafCount;
+            if (leafCount > 1) rootLeafCount += nodes[0].ChildB.leafCount;
+            assert(rootLeafCount == leafCount && "The root's leaf counts don't add up to the tree's leaf count");
+#endif
+        }
+    };
 }
