@@ -80,7 +80,7 @@ namespace Quanta
 			col.localPose = BodyToMass(body, normalized);
 
 			// Apply new bounds
-			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.contactOffset);
+			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.broadPhaseMargin);
 
 			// The collider moved, recalculate automatic centre of mass and inertia if needed.
 			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);

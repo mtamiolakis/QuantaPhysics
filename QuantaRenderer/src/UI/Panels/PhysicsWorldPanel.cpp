@@ -62,8 +62,12 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Collisions");
 
-		ImGui::DragFloat("Contact offset", &options.contactOffset, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp);
-		ImGui::SetItemTooltip("Contacts are created this far before shapes touch.");
+		if (ImGui::DragFloat("Broad phase margin", &options.broadPhaseMargin, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+			options.speculativeDistance = std::min(options.broadPhaseMargin, options.speculativeDistance);
+		ImGui::SetItemTooltip("Grows every collider's bounds: pairs are found a little before they touch.");
+
+		ImGui::DragFloat("Speculative distance", &options.speculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Contacts are made this far before shapes touch. Larger: steadier stacks, more contacts.");
 
 		if (ImGui::TreeNode("Layer collision matrix"))
 		{
