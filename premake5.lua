@@ -171,7 +171,7 @@ project "Quanta"
 		linktimeoptimization "On"
 
 	filter { "configurations:Release or Profile", "toolset:msc*" }
-		buildoptions { "/Ob3", "/GS" }
+		buildoptions { "/Ob3", "/GS-" }
 	filter {}
 
 project "QuantaRenderer"
