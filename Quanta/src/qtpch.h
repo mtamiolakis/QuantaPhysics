@@ -16,5 +16,3 @@
 
 // Math & SIMD
 #include <cmath>
-#include <xmmintrin.h>
-#include <immintrin.h>

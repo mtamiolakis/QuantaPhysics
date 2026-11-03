@@ -1,6 +1,4 @@
 workspace "Quanta"
-	architecture "x64"
-
 	configurations
 	{
 		"Debug",
@@ -8,7 +6,35 @@ workspace "Quanta"
 		"Profile"
 	}
 
+	-- x64: Windows desktop. ARM64: Windows on ARM, to compile and test the NEON backend.
+	-- Quest/Android needs the NDK and is built outside premake.
+	platforms
+	{
+		"x64",
+		"ARM64"
+	}
+
+	filter "platforms:x64"
+		architecture "x64"
+	filter "platforms:ARM64"
+		architecture "ARM64"
+	filter {}
+
 	startproject "QuantaRenderer"
+
+	newoption {
+		trigger = "simd",
+		value = "LEVEL",
+		description = "SIMD instruction set for Quanta on x64 (ARM64 always uses NEON)",
+		allowed = {
+			{ "scalar", "No SIMD: plain C++ reference backend" },
+			{ "sse4",   "SSE4.1 (any x64 from the last 15 years)" },
+			{ "avx2",   "AVX2 + FMA" },
+			{ "avx512", "AVX-512" },
+		},
+		default = "avx2"
+	}
+
 
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 
@@ -65,6 +91,7 @@ project "Quanta"
 	location "Quanta"
 	kind "SharedLib"
 	language "C++"
+	cppdialect "C++17"
 
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
@@ -83,8 +110,19 @@ project "Quanta"
 		"%{prj.name}/src",
 	}
 
+	-- SIMD level (x64 only). SimdConfig.h detects the level from the compiler's macros (__AVX2__, __AVX512F__,
+	-- __aarch64__ / _M_ARM64), except scalar, which has to be forced.
+	filter "options:simd=scalar"
+		defines { "QT_SIMD_FORCE_SCALAR" }
+	filter { "platforms:x64", "options:simd=avx2" }
+		vectorextensions "AVX2"
+	filter { "platforms:x64", "options:simd=avx512", "toolset:msc*" }
+		buildoptions { "/arch:AVX512" }
+	filter { "platforms:x64", "options:simd=avx512", "toolset:not msc*" }
+		buildoptions { "-mavx512f", "-mavx512vl", "-mavx512bw", "-mavx512dq", "-mfma" }
+	filter {}
+
 	filter "system:windows"
-		cppdialect "C++17"
 		staticruntime "Off"
 		systemversion "latest"
 
@@ -98,6 +136,12 @@ project "Quanta"
 		{
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/QuantaRenderer")
 		}
+
+	-- Shared library on Linux/Android: export only what QUANTA_API marks.
+	filter "system:not windows"
+		pic "On"
+		visibility "Hidden"
+		defines { "QT_BUILD_DLL" }
 
 	filter "configurations:Debug"
 		defines
@@ -113,11 +157,8 @@ project "Quanta"
 		}
 		runtime "Release"
 		optimize "Speed"
-		buildoptions { "/Ob3", "/GS" } 
 		intrinsics "On"
 		linktimeoptimization "On"
-		vectorextensions "AVX2"
-
 
 	filter "configurations:Profile"
 		defines
@@ -126,15 +167,18 @@ project "Quanta"
 		}
 		runtime "Release"
 		optimize "Speed"
-		buildoptions { "/Ob3", "/GS" } 
 		intrinsics "On"
 		linktimeoptimization "On"
-		vectorextensions "AVX2"
+
+	filter { "configurations:Release or Profile", "toolset:msc*" }
+		buildoptions { "/Ob3", "/GS" }
+	filter {}
 
 project "QuantaRenderer"
 	location "QuantaRenderer"
 	kind "ConsoleApp"
 	language "C++"
+	cppdialect "C++17"
 
 	targetdir ("bin/" .. outputdir .. "/%{prj.name}")
 	objdir ("obj/" .. outputdir .. "/%{prj.name}")
@@ -171,7 +215,6 @@ project "QuantaRenderer"
 	implicitlink "Off"
 
 	filter "system:windows"
-		cppdialect "C++17"
 		staticruntime "Off"
 		systemversion "latest"
 		links  -- needed by raylib
