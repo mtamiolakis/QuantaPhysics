@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace Quanta::Simd
 {
@@ -24,9 +25,10 @@ namespace Quanta::Simd
 	inline Float4 Splat(const float value) { return { { value, value, value, value } }; }
 	inline Float4 Set(const float x, const float y, const float z, const float w) { return { { x, y, z, w } }; }
 
-	inline Float4 Load(const float* data) { return { { data[0], data[1], data[2], data[3] } }; }
+	// memcpy, so lanes that hold other types (a BVH child's index in w) are read and written without aliasing issues.
+	inline Float4 Load(const float* data) { Float4 r; std::memcpy(r.v, data, sizeof(r.v)); return r; }
 	inline Float4 LoadUnaligned(const float* data) { return Load(data); }
-	inline void Store(const Float4 a, float* data) { for (int i = 0; i < 4; i++) data[i] = a.v[i]; }
+	inline void Store(const Float4 a, float* data) { std::memcpy(data, a.v, sizeof(a.v)); }
 	inline void StoreUnaligned(const Float4 a, float* data) { Store(a, data); }
 
 	// Applies f to each lane.
@@ -127,4 +129,7 @@ namespace Quanta::Simd
 	{
 		return a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2];
 	}
+
+	// a.xyz with b.w.
+	inline Float4 WithW(const Float4 a, const Float4 b) { return { { a.v[0], a.v[1], a.v[2], b.v[3] } }; }
 }
