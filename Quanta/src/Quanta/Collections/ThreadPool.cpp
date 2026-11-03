@@ -2,7 +2,7 @@
 
 #include "ThreadPool.h"
 
-#include <immintrin.h>
+#include <Quanta/Platform.h>
 
 namespace Quanta::Collections
 {
@@ -65,7 +65,7 @@ namespace Quanta::Collections
 			}
 			else
 			{
-				_mm_pause();
+				QT_CPU_PAUSE();
 			}
 		}
 	}
@@ -115,7 +115,7 @@ namespace Quanta::Collections
 					found = true;
 					break;
 				}
-				_mm_pause();
+				QT_CPU_PAUSE();
 			}
 
 			if (found)
