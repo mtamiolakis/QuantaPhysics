@@ -13,7 +13,7 @@ namespace Quanta
 
 	void RigidbodyRef::UpdateBodyColliders() const
 	{
-		physicsWorld->colliders.UpdateRigidbodyColliders(handle, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.broadPhaseMargin);
+		physicsWorld->colliders.UpdateRigidbodyColliders(handle, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, physicsWorld->options.broadPhaseMargin, physicsWorld->options.speculativeDistance);
 	}
 
 	// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.

@@ -43,36 +43,4 @@ namespace Quanta
 		assert(false);
 		return false; // We should never reach here.
 	}
-
-	inline bool RaycastBounds(const Math::Bounds& b, const Math::Vector3& origin, const Math::Vector3 invDir, float maxDistance)
-	{
-		float tMin = 0.0f;
-		float tMax = maxDistance;
-
-		for (int i = 0; i < 3; i++)
-		{
-			// Parallel to this slab (direction ~0, so 1/direction is huge or infinite):
-			// only a hit if the origin is between its two planes.
-			if (std::abs(invDir[i]) > 1e8f)
-			{
-				if (origin[i] < b.min[i] || origin[i] > b.max[i])
-					return false;
-				continue;
-			}
-
-			float t1 = (b.min[i] - origin[i]) * invDir[i];
-			float t2 = (b.max[i] - origin[i]) * invDir[i];
-			if (t1 > t2)
-				std::swap(t1, t2);
-
-			tMin = std::max(tMin, t1);
-			tMax = std::min(tMax, t2);
-
-			if (tMin > tMax)
-				return false;
-		}
-
-		return true;
-	}
-
 }

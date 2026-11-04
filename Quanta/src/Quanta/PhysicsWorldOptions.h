@@ -18,7 +18,7 @@ namespace Quanta
 		bool solveVolumeConstraints;
 
 		// Collision Options
-		float broadPhaseMargin = 0.02f;      // Broad phase: every collider's bounds are grown by this, so pairs are found a little before they touch
+		float broadPhaseMargin = 0.02f;      // Broad phase: how far a collider can move before its tree bounds are updated.
 		float speculativeDistance = 0.005f;  // Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
 
 		CollisionMatrix collisionMatrix;

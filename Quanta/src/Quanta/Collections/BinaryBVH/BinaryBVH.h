@@ -545,6 +545,43 @@ namespace Quanta::Collections
         }
 
         /// <summary>
+        /// Calls f(leafIndex, bounds) for every leaf.
+        /// </summary>
+        template <typename F>
+        void ForEachLeafBounds(F&& f) const
+        {
+            for (int i = 0; i < LeafCount(); i++)
+                f(i, GetLeafBounds(i));
+        }
+
+        /// <summary>
+        /// Calls f(bounds, depth) for every internal node below the root. The root's bounds are GetBounds().
+        /// </summary>
+        template <typename F>
+        void ForEachNodeBounds(F&& f) const
+        {
+            if (LeafCount() < 3)
+                return;
+
+            std::vector<std::pair<int, int>> stack = { { 0, 0 } };
+            while (!stack.empty())
+            {
+                const auto [nodeIndex, depth] = stack.back();
+                stack.pop_back();
+
+                for (int i = 0; i < 2; i++)
+                {
+                    const NodeChild& child = nodes[nodeIndex].GetChild(i);
+                    if (!child.IsNode())
+                        continue;
+
+                    f(child.GetBounds(), depth + 1);
+                    stack.push_back({ child.GetNodeIndex(), depth + 1 });
+                }
+            }
+        }
+
+        /// <summary>
         /// The tree's SAH cost: the sum of the internal nodes' half surface areas.
         /// Rebuild when it grows well past its value right after a build.
         /// </summary>
