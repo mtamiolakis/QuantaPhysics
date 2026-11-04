@@ -8,6 +8,10 @@
 #include <Quanta/Collections/UniformSpatialHashGrid.h>
 #include <Quanta/Utilities/SoftbodyUtilities.h>
 
+#include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
+#include <Quanta/Simd/Float4.h>
+#include <Quanta/Simd/Bounds4.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -36,6 +40,39 @@ namespace Quanta
 
 		Collections::UniformSpatialHashGrid hashGrid;
 
+		// Leaf i is triangle i, with its exact bounds.
+		Collections::BoundingVolumeHierarchy tree;
+		float builtCost = 0.0f;                     // The tree's cost right after its last build
+
+		static constexpr float kRebuildCostRatio = 1.5f; // Tree rebuild when quality is 50% worse than the initial quality.
+
+		Simd::Bounds4 TriangleBounds(uint32_t t) const
+		{
+			using namespace Simd;
+
+			const Float4 a = Load(core.packed[triangles[3 * t]]);
+			const Float4 b = Load(core.packed[triangles[3 * t + 1]]);
+			const Float4 c = Load(core.packed[triangles[3 * t + 2]]);
+
+			return Bounds4::FromMinMax(Min(Min(a, b), c), Max(Max(a, b), c));
+		}
+
+		void BuildTree()
+		{
+			tree.Build((int)TriangleCount(), [this](int t) { return TriangleBounds((uint32_t)t); });
+			builtCost = tree.ComputeCost();
+		}
+
+		void RefitTree()
+		{
+			tree.Refit([this](int t, Math::Vector3& min, Math::Vector3& max)
+				{
+					const Simd::Bounds4 bounds = TriangleBounds((uint32_t)t);
+					min = Simd::ToVector3(bounds.min);
+					max = Simd::ToVector3(bounds.max);
+				});
+		}
+
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
 			std::vector<uint32_t> bodyTriangles = requestedTriangles;
@@ -63,6 +100,7 @@ namespace Quanta
 			core.attachedVersion = topologyVersion;
 			core.Pack(view);
 			core.ComputeBounds(view, 0.0f);
+			BuildTree();
 			core.accelStale = true;
 		}
 
@@ -99,6 +137,7 @@ namespace Quanta
 			core.vertices.clear();  core.vertices.shrink_to_fit();
 			core.packed.clear();    core.packed.shrink_to_fit();
 			triangles.clear();      triangles.shrink_to_fit();
+			tree.Clear();
 			core.bounds = Math::Bounds::Zero();
 			core.accelStale = true;
 		}
@@ -109,19 +148,24 @@ namespace Quanta
 			BuildPrimitives(view, topologyVersion);
 		}
 
-		// End of every step: positions and broad-phase bounds (covering the next step's motion).
+		// End of every step: positions, the tree, and broad-phase bounds (covering the next step's motion).
 		void Refresh(const SoftbodyView& view, float dt)
 		{
 			core.Pack(view);
 			core.ComputeBounds(view, dt);
 			core.accelStale = true;
+
+			RefitTree();
+			if (tree.ComputeCost() > kRebuildCostRatio * builtCost)
+				BuildTree();
 		}
 
-		// Each substep it's queried in: positions, and the hash of the corners.
-		// Other shapes query the corners with their triangles, about an edge large: cells of that size keep those queries to a few cells.
+		// Before being queried refit the tree and the hashgrid to be ready for the query.
 		void Prepare(const SoftbodyView& view, float margin)
 		{
 			core.Pack(view);
+			RefitTree();
+
 			const float cellSize = std::max(2.0f * core.radius + margin, averageEdge + 2.0f * (core.radius + margin));
 			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), cellSize);
 			core.accelStale = false;
@@ -172,23 +216,11 @@ namespace Quanta
 		}
 
 		// Triangles whose bounds overlap the given bounds (not grown by the thickness: the caller adds it). f returns false to stop.
-		// The packed positions are current after Refresh or Prepare, so this works at any time. A scan for now: the refit BVH goes here.
+		// Current after Refresh or Prepare.
 		template <typename F>
 		void QueryTriangles(const Math::Bounds& bounds, F&& f) const
 		{
-			for (uint32_t t = 0; t < TriangleCount(); t++)
-			{
-				const Math::Vector3& a = core.packed[triangles[3 * t]];
-				const Math::Vector3& b = core.packed[triangles[3 * t + 1]];
-				const Math::Vector3& c = core.packed[triangles[3 * t + 2]];
-
-				Math::Bounds triangleBounds(a, Math::Vector3::Zero());
-				triangleBounds.Encapsulate(b);
-				triangleBounds.Encapsulate(c);
-
-				if (triangleBounds.Overlaps(bounds) && !f(t))
-					return;
-			}
+			tree.Query(Simd::Bounds4::FromBounds(bounds), [&](int t) { return f((uint32_t)t); });
 		}
 
 		// ------ Shape interface ------
@@ -203,53 +235,54 @@ namespace Quanta
 		{
 			using Math::Vector3;
 
-			float best = r.distance;
 			bool found = false;
 
-			for (uint32_t t = 0; t < TriangleCount(); t++)
-			{
-				const Vector3& a = core.packed[triangles[3 * t]];
-				const Vector3& b = core.packed[triangles[3 * t + 1]];
-				const Vector3& c = core.packed[triangles[3 * t + 2]];
+			tree.Raycast(r.origin, r.direction, r.distance, [&](int leaf, float& maxT)
+				{
+					const uint32_t t = (uint32_t)leaf;
+					const Vector3& a = core.packed[triangles[3 * t]];
+					const Vector3& b = core.packed[triangles[3 * t + 1]];
+					const Vector3& c = core.packed[triangles[3 * t + 2]];
 
-				const Vector3 e1 = b - a;
-				const Vector3 e2 = c - a;
+					const Vector3 e1 = b - a;
+					const Vector3 e2 = c - a;
 
-				const Vector3 p = Vector3::Cross(r.direction, e2);
-				const float det = Vector3::Dot(e1, p);
-				if (std::abs(det) < 1e-12f)
-					continue;   // The ray runs along the triangle's plane
+					const Vector3 p = Vector3::Cross(r.direction, e2);
+					const float det = Vector3::Dot(e1, p);
+					if (std::abs(det) < 1e-12f)
+						return;   // The ray runs along the triangle's plane
 
-				const float invDet = 1.0f / det;
-				const Vector3 s = r.origin - a;
+					const float invDet = 1.0f / det;
+					const Vector3 s = r.origin - a;
 
-				const float u = Vector3::Dot(s, p) * invDet;
-				if (u < 0.0f || u > 1.0f)
-					continue;
+					const float u = Vector3::Dot(s, p) * invDet;
+					if (u < 0.0f || u > 1.0f)
+						return;
 
-				const Vector3 q = Vector3::Cross(s, e1);
-				const float v = Vector3::Dot(r.direction, q) * invDet;
-				if (v < 0.0f || u + v > 1.0f)
-					continue;
+					const Vector3 q = Vector3::Cross(s, e1);
+					const float v = Vector3::Dot(r.direction, q) * invDet;
+					if (v < 0.0f || u + v > 1.0f)
+						return;
 
-				const float dist = Vector3::Dot(e2, q) * invDet;
-				if (dist < 0.0f || dist > best)
-					continue;
+					const float dist = Vector3::Dot(e2, q) * invDet;
+					if (dist < 0.0f || dist > maxT)
+						return;
 
-				best = dist;
-				found = true;
+					// Nearer hits only from here on.
+					maxT = dist;
+					found = true;
 
-				// The geometric normal points outwards; flipped to face the ray.
-				Vector3 n = Vector3::Cross(e1, e2).Normalized();
-				if (Vector3::Dot(n, r.direction) > 0.0f)
-					n = -1.0f * n;
+					// The geometric normal points outwards; flipped to face the ray.
+					Vector3 n = Vector3::Cross(e1, e2).Normalized();
+					if (Vector3::Dot(n, r.direction) > 0.0f)
+						n = -1.0f * n;
 
-				outHit.distance = dist;
-				outHit.worldPosition = r.origin + dist * r.direction;
-				outHit.worldNormal = n;
-				outHit.index = (int)t;
-				outHit.barycentric = Vector3(1.0f - u - v, u, v);   // Weights of the corners at the hit point
-			}
+					outHit.distance = dist;
+					outHit.worldPosition = r.origin + dist * r.direction;
+					outHit.worldNormal = n;
+					outHit.index = (int)t;
+					outHit.barycentric = Vector3(1.0f - u - v, u, v);   // Weights of the corners at the hit point
+				});
 
 			return found;
 		}

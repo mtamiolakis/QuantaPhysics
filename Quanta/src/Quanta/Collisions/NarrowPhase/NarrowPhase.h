@@ -143,51 +143,64 @@ namespace Quanta
 			const float thickness = points.GetRadius() + tris.GetRadius();
 			const float grow = thickness + margin;
 
-			for (uint32_t t = 0; t < tris.TriangleCount(); t++)
-			{
-				uint32_t v0, v1, v2;
-				tris.TriangleCorners(t, v0, v1, v2);
+			Math::Bounds region = points.GetBounds();
+			const Math::Bounds& own = tris.GetBounds();
 
-				const Vector3& a = tris.PointPosition(v0);
-				const Vector3& b = tris.PointPosition(v1);
-				const Vector3& c = tris.PointPosition(v2);
+			// Enlarge by margin
+			region.min -= grow;
+			region.max += grow;
 
-				const Vector3 cross = Vector3::Cross(b - a, c - a);
-				const float length = cross.Length();
-				if (length < 1e-12f)
-					continue;   // Collapsed triangle
-				const Vector3 outward = cross / length;
+			// Region is only at the intersection of 2 bounds.
+			region.min = Math::Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
+			region.max = Math::Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
 
-				Math::Bounds query(a, Vector3::Zero());
-				query.Encapsulate(b);
-				query.Encapsulate(c);
-				query.min -= grow;
-				query.max += grow;
+			tris.QueryTriangles(region, [&](uint32_t t)
+				{
+					uint32_t v0, v1, v2;
+					tris.TriangleCorners(t, v0, v1, v2);
 
-				const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
+					const Vector3& a = tris.PointPosition(v0);
+					const Vector3& b = tris.PointPosition(v1);
+					const Vector3& c = tris.PointPosition(v2);
 
-				points.QueryPoints(query, [&](uint32_t point)
-					{
-						const uint32_t particle = points.PointParticle(point);
+					const Vector3 cross = Vector3::Cross(b - a, c - a);
+					const float length = cross.Length();
+					if (length < 1e-12f)
+						return true;   // Collapsed triangle
+					const Vector3 outward = cross / length;
 
-						if (selfNeighbors)
+					Math::Bounds query(a, Vector3::Zero());
+					query.Encapsulate(b);
+					query.Encapsulate(c);
+					query.min -= grow;
+					query.max += grow;
+
+					const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
+
+					points.QueryPoints(query, [&](uint32_t point)
 						{
-							// Its own corners, and particles next to them in the mesh, touch it all the time: not a collision.
-							if (particle == i0 || particle == i1 || particle == i2)
-								return;
-							if (selfNeighbors->AreNeighbors(particle, i0) || selfNeighbors->AreNeighbors(particle, i1) || selfNeighbors->AreNeighbors(particle, i2))
-								return;
-						}
+							const uint32_t particle = points.PointParticle(point);
 
-						Vector3 bar, normal;
-						if (!Collide(points.PointPosition(point), a, b, c, outward, thickness, margin, bar, normal))
-							return;
+							if (selfNeighbors)
+							{
+								// Its own corners, and particles next to them in the mesh, touch it all the time: not a collision.
+								if (particle == i0 || particle == i1 || particle == i2)
+									return;
+								if (selfNeighbors->AreNeighbors(particle, i0) || selfNeighbors->AreNeighbors(particle, i1) || selfNeighbors->AreNeighbors(particle, i2))
+									return;
+							}
 
-						out.push_back(ParticleTriangleContact{
-							pointsHandle, particle, trisHandle, { i0, i1, i2 }, bar, normal, thickness,
-							material.staticFriction, material.kineticFriction, 0.0f });
-					});
-			}
+							Vector3 bar, normal;
+							if (!Collide(points.PointPosition(point), a, b, c, outward, thickness, margin, bar, normal))
+								return;
+
+							out.push_back(ParticleTriangleContact{
+								pointsHandle, particle, trisHandle, { i0, i1, i2 }, bar, normal, thickness,
+								material.staticFriction, material.kineticFriction, 0.0f });
+						});
+
+					return true;
+				});
 		}
 
 		// Spheres of a dynamic shape against a rigid or static collider. Only points inside the collider's bounds can touch it.
