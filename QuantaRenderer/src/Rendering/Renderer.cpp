@@ -54,38 +54,52 @@ namespace QuantaRenderer
 
 		// Unit shapes: the transform's scale gives them their size.
 		cube = GenMeshCube(1.0f, 1.0f, 1.0f);
-		sphere = GenMeshSphere(1.0f, 16, 32);
+		sphere = GenMeshSphere(1.0f, 12, 24);
 		plane = GenMeshPlane(1.0f, 1.0f, 1, 1);
 		cylinder = GenMeshCylinder(1.0f, 1.0f, 32);  // radius 1, from y = 0 to y = 1, with end caps
 
-		litShader = LoadShaderFromMemory(Shaders::kLitVertex, Shaders::kLitFragment);
-		lightDirLoc = GetShaderLocation(litShader, "lightDir");
-		viewPosLoc = GetShaderLocation(litShader, "viewPos");
-		lightVPLoc = GetShaderLocation(litShader, "lightVP");
-		shadowMapLoc = GetShaderLocation(litShader, "shadowMap");
-		shadowMapResolutionLoc = GetShaderLocation(litShader, "shadowMapResolution");
-		shadowsEnabledLoc = GetShaderLocation(litShader, "shadowsEnabled");
-		shadowAreaLoc = GetShaderLocation(litShader, "shadowArea");
-		shadowDepthRangeLoc = GetShaderLocation(litShader, "shadowDepthRange");
-		shadowSoftnessLoc = GetShaderLocation(litShader, "shadowSoftness");
-
-		// These never change, and a shader keeps its uniform values.
-		const int slot = kShadowMapSlot;
-		const int resolution = kShadowMapResolution;
-		const float depthRange = (float)(kShadowFar - kShadowNear);
-		SetShaderValue(litShader, shadowMapLoc, &slot, SHADER_UNIFORM_INT);
-		SetShaderValue(litShader, shadowMapResolutionLoc, &resolution, SHADER_UNIFORM_INT);
-		SetShaderValue(litShader, shadowDepthRangeLoc, &depthRange, SHADER_UNIFORM_FLOAT);
+		LoadLitShader(litShader, litLocations, Shaders::kLitVertex);
+		LoadLitShader(litInstancedShader, litInstancedLocations, Shaders::kLitInstancedVertex);
+		depthInstancedShader = LoadShaderFromMemory(Shaders::kDepthInstancedVertex, Shaders::kDepthFragment);
 
 		litMaterial = LoadMaterialDefault();
 		litMaterial.shader = litShader;
 
+		litInstancedMaterial = LoadMaterialDefault();
+		litInstancedMaterial.shader = litInstancedShader;
+
 		depthMaterial = LoadMaterialDefault();
+
+		depthInstancedMaterial = LoadMaterialDefault();
+		depthInstancedMaterial.shader = depthInstancedShader;
 
 		shadowMap = LoadShadowMap(kShadowMapResolution);
 		lightViewProjection = MatrixIdentity();
 
 		loaded = true;
+	}
+
+	void Renderer::LoadLitShader(Shader& shader, LitLocations& locations, const char* vertexSource)
+	{
+		shader = LoadShaderFromMemory(vertexSource, Shaders::kLitFragment);
+
+		locations.lightDir = GetShaderLocation(shader, "lightDir");
+		locations.viewPos = GetShaderLocation(shader, "viewPos");
+		locations.lightVP = GetShaderLocation(shader, "lightVP");
+		locations.shadowMap = GetShaderLocation(shader, "shadowMap");
+		locations.shadowMapResolution = GetShaderLocation(shader, "shadowMapResolution");
+		locations.shadowsEnabled = GetShaderLocation(shader, "shadowsEnabled");
+		locations.shadowArea = GetShaderLocation(shader, "shadowArea");
+		locations.shadowDepthRange = GetShaderLocation(shader, "shadowDepthRange");
+		locations.shadowSoftness = GetShaderLocation(shader, "shadowSoftness");
+
+		// These never change, and a shader keeps its uniform values.
+		const int slot = kShadowMapSlot;
+		const int resolution = kShadowMapResolution;
+		const float depthRange = (float)(kShadowFar - kShadowNear);
+		SetShaderValue(shader, locations.shadowMap, &slot, SHADER_UNIFORM_INT);
+		SetShaderValue(shader, locations.shadowMapResolution, &resolution, SHADER_UNIFORM_INT);
+		SetShaderValue(shader, locations.shadowDepthRange, &depthRange, SHADER_UNIFORM_FLOAT);
 	}
 
 	void Renderer::Unload()
@@ -96,16 +110,22 @@ namespace QuantaRenderer
 		if (shadowMap.id > 0)
 			rlUnloadFramebuffer(shadowMap.id);   // also deletes its depth texture
 
-		// The materials only own their maps array; the shader is unloaded on its own,
+		// The materials only own their maps array; the shaders are unloaded on their own,
 		// and the default texture belongs to raylib.
 		MemFree(litMaterial.maps);
+		MemFree(litInstancedMaterial.maps);
 		MemFree(depthMaterial.maps);
+		MemFree(depthInstancedMaterial.maps);
 		UnloadShader(litShader);
+		UnloadShader(litInstancedShader);
+		UnloadShader(depthInstancedShader);
 
 		UnloadMesh(cube);
 		UnloadMesh(sphere);
 		UnloadMesh(plane);
+		UnloadMesh(cylinder);
 
+		batches.clear();
 		loaded = false;
 	}
 
@@ -132,55 +152,85 @@ namespace QuantaRenderer
 		case ShapeKind::Box:    return &cube;
 		case ShapeKind::Sphere: return &sphere;
 		case ShapeKind::Plane:  return &plane;
-		default:                return nullptr;   // TODO: capsules need their own mesh, scale can't make one
+		default:                return nullptr;   // Capsules are a cylinder and two spheres: see CapsuleTransforms
 		}
 	}
 
-	void Renderer::DrawShapes(const RenderList& list, Material& material)
-	{
-		for (const ShapeItem& shape : list.shapes)
-		{
-			material.maps[MATERIAL_MAP_DIFFUSE].color = shape.color;
-
-			if (shape.kind == ShapeKind::Capsule)
-			{
-				DrawCapsule(shape, material);
-				continue;
-			}
-
-			const Mesh* mesh = GetMesh(shape.kind);
-			if (mesh == nullptr)
-				continue;
-
-			DrawMesh(*mesh, material, shape.transform);
-		}
-
-		for (const MeshItem& item : list.meshes)
-		{
-			material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
-			DrawMesh(*item.mesh, material, item.transform);
-		}
-	}
-
-	void Renderer::DrawCapsule(const ShapeItem& shape, Material& material)
+	void Renderer::CapsuleTransforms(const ShapeItem& shape, Matrix outTransforms[3])
 	{
 		const float r = shape.radius;
 		const float h = shape.halfHeight;
 
 		// raymath applies the left matrix first. The cylinder mesh spans y = 0..1: centre it, then
 		// scale it to the radius and the full straight length, then place it.
-		const Matrix cylinderTransform = MatrixMultiply(
+		outTransforms[0] = MatrixMultiply(
 			MatrixMultiply(MatrixTranslate(0.0f, -0.5f, 0.0f), MatrixScale(r, 2.0f * h, r)),
 			shape.transform);
-		DrawMesh(cylinder, material, cylinderTransform);
 
 		// The ends.
-		for (float end : { h, -h })
+		outTransforms[1] = MatrixMultiply(MatrixMultiply(MatrixScale(r, r, r), MatrixTranslate(0.0f, h, 0.0f)), shape.transform);
+		outTransforms[2] = MatrixMultiply(MatrixMultiply(MatrixScale(r, r, r), MatrixTranslate(0.0f, -h, 0.0f)), shape.transform);
+	}
+
+	void Renderer::BuildBatches(const RenderList& list)
+	{
+		for (Batch& batch : batches)
+			batch.transforms.clear();
+
+		auto add = [this](const Mesh* mesh, Color color, const Matrix& transform)
 		{
-			const Matrix endTransform = MatrixMultiply(
-				MatrixMultiply(MatrixScale(r, r, r), MatrixTranslate(0.0f, end, 0.0f)),
-				shape.transform);
-			DrawMesh(sphere, material, endTransform);
+			for (Batch& batch : batches)
+			{
+				if (batch.mesh == mesh && ColorIsEqual(batch.color, color))
+				{
+					batch.transforms.push_back(transform);
+					return;
+				}
+			}
+
+			batches.push_back({ mesh, color, { transform } });
+		};
+
+		for (const ShapeItem& shape : list.shapes)
+		{
+			if (shape.kind == ShapeKind::Capsule)
+			{
+				Matrix parts[3];
+				CapsuleTransforms(shape, parts);
+				add(&cylinder, shape.color, parts[0]);
+				add(&sphere, shape.color, parts[1]);
+				add(&sphere, shape.color, parts[2]);
+				continue;
+			}
+
+			if (const Mesh* mesh = GetMesh(shape.kind))
+				add(mesh, shape.color, shape.transform);
+		}
+	}
+
+	void Renderer::DrawShapes(const RenderList& list, Material& material, Material& instancedMaterial)
+	{
+		// One instanced draw per mesh and colour: opaque first, then translucent, so these blend over what's behind.
+		BuildBatches(list);
+
+		for (int pass = 0; pass < 2; pass++)
+		{
+			const bool translucentPass = pass == 1;
+
+			for (const Batch& batch : batches)
+			{
+				if (batch.transforms.empty() || (batch.color.a < 255) != translucentPass)
+					continue;
+
+				instancedMaterial.maps[MATERIAL_MAP_DIFFUSE].color = batch.color;
+				DrawMeshInstanced(*batch.mesh, instancedMaterial, batch.transforms.data(), (int)batch.transforms.size());
+			}
+		}
+
+		for (const MeshItem& item : list.meshes)
+		{
+			material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
+			DrawMesh(*item.mesh, material, item.transform);
 		}
 	}
 
@@ -210,7 +260,7 @@ namespace QuantaRenderer
 		const Matrix lightView = rlGetMatrixModelview();
 		const Matrix lightProjection = rlGetMatrixProjection();
 
-		DrawShapes(list, depthMaterial);
+		DrawShapes(list, depthMaterial, depthInstancedMaterial);
 		EndMode3D();
 
 		rlSetClipPlanes(previousNear, previousFar);
@@ -237,20 +287,26 @@ namespace QuantaRenderer
 		}
 	}
 
+	void Renderer::SetLitUniforms(const Shader& shader, const LitLocations& locations, const Camera3D& camera, const ViewSettings& settings)
+	{
+		const Vector3 dir = LightDirection(settings);
+		const int shadows = (settings.shadows && shadowMap.id > 0) ? 1 : 0;
+
+		SetShaderValue(shader, locations.lightDir, &dir, SHADER_UNIFORM_VEC3);
+		SetShaderValue(shader, locations.viewPos, &camera.position, SHADER_UNIFORM_VEC3);
+		SetShaderValue(shader, locations.shadowsEnabled, &shadows, SHADER_UNIFORM_INT);
+		SetShaderValue(shader, locations.shadowArea, &settings.shadowArea, SHADER_UNIFORM_FLOAT);
+		SetShaderValue(shader, locations.shadowSoftness, &settings.shadowSoftness, SHADER_UNIFORM_FLOAT);
+		SetShaderValueMatrix(shader, locations.lightVP, lightViewProjection);
+	}
+
 	void Renderer::Render(const RenderList& list, const Camera3D& camera, const ViewSettings& settings)
 	{
 		if (!loaded)
 			return;
 
-		const Vector3 dir = LightDirection(settings);
-		const int shadows = (settings.shadows && shadowMap.id > 0) ? 1 : 0;
-
-		SetShaderValue(litShader, lightDirLoc, &dir, SHADER_UNIFORM_VEC3);
-		SetShaderValue(litShader, viewPosLoc, &camera.position, SHADER_UNIFORM_VEC3);
-		SetShaderValue(litShader, shadowsEnabledLoc, &shadows, SHADER_UNIFORM_INT);
-		SetShaderValue(litShader, shadowAreaLoc, &settings.shadowArea, SHADER_UNIFORM_FLOAT);
-		SetShaderValue(litShader, shadowSoftnessLoc, &settings.shadowSoftness, SHADER_UNIFORM_FLOAT);
-		SetShaderValueMatrix(litShader, lightVPLoc, lightViewProjection);
+		SetLitUniforms(litShader, litLocations, camera, settings);
+		SetLitUniforms(litInstancedShader, litInstancedLocations, camera, settings);
 
 		// Draw what raylib has batched so far (grid, lines) before changing texture bindings.
 		rlDrawRenderBatchActive();
@@ -259,7 +315,7 @@ namespace QuantaRenderer
 		rlEnableTexture(shadowMap.depth.id);
 		rlActiveTextureSlot(0);
 
-		DrawShapes(list, litMaterial);
+		DrawShapes(list, litMaterial, litInstancedMaterial);
 
 		// Unbind, or next frame's shadow pass would write to a texture that is still bound for reading.
 		rlActiveTextureSlot(kShadowMapSlot);

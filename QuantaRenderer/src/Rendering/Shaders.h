@@ -25,6 +25,51 @@ void main()
 }
 )";
 
+	// The lit vertex shader for DrawMeshInstanced: the model matrix comes per instance, and raylib sets mvp to view * projection.
+	inline const char* kLitInstancedVertex = R"(#version 330
+
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in mat4 instanceTransform;
+
+uniform mat4 mvp;
+
+out vec3 fragPosition;
+out vec3 fragNormal;
+
+void main()
+{
+    vec4 world = instanceTransform * vec4(vertexPosition, 1.0);
+    fragPosition = world.xyz;
+    fragNormal = normalize(transpose(inverse(mat3(instanceTransform))) * vertexNormal);
+    gl_Position = mvp * world;
+}
+)";
+
+	// Depth only, for the shadow map, with DrawMeshInstanced.
+	inline const char* kDepthInstancedVertex = R"(#version 330
+
+in vec3 vertexPosition;
+in mat4 instanceTransform;
+
+uniform mat4 mvp;
+
+void main()
+{
+    gl_Position = mvp * instanceTransform * vec4(vertexPosition, 1.0);
+}
+)";
+
+	inline const char* kDepthFragment = R"(#version 330
+
+out vec4 finalColor;
+
+void main()
+{
+    finalColor = vec4(1.0);
+}
+)";
+
 	inline const char* kLitFragment = R"(#version 330
 
 in vec3 fragPosition;
