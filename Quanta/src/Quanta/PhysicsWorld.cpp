@@ -96,9 +96,9 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Update colliders (bounds & world positions)
 	{
 		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, dt);
+		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt);
 
-		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, dt, threadPool);
+		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
 	}
 
 	// Detect trigger events

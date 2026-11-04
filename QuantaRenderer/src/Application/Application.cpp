@@ -18,6 +18,14 @@
 
 namespace QuantaRenderer
 {
+	namespace
+	{
+		void DrawBounds(const Quanta::Math::Bounds& b, Color color)
+		{
+			DrawBoundingBox({ { b.min.x, b.min.y, b.min.z }, { b.max.x, b.max.y, b.max.z } }, color);
+		}
+	}
+
 	ApplicationContext Application::context;
 
 	int Application::Run()
@@ -131,21 +139,12 @@ namespace QuantaRenderer
 	void Application::DrawSelection() const
 	{
 		const Quanta::PhysicsWorld* world = context.physicsWorld;
-		if (world == nullptr || !context.hasSelection)
+		if (world == nullptr || !context.hasSelection || !world->colliders.ColliderExists(context.selectedCollider))
 			return;
 
-		// The selected collider's broad phase bounds. Query passes each proxy's bounds to the test and then
-		// its collider to the visit, so the test keeps the bounds and the visit checks whose they were.
-		Quanta::Math::Bounds current;
-		bool found = false;
-
-		auto keep = [&](const Quanta::Math::Bounds& b) { current = b; return true; };
-		auto match = [&](Quanta::ColliderHandle c) { found = (c == context.selectedCollider); return !found; };
-
-		world->broadPhase.Query(keep, match);
-
-		if (found)
-			DrawBoundingBox({ { current.min.x, current.min.y, current.min.z }, { current.max.x, current.max.y, current.max.z } }, YELLOW);
+		// The selected collider's broad phase bounds.
+		const Quanta::Collider& collider = world->colliders.colliders[context.selectedCollider];
+		DrawBounds(world->broadPhase.GetBounds(collider.broadPhaseProxy), YELLOW);
 	}
 
 	void Application::DrawBroadPhaseBounds() const
@@ -154,19 +153,19 @@ namespace QuantaRenderer
 		if (world == nullptr)
 			return;
 
-		// Query hands each proxy's bounds to the test: draw them there, and return false so nothing is visited.
-		auto draw = [](Color color)
-		{
-			return [color](const Quanta::Math::Bounds& b)
+		world->broadPhase.ForEachProxyBounds([](const Quanta::Math::Bounds& b, bool isStatic)
 			{
-				DrawBoundingBox({ { b.min.x, b.min.y, b.min.z }, { b.max.x, b.max.y, b.max.z } }, color);
-				return false;
-			};
-		};
-		auto none = [](Quanta::ColliderHandle) { return true; };
+				DrawBounds(b, isStatic ? Fade(LIGHTGRAY, 0.6f) : LIME);
+			});
 
-		world->broadPhase.QueryActive(draw(LIME), none);
-		world->broadPhase.QueryStatic(draw(Fade(LIGHTGRAY, 0.6f)), none);
+		if (!viewSettings.showBroadPhaseTree)
+			return;
+
+		// Internal nodes, coloured by depth: the hue turns as the tree goes down.
+		world->broadPhase.ForEachTreeNodeBounds([](const Quanta::Math::Bounds& b, int depth, bool isStatic)
+			{
+				DrawBounds(b, Fade(ColorFromHSV((float)((depth * 37) % 360), 0.8f, 1.0f), isStatic ? 0.25f : 0.5f));
+			});
 	}
 
 	void Application::LoadDemo(int index)

@@ -18,5 +18,6 @@ namespace QuantaRenderer
 
 		// Debug views
 		bool showBroadPhaseBounds = false;	// every broad phase proxy's bounds, active and static
+		bool showBroadPhaseTree = false;	// the broad phase trees' internal nodes, coloured by depth
 	};
 }

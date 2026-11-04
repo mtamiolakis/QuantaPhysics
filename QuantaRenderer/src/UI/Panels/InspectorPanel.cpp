@@ -22,31 +22,27 @@ namespace QuantaRenderer::UI
 		const char* const kCollisionDetectionModeNames[] = { "Discrete", "Speculative" };
 
 		// Is the collider still in the world? A selected body may have been removed since it was clicked and reentered.
-		// TODO: no public API for colliders yet (a ColliderRef with IsValid).
+		// TODO: add const getter for collider ref
 		bool ColliderExists(const Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
 		{
-			bool found = false;
-			auto all = [](const Quanta::Math::Bounds&) { return true; };
-			auto find = [&](Quanta::ColliderHandle c) { if (c == handle) { found = true; return false; } return true; };
-
-			world.broadPhase.Query(all, find);
-
-			return found;
+			return world.colliders.ColliderExists(handle);
 		}
 
-		// TODO: no public API for colliders yet (listing colliders, or counting a material's users).
+		// TODO: Add public api for getting material refs.
 		int CountMaterialUsers(const Quanta::PhysicsWorld& world, Quanta::SurfaceMaterialHandle material)
 		{
 			int count = 0;
-			auto all = [](const Quanta::Math::Bounds&) { return true; };
-			auto tally = [&](Quanta::ColliderHandle c)
-			{
-				if ((int)world.colliders.colliders[c].surfaceMaterial == (int)material)
-					count++;
-				return true;
-			};
 
-			world.broadPhase.Query(all, tally);
+			for (int i = 0; i < (int)world.colliders.colliders.size(); i++)
+			{
+				const Quanta::ColliderHandle handle(i);
+				if (!world.colliders.ColliderExists(handle))
+					continue;
+
+				if ((int)world.colliders.colliders[i].surfaceMaterial == (int)material)
+					count++;
+			}
+
 			return count;
 		}
 

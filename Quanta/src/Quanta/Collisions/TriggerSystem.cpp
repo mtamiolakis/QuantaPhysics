@@ -104,9 +104,7 @@ namespace Quanta
 		const bool triggerIsStatic = trigger.owner.GetOwnerType() == OwnerType::None;
 		const Math::Bounds bounds = world.shapes.ComputeBounds(trigger.shape, pose);
 
-		world.broadPhase.Query(
-			[&](const Math::Bounds& b) { return bounds.Overlaps(b); },
-			[&](ColliderHandle candidate)
+		world.broadPhase.Query(bounds, [&](ColliderHandle candidate)
 			{
 				if (candidate == state.collider)
 					return true;

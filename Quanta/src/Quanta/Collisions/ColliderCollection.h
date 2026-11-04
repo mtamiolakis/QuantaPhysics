@@ -154,8 +154,10 @@ namespace Quanta
 					break;
 			}
 
-			// Remove from broadphase
-			broadPhase.RemoveProxy(col.broadPhaseProxy);
+			// Remove from broadphase. The last proxy of the tree takes this one's index.
+			const BroadPhaseMovedProxy moved = broadPhase.RemoveProxy(col.broadPhaseProxy);
+			if (moved.moved)
+				colliders[moved.collider].broadPhaseProxy = moved.proxy;
 
 			// Remove from collisionFilter
 			collisionFilter.RemoveCollider(handle);
@@ -170,7 +172,7 @@ namespace Quanta
 		}
 
 		// Updates the rigidbody collider positions and their bounds in the broad phase and their world pose.
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float dt)
+		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -202,10 +204,9 @@ namespace Quanta
 
 					// Compute Bounds
 					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
-					
-					// Add contact offset to bounds
-					bounds.min -= broadPhaseMargin;
-					bounds.max += broadPhaseMargin;
+					bounds.min -= speculativeDistance;
+					bounds.max += speculativeDistance;
+
 
 					// Expand bounds more based on current velocity
 					if (collisionMode == CollisionDetectionMode::Speculative)
@@ -221,12 +222,12 @@ namespace Quanta
 					}
 
 					// Update proxy
-					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
 				}
 			}
 		}
 
-		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin)
+		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
 		{
 			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
 			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
@@ -249,13 +250,11 @@ namespace Quanta
 
 				// Compute Bounds
 				Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
-
-				// Add contact offset to bounds
-				bounds.min -= broadPhaseMargin;
-				bounds.max += broadPhaseMargin;
+				bounds.min -= speculativeDistance;
+				bounds.max += speculativeDistance;
 
 				// Update proxy
-				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
+				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
 			}
 		}
 
@@ -311,11 +310,11 @@ namespace Quanta
 		}
 
 		// Updates the bounds of the softbodies in the broad phase
-		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float dt, Collections::ThreadPool& threadPool)
+		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt, Collections::ThreadPool& threadPool)
 		{
 			const SoftbodySet& activeSet = softbodies.GetActiveSetReadOnly();
 
-			// Update shape data, and then update bounds in broad phase.
+			// Update shape data.
 			Utilities::ParallelFor(threadPool, (int)activeSet.bodies.size(), 1, [&](int start, int end, int worker)
 				{
 					for (int i = start; i < end; i++)
@@ -335,18 +334,24 @@ namespace Quanta
 
 									shape.Refresh(view, dt);
 								});
-
-							// Update bounds in broad phase
-							const Collider& collider = colliders[handle];
-
-							Math::Bounds bounds = shapes.ComputeBounds(collider.shape, Math::Pose::Identity());
-							bounds.min -= broadPhaseMargin;
-							bounds.max += broadPhaseMargin;
-
-							broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds);
 						}
 					}
 				});
+
+			// Update bounds in broad phase.
+			for (const Softbody& body : activeSet.bodies)
+			{
+				for (const ColliderHandle handle : body.attachedColliders)
+				{
+					const Collider& collider = colliders[handle];
+
+					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, Math::Pose::Identity());
+					bounds.min -= speculativeDistance;
+					bounds.max += speculativeDistance;
+
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
+				}
+			}
 		}
 	
 		void Clear()

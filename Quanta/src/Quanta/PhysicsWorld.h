@@ -110,14 +110,8 @@ namespace Quanta
 		template <typename OnHit>
 		void RaycastQuery(const Math::Ray& ray, const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit)
 		{
-			float maxDistance = ray.distance;
-			const Math::Vector3 invDir(1.0f / ray.direction.x, 1.0f / ray.direction.y, 1.0f / ray.direction.z);
-
-			broadPhase.Query(
-				[&](const Math::Bounds& b) { return RaycastBounds(b, ray.origin, invDir, maxDistance); },
-				[&](ColliderHandle c)
+			broadPhase.Raycast(ray, [&](ColliderHandle c, float& maxDistance)
 				{
-					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
 					const Collider& col = colliders.colliders[c];
 					if (!layerMask.CheckLayer(col.GetLayer()))
 						return true;
@@ -436,9 +430,7 @@ namespace Quanta
 
 			int startSize = outResult.size();
 
-			broadPhase.Query(
-				[&](const Math::Bounds& b) { return sphereBounds.Overlaps(b); },
-				[&](ColliderHandle c)
+			broadPhase.Query(sphereBounds, [&](ColliderHandle c)
 				{
 					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
 					const Collider& col = colliders.colliders[c];
@@ -468,9 +460,7 @@ namespace Quanta
 
 			int startSize = outResult.size();
 
-			broadPhase.Query(
-				[&](const Math::Bounds& b) { return capsuleBounds.Overlaps(b); },
-				[&](ColliderHandle c)
+			broadPhase.Query(capsuleBounds, [&](ColliderHandle c)
 				{
 					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
 					const Collider& col = colliders.colliders[c];
@@ -500,9 +490,7 @@ namespace Quanta
 
 			int startSize = outResult.size();
 
-			broadPhase.Query(
-				[&](const Math::Bounds& b) { return boxBounds.Overlaps(b); },
-				[&](ColliderHandle c)
+			broadPhase.Query(boxBounds, [&](ColliderHandle c)
 				{
 					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
 					const Collider& col = colliders.colliders[c];

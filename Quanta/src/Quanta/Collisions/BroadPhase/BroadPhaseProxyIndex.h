@@ -21,7 +21,7 @@ namespace Quanta
 
 		int GetTreeIndex() const
 		{
-			return (int)(packedValue & 0xC0000000) >> 30;
+			return (int)((packedValue & 0xC0000000) >> 30);
 		}
 
 		int GetLeafIndex() const

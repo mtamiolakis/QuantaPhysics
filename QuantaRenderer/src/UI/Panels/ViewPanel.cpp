@@ -38,6 +38,9 @@ namespace QuantaRenderer::UI
 		ImGui::SeparatorText("Debug");
 
 		ImGui::Checkbox("Broad phase bounds", &settings.showBroadPhaseBounds);
-		ImGui::SetItemTooltip("The bounds the broad phase tests for pairs and queries.\nGreen: active (bodies). Grey: static colliders.");
+
+		ImGui::BeginDisabled(!settings.showBroadPhaseBounds);
+		ImGui::Checkbox("Broad phase tree", &settings.showBroadPhaseTree);
+		ImGui::EndDisabled();
 	}
 }
