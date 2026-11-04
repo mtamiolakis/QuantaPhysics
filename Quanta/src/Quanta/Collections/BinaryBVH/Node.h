@@ -40,7 +40,10 @@ namespace Quanta::Collections
         static constexpr uint32_t k_ValidityBitMask = 0b10000000000000000000000000000000;
         static constexpr int k_ChildIndexInParentShift = 30;
         static constexpr uint32_t k_ChildIndexInParentMask = 0b01000000000000000000000000000000;
-        static constexpr uint32_t k_ParentNodeIndexMask = 0b00111111111111111111111111111111;
+
+        // Set when a leaf below this node moved since the last rebuild. SetParent keeps it, Clear resets it.
+        static constexpr uint32_t k_MovedBitMask = 0b00100000000000000000000000000000;
+        static constexpr uint32_t k_ParentNodeIndexMask = 0b00011111111111111111111111111111;
 
         /// <summary>
         /// Initializes a new, empty instance, of the <see cref="NodeMetadata"/> struct.
@@ -86,13 +89,29 @@ namespace Quanta::Collections
         }
 
         /// <summary>
+        /// Gets whether a leaf below this node moved since the last rebuild.
+        /// </summary>
+        bool IsMoved() const
+        {
+            return (packedValue & k_MovedBitMask) != 0;
+        }
+
+        /// <summary>
+        /// Marks that a leaf below this node moved.
+        /// </summary>
+        void SetMoved()
+        {
+            packedValue |= k_MovedBitMask;
+        }
+
+        /// <summary>
         /// Sets the parent and the index of the node in the parent.
         /// </summary>
         /// <param name="parentNodeIndex"></param>
         /// <param name="childIndexInParent"></param>
         void SetParent(int parentNodeIndex, int childIndexInParent)
         {
-            packedValue = (1u << k_ValidityBitShift) | (((uint32_t)childIndexInParent << k_ChildIndexInParentShift) & k_ChildIndexInParentMask) | ((uint32_t)parentNodeIndex & k_ParentNodeIndexMask);
+            packedValue = (packedValue & k_MovedBitMask) | (1u << k_ValidityBitShift) | (((uint32_t)childIndexInParent << k_ChildIndexInParentShift) & k_ChildIndexInParentMask) | ((uint32_t)parentNodeIndex & k_ParentNodeIndexMask);
         }
 
         /// <summary>

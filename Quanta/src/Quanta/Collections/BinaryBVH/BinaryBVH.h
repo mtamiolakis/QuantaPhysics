@@ -1,21 +1,31 @@
 #pragma once
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Simd/Bounds4.h>
 
 #include <Quanta/Collections/BinaryBVH/Node.h>
 #include <Quanta/Collections/BinaryBVH/NodeChild.h>
 #include <Quanta/Collections/BinaryBVH/Leaf.h>
 #include <Quanta/Collections/BinaryBVH/RefinementOptions.h>
+#include <Quanta/Collections/BinaryBVH/BinnedBuilder.h>
+#include <Quanta/Collections/BinaryBVH/TraversalStack.h>
 
 #include <vector>
+#include <algorithm>
+#include <numeric>
+#include <cassert>
+#include <cmath>
+#include <type_traits>
 
-// Partly inspired from bepuphysics v2(https://github.com/bepu/bepuphysics2)  
+// Partly inspired from bepuphysics v2(https://github.com/bepu/bepuphysics2) and Box3D (https://github.com/erincatto/box3d)
 
 
 namespace Quanta::Collections
 {
 	/// <summary>
-	/// A binary bounding volume hierarchy (BVH) for fast spatial queries.
+	/// A binary bounding volume hierarchy (BVH) for fast spatial queries. Leaves are plain indices.
+	/// With fewer than 2 leaves the root's slots hold the leaves directly (only ChildA for 1 leaf).
+	/// Kept up to date with Refit when every leaf moves each step, or with MoveLeaf and RebuildMoved when few do.
 	/// </summary>
 	struct BoundingVolumeHierarchy
 	{
@@ -26,6 +36,14 @@ namespace Quanta::Collections
         std::vector<Node> nodes = {};
         std::vector<NodeMetadata> nodesMetadata = {};
         std::vector<Leaf> leaves = {};
+
+        // Every child node has a higher index than its parent: Refit can then run as a backward loop.
+        bool ordered = true;
+
+        // Build scratch.
+        BinnedBuilder builder;
+        std::vector<NodeChild> buildItems;
+        std::vector<int> buildSlots;
 
         Node& GetRoot()
         {
@@ -39,6 +57,8 @@ namespace Quanta::Collections
 
             nodes.push_back(Node()); // Ensure the root node does not contain garbage data.
             nodesMetadata.push_back(NodeMetadata());
+
+            ordered = true;
         }
 
         /// <summary>
@@ -47,10 +67,6 @@ namespace Quanta::Collections
         /// <returns>The cost of a bounding box. Used to compare the quality of bounding boxes.</returns>
         static float ComputeBoundsCostMetric(const Simd::Bounds4& bounds)
         {
-            // For now we use SAH(Surface Area Heuristic) for calculating quality. 
-            // Higher return values mean lower quality of the bounds.
-
-            // To avoid extra multiplications, we use half of the surface area of the bounds.
             return bounds.HalfSurfaceArea();
         }
 
@@ -59,11 +75,11 @@ namespace Quanta::Collections
         /// </summary>
         /// <param name="nodeIndex">The node index this leaf is child of.</param>
         /// <param name="childIndex">The child index of this leaf.</param>
-        /// <returns></returns>
+        /// <returns>The new leaf index.</returns>
         int AddLeaf(int nodeIndex, int childIndex)
         {
             leaves.push_back(Leaf(nodeIndex, childIndex));
-            return leaves.size() - 1;
+            return (int)leaves.size() - 1;
         }
 
         void TryRotate(int rotationRootNodeIndex)
@@ -113,6 +129,9 @@ namespace Quanta::Collections
             // Choose the rotation with the most decrease in cost.
             if (leftRotationCostDelta < 0 || rightRotationCostDelta < 0)
             {
+                // Rotations can break the node ordering.
+                ordered = false;
+
                 if (leftRotationCostDelta < rightRotationCostDelta)
                 {
                     // Perform left rotation.
@@ -158,6 +177,10 @@ namespace Quanta::Collections
                     {
                         nodesMetadata[nodeToReplace.ChildB.GetNodeIndex()].SetParent(nodeIndexToReplace, 1);
                     }
+
+                    // Keep the moved path connected.
+                    if (nodesMetadata[rotationRootNodeIndex].IsMoved())
+                        nodesMetadata[nodeIndexToReplace].SetMoved();
                 }
                 else
                 {
@@ -204,6 +227,10 @@ namespace Quanta::Collections
                     {
                         nodesMetadata[nodeToReplace.ChildB.GetNodeIndex()].SetParent(nodeIndexToReplace, 1);
                     }
+
+                    // Keep the moved path connected.
+                    if (nodesMetadata[rotationRootNodeIndex].IsMoved())
+                        nodesMetadata[nodeIndexToReplace].SetMoved();
                 }
             }
         }
@@ -227,7 +254,252 @@ namespace Quanta::Collections
             }
         }
 
+        /// <summary>
+        /// Removes the node at index <paramref name="nodeIndex"/>.
+        /// If the node to be removed is not at the end of the nodes array, the last node will be moved to the current index.
+        /// </summary>
+        /// <param name="nodeIndex">The index of the node to remove.</param>
+        void RemoveNode(int nodeIndex)
+        {
+            if (nodeIndex < (int)nodes.size() - 1)
+            {
+                ordered = false;
+
+                Node& node = nodes[nodeIndex];
+                node = nodes[nodes.size() - 1];
+
+                NodeMetadata& metaNode = nodesMetadata[nodeIndex];
+                metaNode = nodesMetadata[nodes.size() - 1];
+
+                nodes[metaNode.GetParentNodeIndex()].GetChild(metaNode.GetChildIndexInParent()).SetNodeIndex(nodeIndex);
+
+                for (int i = 0; i < 2; i++)
+                {
+                    NodeChild& child = node.GetChild(i);
+                    if (child.IsNode())
+                    {
+                        nodesMetadata[child.index].SetParent(nodeIndex, i);
+                    }
+                    else
+                    {
+                        leaves[child.GetLeafIndex()] = Leaf(nodeIndex, i);
+                    }
+                }
+            }
+
+            nodes.pop_back();
+            nodesMetadata.pop_back();
+        }
+
+        // Builds the whole tree from buildItems, which must hold every leaf.
+        void BuildFromItems()
+        {
+            const int count = (int)buildItems.size();
+
+            nodes.assign(std::max(1, count - 1), Node());
+            nodesMetadata.assign(nodes.size(), NodeMetadata());
+
+            if (count == 1)
+            {
+                nodes[0].ChildA = buildItems[0];
+                leaves[buildItems[0].GetLeafIndex()] = Leaf(0, 0);
+            }
+            else if (count >= 2)
+            {
+                buildSlots.resize(count - 1);
+                std::iota(buildSlots.begin(), buildSlots.end(), 0);
+                builder.Build(buildItems, buildSlots, nodes, nodesMetadata, leaves);
+            }
+
+            ordered = true;
+        }
+
+        // Calls f and returns whether to continue: f may return bool (false stops) or nothing.
+        template <typename F, typename... Args>
+        static bool InvokeContinue(F& f, Args&&... args)
+        {
+            if constexpr (std::is_same_v<std::invoke_result_t<F&, Args...>, bool>)
+            {
+                return f(std::forward<Args>(args)...);
+            }
+            else
+            {
+                f(std::forward<Args>(args)...);
+                return true;
+            }
+        }
+
+        // Recursive refit for trees that aren't ordered. Returns the subtree's bounds.
+        template <typename F>
+        Simd::Bounds4 RefitDown(int nodeIndex, F& leafBounds)
+        {
+            Node& node = nodes[nodeIndex];
+
+            for (int i = 0; i < 2; i++)
+            {
+                NodeChild& child = node.GetChild(i);
+                if (child.IsNode())
+                    child.SetBounds(RefitDown(child.GetNodeIndex(), leafBounds));
+                else
+                    leafBounds(child.GetLeafIndex(), child.min, child.max);
+            }
+
+            return Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds());
+        }
+
+        // A ray, or a box swept along a ray (expansion = the box's half extents).
+        struct TreeRay
+        {
+            Simd::Float4 origin;
+            Simd::Float4 inverseDirection;
+            Simd::Float4 expansion;
+        };
+
+        static TreeRay CreateRay(const Math::Vector3& origin, const Math::Vector3& direction, const Math::Vector3& expansion)
+        {
+            // No zero components, so the inverse stays finite.
+            Math::Vector3 inverse;
+            for (int i = 0; i < 3; i++)
+            {
+                const float d = direction[i];
+                inverse[i] = 1.0f / (std::abs(d) < 1e-20f ? (d < 0.0f ? -1e-20f : 1e-20f) : d);
+            }
+
+            return { Simd::Load(origin), Simd::Load(inverse), Simd::Load(expansion) };
+        }
+
+        // Whether the ray enters the child's bounds within [0, maxT], and where.
+        static bool Intersects(const TreeRay& ray, const NodeChild& child, float maxT, float& entry)
+        {
+            using namespace Simd;
+
+            const Bounds4 bounds = child.GetBounds();
+            const Float4 t1 = (bounds.min - ray.expansion - ray.origin) * ray.inverseDirection;
+            const Float4 t2 = (bounds.max + ray.expansion - ray.origin) * ray.inverseDirection;
+            const Float4 tNear = Min(t1, t2);
+            const Float4 tFar = Max(t1, t2);
+
+            entry = std::max(std::max(GetX(tNear), GetLane<1>(tNear)), std::max(GetLane<2>(tNear), 0.0f));
+            const float exit = std::min(std::min(GetX(tFar), GetLane<1>(tFar)), std::min(GetLane<2>(tFar), maxT));
+
+            return entry <= exit;
+        }
+
+        // Ray or box cast, nearer child first. onLeaf(leafIndex, maxT) may shrink maxT.
+        template <typename F>
+        void Cast(const TreeRay& ray, float maxT, F& onLeaf) const
+        {
+            const int count = LeafCount();
+            if (count == 0)
+                return;
+
+            float entryA, entryB;
+
+            if (count == 1)
+            {
+                if (Intersects(ray, nodes[0].ChildA, maxT, entryA))
+                    InvokeContinue(onLeaf, nodes[0].ChildA.GetLeafIndex(), maxT);
+                return;
+            }
+
+            TraversalStack stack;
+            int nodeIndex = 0;
+
+            while (true)
+            {
+                const Node& node = nodes[nodeIndex];
+                const bool hitA = Intersects(ray, node.ChildA, maxT, entryA);
+                const bool hitB = Intersects(ray, node.ChildB, maxT, entryB);
+
+                // Visit the nearer hit first.
+                const bool aFirst = !hitB || (hitA && entryA <= entryB);
+                const NodeChild& first = aFirst ? node.ChildA : node.ChildB;
+                const NodeChild& second = aFirst ? node.ChildB : node.ChildA;
+                const bool hitFirst = aFirst ? hitA : hitB;
+                const bool hitSecond = aFirst ? hitB : hitA;
+                const float entrySecond = aFirst ? entryB : entryA;
+
+                // The second child is pushed first, so the first is visited next.
+                if (hitSecond && second.IsNode())
+                    stack.Push(second.GetNodeIndex());
+
+                if (hitFirst)
+                {
+                    if (first.IsNode())
+                        stack.Push(first.GetNodeIndex());
+                    else if (!InvokeContinue(onLeaf, first.GetLeafIndex(), maxT))
+                        return;
+                }
+
+                // The first leaf may have shrunk maxT.
+                if (hitSecond && second.IsLeaf() && entrySecond <= maxT)
+                {
+                    if (!InvokeContinue(onLeaf, second.GetLeafIndex(), maxT))
+                        return;
+                }
+
+                if (stack.IsEmpty())
+                    return;
+
+                nodeIndex = stack.Pop();
+            }
+        }
+
+        // Reports the overlapping leaf pairs between two disjoint subtrees, possibly of different trees. Leaves of a come first.
+        template <typename F>
+        static void FindOverlapsBetween(const BoundingVolumeHierarchy& treeA, const NodeChild& a,
+                                        const BoundingVolumeHierarchy& treeB, const NodeChild& b, F& onPair)
+        {
+            if (a.IsLeaf() && b.IsLeaf())
+            {
+                onPair(a.GetLeafIndex(), b.GetLeafIndex());
+                return;
+            }
+
+            // Descend the side that is a node, or the larger one when both are.
+            if (b.IsLeaf() || (a.IsNode() && a.leafCount >= b.leafCount))
+            {
+                const Node& node = treeA.nodes[a.GetNodeIndex()];
+                const Simd::Bounds4 boundsB = b.GetBounds();
+
+                if (node.ChildA.GetBounds().Overlaps(boundsB))
+                    FindOverlapsBetween(treeA, node.ChildA, treeB, b, onPair);
+                if (node.ChildB.GetBounds().Overlaps(boundsB))
+                    FindOverlapsBetween(treeA, node.ChildB, treeB, b, onPair);
+            }
+            else
+            {
+                const Node& node = treeB.nodes[b.GetNodeIndex()];
+                const Simd::Bounds4 boundsA = a.GetBounds();
+
+                if (boundsA.Overlaps(node.ChildA.GetBounds()))
+                    FindOverlapsBetween(treeA, a, treeB, node.ChildA, onPair);
+                if (boundsA.Overlaps(node.ChildB.GetBounds()))
+                    FindOverlapsBetween(treeA, a, treeB, node.ChildB, onPair);
+            }
+        }
+
+        // Pairs inside each child, then pairs across the two children.
+        template <typename F>
+        void FindSelfOverlapsInNode(int nodeIndex, F& onPair) const
+        {
+            const Node& node = nodes[nodeIndex];
+
+            if (node.ChildA.IsNode())
+                FindSelfOverlapsInNode(node.ChildA.GetNodeIndex(), onPair);
+            if (node.ChildB.IsNode())
+                FindSelfOverlapsInNode(node.ChildB.GetNodeIndex(), onPair);
+
+            if (node.ChildA.GetBounds().Overlaps(node.ChildB.GetBounds()))
+                FindOverlapsBetween(*this, node.ChildA, *this, node.ChildB, onPair);
+        }
+
     public:
+        BoundingVolumeHierarchy()
+            : BoundingVolumeHierarchy(0)
+        {
+        }
+
         /// <summary>
         /// Initializes a new instance of the <see cref="BoundingVolumeHierarchy"/> struct.
         /// </summary>
@@ -246,9 +518,210 @@ namespace Quanta::Collections
         /// <returns>The number of items(leaves) of the BVH.</returns>
         int LeafCount() const
         {
-            return leaves.size();
+            return (int)leaves.size();
         }
 
+        /// <summary>
+        /// The bounds of the whole tree. Empty (inverted) bounds when the tree has no leaves.
+        /// </summary>
+        Simd::Bounds4 GetBounds() const
+        {
+            const int count = LeafCount();
+            if (count == 0)
+                return Simd::Bounds4::Empty();
+            if (count == 1)
+                return nodes[0].ChildA.GetBounds();
+
+            return Simd::Bounds4::Combine(nodes[0].ChildA.GetBounds(), nodes[0].ChildB.GetBounds());
+        }
+
+        /// <summary>
+        /// The bounds of a leaf, as stored in the tree.
+        /// </summary>
+        Simd::Bounds4 GetLeafBounds(int leafIndex) const
+        {
+            const Leaf leaf = leaves[leafIndex];
+            return nodes[leaf.GetParentNodeIndex()].GetChild(leaf.GetChildIndexInParent()).GetBounds();
+        }
+
+        /// <summary>
+        /// The tree's SAH cost: the sum of the internal nodes' half surface areas.
+        /// Rebuild when it grows well past its value right after a build.
+        /// </summary>
+        float ComputeCost() const
+        {
+            if (LeafCount() < 2)
+                return 0.0f;
+
+            float cost = GetBounds().HalfSurfaceArea();
+            if (LeafCount() == 2)
+                return cost;
+
+            for (const Node& node : nodes)
+            {
+                if (node.ChildA.IsNode()) cost += node.ChildA.GetBounds().HalfSurfaceArea();
+                if (node.ChildB.IsNode()) cost += node.ChildB.GetBounds().HalfSurfaceArea();
+            }
+
+            return cost;
+        }
+
+        // ----- Building -----
+
+        /// <summary>
+        /// Builds the whole tree over 'count' leaves. getLeafBounds(i) returns leaf i's Simd::Bounds4.
+        /// </summary>
+        template <typename F>
+        void Build(int count, F&& getLeafBounds)
+        {
+            leaves.resize(count);
+            buildItems.resize(count);
+
+            for (int i = 0; i < count; i++)
+            {
+                NodeChild item = {};
+                item.SetBounds(getLeafBounds(i));
+                item.SetLeafIndex(i);
+                item.leafCount = 1;
+                buildItems[i] = item;
+            }
+
+            BuildFromItems();
+        }
+
+        /// <summary>
+        /// Builds the whole tree over the given leaf bounds (leaf i = leafBounds[i]).
+        /// </summary>
+        void Build(const Simd::Bounds4* leafBounds, int count)
+        {
+            Build(count, [leafBounds](int i) { return leafBounds[i]; });
+        }
+
+        /// <summary>
+        /// Rebuilds the whole tree from the leaves' current bounds. Leaf indices don't change.
+        /// </summary>
+        void Rebuild()
+        {
+            const int count = LeafCount();
+            buildItems.resize(count);
+
+            for (int i = 0; i < count; i++)
+            {
+                const Leaf leaf = leaves[i];
+                buildItems[i] = nodes[leaf.GetParentNodeIndex()].GetChild(leaf.GetChildIndexInParent());
+            }
+
+            BuildFromItems();
+        }
+
+        /// <summary>
+        /// Sets a leaf's bounds, grows its ancestors to contain them and marks the path as moved for RebuildMoved.
+        /// For the broad phase: call it when a leaf leaves its enlarged bounds.
+        /// </summary>
+        /// <param name="leafIndex">The leaf.</param>
+        /// <param name="enlargedBounds">The new bounds, usually the object's bounds grown by a margin.</param>
+        void MoveLeaf(int leafIndex, const Simd::Bounds4& enlargedBounds)
+        {
+            const Leaf leaf = leaves[leafIndex];
+            int nodeIndex = leaf.GetParentNodeIndex();
+            nodes[nodeIndex].GetChild(leaf.GetChildIndexInParent()).SetBounds(enlargedBounds);
+
+            while (true)
+            {
+                NodeMetadata& meta = nodesMetadata[nodeIndex];
+                const bool wasMoved = meta.IsMoved();
+                meta.SetMoved();
+
+                if (!meta.IsSet())
+                    break; // The root.
+
+                NodeChild& slot = nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent());
+                const Simd::Bounds4 slotBounds = slot.GetBounds();
+                const bool grew = !slotBounds.Contains(enlargedBounds);
+
+                if (grew)
+                    slot.SetBounds(Simd::Bounds4::Combine(slotBounds, enlargedBounds));
+
+                // The ancestors are already marked and contain these bounds.
+                if (!grew && wasMoved)
+                    break;
+
+                nodeIndex = meta.GetParentNodeIndex();
+            }
+        }
+
+        /// <summary>
+        /// Whether any leaf moved (MoveLeaf) since the last rebuild.
+        /// </summary>
+        bool HasMovedLeaves() const
+        {
+            return nodesMetadata[0].IsMoved();
+        }
+
+        /// <summary>
+        /// Rebuilds the part of the tree above moved leaves, keeping unmoved subtrees whole and reusing the rebuilt nodes' slots.
+        /// </summary>
+        void RebuildMoved()
+        {
+            if (!nodesMetadata[0].IsMoved())
+                return;
+
+            if (LeafCount() <= 2)
+            {
+                // The root's slots are the leaves: nothing to rebuild.
+                nodesMetadata[0].Clear();
+                return;
+            }
+
+            // Moved nodes give their slots back; their other children become the items to build over.
+            buildItems.clear();
+            buildSlots.clear();
+            bool onlyLeaves = true;
+
+            TraversalStack stack;
+            stack.Push(0);
+            while (!stack.IsEmpty())
+            {
+                const int nodeIndex = stack.Pop();
+                buildSlots.push_back(nodeIndex);
+
+                for (int i = 0; i < 2; i++)
+                {
+                    const NodeChild& child = nodes[nodeIndex].GetChild(i);
+
+                    if (child.IsNode() && nodesMetadata[child.GetNodeIndex()].IsMoved())
+                    {
+                        stack.Push(child.GetNodeIndex());
+                    }
+                    else
+                    {
+                        buildItems.push_back(child);
+                        onlyLeaves = onlyLeaves && child.IsLeaf();
+                    }
+                }
+            }
+
+            // Sorted slots keep parents before their children and the root at 0.
+            std::sort(buildSlots.begin(), buildSlots.end());
+            nodesMetadata[0].Clear();
+
+            builder.Build(buildItems, buildSlots, nodes, nodesMetadata, leaves);
+
+            // Kept subtrees may now have lower indices than their parents.
+            ordered = onlyLeaves;
+        }
+
+        /// <summary>
+        /// The split heuristic of Build, Rebuild and RebuildMoved.
+        /// </summary>
+        void SetBuildHeuristic(BuildHeuristic heuristic)
+        {
+            builder.heuristic = heuristic;
+        }
+
+        // ----- Incremental changes -----
+
+        // TODO: Use branch-and-bound sibling search here, like Box3D, if trees built by Add show slow queries in the profiler.
         /// <summary>
         /// Adds the given bounding box to the tree and returns its leaf index.
         /// </summary>
@@ -268,7 +741,7 @@ namespace Quanta::Collections
             {
                 NodeChild& leafChild = leaves.empty() ? nodes[0].ChildA : nodes[0].ChildB;
                 leafChild.SetBounds(bounds4);
-                newLeafIndex = AddLeaf(0, leaves.size());
+                newLeafIndex = AddLeaf(0, (int)leaves.size());
                 leafChild.leafCount = 1;
                 leafChild.SetLeafIndex(newLeafIndex);
                 return newLeafIndex;
@@ -276,10 +749,9 @@ namespace Quanta::Collections
 
             // We need to traverse the tree to find the right place for the new leaf.
             {
-                // Ensure Node Capacity.
                 int nodeIndex = 0;
                 const int newNodeIndex = (int)nodes.size();
-                nodes.push_back(Node());              // every insertion past the root creates exactly one node
+                nodes.push_back(Node()); // Every insertion past the root creates exactly one node.
                 nodesMetadata.push_back(NodeMetadata());
                 newLeafIndex = AddLeaf(newNodeIndex, 0);
 
@@ -300,15 +772,11 @@ namespace Quanta::Collections
                     float boundsMetricIncreaseA = ComputeBoundsCostMetric(combinedA) - ComputeBoundsCostMetric(node.ChildA.GetBounds());
                     float boundsMetricIncreaseB = ComputeBoundsCostMetric(combinedB) - ComputeBoundsCostMetric(node.ChildB.GetBounds());
 
-                    // Choose the subtree we should go with.
                     // Prefer the child with less increase in our Bounds Metric. If equal prefer the one with less leaves.
                     bool useSubtreeA = boundsMetricIncreaseA == boundsMetricIncreaseB ? (node.ChildA.leafCount < node.ChildB.leafCount) : boundsMetricIncreaseA < boundsMetricIncreaseB;
 
-                    // Calculate final merged boxes
                     Bounds4& chosenCombinedBounds = useSubtreeA ? combinedA : combinedB;
                     NodeChild& chosenChild = useSubtreeA ? node.ChildA : node.ChildB;
-
-                    //UnityEngine.Debug.LogError($"<color=green>ChosenChild</color>{chosenChild}");
 
                     if (chosenChild.IsLeaf())
                     {
@@ -316,7 +784,6 @@ namespace Quanta::Collections
                         Node& newNode = nodes[newNodeIndex];
                         NodeMetadata& newNodeMetadata = nodesMetadata[newNodeIndex];
 
-                        // Assign the metadata info
                         newNodeMetadata.SetParent(nodeIndex, useSubtreeA ? 0 : 1);
 
                         // Add the new bounds as the first child-leaf of the new node.
@@ -334,7 +801,6 @@ namespace Quanta::Collections
                         chosenChild.leafCount = 2;
                         chosenChild.SetNodeIndex(newNodeIndex);
 
-                        // New bounds inserted break.
                         break;
                     }
                     else
@@ -373,136 +839,6 @@ namespace Quanta::Collections
         }
 
         /// <summary>
-        /// Updates the bounds of the given leaf.
-        /// Does not refit.
-        /// </summary>
-        /// <param name="leafIndex">The leaf index.</param>
-        /// <param name="min">The bounds min.</param>
-        /// <param name="max">The bounds max.</param>
-        void Update(int leafIndex, const Math::Vector3& min, const Math::Vector3& max)
-        {
-            Leaf& leaf = leaves[leafIndex];
-
-            Node& parentNode = nodes[leaf.GetParentNodeIndex()];
-
-            NodeChild& child = parentNode.GetChild(leaf.GetChildIndexInParent());
-
-            child.min = min;
-            child.max = max;
-        }
-
-        /// <summary>
-        /// Updates the bounds of the given leaf.
-        /// Does not refit.
-        /// </summary>
-        /// <param name="leafIndex">The leaf index.</param>
-        /// <param name="max">The bounds.</param>
-        void Update(int leafIndex, const Simd::Bounds4 bounds)
-        {
-            Leaf& leaf = leaves[leafIndex];
-
-            Node& parentNode = nodes[leaf.GetParentNodeIndex()];
-
-            NodeChild& child = parentNode.GetChild(leaf.GetChildIndexInParent());
-
-            child.SetBounds(bounds);
-        }
-
-        /// <summary>
-        /// Refits all the way up to the root node, updating all the AABBs.
-        /// </summary>
-        /// <param name="nodeIndex">The node index to start refitting from.</param>
-        void RefitUp(int nodeIndex)
-        {
-            using namespace Simd;
-
-            while (nodesMetadata[nodeIndex].IsSet())
-            {
-                const NodeMetadata meta = nodesMetadata[nodeIndex];
-                const Node& node = nodes[nodeIndex];
-
-                nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent())
-                    .SetBounds(Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds()));
-
-                nodeIndex = meta.GetParentNodeIndex();
-            }
-        }
-
-        /// <summary>
-        /// Recursively refit this node and all its children with a depth-first traversal.
-        /// </summary>
-        /// <param name="nodeIndex">The node index to start refitting from.</param>
-        Simd::Bounds4 RefitDown(int nodeIndex)
-        {
-            Node& node = nodes[nodeIndex];
-
-            if (node.ChildA.IsNode())
-                node.ChildA.SetBounds(RefitDown(node.ChildA.GetNodeIndex()));
-            if (node.ChildB.IsNode())
-                node.ChildB.SetBounds(RefitDown(node.ChildB.GetNodeIndex()));
-
-            return Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds());
-        }
-
-        /// <summary>
-        /// Refits the whole tree recursively with a breadth-first manner.
-        /// </summary>
-        void Refit()
-        {
-            if (leaves.size() < 2)
-                return;   // the root's leaf children are the whole tree: nothing to refit
-
-            RefitDown(0);
-        }
-
-        /// <summary>
-        /// Refits all the way up to the root node, updating all the AABBs.
-        /// </summary>
-        /// <param name="leafIndex">The leaf to start refitting from.</param>
-        void RefitUpFromLeaf(int leafIndex)
-        {
-            RefitUp(leaves[leafIndex].GetParentNodeIndex());
-        }
-
-        /// <summary>
-        /// Removes the node at index <paramref name="nodeIndex"/>.
-        /// If the node to be removed is not at the end of the nodes array, the last node will be moved to the current index.
-        /// </summary>
-        /// <param name="nodeIndex">The index of the node to remove.</param>
-        void RemoveNode(int nodeIndex)
-        {
-            if (nodeIndex < nodes.size() - 1)
-            {
-                Node& node = nodes[nodeIndex];
-                node = nodes[nodes.size() - 1];
-
-                NodeMetadata& metaNode = nodesMetadata[nodeIndex];
-                metaNode = nodesMetadata[nodes.size() - 1];
-
-                nodes[metaNode.GetParentNodeIndex()].GetChild(metaNode.GetChildIndexInParent()).SetNodeIndex(nodeIndex);
-
-                for (int i = 0; i < 2; i++)
-                {
-                    NodeChild& child = node.GetChild(i);
-                    if (child.IsNode())
-                    {
-                        // Child is a node.
-                        nodesMetadata[child.index].SetParent(nodeIndex, i);
-                    }
-                    else
-                    {
-                        // Child is a leaf.
-                        leaves[child.GetLeafIndex()] = Leaf(nodeIndex, i);
-                    }
-                }
-            }
-
-            // Finally resize the list.
-            nodes.pop_back();
-            nodesMetadata.pop_back();
-        }
-
-        /// <summary>
         /// Removes the leaf with the given index.
         /// If the leaf to be removed is not at the end of the leaves array the last leaf will be moved to the removed leaf slot.
         /// </summary>
@@ -510,14 +846,14 @@ namespace Quanta::Collections
         /// <returns>The former index of the leaf that was moved into the removed leaf slot. If the removed leaf was the last one in the list -1 is returned.</returns>
         int RemoveAtSwapBack(int leafIndex)
         {
-            assert(leafIndex >= 0 && leafIndex < leaves.size() && "Leaf index out of range of [0,{leafList.Length - 1}].");
+            assert(leafIndex >= 0 && leafIndex < (int)leaves.size() && "Leaf index out of range");
 
             Leaf leaf = leaves[leafIndex];
 
             // Remove the leaf from the leaves list.
 
             // If it is not the last element swap.
-            if (leafIndex < leaves.size() - 1)
+            if (leafIndex < (int)leaves.size() - 1)
             {
                 Leaf lastLeaf = leaves[leaves.size()-1];
                 leaves[leafIndex] = std::move(leaves[leaves.size()-1]);
@@ -530,12 +866,10 @@ namespace Quanta::Collections
             leaves.pop_back();
 
 
-            // Decrement the leaf count.
             {
                 // Remove the leaf from the parent node.
                 Node& node = nodes[leaf.GetParentNodeIndex()];
                 NodeMetadata& metaNode = nodesMetadata[leaf.GetParentNodeIndex()];
-                NodeChild& nodeChild = node.GetChild(leaf.GetChildIndexInParent());
 
                 int survivorChildIndexInNode = leaf.GetChildIndexInParent() == 0 ? 1 : 0;
                 NodeChild& survivorChild = node.GetChild(survivorChildIndexInNode);
@@ -545,10 +879,7 @@ namespace Quanta::Collections
                 // Should the node collapse?
                 if (metaNode.IsSet())
                 {
-                    // This is a non-root internal node.
-                    // Since there are only two children in the node, then the node containing the removed leaf will collapse.
-
-                    // Move the other node into the first slot that used to point to the collapsing internal node.
+                    // A non-root node collapses: its other child takes its place in the parent.
                     NodeChild& childInParent = parentNode.GetChild(metaNode.GetChildIndexInParent());
                     childInParent = survivorChild;
 
@@ -572,30 +903,30 @@ namespace Quanta::Collections
                 }
                 else
                 {
-                    // This is the root node. It should not collapse.
-                    // If the other child is an internal node then it should become the new root.
+                    // The root doesn't collapse.
                     if (leaves.size() > 0)
                     {
                         // If the surviving child of the root is an internal node, then it should become the new root.
                         if (survivorChild.IsNode())
                         {
-                            // The survivor child is an internal node.
                             int pulledNodeIndex = survivorChild.GetNodeIndex();
+                            const bool moved = nodesMetadata[0].IsMoved() || nodesMetadata[pulledNodeIndex].IsMoved();
+
                             nodes[0] = nodes[pulledNodeIndex]; // Move it to the root.
                             nodesMetadata[0].Clear();
+                            if (moved)
+                                nodesMetadata[0].SetMoved();
 
-                            // Update the parent.
+                            // Update the children's parents.
                             for (int i = 0; i < 2; i++)
                             {
                                 NodeChild& child = nodes[0].GetChild(i);
                                 if (child.IsNode())
                                 {
-                                    // Child is a node.
                                     nodesMetadata[child.GetNodeIndex()].SetParent(0, i);
                                 }
                                 else
                                 {
-                                    // Child is a leaf.
                                     leaves[child.GetLeafIndex()] = Leaf(0, i);
                                 }
                             }
@@ -618,7 +949,226 @@ namespace Quanta::Collections
                 }
             }
 
-            return leafIndex < leaves.size() ? leaves.size() : -1;
+            return leafIndex < (int)leaves.size() ? (int)leaves.size() : -1;
+        }
+
+        /// <summary>
+        /// Updates the bounds of the given leaf.
+        /// Does not refit.
+        /// </summary>
+        /// <param name="leafIndex">The leaf index.</param>
+        /// <param name="min">The bounds min.</param>
+        /// <param name="max">The bounds max.</param>
+        void Update(int leafIndex, const Math::Vector3& min, const Math::Vector3& max)
+        {
+            const Leaf leaf = leaves[leafIndex];
+
+            NodeChild& child = nodes[leaf.GetParentNodeIndex()].GetChild(leaf.GetChildIndexInParent());
+
+            child.min = min;
+            child.max = max;
+        }
+
+        /// <summary>
+        /// Updates the bounds of the given leaf.
+        /// Does not refit.
+        /// </summary>
+        /// <param name="leafIndex">The leaf index.</param>
+        /// <param name="bounds">The bounds.</param>
+        void Update(int leafIndex, const Simd::Bounds4& bounds)
+        {
+            const Leaf leaf = leaves[leafIndex];
+
+            nodes[leaf.GetParentNodeIndex()].GetChild(leaf.GetChildIndexInParent()).SetBounds(bounds);
+        }
+
+        // ----- Refitting -----
+
+        /// <summary>
+        /// Refits all the way up to the root node, updating all the AABBs.
+        /// </summary>
+        /// <param name="nodeIndex">The node index to start refitting from.</param>
+        void RefitUp(int nodeIndex)
+        {
+            while (nodesMetadata[nodeIndex].IsSet())
+            {
+                const NodeMetadata meta = nodesMetadata[nodeIndex];
+                const Node& node = nodes[nodeIndex];
+
+                nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent())
+                    .SetBounds(Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds()));
+
+                nodeIndex = meta.GetParentNodeIndex();
+            }
+        }
+
+        /// <summary>
+        /// Refits all the way up to the root node, updating all the AABBs.
+        /// </summary>
+        /// <param name="leafIndex">The leaf to start refitting from.</param>
+        void RefitUpFromLeaf(int leafIndex)
+        {
+            RefitUp(leaves[leafIndex].GetParentNodeIndex());
+        }
+
+        /// <summary>
+        /// Refits the whole tree in one pass, letting leafBounds(leafIndex, min, max) write each leaf's new bounds.
+        /// </summary>
+        /// <param name="leafBounds">Called as leafBounds(int leafIndex, Math::Vector3&amp; min, Math::Vector3&amp; max).</param>
+        template <typename F>
+        void Refit(F&& leafBounds)
+        {
+            const int count = LeafCount();
+            if (count == 0)
+                return;
+
+            if (count == 1)
+            {
+                NodeChild& child = nodes[0].ChildA;
+                leafBounds(child.GetLeafIndex(), child.min, child.max);
+                return;
+            }
+
+            if (!ordered)
+            {
+                RefitDown(0, leafBounds);
+                return;
+            }
+
+            // Children come after their parents, so each node is complete before its parent reads it.
+            for (int nodeIndex = (int)nodes.size() - 1; nodeIndex >= 0; nodeIndex--)
+            {
+                Node& node = nodes[nodeIndex];
+
+                if (node.ChildA.IsLeaf()) leafBounds(node.ChildA.GetLeafIndex(), node.ChildA.min, node.ChildA.max);
+                if (node.ChildB.IsLeaf()) leafBounds(node.ChildB.GetLeafIndex(), node.ChildB.min, node.ChildB.max);
+
+                if (nodeIndex > 0)
+                {
+                    const NodeMetadata meta = nodesMetadata[nodeIndex];
+                    nodes[meta.GetParentNodeIndex()].GetChild(meta.GetChildIndexInParent())
+                        .SetBounds(Simd::Bounds4::Combine(node.ChildA.GetBounds(), node.ChildB.GetBounds()));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Refits the whole tree from the leaf bounds already stored (after Update calls).
+        /// </summary>
+        void Refit()
+        {
+            Refit([](int, Math::Vector3&, Math::Vector3&) {});
+        }
+
+        // ----- Queries -----
+
+        /// <summary>
+        /// Calls onLeaf(leafIndex) for every leaf whose bounds overlap the given bounds.
+        /// onLeaf may return bool: false stops the query.
+        /// </summary>
+        template <typename F>
+        void Query(const Simd::Bounds4& bounds, F&& onLeaf) const
+        {
+            const int count = LeafCount();
+            if (count == 0)
+                return;
+
+            if (count == 1)
+            {
+                if (nodes[0].ChildA.GetBounds().Overlaps(bounds))
+                    InvokeContinue(onLeaf, nodes[0].ChildA.GetLeafIndex());
+                return;
+            }
+
+            TraversalStack stack;
+            int nodeIndex = 0;
+
+            while (true)
+            {
+                const Node& node = nodes[nodeIndex];
+
+                for (int i = 0; i < 2; i++)
+                {
+                    const NodeChild& child = node.GetChild(i);
+                    if (!child.GetBounds().Overlaps(bounds))
+                        continue;
+
+                    if (child.IsNode())
+                        stack.Push(child.GetNodeIndex());
+                    else if (!InvokeContinue(onLeaf, child.GetLeafIndex()))
+                        return;
+                }
+
+                if (stack.IsEmpty())
+                    return;
+
+                nodeIndex = stack.Pop();
+            }
+        }
+
+        template <typename F>
+        void Query(const Math::Bounds& bounds, F&& onLeaf) const
+        {
+            Query(Simd::Bounds4::FromBounds(bounds), onLeaf);
+        }
+
+        /// <summary>
+        /// Casts a ray, calling onLeaf(leafIndex, maxT) for every leaf whose bounds it enters within [0, maxT], roughly
+        /// nearest first. onLeaf may lower maxT (float&amp;) to prune farther leaves, and may return false to stop.
+        /// </summary>
+        /// <param name="direction">Need not be normalized: distances are in units of its length.</param>
+        template <typename F>
+        void Raycast(const Math::Vector3& origin, const Math::Vector3& direction, float maxT, F&& onLeaf) const
+        {
+            Cast(CreateRay(origin, direction, Math::Vector3::Zero()), maxT, onLeaf);
+        }
+
+        /// <summary>
+        /// Sweeps a box along a direction, calling onLeaf(leafIndex, maxT) for every leaf whose bounds it touches
+        /// within [0, maxT]. The same rules as Raycast.
+        /// </summary>
+        template <typename F>
+        void SweepBox(const Math::Bounds& box, const Math::Vector3& direction, float maxT, F&& onLeaf) const
+        {
+            Cast(CreateRay(box.Center(), direction, box.HalfExtents()), maxT, onLeaf);
+        }
+
+        // TODO: Only visit moved subtrees (Box3D) if we detect large spikes from pair finding in scenes with many resting bodies.
+        // TODO: Split the recursion into parallel tasks if pair finding shows large spikes in big scenes.
+        /// <summary>
+        /// Calls onPair(leafA, leafB) once for every pair of leaves with overlapping bounds.
+        /// </summary>
+        template <typename F>
+        void FindSelfOverlaps(F&& onPair) const
+        {
+            if (LeafCount() < 2)
+                return;
+
+            FindSelfOverlapsInNode(0, onPair);
+        }
+
+        /// <summary>
+        /// Calls onPair(leafInThis, leafInOther) for every pair of leaves, one from each tree, with overlapping bounds.
+        /// </summary>
+        template <typename F>
+        void FindOverlaps(const BoundingVolumeHierarchy& other, F&& onPair) const
+        {
+            // The root's used slots cover each whole tree.
+            const int countA = std::min(LeafCount(), 2);
+            const int countB = std::min(other.LeafCount(), 2);
+
+            for (int i = 0; i < countA; i++)
+            {
+                const NodeChild& a = nodes[0].GetChild(i);
+
+                for (int j = 0; j < countB; j++)
+                {
+                    const NodeChild& b = other.nodes[0].GetChild(j);
+
+                    if (a.GetBounds().Overlaps(b.GetBounds()))
+                        FindOverlapsBetween(*this, a, other, b, onPair);
+                }
+            }
         }
 
         /// <summary>
@@ -629,11 +1179,10 @@ namespace Quanta::Collections
             leaves.clear();
             InitializeRoot();
         }
-	
+
         /// <summary>
-        /// Checks every invariant of the tree and asserts on the first one that is broken. Debug builds only.
-        /// Call it after Add, RemoveAtSwapBack and Refit. Between Update and Refit the node bounds are stale,
-        /// so pass checkBounds = false there.
+        /// Asserts every invariant of the tree. Debug builds only.
+        /// Pass checkBounds = false between Update and Refit, while node bounds are stale.
         /// </summary>
         /// <param name="checkBounds">Also check that every node's bounds contain its children's.</param>
         void Validate(bool checkBounds = true) const
@@ -646,7 +1195,7 @@ namespace Quanta::Collections
             assert(nodeCount == std::max(1, leafCount - 1) && "Wrong node count for the leaf count");
             assert(!nodesMetadata[0].IsSet() && "The root has a parent");
 
-            // How many child slots point at each node and leaf: must be exactly 1 for every non-root node and every leaf.
+            // Every non-root node and every leaf must be referenced exactly once.
             std::vector<int> nodeReferences(nodeCount, 0);
             std::vector<int> leafReferences(leafCount, 0);
 
@@ -654,7 +1203,7 @@ namespace Quanta::Collections
             {
                 const Node& node = nodes[n];
 
-                // The root uses as many slots as there are leaves (up to 2); every other node uses both.
+                // The root uses one slot per leaf, up to 2; other nodes use both.
                 const int childCount = n == 0 ? std::min(leafCount, 2) : 2;
 
                 if (n != 0)
@@ -676,19 +1225,24 @@ namespace Quanta::Collections
                     }
                     else
                     {
-                        // Also catches zeroed slots: index 0 would point at the root.
+                        // Index 0 would be the root, e.g. a zeroed slot.
                         const int childNodeIndex = child.GetNodeIndex();
                         assert(childNodeIndex > 0 && childNodeIndex < nodeCount && "Node index out of range, or points at the root");
+
+                        assert((!ordered || childNodeIndex > n) && "Tree marked ordered has a child before its parent");
 
                         const NodeMetadata meta = nodesMetadata[childNodeIndex];
                         assert(meta.IsSet() && meta.GetParentNodeIndex() == n && meta.GetChildIndexInParent() == i
                             && "Node metadata doesn't point back at the slot holding it");
 
+                        // A moved node's parent must be moved, or RebuildMoved never reaches it.
+                        assert((!meta.IsMoved() || nodesMetadata[n].IsMoved()) && "A moved node under an unmoved parent");
+
                         const Node& childNode = nodes[childNodeIndex];
                         assert(child.leafCount == childNode.ChildA.leafCount + childNode.ChildB.leafCount
                             && "Leaf count isn't the sum of the children's");
 
-                        // Exact containment: Refit combines with min/max, so no tolerance is needed. NaN bounds fail here too.
+                        // Exact containment: Refit combines with min/max.
                         if (checkBounds)
                         {
                             const Simd::Bounds4 bounds = child.GetBounds();
@@ -711,6 +1265,8 @@ namespace Quanta::Collections
             if (leafCount > 0) rootLeafCount += nodes[0].ChildA.leafCount;
             if (leafCount > 1) rootLeafCount += nodes[0].ChildB.leafCount;
             assert(rootLeafCount == leafCount && "The root's leaf counts don't add up to the tree's leaf count");
+#else
+            (void)checkBounds;
 #endif
         }
     };

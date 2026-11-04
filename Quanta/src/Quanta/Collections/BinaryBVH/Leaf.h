@@ -14,6 +14,10 @@ namespace Quanta::Collections
         uint32_t packedValue;
 
     public:
+        Leaf()
+            : packedValue(0u)
+        {}
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Leaf"/> struct.
         /// </summary>
