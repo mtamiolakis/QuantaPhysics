@@ -169,11 +169,27 @@ namespace Quanta
 						return true;   // Collapsed triangle
 					const Vector3 outward = cross / length;
 
+					const Vector3& aPrevious = tris.PointPreviousPosition(v0);
+					const Vector3& bPrevious = tris.PointPreviousPosition(v1);
+					const Vector3& cPrevious = tris.PointPreviousPosition(v2);
+
+					// Where the triangle faced at the start of the substep; the current facing if it was collapsed then.
+					const Vector3 previousCross = Vector3::Cross(bPrevious - aPrevious, cPrevious - aPrevious);
+					const float previousLength = previousCross.Length();
+					const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
+
+					// The triangle over the whole substep, grown by how far a point may have moved: a point that went
+					// through it may now be far behind it.
 					Math::Bounds query(a, Vector3::Zero());
 					query.Encapsulate(b);
 					query.Encapsulate(c);
-					query.min -= grow;
-					query.max += grow;
+					query.Encapsulate(aPrevious);
+					query.Encapsulate(bPrevious);
+					query.Encapsulate(cPrevious);
+
+					const float queryGrow = grow + points.GetMaxDisplacement();
+					query.min -= queryGrow;
+					query.max += queryGrow;
 
 					const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
 
@@ -191,7 +207,9 @@ namespace Quanta
 							}
 
 							Vector3 bar, normal;
-							if (!Collide(points.PointPosition(point), a, b, c, outward, thickness, margin, bar, normal))
+							if (!Collide(points.PointPosition(point), points.PointPreviousPosition(point),
+								a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
+								thickness, margin, bar, normal))
 								return;
 
 							out.push_back(ParticleTriangleContact{

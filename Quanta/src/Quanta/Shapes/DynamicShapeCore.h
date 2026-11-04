@@ -6,6 +6,8 @@
 #include <Quanta/Softbodies/SoftbodyView.h>
 
 #include <vector>
+#include <algorithm>
+#include <cmath>
 
 namespace Quanta
 {
@@ -21,6 +23,8 @@ namespace Quanta
 
 		std::vector<uint32_t> vertices;				// The particle indices, this shape uses.
 		std::vector<Math::Vector3> packed;          // Their particle positions packed.
+		std::vector<Math::Vector3> packedPrevious;  // Their positions at the start of the substep: for the crossing test.
+		float maxDisplacement = 0.0f;               // The most any of them moved this substep.
 		
 		Math::Bounds bounds = Math::Bounds::Zero(); // Broad phase bounds.
 		bool accelStale = true;                     // Is the internal acceleration structure old? If yes it needs to be updated, before queries.
@@ -30,6 +34,21 @@ namespace Quanta
 			packed.resize(vertices.size());
 			for (size_t i = 0; i < vertices.size(); i++)
 				packed[i] = view.positions[vertices[i]];
+		}
+
+		// Call after Pack: the displacement compares the current positions with the previous ones.
+		void PackPrevious(const SoftbodyView& view)
+		{
+			packedPrevious.resize(vertices.size());
+
+			float maxDisplacementSqr = 0.0f;
+			for (size_t i = 0; i < vertices.size(); i++)
+			{
+				packedPrevious[i] = view.prevPositions[vertices[i]];
+				maxDisplacementSqr = std::max(maxDisplacementSqr, (packed[i] - packedPrevious[i]).LengthSqr());
+			}
+
+			maxDisplacement = std::sqrt(maxDisplacementSqr);
 		}
 
 		// Bounds of the packed positions and of where each vertex will be after 'dt', grown by the radius.

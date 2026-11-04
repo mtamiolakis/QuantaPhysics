@@ -93,6 +93,7 @@ namespace Quanta
 			core.collider = ColliderHandle();
 			core.vertices.clear();      core.vertices.shrink_to_fit();
 			core.packed.clear();        core.packed.shrink_to_fit();
+			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			core.bounds = Math::Bounds::Zero();
 			core.accelStale = true;
 		}
@@ -116,6 +117,7 @@ namespace Quanta
 		void Prepare(const SoftbodyView& view, float margin)
 		{
 			core.Pack(view);
+			core.PackPrevious(view);
 			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), 2.0f * core.radius + margin);
 			core.accelStale = false;
 		}
@@ -126,6 +128,10 @@ namespace Quanta
 		float GetRadius() const { return core.radius; }
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
+		// Where the point was at the start of the substep. Valid after Prepare.
+		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
+		// The most any point moved this substep. Valid after Prepare.
+		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
 		// Points whose sphere may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.

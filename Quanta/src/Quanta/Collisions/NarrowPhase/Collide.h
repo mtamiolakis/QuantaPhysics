@@ -97,10 +97,12 @@ namespace Quanta
 		}
 	}
 
-	// Tests a particle from a softbody agains a triangle of another softbody
-	inline bool Collide(const Math::Vector3& p, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
-		const Math::Vector3& outward, float thickness, float margin, Math::Vector3& outBar, Math::Vector3& outNormal)
+	// Tests a particle from a softbody against a triangle of another softbody, over the substep.
+	inline bool Collide(const Math::Vector3& p, const Math::Vector3& pPrevious,
+		const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& outward,
+		const Math::Vector3& aPrevious, const Math::Vector3& bPrevious, const Math::Vector3& cPrevious, const Math::Vector3& previousOutward,
+		float thickness, float margin, Math::Vector3& outBar, Math::Vector3& outNormal)
 	{
-		return Test(p, a, b, c, outward, thickness, margin, outBar, outNormal);
+		return Test(p, pPrevious, a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward, thickness, margin, outBar, outNormal);
 	}
 }
