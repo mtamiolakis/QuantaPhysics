@@ -5,6 +5,8 @@
 
 #include <raylib.h>
 
+#include <vector>
+
 namespace QuantaRenderer
 {
 	// Draws a RenderList with meshes and labels.
@@ -23,12 +25,38 @@ namespace QuantaRenderer
 		// Renders labels.
 		void RenderLabels(const RenderList& list, const Camera3D& camera);
 
-		void DrawCapsule(const ShapeItem& shape, Material& material);
-
 	private:
+		// The uniform locations of a lit shader.
+		struct LitLocations
+		{
+			int lightDir = -1;
+			int viewPos = -1;
+			int lightVP = -1;
+			int shadowMap = -1;
+			int shadowMapResolution = -1;
+			int shadowsEnabled = -1;
+			int shadowArea = -1;
+			int shadowDepthRange = -1;
+			int shadowSoftness = -1;
+		};
 
-		void DrawShapes(const RenderList& list, Material& material);
+		// The shapes of one mesh and colour, drawn with one instanced call.
+		struct Batch
+		{
+			const Mesh* mesh;
+			Color color;
+			std::vector<Matrix> transforms;
+		};
+
+		void LoadLitShader(Shader& shader, LitLocations& locations, const char* vertexSource);
+		void SetLitUniforms(const Shader& shader, const LitLocations& locations, const Camera3D& camera, const ViewSettings& settings);
+
+		void BuildBatches(const RenderList& list);
+		void DrawShapes(const RenderList& list, Material& material, Material& instancedMaterial);
 		const Mesh* GetMesh(ShapeKind kind) const;
+
+		// A capsule as a cylinder and two end spheres.
+		static void CapsuleTransforms(const ShapeItem& shape, Matrix outTransforms[3]);
 
 		static Vector3 LightDirection(const ViewSettings& settings);
 
@@ -42,21 +70,22 @@ namespace QuantaRenderer
 		Mesh plane = {};
 		Mesh cylinder = {};
 
+		// Single draws (surface meshes) and instanced draws (shapes).
 		Shader litShader = {};
+		Shader litInstancedShader = {};
+		Shader depthInstancedShader = {};
+		LitLocations litLocations;
+		LitLocations litInstancedLocations;
+
 		Material litMaterial = {};
-		Material depthMaterial = {};   // default shader: the shadow pass only needs depth
+		Material litInstancedMaterial = {};
+		Material depthMaterial = {};            // default shader: the shadow pass only needs depth
+		Material depthInstancedMaterial = {};
+
+		// Reused every frame, so the transforms aren't reallocated.
+		std::vector<Batch> batches;
 
 		RenderTexture2D shadowMap = {};
 		Matrix lightViewProjection = {};
-
-		int lightDirLoc = -1;
-		int viewPosLoc = -1;
-		int lightVPLoc = -1;
-		int shadowMapLoc = -1;
-		int shadowMapResolutionLoc = -1;
-		int shadowsEnabledLoc = -1;
-		int shadowAreaLoc = -1;
-		int shadowDepthRangeLoc = -1;
-		int shadowSoftnessLoc = -1;
 	};
 }

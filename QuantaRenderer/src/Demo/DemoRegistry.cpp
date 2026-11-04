@@ -29,9 +29,9 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
-		{ "Softbodies", "Softbody Bowl", &Create<SoftbodyBowl> },
 		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Benchmark", "Rigidbody Pile", &Create<RigidbodyPile> },
+		{ "Benchmark", "Softbody Bowl", &Create<SoftbodyBowl> },
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
