@@ -57,8 +57,10 @@ namespace QuantaRenderer::UI
 		ImGui::DragFloat("Max velocity", &options.maxVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Speeds above this are clamped, for bodies and particles.");
 
-		ImGui::DragFloat("Sleep threshold", &options.sleepVelocityThreshold, 0.01f, 0.0f, 10.0f, "%.2f m/s", ImGuiSliderFlags_AlwaysClamp);
-		ImGui::SetItemTooltip("Speed below which bodies may sleep. Not used yet: sleeping isn't implemented.");
+		ImGui::SeparatorText("Sleeping");
+		ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
+		if(options.enableSleeping)
+			ImGui::TextDisabled("Sleeping Islands: %d", world->GetSleepingIslandCount());
 
 		ImGui::SeparatorText("Collisions");
 
@@ -79,6 +81,9 @@ namespace QuantaRenderer::UI
 
 		ImGui::DragFloat3("Min", &options.worldBounds.min.x, 0.1f, -10000.0f, 10000.0f, "%.1f");
 		ImGui::DragFloat3("Max", &options.worldBounds.max.x, 0.1f, -10000.0f, 10000.0f, "%.1f");
+
+		ImGui::SeparatorText("Additional settings");
+		ImGui::Checkbox("Use gyroscopic term", &options.useGyroscopicTerm);
 
 		ImGui::Spacing();
 		if (ImGui::Button("Reset to engine defaults"))

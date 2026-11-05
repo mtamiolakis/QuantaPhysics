@@ -34,11 +34,11 @@ namespace Quanta
 		ProxyTree trees[2]; // Active, static
 		std::vector<BroadPhasePair> broadPhasePairs;
 
-		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider)
+		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement)
 		{
 			ProxyTree& proxyTree = trees[treeIndex];
 
-			const int leaf = proxyTree.tree.Add(bounds, Collections::RefinementOptions::BottomUp);
+			const int leaf = proxyTree.tree.Add(bounds, refinement);
 			assert(leaf == (int)proxyTree.colliders.size());
 			proxyTree.colliders.push_back(collider);
 
@@ -47,17 +47,45 @@ namespace Quanta
 
 	public:
 		// TODO: Build the static tree in one go (Build) instead of adding one by one if we detect long scene load times.
-		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider)
+		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kActiveIndex, bounds, collider);
+			return AddProxy(kActiveIndex, bounds, collider, refinement);
 		}
 
-		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider)
+		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kStaticIndex, bounds, collider);
+			return AddProxy(kStaticIndex, bounds, collider, refinement);
 		}
 
-		// TODO: Add MoveToStatic/MoveToActive (remove + add, with the moved proxy fix-up) when sleeping is added.
+		// Moves a proxy from active tree to static. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
+		BroadPhaseProxyIndex MoveToStatic(const BroadPhaseProxyIndex index, BroadPhaseMovedProxy& outMovedProxy, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
+		{
+			// TODO: If we ever encounter large performance spikes, during sleeping, we should do a batched tree add and update
+
+			if (index.GetTreeIndex() == kStaticIndex)
+				return index;
+
+			const ColliderHandle collider = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
+			const Math::Bounds bounds = GetBounds(index);
+
+			outMovedProxy = RemoveProxy(index);
+			return AddStaticProxy(bounds, collider, refinement);
+		}
+
+		// Moves a proxy from static tree to active. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
+		BroadPhaseProxyIndex MoveToActive(const BroadPhaseProxyIndex index, BroadPhaseMovedProxy& outMovedProxy, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
+		{
+			// TODO: If we ever encounter large performance spikes, during awaking, we should do a batched tree add and update
+
+			if (index.GetTreeIndex() == kActiveIndex)
+				return index;
+
+			const ColliderHandle collider = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
+			const Math::Bounds bounds = GetBounds(index);
+
+			outMovedProxy = RemoveProxy(index);
+			return AddActiveProxy(bounds, collider, refinement);
+		}
 
 		// Removes a proxy. The last proxy of its tree takes its index.
 		BroadPhaseMovedProxy RemoveProxy(const BroadPhaseProxyIndex index)

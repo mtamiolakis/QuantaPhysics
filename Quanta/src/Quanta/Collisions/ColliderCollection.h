@@ -176,7 +176,7 @@ namespace Quanta
 		{
 			// Iterate over each active object's collider and update their bounds.
 
-			const RigidbodySet& activeSet = rigidbodies.GetActiveSetReadOnly();
+			const RigidbodySet& activeSet = rigidbodies.GetActiveSet();
 
 			for (int i = 0; i < activeSet.indexToHandle.size(); i++)
 			{
@@ -312,7 +312,7 @@ namespace Quanta
 		// Updates the bounds of the softbodies in the broad phase
 		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt, Collections::ThreadPool& threadPool)
 		{
-			const SoftbodySet& activeSet = softbodies.GetActiveSetReadOnly();
+			const SoftbodySet& activeSet = softbodies.GetActiveSet();
 
 			// Update shape data.
 			Utilities::ParallelFor(threadPool, (int)activeSet.bodies.size(), 1, [&](int start, int end, int worker)

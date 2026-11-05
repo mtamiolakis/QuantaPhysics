@@ -32,10 +32,20 @@ namespace Quanta {
 
 		SoftbodySet& GetActiveSet();
 
-		const SoftbodySet& GetActiveSetReadOnly() const;
+		const SoftbodySet& GetActiveSet() const;
+
+		SoftbodySet& GetOrCreateSet(int setIndex, int expectedBodyCount);
+
+		void ReleaseSet(int setIndex);
 
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
+		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
+
+		// Moves a body to another set, keeping its handle. The body that takes its old index (swap-back) gets its location fixed.
+		// The target set must already exist.
+		void MoveToSet(const SoftbodyHandle handle, const int toSetIndex);
+
 		// Adds the joint to the internal bookeeping arrays for the specified body.
 		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
 		
@@ -49,8 +59,6 @@ namespace Quanta {
 		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
 
 		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const SoftbodyHandle sbHandle) const;
-
-		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
 
 		bool SoftbodyExists(const SoftbodyHandle handle) const;
 

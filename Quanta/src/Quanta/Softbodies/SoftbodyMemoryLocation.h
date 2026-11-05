@@ -4,31 +4,28 @@ namespace Quanta {
 	struct SoftbodyMemoryLocation
 	{
 	private:
-		unsigned int packedValue;
+		int32_t setIndex;
+		int32_t index;
 
 	public:
 		SoftbodyMemoryLocation()
-			:packedValue(0u)
-		{
-		}
-
-		/// <summary>
-		/// Creates a new memory location indexer.
-		/// </summary>
-		/// <param name="setIndex">The set this body belongs to.</param>
-		/// <param name="index">The index of this body in the specified body set.</param>
-		SoftbodyMemoryLocation(int setIndex, int index)
-			:packedValue((unsigned int)((setIndex << 24) | index | (1 << 31)))
+			: setIndex(-1), index(-1)
 		{}
 
-		unsigned int GetRawValue() const { return this->packedValue; }
+		SoftbodyMemoryLocation(int setIndex, int index)
+			: setIndex(setIndex), index(index)
+		{}
 
-		inline int GetSetIndex() const { return (int)((packedValue & 0x7F000000) >> 24); }
+		inline int GetSetIndex() const { return setIndex; }
 
-		inline int GetIndex() const { return (int)(packedValue & 0x00FFFFFF); }
+		inline int GetIndex() const { return index; }
 
-		inline bool IsValid() const { return (packedValue & (1 << 31)) > 0; } // Use this to make sure that the index is valid. We set the MSB with 1 when the TypedIndex is valid.
-	
-		inline void Invalidate() { packedValue = 0u; }
+		inline void SetSetIndex(int newSetIndex) { setIndex = newSetIndex; }
+
+		inline void SetIndex(int newIndex) { index = newIndex; }
+
+		inline bool IsValid() const { return setIndex >= 0; }
+
+		inline void Invalidate() { setIndex = -1; index = -1; }
 	};
 }
