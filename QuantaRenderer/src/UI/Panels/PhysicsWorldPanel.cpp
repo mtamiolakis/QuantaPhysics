@@ -59,8 +59,11 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Sleeping");
 		ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
-		if(options.enableSleeping)
-			ImGui::TextDisabled("Sleeping Islands: %d", world->GetSleepingIslandCount());
+		if (options.enableSleeping)
+		{
+			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
+			ImGui::TextDisabled("Sleeping bodies: %d", world->GetSleepingBodyCount());
+		}
 
 		ImGui::SeparatorText("Collisions");
 

@@ -168,6 +168,11 @@ namespace Quanta
 		// Step the simulation forward.
 		void TimeStep(float dt);
 
+		int GetBodyCount() const
+		{
+			return rigidbodies.GetActiveSet().Size() + softbodies.GetActiveSet().Size();
+		}
+
 		// ------ Softbodies -------
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 		{
@@ -522,6 +527,35 @@ namespace Quanta
 			return activityManager.GetSleepingIslandCount();
 		}
 
+		int GetSleepingBodyCount() const
+		{
+			int cnt = 0;
+			for (int i = 1; i < rigidbodies.bodySets.size(); i++)
+			{
+				const RigidbodySet& set = rigidbodies.bodySets[i];
+
+				cnt += set.Size();
+			}
+
+			for (int i = 1; i < softbodies.bodySets.size(); i++)
+			{
+				const SoftbodySet& set = softbodies.bodySets[i];
+
+				cnt += set.Size();
+			}
+
+			return cnt;
+		}
+
+		bool IsSleeping(RigidbodyHandle handle) const
+		{
+			return rigidbodies.IsRigidbodySleeping(handle);
+		}
+
+		bool IsSleeping(SoftbodyHandle handle) const
+		{
+			return false;
+		}
 
 		// Clears the simulation of all bodies.
 		void Clear()

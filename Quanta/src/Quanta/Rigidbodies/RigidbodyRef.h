@@ -37,6 +37,8 @@ namespace Quanta
 
 		bool IsKinematic() const;
 
+		bool IsSleeping() const;
+
 		void SetIsKinematic(bool enabled) const;
 
 		float GetMass() const;

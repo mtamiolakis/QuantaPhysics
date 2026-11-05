@@ -33,6 +33,8 @@ namespace Quanta
 		std::vector<int> rootToIsland;
 		std::vector<uint32_t> islandCursor;
 
+		std::vector<RigidbodyHandle> islandHandles;   // islandBodies as handles: the indices change while bodies are moved
+
 		void UpdateRigidbodySleepCandidates(RigidbodyCollection& rigidbodies, Collections::ThreadPool& threadPool)
 		{
 			RigidbodySet& activeSet = rigidbodies.GetActiveSet();
@@ -128,6 +130,15 @@ namespace Quanta
 				Union((uint32_t)indexA, (uint32_t)indexB);
 		}
 
+		static bool IsKinematic(const RigidbodyCollection& rigidbodies, RigidbodyHandle body)
+		{
+			if (!body.IsValid())
+				return false;
+
+			const RigidbodyMemoryLocation location = rigidbodies.handleToMemoryLocation[body];
+			return rigidbodies.bodySets[location.GetSetIndex()].currState[location.GetIndex()].invMass == 0.0f;
+		}
+
 		void KeepAwake(const RigidbodyCollection& rigidbodies, OwnerHandle owner)
 		{
 			const int index = ActiveDynamicIndex(rigidbodies, owner);
@@ -139,7 +150,16 @@ namespace Quanta
 		void LinkJoints(const RigidbodyCollection& rigidbodies, JointSet& joints)
 		{
 			for (const T& joint : joints.GetTypeSet<T>().joints)
+			{
 				Link(rigidbodies, joint.bodyA, joint.bodyB);
+
+				// TODO: Wake islands jointed to a kinematic body when it moves, then remove this.
+				if (IsKinematic(rigidbodies, joint.bodyA) || IsKinematic(rigidbodies, joint.bodyB))
+				{
+					KeepAwake(rigidbodies, joint.bodyA);
+					KeepAwake(rigidbodies, joint.bodyB);
+				}
+			}
 		}
 
 		// Groups the active rigidbodies into islands (linked by contacts and joints) and keeps the islands
@@ -244,10 +264,64 @@ namespace Quanta
 			}
 		}
 
-		void SleepIslands()
-		{
+		// -------- Sleeping --------
 
+		void SleepIslands(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			const int islandCount = GetSleepingIslandCount();
+			if (islandCount == 0)
+				return;
+
+			// Handles first: the active indices change as bodies are removed with swap-back.
+			{
+				const RigidbodySet& activeSet = rigidbodies.GetActiveSet();
+				islandHandles.resize(islandBodies.size());
+				for (size_t i = 0; i < islandBodies.size(); i++)
+					islandHandles[i] = activeSet.indexToHandle[islandBodies[i]];
+			}
+
+			for (int k = 0; k < islandCount; k++)
+			{
+				const uint32_t start = islandStarts[k];
+				const uint32_t end = islandStarts[k + 1];
+
+				// Created before taking any reference into the sets: creating may grow them.
+				const int setIndex = setIdPool.Get();
+				RigidbodySet& sleepingSet = rigidbodies.GetOrCreateSet(setIndex, (int)(end - start));
+				joints.GetOrCreateSet(setIndex);
+
+				for (uint32_t i = start; i < end; i++)
+				{
+					const RigidbodyHandle handle = islandHandles[i];
+					rigidbodies.MoveToSet(handle, setIndex);
+
+					const int index = rigidbodies.handleToMemoryLocation[handle].GetIndex();
+
+					// Asleep bodies keep no motion: when the island wakes, it starts from rest.
+					sleepingSet.vel[index] = RigidbodyVelocity{ Math::Vector3::Zero(), Math::Vector3::Zero() };
+					sleepingSet.prevVel[index] = sleepingSet.vel[index];
+
+					// A joint between two bodies of the island is reached twice: the second move does nothing.
+					for (const JointHandle joint : sleepingSet.attachedJoints[index])
+						joints.MoveToSet(joint, setIndex);
+
+
+					// Move collider proxies.
+					for (const ColliderHandle handle : sleepingSet.attachedColliders[index])
+					{
+						Collider& col = colliders.colliders[handle];
+
+						BroadPhaseMovedProxy moved;
+						col.broadPhaseProxy = broadPhase.MoveToStatic(col.broadPhaseProxy, moved);
+
+						if (moved.moved)
+							colliders.colliders[moved.collider].broadPhaseProxy = moved.proxy;
+					}
+				}
+			}
 		}
+
+
 
 	public:
 		ActivityManager()
@@ -260,7 +334,7 @@ namespace Quanta
 			UpdateRigidbodySleepCandidates(rigidbodies, threadPool);
 		}
 
-		void SleepBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, NarrowPhase& narrowPhase, ColliderCollection& colliders)
+		void SleepBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, NarrowPhase& narrowPhase)
 		{
 			// To do sleeping we need to:
 			// 1) Create the connection graph and gather sleeping islands
@@ -273,6 +347,7 @@ namespace Quanta
 			FindSleepingIslands(rigidbodies, joints, narrowPhase);
 
 			// Sleep the bodies, by moving them to inactive body/constraint sets.
+			SleepIslands(rigidbodies, softbodies, joints, colliders, broadPhase);
 		}
 	
 		/// Number of islands that can sleep, found in the last step.
