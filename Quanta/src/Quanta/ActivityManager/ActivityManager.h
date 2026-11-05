@@ -33,6 +33,10 @@ namespace Quanta
 		std::vector<int> rootToIsland;
 		std::vector<uint32_t> islandCursor;
 
+		std::vector<uint8_t> setMarkedToWake;   // Per set index: already in setsToWake
+		std::vector<int> setsToWake;            // Islands to wake this step, each once
+		int sleepingIslandCount = 0;            // Islands asleep now
+
 		std::vector<RigidbodyHandle> islandHandles;   // islandBodies as handles: the indices change while bodies are moved
 
 		void UpdateRigidbodySleepCandidates(RigidbodyCollection& rigidbodies, Collections::ThreadPool& threadPool)
@@ -162,6 +166,40 @@ namespace Quanta
 			}
 		}
 
+		// The island's set index if the collider's owner is a sleeping rigidbody, otherwise 0.
+		static int SleepingSetOf(const RigidbodyCollection& rigidbodies, const Collider& collider)
+		{
+			if (collider.owner.GetOwnerType() != OwnerType::Rigidbody)
+				return 0;
+
+			return rigidbodies.handleToMemoryLocation[collider.owner.GetOwnerHandle()].GetSetIndex();
+		}
+
+		void MarkToWake(const int setIndex)
+		{
+			if (setIndex <= 0)
+				return;
+
+			if (setIndex >= (int)setMarkedToWake.size())
+				setMarkedToWake.resize(setIndex + 1, 0);
+
+			if (setMarkedToWake[setIndex])
+				return;
+
+			setMarkedToWake[setIndex] = 1;
+			setsToWake.push_back(setIndex);
+		}
+
+		void WakeMarked(RigidbodyCollection& rigidbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			for (const int setIndex : setsToWake)
+			{
+				WakeIsland(setIndex, rigidbodies, joints, colliders, broadPhase);
+				setMarkedToWake[setIndex] = 0;
+			}
+			setsToWake.clear();
+		}
+
 		// Groups the active rigidbodies into islands (linked by contacts and joints) and keeps the islands
 		// whose bodies are all sleep candidates, in islandBodies / islandStarts.
 		void FindSleepingIslands(RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
@@ -287,6 +325,7 @@ namespace Quanta
 
 				// Created before taking any reference into the sets: creating may grow them.
 				const int setIndex = setIdPool.Get();
+				sleepingIslandCount++;
 				RigidbodySet& sleepingSet = rigidbodies.GetOrCreateSet(setIndex, (int)(end - start));
 				joints.GetOrCreateSet(setIndex);
 
@@ -321,7 +360,46 @@ namespace Quanta
 			}
 		}
 
+		void WakeIsland(const int setIndex, RigidbodyCollection& rigidbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			RigidbodySet& sleepingSet = rigidbodies.bodySets[setIndex];
+			RigidbodySet& activeSet = rigidbodies.GetActiveSet();
 
+			// From the back: removing the last body never swaps another one into its place.
+			for (int n = (int)sleepingSet.Size(); n > 0; n--)
+			{
+				const RigidbodyHandle handle = sleepingSet.indexToHandle[n - 1];
+				assert(rigidbodies.handleToMemoryLocation[handle].GetSetIndex() == setIndex);
+
+				rigidbodies.MoveToSet(handle, 0);
+				const int index = rigidbodies.handleToMemoryLocation[handle].GetIndex();
+
+				// A woken body has to stay still for the whole threshold again before it can sleep.
+				RigidbodyActivity& activity = activeSet.activity[index];
+				activity.timestepsUnderThreshold = 0;
+				activity.sleepCandidate = false;
+
+				// A joint between two bodies of the island is reached twice: the second move does nothing.
+				for (const JointHandle joint : activeSet.attachedJoints[index])
+					joints.MoveToSet(joint, 0);
+
+				for (const ColliderHandle colliderHandle : activeSet.attachedColliders[index])
+				{
+					Collider& col = colliders.colliders[colliderHandle];
+
+					BroadPhaseMovedProxy moved;
+					col.broadPhaseProxy = broadPhase.MoveToActive(col.broadPhaseProxy, moved);
+
+					if (moved.moved)
+						colliders.colliders[moved.collider].broadPhaseProxy = moved.proxy;
+				}
+			}
+
+			rigidbodies.ReleaseSet(setIndex);
+			joints.ReleaseSet(setIndex);
+			setIdPool.Release(setIndex);
+			sleepingIslandCount--;
+		}
 
 	public:
 		ActivityManager()
@@ -350,6 +428,48 @@ namespace Quanta
 			SleepIslands(rigidbodies, softbodies, joints, colliders, broadPhase);
 		}
 	
+		// Wake bodies that are candidates for collisions.
+		void WakeBodies(const CollisionFilter& collisionFilter, RigidbodyCollection& rigidbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			if (sleepingIslandCount == 0)
+				return;
+
+			// Marked first, woken after: waking moves proxies, so the pairs are only read here.
+			for (const BroadPhasePair& pair : broadPhase.GetPairs())
+			{
+				const Collider& colA = colliders.colliders[pair.colA];
+				const Collider& colB = colliders.colliders[pair.colB];
+
+				const int setA = SleepingSetOf(rigidbodies, colA);
+				const int setB = SleepingSetOf(rigidbodies, colB);
+				if (setA == 0 && setB == 0)
+					continue;
+
+				if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
+					continue;
+
+				MarkToWake(setA);
+				MarkToWake(setB);
+			}
+
+			WakeMarked(rigidbodies, joints, colliders, broadPhase);
+		}
+
+		// Wake all bodies.
+		void WakeAll(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			if (sleepingIslandCount == 0)
+				return;
+
+			for (int setIndex = 1; setIndex < (int)rigidbodies.bodySets.size(); setIndex++)
+			{
+				if (rigidbodies.bodySets[setIndex].Size() > 0)
+					MarkToWake(setIndex);
+			}
+
+			WakeMarked(rigidbodies, joints, colliders, broadPhase);
+		}
+
 		/// Number of islands that can sleep, found in the last step.
 		int GetSleepingIslandCount() const
 		{
