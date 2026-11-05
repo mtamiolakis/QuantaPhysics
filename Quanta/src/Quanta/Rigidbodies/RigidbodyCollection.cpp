@@ -98,9 +98,26 @@ namespace Quanta
 		return bodySets[0];
 	}
 	
-	const RigidbodySet& RigidbodyCollection::GetActiveSetReadOnly() const
+	const RigidbodySet& RigidbodyCollection::GetActiveSet() const
 	{
 		return bodySets[0];
+	}
+
+	RigidbodySet& RigidbodyCollection::GetOrCreateSet(int setIndex, int expectedBodyCount)
+	{
+		while ((int)bodySets.size() <= setIndex)
+			bodySets.emplace_back(0);
+
+		RigidbodySet& set = bodySets[setIndex];
+		set.ReserveCapacity(expectedBodyCount);
+		return set;
+	}
+
+	void RigidbodyCollection::ReleaseSet(int setIndex)
+	{
+		bodySets[setIndex].Clear();
+
+		// TODO: If needed, also shrink memory of the set.
 	}
 	
 	RigidbodyHandle RigidbodyCollection::Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
@@ -114,6 +131,51 @@ namespace Quanta
 		SaveHandleToMemoryLocationMapping(handle, memLoc);
 
 		return handle;
+	}
+
+	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
+	{
+		// Remove Swap Back
+		RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+
+		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
+
+		RigidbodyHandle swappedBodyHandle;
+		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
+		{
+			// Fix the swapped body handle (index -> removed body index)
+			if (swappedBodyHandle.IsValid())
+				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
+
+			// Invalidate the removed body's memory location.
+			handleToMemoryLocation[handle].Invalidate();
+			idPool.Release(handle);
+		}
+	}
+
+	void RigidbodyCollection::MoveToSet(const RigidbodyHandle handle, const int toSetIndex)
+	{
+		RigidbodyMemoryLocation& location = handleToMemoryLocation[handle];
+		const int fromSetIndex = location.GetSetIndex();
+		const int index = location.GetIndex();
+
+		if (fromSetIndex == toSetIndex)
+			return;
+
+		assert(toSetIndex < (int)bodySets.size());
+
+		RigidbodySet& from = bodySets[fromSetIndex];
+		RigidbodySet& to = bodySets[toSetIndex];
+
+		const uint32_t newIndex = to.AddFrom(from, index);
+
+		RigidbodyHandle swapped;
+		from.RemoveAtSwapBack(index, swapped);
+
+		if (swapped.IsValid())
+			handleToMemoryLocation[swapped].SetIndex(index);
+
+		location = RigidbodyMemoryLocation(toSetIndex, (int)newIndex);
 	}
 
 	void RigidbodyCollection::UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes)
@@ -329,27 +391,7 @@ namespace Quanta
 
 		return bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 	}
-	
-	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
-	{
-		// Remove Swap Back
-		RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
-
-		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
-
-		RigidbodyHandle swappedBodyHandle;
-		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
-		{
-			// Fix the swapped body handle (index -> removed body index)
-			if (swappedBodyHandle.IsValid())
-				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
 			
-			// Invalidate the removed body's memory location.
-			handleToMemoryLocation[handle].Invalidate();
-			idPool.Release(handle);
-		}
-	}
-		
 	bool RigidbodyCollection::RigidbodyExists(const RigidbodyHandle handle) const
 	{
 		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();

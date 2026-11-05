@@ -14,8 +14,8 @@ namespace Quanta
 		int solverSubsteps = 1;
 		
 		// Softbody Options
-		bool solveDistanceConstraints;
-		bool solveVolumeConstraints;
+		bool solveDistanceConstraints = true;
+		bool solveVolumeConstraints = true;
 
 		// Collision Options
 		float broadPhaseMargin = 0.02f;      // Broad phase: how far a collider can move before its tree bounds are updated.
@@ -25,8 +25,11 @@ namespace Quanta
 
 		// Stability Options
 		float maxVelocity = 0.0f;
-		float sleepVelocityThreshold = 0.0f;
 
+		// Sleeping Options
+		bool enableSleeping = true;
+
+		// Extra options
 		bool useGyroscopicTerm = false;
 
 
@@ -49,7 +52,8 @@ namespace Quanta
 			pw.collisionMatrix = CollisionMatrix();
 
 			pw.maxVelocity = 15.0f;
-			pw.sleepVelocityThreshold = 1.0f;
+
+			pw.enableSleeping = true;
 
 			pw.useGyroscopicTerm = false;
 

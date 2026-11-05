@@ -432,7 +432,7 @@ namespace Quanta
 			}
 
 			// Self-colliding colliders.
-			for (const Softbody& body : softbodies.GetActiveSetReadOnly().bodies)
+			for (const Softbody& body : softbodies.GetActiveSet().bodies)
 			{
 				for (const ColliderHandle handle : body.attachedColliders)
 				{

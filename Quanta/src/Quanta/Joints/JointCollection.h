@@ -46,41 +46,6 @@ namespace Quanta
 			handleToMemoryLocation[index] = memLoc;
 		}
 
-		template <typename T>
-		void RemoveSwapBack(JointHandle handle)
-		{
-			assert(handleToMemoryLocation[handle].IsValid());
-
-			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
-
-			JointTypeSet<T>& typeSet = jointSets[memLoc.GetSetIndex()].GetTypeSet<T>();
-
-			// If this is the last joint, simply remove
-			// otherwise we swap the last with this and then remove.
-			
-			const int index = memLoc.GetIndex();
-			const int lastIndex = (int)typeSet.joints.size() - 1;
-
-			// If not the last one, we swap the last element to the removed element pos.
-			if (index != lastIndex)
-			{
-				const JointHandle movedHandle = typeSet.indexToHandle[lastIndex];
-
-				typeSet.joints[index] = std::move(typeSet.joints[lastIndex]);
-				typeSet.indexToHandle[index] = movedHandle;
-
-				handleToMemoryLocation[movedHandle] = memLoc;
-			}
-
-			typeSet.joints.pop_back();
-			typeSet.indexToHandle.pop_back();
-
-			// Invalidate the removed joint's handle.
-			handleToMemoryLocation[handle].Invalidate();
-			idPool.Release(handle);
-		}
-
-
 	public:
 		std::vector<JointMemoryLocation> handleToMemoryLocation;
 
@@ -99,6 +64,26 @@ namespace Quanta
 		JointSet& GetActiveSet()
 		{
 			return jointSets[0];
+		}
+
+		const JointSet& GetActiveSet() const
+		{
+			return jointSets[0];
+		}
+
+		JointSet& GetOrCreateSet(int setIndex, int expectedBodyCount)
+		{
+			while ((int)jointSets.size() <= setIndex)
+				jointSets.emplace_back();
+
+			return jointSets[setIndex];
+		}
+
+		void ReleaseSet(int setIndex)
+		{
+			jointSets[setIndex].Clear();
+
+			// TODO: If needed, also shrink memory of the set.
 		}
 
 		template <typename T>
@@ -393,6 +378,7 @@ namespace Quanta
 			
 			assert(memLoc.IsValid());
 
+			// Remove joint from lookup arrays on connected bodies.
 			switch (memLoc.GetJointType())
 			{
 			case (int)JointType::DistanceRigidRigid:
@@ -401,8 +387,6 @@ namespace Quanta
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				if (joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
-
-				RemoveSwapBack<DistanceJoint_RigidRigid>(handle);
 			}
 				break;
 			case (int)JointType::DistanceParticleRigid:
@@ -411,8 +395,6 @@ namespace Quanta
 				softbodies.RemoveAttachedJoint(joint.softbody, handle);
 				if (joint.body.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.body, handle);
-
-				RemoveSwapBack<DistanceJoint_ParticleRigid>(handle);
 			}
 				break;
 			case (int)JointType::DistanceParticleParticle:
@@ -420,8 +402,6 @@ namespace Quanta
 				auto& joint = GetInternalJoint<DistanceJoint_ParticleParticle>(handle);
 				softbodies.RemoveAttachedJoint(joint.softbodyA, handle);
 				softbodies.RemoveAttachedJoint(joint.softbodyB, handle);
-
-				RemoveSwapBack<DistanceJoint_ParticleParticle>(handle);
 			}
 				break;
 			case (int)JointType::FixedJoint:
@@ -431,8 +411,6 @@ namespace Quanta
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				if(joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
-
-				RemoveSwapBack<FixedJoint>(handle);
 			}
 			break;
 			case (int)JointType::BallJoint:
@@ -441,7 +419,6 @@ namespace Quanta
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				if (joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
-				RemoveSwapBack<BallJoint>(handle);
 			}
 			break;
 			case (int)JointType::HingeJoint:
@@ -450,7 +427,6 @@ namespace Quanta
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				if (joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
-				RemoveSwapBack<HingeJoint>(handle);
 			}
 			break;
 			case (int)JointType::SliderJoint:
@@ -459,13 +435,52 @@ namespace Quanta
 				rigidbodies.RemoveAttachedJoint(joint.bodyA, handle);
 				if (joint.bodyB.IsValid())
 					rigidbodies.RemoveAttachedJoint(joint.bodyB, handle);
-				RemoveSwapBack<HingeJoint>(handle);
 			}
 			break;
 			}
 
 			// Re-enable collisions, if they were disabled
 			collisionFilter.EnableJointCollisions(handle);
+
+			// Remove joint from collection
+			JointSet& set = jointSets[memLoc.GetSetIndex()];
+			JointHandle swappedJointHandle;
+			if (set.RemoveAtSwapBack(memLoc.GetJointType(), memLoc.GetIndex(), swappedJointHandle))
+			{
+				// Fix the swapped body handle (index -> removed body index)
+				if (swappedJointHandle.IsValid())
+					handleToMemoryLocation[swappedJointHandle].SetIndex(memLoc.GetIndex());
+
+				// Invalidate the removed body's memory location.
+				handleToMemoryLocation[handle].Invalidate();
+				idPool.Release(handle);
+			}
+		}
+
+		void MoveToSet(const JointHandle handle, const int toSetIndex)
+		{
+			JointMemoryLocation& location = handleToMemoryLocation[handle];
+			const int jointType = location.GetJointType();
+			const int fromSetIndex = location.GetSetIndex();
+			const int index = location.GetIndex();
+
+			if (fromSetIndex == toSetIndex)
+				return;
+
+			assert(toSetIndex < (int)jointSets.size());
+
+			JointSet& from = jointSets[fromSetIndex];
+			JointSet& to = jointSets[toSetIndex];
+
+			const uint32_t newIndex = to.AddFrom(from, jointType, index);
+
+			JointHandle swapped;
+			from.RemoveAtSwapBack(jointType, index, swapped);
+
+			if (swapped.IsValid())
+				handleToMemoryLocation[swapped].SetIndex(index);
+
+			location = JointMemoryLocation(toSetIndex, jointType, (int)newIndex);
 		}
 
 		/// <summary>

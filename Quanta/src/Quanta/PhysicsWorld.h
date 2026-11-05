@@ -57,6 +57,8 @@
 
 #include <Quanta/Collisions/TriggerSystem.h>
 
+#include <Quanta/ActivityManager/ActivityManager.h>
+
 #include <type_traits>
 
 namespace Quanta
@@ -153,6 +155,9 @@ namespace Quanta
 
 		// Integration & Solving
 		XPBDSolver solver;
+
+		// Sleeping
+		ActivityManager activityManager;
 
 		// Multithreading
 		Quanta::Collections::ThreadPool threadPool;
@@ -511,6 +516,13 @@ namespace Quanta
 			return static_cast<int>(outResult.size() - startSize);
 		}
 
+		// ------ Sleeping -------
+		int GetSleepingIslandCount() const
+		{
+			return activityManager.GetSleepingIslandCount();
+		}
+
+
 		// Clears the simulation of all bodies.
 		void Clear()
 		{
@@ -528,6 +540,9 @@ namespace Quanta
 
 			// Joints
 			joints.Clear();
+
+			// Sleeping
+			activityManager.Clear();
 		}
 	};
 }

@@ -33,6 +33,7 @@ namespace Quanta
 		// For now use 1 set. In the future we will create another one for sleeping bodies.
 		bodySets = {};
 		bodySets.push_back(Quanta::SoftbodySet(expectedBodyCount));
+		
 	}
 
 	Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet()
@@ -40,23 +41,65 @@ namespace Quanta
 		return bodySets[0];
 	}
 
-	const SoftbodySet& SoftbodyCollection::GetActiveSetReadOnly() const
+	const SoftbodySet& SoftbodyCollection::GetActiveSet() const
 	{
 		return bodySets[0];
 	}
 
-	Quanta::SoftbodyHandle Quanta::SoftbodyCollection::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
+	SoftbodySet& SoftbodyCollection::GetOrCreateSet(int setIndex, int expectedBodyCount)
 	{
-		Quanta::SoftbodyHandle handle(idPool.Get());
+		while ((int)bodySets.size() <= setIndex)
+			bodySets.emplace_back(0);
+
+		SoftbodySet& set = bodySets[setIndex];
+		set.ReserveCapacity(expectedBodyCount);
+		return set;
+	}
+
+	void SoftbodyCollection::ReleaseSet(int setIndex)
+	{
+		bodySets[setIndex].Clear();
+
+		// TODO: If needed, also shrink memory of the set.
+	}
+
+	SoftbodyHandle SoftbodyCollection::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
+	{
+		SoftbodyHandle handle(idPool.Get());
 
 		// Add to active bodies for now.
 		// TODO: Add option to add sleeping body
 		int index = GetActiveSet().Add(desc, spawnPose, handle);
 
-		Quanta::SoftbodyMemoryLocation memLoc(0, index);
+		SoftbodyMemoryLocation memLoc(0, index);
 		SaveHandleToMemoryLocationMapping(handle, memLoc);
 
 		return handle;
+	}
+
+	void SoftbodyCollection::MoveToSet(const SoftbodyHandle handle, const int toSetIndex)
+	{
+		SoftbodyMemoryLocation& location = handleToMemoryLocation[handle];
+		const int fromSetIndex = location.GetSetIndex();
+		const int index = location.GetIndex();
+
+		if (fromSetIndex == toSetIndex)
+			return;
+
+		assert(toSetIndex < (int)bodySets.size());
+
+		SoftbodySet& from = bodySets[fromSetIndex];
+		SoftbodySet& to = bodySets[toSetIndex];
+
+		const uint32_t newIndex = to.AddFrom(from, index);
+
+		SoftbodyHandle swapped;
+		from.RemoveAtSwapBack(index, swapped);
+
+		if (swapped.IsValid())
+			handleToMemoryLocation[swapped].SetIndex(index);
+
+		location = SoftbodyMemoryLocation(toSetIndex, (int)newIndex);
 	}
 
 	// Adds the joint to the internal bookeeping arrays for the specified body.
@@ -132,30 +175,21 @@ namespace Quanta
 	void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle)
 	{
 		// Remove Swap Back
-		SoftbodyMemoryLocation memLoc = handleToMemoryLocation[handle];
+		SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
 		SoftbodySet& set = bodySets[memLoc.GetSetIndex()];
 
-		const int index = memLoc.GetIndex();
-		const int lastIndex = (int)set.Size() - 1;
-
-		// If not the last one, we swap the last element to the removed element pos.
-		if (index != lastIndex)
+		SoftbodyHandle swappedBodyHandle;
+		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
 		{
-			const SoftbodyHandle movedHandle = set.indexToHandle[lastIndex];
+			// Fix the swapped body handle (index -> removed body index)
+			if (swappedBodyHandle.IsValid())
+				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
 
-			set.bodies[index] = std::move(set.bodies[lastIndex]);
-			set.indexToHandle[index] = movedHandle;
-
-			handleToMemoryLocation[movedHandle] = memLoc;
+			// Invalidate the removed body's memory location.
+			handleToMemoryLocation[handle].Invalidate();
+			idPool.Release(handle);
 		}
-
-		set.bodies.pop_back();
-		set.indexToHandle.pop_back();
-
-		// Invalidate the removed joint's handle.
-		handleToMemoryLocation[handle].Invalidate();
-		idPool.Release(handle);
 	}
 
 	bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle handle) const {

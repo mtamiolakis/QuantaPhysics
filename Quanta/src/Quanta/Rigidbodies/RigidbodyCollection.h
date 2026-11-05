@@ -34,9 +34,19 @@ namespace Quanta {
 
 		RigidbodySet& GetActiveSet();
 
-		const RigidbodySet& GetActiveSetReadOnly() const;
+		const RigidbodySet& GetActiveSet() const;
+
+		RigidbodySet& GetOrCreateSet(int setIndex, int expectedBodyCount);
+
+		void ReleaseSet(int setIndex);
 
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
+
+		void Remove(const RigidbodyHandle handle);
+
+		// Moves a body to another set, keeping its handle. The body that takes its old index (swap-back) gets its location fixed.
+		// The target set must already exist.
+		void MoveToSet(const RigidbodyHandle handle, const int toSetIndex);
 
 		// Sets the mass frame local pose,
 		// without changing the pose of the object's origin.
@@ -72,8 +82,6 @@ namespace Quanta {
 		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const RigidbodyHandle rbHandle) const;
 
 		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle rbHandle) const;
-
-		void Remove(const RigidbodyHandle handle);
 
 		bool RigidbodyExists(const RigidbodyHandle handle) const;
 

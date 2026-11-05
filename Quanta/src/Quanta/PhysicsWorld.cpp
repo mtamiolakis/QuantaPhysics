@@ -112,7 +112,19 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		triggers.Update(*this, threadPool);
 	}
 
-	// TODO: Sleep bodies
+	// Sleep Bodies
+	if(options.enableSleeping)
+	{
+		{
+			QT_PROFILE_SCOPE("Update sleep candidates");
+			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, threadPool);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Sleep bodies");
+			activityManager.SleepBodies(rigidbodies, softbodies, joints, narrowPhase, colliders);
+		}
+	}
 
 	QT_STEP_END();
 }

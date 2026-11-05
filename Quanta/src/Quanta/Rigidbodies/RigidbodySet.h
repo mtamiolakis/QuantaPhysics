@@ -24,6 +24,8 @@ namespace Quanta {
 		std::vector<Math::Pose> prevPose;		// Previous step pose.
 		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
+		std::vector<RigidbodyActivity> activity; // Sleep activity.
+
 		// --- Cold data for each body ---
 		std::vector<RigidbodyDescriptionProperties> descriptionProperties; // The properties the body is set up with.
 
@@ -39,27 +41,46 @@ namespace Quanta {
 		RigidbodySet(int expectedBodyCount)
 		{
 			indexToHandle = {};
-			indexToHandle.reserve(expectedBodyCount);
 
 			currState = {};
-			currState.reserve(expectedBodyCount);
 
 			vel = {};
-			vel.reserve(expectedBodyCount);
 
 			prevPose = {};
-			prevPose.reserve(expectedBodyCount);
 			prevVel = {};
-			prevVel.reserve(expectedBodyCount);
+
+			activity = {};
 
 			collisionDetectionMode = {};
-			collisionDetectionMode.reserve(expectedBodyCount);
 
 			localMassPose = {};
-			localMassPose.reserve(expectedBodyCount);
 
 			attachedJoints = {};
 			attachedColliders = {};
+		}
+
+		uint32_t Size() const
+		{
+			return indexToHandle.size();
+		}
+
+		void ReserveCapacity(uint32_t expectedBodyCount)
+		{
+			// Already have the required capacity? Do nothing
+			if (indexToHandle.capacity() >= expectedBodyCount)
+				return;
+
+			indexToHandle.reserve(expectedBodyCount);
+			currState.reserve(expectedBodyCount);
+			prevPose.reserve(expectedBodyCount);
+			vel.reserve(expectedBodyCount);
+			prevVel.reserve(expectedBodyCount);
+			activity.reserve(expectedBodyCount);
+			collisionDetectionMode.reserve(expectedBodyCount);
+			localMassPose.reserve(expectedBodyCount);
+			descriptionProperties.reserve(expectedBodyCount);
+			attachedJoints.reserve(expectedBodyCount);
+			attachedColliders.reserve(expectedBodyCount);
 		}
 
 		uint32_t Add(const RigidbodyDescription& desc, Math::Pose spawnPose, RigidbodyHandle handle)
@@ -93,6 +114,7 @@ namespace Quanta {
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
+			activity.push_back(RigidbodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
 
 			collisionDetectionMode.push_back(desc.collisionDetectionMode);
 
@@ -106,9 +128,27 @@ namespace Quanta {
 			return index;
 		}
 
-		uint32_t Size()
+		// Copies the body at 'sourceIndex' of another set to the end of this one, and returns its index here.
+		uint32_t AddFrom(RigidbodySet& source, const int sourceIndex)
 		{
-			return indexToHandle.size();
+			const uint32_t index = Size();
+
+			indexToHandle.push_back(source.indexToHandle[sourceIndex]);
+
+			currState.push_back(source.currState[sourceIndex]);
+			vel.push_back(source.vel[sourceIndex]);
+			prevPose.push_back(source.prevPose[sourceIndex]);
+			prevVel.push_back(source.prevVel[sourceIndex]);
+			activity.push_back(source.activity[sourceIndex]);
+
+			descriptionProperties.push_back(source.descriptionProperties[sourceIndex]);
+			localMassPose.push_back(source.localMassPose[sourceIndex]);
+			collisionDetectionMode.push_back(source.collisionDetectionMode[sourceIndex]);
+
+			attachedJoints.push_back(std::move(source.attachedJoints[sourceIndex]));
+			attachedColliders.push_back(std::move(source.attachedColliders[sourceIndex]));
+
+			return index;
 		}
 
 		/// <summary>
@@ -138,6 +178,7 @@ namespace Quanta {
 				collisionDetectionMode[index] = std::move(collisionDetectionMode[lastIndex]);
 				localMassPose[index] = std::move(localMassPose[lastIndex]);
 				prevPose[index] = std::move(prevPose[lastIndex]);
+				activity[index] = std::move(activity[lastIndex]);
 				attachedJoints[index] = std::move(attachedJoints[lastIndex]);
 				attachedColliders[index] = std::move(attachedColliders[lastIndex]);
 				descriptionProperties[index] = std::move(descriptionProperties[lastIndex]);
@@ -149,6 +190,7 @@ namespace Quanta {
 			vel.pop_back();
 			prevVel.pop_back();
 			prevPose.pop_back();
+			activity.pop_back();
 
 			collisionDetectionMode.pop_back();
 			localMassPose.pop_back();
@@ -169,6 +211,7 @@ namespace Quanta {
 			vel.clear();
 			prevPose.clear();
 			prevVel.clear();
+			activity.clear();
 
 			collisionDetectionMode.clear();
 
