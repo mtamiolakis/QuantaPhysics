@@ -36,6 +36,14 @@ namespace Quanta
 		return physicsWorld->rigidbodies.GetInternalBodyState(handle).invMass == 0;
 	}
 
+	bool RigidbodyRef::IsSleeping() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->rigidbodies.IsRigidbodySleeping(handle);
+	}
+
 	void RigidbodyRef::SetIsKinematic(bool enabled) const
 	{
 		if (!IsValid() || enabled == IsKinematic())

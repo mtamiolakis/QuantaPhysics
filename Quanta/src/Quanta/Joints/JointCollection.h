@@ -71,7 +71,7 @@ namespace Quanta
 			return jointSets[0];
 		}
 
-		JointSet& GetOrCreateSet(int setIndex, int expectedBodyCount)
+		JointSet& GetOrCreateSet(int setIndex)
 		{
 			while ((int)jointSets.size() <= setIndex)
 				jointSets.emplace_back();

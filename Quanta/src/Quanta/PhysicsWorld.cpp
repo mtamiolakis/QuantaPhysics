@@ -122,7 +122,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		{
 			QT_PROFILE_SCOPE("Sleep bodies");
-			activityManager.SleepBodies(rigidbodies, softbodies, joints, narrowPhase, colliders);
+			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
 		}
 	}
 

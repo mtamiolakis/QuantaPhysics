@@ -85,6 +85,8 @@ namespace Quanta {
 
 		bool RigidbodyExists(const RigidbodyHandle handle) const;
 
+		bool IsRigidbodySleeping(const RigidbodyHandle handle) const;
+
 		void Clear();
 
 		// ----- Getters for internal data -----

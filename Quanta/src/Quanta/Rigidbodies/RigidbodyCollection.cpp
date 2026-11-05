@@ -396,6 +396,11 @@ namespace Quanta
 	{
 		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 	}
+
+	bool RigidbodyCollection::IsRigidbodySleeping(const RigidbodyHandle handle) const
+	{
+		return GetMemoryLocation(handle).GetSetIndex() != 0;
+	}
 	
 	void RigidbodyCollection::Clear()
 	{
