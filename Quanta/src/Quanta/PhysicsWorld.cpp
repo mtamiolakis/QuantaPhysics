@@ -39,6 +39,14 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		broadPhase.GeneratePairs();
 	}
 
+	{
+		QT_PROFILE_SCOPE("Wake Bodies");
+		if (options.enableSleeping)
+			activityManager.WakeBodies(collisionFilter, rigidbodies, joints, colliders, broadPhase);
+		else
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+	}
+
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
 	float h = dt / subSteps;
@@ -116,12 +124,12 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	if(options.enableSleeping)
 	{
 		{
-			QT_PROFILE_SCOPE("Update sleep candidates");
+			QT_PROFILE_SCOPE("Update Sleep Candidates");
 			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, threadPool);
 		}
 
 		{
-			QT_PROFILE_SCOPE("Sleep bodies");
+			QT_PROFILE_SCOPE("Sleep Bodies");
 			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
 		}
 	}
