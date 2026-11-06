@@ -50,7 +50,8 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Forces");
 
-		ImGui::DragFloat3("Gravity", &options.gravity.x, 0.05f, -100.0f, 100.0f, "%.2f");
+		if (ImGui::DragFloat3("Gravity", &options.gravity.x, 0.05f, -100.0f, 100.0f, "%.2f"))
+			world->WakeAll();
 
 		ImGui::SeparatorText("Limits");
 
@@ -90,7 +91,10 @@ namespace QuantaRenderer::UI
 
 		ImGui::Spacing();
 		if (ImGui::Button("Reset to engine defaults"))
+		{
 			options = Quanta::PhysicsWorldOptions::Default();
+			world->WakeAll();
+		}
 		ImGui::SetItemTooltip("Resets the world options above, including the collision matrix. The fixed time step is kept.");
 	}
 

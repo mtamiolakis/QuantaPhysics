@@ -39,8 +39,8 @@ namespace QuantaRenderer::Demos
 		Quanta::ShapeHandle bodyShapes[3] = {};
 		Quanta::ShapeHandle pegShape = {};
 
-		int bodyCount = 1000;
-		int pegGridSize = 16;                          // pegs per side
+		int bodyCount = 2500;
+		int pegGridSize = 0;                          // pegs per side
 
 		RunStats run;
 		bool measuring = false;

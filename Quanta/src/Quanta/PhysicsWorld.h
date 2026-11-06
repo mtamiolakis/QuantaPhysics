@@ -577,6 +577,11 @@ namespace Quanta
 			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
 		}
 
+		void WakeAll()
+		{
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+		}
+
 		// Clears the simulation of all bodies.
 		void Clear()
 		{

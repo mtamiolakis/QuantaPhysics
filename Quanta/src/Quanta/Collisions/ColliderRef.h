@@ -23,6 +23,8 @@ namespace Quanta
 
 		Math::Pose BodyToMass(RigidbodyHandle body, const Math::Pose& bodyFrame) const;
 
+		void WakeAffectedBodies() const;
+
 	public:
 		ColliderRef(ColliderHandle handle, PhysicsWorld* physicsWorld);
 
