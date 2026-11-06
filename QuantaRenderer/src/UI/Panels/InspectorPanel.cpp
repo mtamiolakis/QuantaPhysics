@@ -632,6 +632,20 @@ namespace QuantaRenderer::UI
 
 		ImGui::TextDisabled("Velocity: %.3f", body.GetAngularVelocity().Length() + body.GetLinearVelocity().Length());
 
+		// ----- Sleeping -----
+		if (world.options.enableSleeping)
+		{
+			ImGui::Separator();
+			Row("Sleep Candidate: ", world.IsSleepCandidate(RigidbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleeping: ", body.IsSleeping() ? "yes" : "no");
+
+			if (ImGui::Button("Wake Up"))
+			{
+				body.WakeUp();
+			}
+		}
+
+		// ----- Joints -----
 		DrawRigidbodyJoints(world, RigidbodyHandle(bodyHandle));
 	}
 
@@ -658,6 +672,11 @@ namespace QuantaRenderer::UI
 		if (particleCount > 0)
 			center = center * (1.0f / (float)particleCount);
 		Row("Center", "%.3f %.3f %.3f", center.x, center.y, center.z);
+
+		if (ImGui::Button("Stop Motion"))
+		{
+			ref.StopMotion();
+		}
 
 		// Damping: read every substep, so a change takes effect straight away.
 		float partDamp = ref.GetDamping();
@@ -696,6 +715,19 @@ namespace QuantaRenderer::UI
 		}
 
 		ImGui::TextDisabled("Compliance changes apply at the next step.");
+
+		// ----- Sleeping -----
+		if (world.options.enableSleeping)
+		{
+			ImGui::Separator();
+			Row("Sleep Candidate: ", world.IsSleepCandidate(SoftbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleeping: ", ref.IsSleeping() ? "yes" : "no");
+
+			if (ImGui::Button("Wake Up"))
+			{
+				ref.WakeUp();
+			}
+		}
 
 		DrawSoftbodyJoints(world, SoftbodyHandle(bodyHandle));
 	}

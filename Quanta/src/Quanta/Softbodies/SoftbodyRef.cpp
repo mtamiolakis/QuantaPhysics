@@ -432,7 +432,7 @@ namespace Quanta
 
 	float VolumeConstraintRef::GetRestVolume() const
 	{
-		GetInternalConstraint().restVolume6 / 6.0f;
+		return GetInternalConstraint().restVolume6 / 6.0f;
 	}
 
 	void VolumeConstraintRef::SetRestVolume(float restVolume) const
