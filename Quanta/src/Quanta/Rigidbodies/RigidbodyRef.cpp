@@ -318,6 +318,22 @@ namespace Quanta
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel = vel;
 	}
 
+	float RigidbodyRef::GetLinearDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return physicsWorld->rigidbodies.GetInternalBodyState(handle).linearDamping;
+	}
+
+	void RigidbodyRef::SetLinearDamping(float damping) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalBodyState(handle).linearDamping = damping;
+	}
+
 	Math::Vector3 RigidbodyRef::GetAngularVelocity() const
 	{
 		if (!IsValid())
@@ -332,6 +348,38 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel = angVel;
+	}
+
+	float RigidbodyRef::GetAngularDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return physicsWorld->rigidbodies.GetInternalBodyState(handle).angularDamping;
+	}
+
+	void RigidbodyRef::SetAngularDamping(float damping) const
+	{
+		if (!IsValid())
+			return;
+		
+		physicsWorld->rigidbodies.GetInternalBodyState(handle).angularDamping = damping;
+	}
+
+	float RigidbodyRef::GetGravityScale() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale;
+	}
+
+	void RigidbodyRef::SetGravityScale(float gravityScale) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale = gravityScale;
 	}
 
 	/// <summary>

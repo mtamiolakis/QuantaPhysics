@@ -112,7 +112,7 @@ namespace Quanta {
 			const Math::Vector3 massPosition = Math::Pose(spawnPose.position, bodyRotation).LocalToWorld(desc.centerOfMass);
 			const Math::Quaternion massRotation = (bodyRotation * desc.inertia.inertiaTensorRotation).Normalized();
 
-			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia });
+			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia, desc.linearDamping, desc.angularDamping, desc.gravityScale });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
