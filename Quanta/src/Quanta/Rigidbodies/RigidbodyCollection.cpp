@@ -463,6 +463,13 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
 	}
 
+	BodyActivity& RigidbodyCollection::GetInternalActivity(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+	}
+
 	RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle)
 	{
 		const auto& memLoc = GetMemoryLocation(handle);

@@ -415,14 +415,6 @@ namespace Quanta
 				if (!dynamicA && !dynamicB)
 					continue;
 
-				// The same filters as contact generation (the per-collider filter is left out: preparing one extra shape is harmless).
-				if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-					continue;
-				if (colA.GetIsTrigger() || colB.GetIsTrigger())
-					continue;
-				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-					continue;
-
 				if (dynamicA)
 					collidersToPrepare.push_back(pair.colA);
 				if (dynamicB)

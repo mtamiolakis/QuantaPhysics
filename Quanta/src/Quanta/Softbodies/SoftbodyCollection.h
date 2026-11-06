@@ -72,6 +72,10 @@ namespace Quanta {
 
 		Softbody& GetInternalSoftbody(const SoftbodyHandle handle);
 
+		BodyActivity& GetInternalActivity(const SoftbodyHandle handle);
+
 		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const;
+
+		const BodyActivity& GetInternalActivity(const SoftbodyHandle handle) const;
 	};
 }

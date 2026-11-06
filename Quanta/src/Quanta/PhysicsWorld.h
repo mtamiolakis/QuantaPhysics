@@ -567,6 +567,16 @@ namespace Quanta
 			return softbodies.IsSoftbodySleepCandidate(handle);
 		}
 
+		void MarkToWake(RigidbodyHandle handle)
+		{
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+		}
+
+		void MarkToWake(SoftbodyHandle handle)
+		{
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+		}
+
 		// Clears the simulation of all bodies.
 		void Clear()
 		{

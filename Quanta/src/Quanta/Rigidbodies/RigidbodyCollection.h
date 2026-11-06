@@ -108,6 +108,8 @@ namespace Quanta {
 
 		CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle);
 
+		BodyActivity& GetInternalActivity(const RigidbodyHandle handle);
+
 		RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle);
 
 		const RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle) const;
