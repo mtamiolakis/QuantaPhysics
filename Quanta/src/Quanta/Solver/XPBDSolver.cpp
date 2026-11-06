@@ -116,13 +116,15 @@ namespace Quanta
 	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
 		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+
+		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
+
 		for (int p = 0; p < body.particles.size(); p++)
 		{
 			if (body.particles[p].invMass == 0)
 				continue;
 
-			body.vel[p] += h * worldOptions.gravity;
-
+			body.vel[p] += gravityForce;
 
 			// Apply velocity clamping
 			const float velSqr = body.vel[p].LengthSqr();
@@ -130,6 +132,10 @@ namespace Quanta
 			{
 				body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
 			}
+
+			// Apply velocity damping
+			// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+			body.vel[p] = (1.0f / (1.0f + h * body.particleDamping)) * body.vel[p];
 
 			// Store current position
 			body.prevPos[p] = body.particles[p].pos;

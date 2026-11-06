@@ -196,6 +196,18 @@ namespace Quanta
 		return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 	}
 
+	bool SoftbodyCollection::IsSoftbodySleeping(const SoftbodyHandle handle) const
+	{
+		return handleToMemoryLocation[handle].GetSetIndex() != 0;
+	}
+
+	bool SoftbodyCollection::IsSoftbodySleepCandidate(const SoftbodyHandle handle) const
+	{
+		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+
+		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()].sleepCandidate;
+	}
+
 	void Quanta::SoftbodyCollection::ApplyPendingChanges()
 	{
 		// Apply material changes to bodies in active set.

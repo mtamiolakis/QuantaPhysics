@@ -130,10 +130,20 @@ namespace Quanta
 
 		SoftbodyRef(SoftbodyHandle handle, PhysicsWorld* physicsWorld);
 
-		const SoftbodyHandle& GetHandle() const;
-
 		bool IsValid() const;
 
+		const SoftbodyHandle& GetHandle() const;
+
+		bool IsSleeping() const;
+
+		float GetDamping() const;
+
+		void SetDamping(float damping) const;
+
+		float GetGravityScale() const;
+
+		void SetGravityScale(float gravityScale) const;
+		
 		int ParticleCount() const;
 
 		int DistanceConstraintCount() const;
@@ -184,6 +194,12 @@ namespace Quanta
 		/// <param name="index">The volume constraint index.</param>
 		/// <returns>The reference to the volume constraint.</returns>
 		VolumeConstraintRef GetVolumeConstraintRef(int index) const;
+
+		/// <summary>
+		/// Gets the number of materials this body has.
+		/// </summary>
+		/// <returns>The number of materials.</returns>
+		int GetMaterialCount() const;
 
 		/// <summary>
 		/// Gets the physics material with the given index.

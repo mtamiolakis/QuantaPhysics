@@ -46,6 +46,46 @@ namespace Quanta
 		return physicsWorld!= nullptr && physicsWorld->softbodies.SoftbodyExists(handle);
 	}
 
+	bool SoftbodyRef::IsSleeping() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleeping(handle);
+	}
+
+	float SoftbodyRef::GetDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalBody().particleDamping;
+	}
+
+	void SoftbodyRef::SetDamping(float damping) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalBody().particleDamping = damping;
+	}
+
+	float SoftbodyRef::GetGravityScale() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalBody().gravityScale;
+	}
+
+	void SoftbodyRef::SetGravityScale(float gravityScale) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalBody().gravityScale = gravityScale;
+	}
+
 	int SoftbodyRef::ParticleCount() const
 	{
 		return GetInternalBody().ParticleCount();
@@ -94,6 +134,11 @@ namespace Quanta
 	VolumeConstraintRef SoftbodyRef::GetVolumeConstraintRef(int index) const
 	{
 		return VolumeConstraintRef(handle, index, physicsWorld);
+	}
+
+	int SoftbodyRef::GetMaterialCount() const
+	{
+		return GetInternalBody().physicsMaterials.size();
 	}
 
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const

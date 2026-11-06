@@ -599,16 +599,29 @@ namespace QuantaRenderer::UI
 		if (ImGui::Button("Reset rotation"))
 			body.SetPose(Math::Pose(pose.position, Math::Quaternion::Identity()));
 
+		// Gravity scale
+		float gScale = body.GetGravityScale();
+		if (ImGui::DragFloat("Gravity Scale", &gScale, 0.02f, -1.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+			body.SetGravityScale(gScale);
+
 		// Velocities.
 		const Math::Vector3 linear = body.GetLinearVelocity();
 		float linearValues[3] = { linear.x, linear.y, linear.z };
 		if (ImGui::DragFloat3("Velocity", linearValues, 0.05f, 0.0f, 0.0f, "%.3f m/s"))
 			body.SetLinearVelocity(Math::Vector3(linearValues[0], linearValues[1], linearValues[2]));
 
+		float linDamp = body.GetLinearDamping();
+		if (ImGui::DragFloat("Linear Damping", &linDamp, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+			body.SetLinearDamping(linDamp);
+
 		const Math::Vector3 angular = body.GetAngularVelocity();
 		float angularValues[3] = { angular.x, angular.y, angular.z };
 		if (ImGui::DragFloat3("Angular velocity", angularValues, 0.05f, 0.0f, 0.0f, "%.3f rad/s"))
 			body.SetAngularVelocity(Math::Vector3(angularValues[0], angularValues[1], angularValues[2]));
+
+		float angDamp = body.GetAngularDamping();
+		if (ImGui::DragFloat("Angular Damping", &angDamp, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+			body.SetAngularDamping(angDamp);
 
 		if (ImGui::Button("Stop"))
 		{
@@ -646,16 +659,20 @@ namespace QuantaRenderer::UI
 			center = center * (1.0f / (float)particleCount);
 		Row("Center", "%.3f %.3f %.3f", center.x, center.y, center.z);
 
-		// TODO: no public API for these yet (SoftbodyRef: Get/SetParticleDamping, GetMaterialCount).
-		Softbody& body = world.softbodies.GetInternalSoftbody(SoftbodyHandle(bodyHandle));
-
 		// Damping: read every substep, so a change takes effect straight away.
-		ImGui::DragFloat("Particle damping", &body.particleDamping, 0.001f, 0.0f, 10.0f, "%.4f", ImGuiSliderFlags_AlwaysClamp);
+		float partDamp = ref.GetDamping();
+		if (ImGui::DragFloat("Particle damping", &partDamp, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+			ref.SetDamping(partDamp);
 		ImGui::SetItemTooltip("Fraction of the particles' velocity lost per second.");
+		
+		// Gravity scale
+		float gScale = ref.GetGravityScale();
+		if (ImGui::DragFloat("Gravity Scale", &gScale, 0.02f, -1.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+			ref.SetGravityScale(gScale);
 
 		// Materials: the constraints' compliance (inverse stiffness). 0 = rigid; larger = softer.
 		// Applied to the constraints at the start of the next step, so not while paused.
-		const int materialCount = (int)body.physicsMaterials.size();
+		const int materialCount = ref.GetMaterialCount();
 		for (int m = 0; m < materialCount; m++)
 		{
 			ImGui::PushID(m);

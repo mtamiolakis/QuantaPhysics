@@ -41,7 +41,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->rigidbodies.IsRigidbodySleeping(handle);
+		return physicsWorld->IsSleeping(handle);
 	}
 
 	void RigidbodyRef::SetIsKinematic(bool enabled) const
