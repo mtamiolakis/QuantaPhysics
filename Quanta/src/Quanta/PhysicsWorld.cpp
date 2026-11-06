@@ -36,7 +36,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	{
 		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs();
+		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
 	}
 
 	{
@@ -82,7 +82,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
-			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
 		}
 
 		{

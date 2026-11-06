@@ -6,6 +6,8 @@
 #include <Quanta/Collisions/BroadPhase/BroadPhaseProxyIndex.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
 #include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Collisions/CollisionMatrix.h>
+#include <Quanta/Collisions/CollisionFilter.h>
 
 #include <vector>
 
@@ -25,36 +27,75 @@ namespace Quanta
 		static constexpr int kActiveIndex = 0;
 		static constexpr int kStaticIndex = 1;
 
+		struct ColliderInfo
+		{
+			ColliderHandle collider;
+			OwnerHandle owner;
+			uint8_t flags = 0; // Collision layer, trigger.
+
+			ColliderInfo(ColliderHandle col, OwnerHandle owner, int layer, bool isTrigger)
+				: collider(col), owner(owner), flags(0)
+			{
+				SetLayer(layer);
+				SetIsTrigger(isTrigger);
+			}
+
+			uint8_t GetLayer() const
+			{
+				return (uint8_t)(flags & 0b00011111);
+			}
+
+			void SetLayer(uint8_t layer)
+			{
+				// Layers 0-31 use the low 5 bits; keep the other flags (trigger, ...).
+				flags = (uint8_t)((flags & ~0b00011111) | (layer & 0b00011111));
+			}
+
+			bool GetIsTrigger() const
+			{
+				return (bool)(flags & 0b00100000);
+			}
+
+			void SetIsTrigger(bool isTrigger)
+			{
+				if (isTrigger)
+					flags |= 0b00100000;
+				else
+					flags &= ~0b00100000;
+			}
+		};
+
 		struct ProxyTree
 		{
 			Collections::BoundingVolumeHierarchy tree;
-			std::vector<ColliderHandle> colliders; // Per leaf
+			std::vector<ColliderInfo> colliders; // Per leaf
 		};
 
 		ProxyTree trees[2]; // Active, static
 		std::vector<BroadPhasePair> broadPhasePairs;
 
-		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement)
+		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement)
 		{
 			ProxyTree& proxyTree = trees[treeIndex];
 
 			const int leaf = proxyTree.tree.Add(bounds, refinement);
 			assert(leaf == (int)proxyTree.colliders.size());
-			proxyTree.colliders.push_back(collider);
+			proxyTree.colliders.push_back(ColliderInfo(collider, owner, layer, isTrigger));
+
 
 			return BroadPhaseProxyIndex(treeIndex, leaf);
 		}
 
 	public:
 		// TODO: Build the static tree in one go (Build) instead of adding one by one if we detect long scene load times.
-		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
+		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kActiveIndex, bounds, collider, refinement);
+			return AddProxy(kActiveIndex, bounds, collider, owner, layer, isTrigger, refinement);
 		}
 
-		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
+		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kStaticIndex, bounds, collider, refinement);
+			return AddProxy(kStaticIndex, bounds, collider, owner, layer, isTrigger, refinement);
 		}
 
 		// Moves a proxy from active tree to static. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
@@ -65,11 +106,11 @@ namespace Quanta
 			if (index.GetTreeIndex() == kStaticIndex)
 				return index;
 
-			const ColliderHandle collider = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
+			const ColliderInfo collInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
 			const Math::Bounds bounds = GetBounds(index);
 
 			outMovedProxy = RemoveProxy(index);
-			return AddStaticProxy(bounds, collider, refinement);
+			return AddStaticProxy(bounds, collInfo.collider, collInfo.owner, collInfo.GetLayer(), collInfo.GetIsTrigger(), refinement);
 		}
 
 		// Moves a proxy from static tree to active. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
@@ -80,11 +121,11 @@ namespace Quanta
 			if (index.GetTreeIndex() == kActiveIndex)
 				return index;
 
-			const ColliderHandle collider = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
+			const ColliderInfo colInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
 			const Math::Bounds bounds = GetBounds(index);
 
 			outMovedProxy = RemoveProxy(index);
-			return AddActiveProxy(bounds, collider, refinement);
+			return AddActiveProxy(bounds, colInfo.collider, colInfo.owner, colInfo.GetLayer(), colInfo.GetIsTrigger(), refinement);
 		}
 
 		// Removes a proxy. The last proxy of its tree takes its index.
@@ -98,7 +139,7 @@ namespace Quanta
 			if (movedFrom >= 0)
 			{
 				proxyTree.colliders[leaf] = proxyTree.colliders[movedFrom];
-				result = { proxyTree.colliders[leaf], index, true };
+				result = { proxyTree.colliders[leaf].collider, index, true };
 			}
 
 			proxyTree.colliders.pop_back();
@@ -128,6 +169,15 @@ namespace Quanta
 			proxyTree.tree.MoveLeaf(leaf, enlarged);
 		}
 
+		// Updates the info of the collider in the given proxy index.
+		void UpdateColliderInfo(const BroadPhaseProxyIndex index, const OwnerHandle owner, const int layer, bool isTrigger)
+		{
+			ColliderInfo& colInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
+			colInfo.owner = owner;
+			colInfo.SetLayer(layer);
+			colInfo.SetIsTrigger(isTrigger);
+		}
+
 		// The stored (enlarged) bounds of a proxy.
 		Math::Bounds GetBounds(const BroadPhaseProxyIndex index) const
 		{
@@ -135,7 +185,7 @@ namespace Quanta
 		}
 
 		// TODO: Run the rebuilds as a task alongside the narrow phase if we detect large spikes in the broad phase.
-		void GeneratePairs()
+		void GeneratePairs(const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter)
 		{
 			ProxyTree& active = trees[kActiveIndex];
 			ProxyTree& statics = trees[kStaticIndex];
@@ -147,12 +197,53 @@ namespace Quanta
 
 			active.tree.FindSelfOverlaps([&](int a, int b)
 				{
-					broadPhasePairs.push_back({ active.colliders[a], active.colliders[b] });
+					// Check for collision filtering.
+					const ColliderInfo& colA = active.colliders[a];
+					const ColliderInfo& colB = active.colliders[b];
+
+					// Self collision
+					if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
+						return;
+
+					// Triggers follow other path for checks
+					if (colA.GetIsTrigger() || colB.GetIsTrigger())
+						return;
+
+					// Check collision matrix
+					if (!collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+						return;
+
+					// Check specific collision pairs
+					if (!collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner))
+						return;
+
+					// Finally, since all tests pass, we add them pairs
+					broadPhasePairs.push_back({ colA.collider, colB.collider });
 				});
 
 			active.tree.FindOverlaps(statics.tree, [&](int a, int s)
 				{
-					broadPhasePairs.push_back({ active.colliders[a], statics.colliders[s] });
+					// Check for collision filtering.
+					const ColliderInfo& colA = active.colliders[a];
+					const ColliderInfo& colB = statics.colliders[s];
+
+					// Self collision
+					if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
+						return;
+
+					// Triggers follow other path for checks
+					if (colA.GetIsTrigger() || colB.GetIsTrigger())
+						return;
+
+					// Check collision matrix
+					if (!collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+						return;
+
+					// Check specific collision pairs
+					if (!collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner))
+						return;
+
+					broadPhasePairs.push_back({ colA.collider, colB.collider });
 				});
 		}
 
@@ -188,7 +279,7 @@ namespace Quanta
 			{
 				proxyTree.tree.Query(queryBounds, [&](int leaf)
 					{
-						stopped = !visit(proxyTree.colliders[leaf]);
+						stopped = !visit(proxyTree.colliders[leaf].collider);
 						return !stopped;
 					});
 
@@ -209,7 +300,7 @@ namespace Quanta
 			{
 				proxyTree.tree.Raycast(ray.origin, ray.direction, maxDistance, [&](int leaf, float& maxT)
 					{
-						stopped = !visit(proxyTree.colliders[leaf], maxT);
+						stopped = !visit(proxyTree.colliders[leaf].collider, maxT);
 						maxDistance = maxT;
 						return !stopped;
 					});

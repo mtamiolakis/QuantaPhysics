@@ -61,7 +61,7 @@ namespace Quanta
 			case OwnerType::None:
 			{
 				worldPose[index] = desc.pose;
-				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle), desc.surfaceMaterial };
+				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial};
 				colliders[index].SetLayer(desc.layer);
 				colliders[index].SetIsTrigger(desc.isTrigger);
 			}
@@ -89,7 +89,7 @@ namespace Quanta
 
 
 				worldPose[index] = world;
-				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial };
+				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
 				colliders[index].SetIsTrigger(desc.isTrigger);
 
@@ -117,7 +117,7 @@ namespace Quanta
 
 				// Dynamic shapes are in world space: no pose.
 				worldPose[index] = Math::Pose::Identity();
-				colliders[index] = { desc.owner, desc.shape, Math::Pose::Identity(), broadPhase.AddActiveProxy(bounds, handle), desc.surfaceMaterial };
+				colliders[index] = { desc.owner, desc.shape, Math::Pose::Identity(), broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
 				colliders[index].SetIsTrigger(desc.isTrigger);
 
@@ -354,6 +354,21 @@ namespace Quanta
 			}
 		}
 	
+		// Moves a body's colliders' proxies between the broad phase trees: to the static tree when it sleeps, back when it wakes.
+		void MoveColliders(const std::vector<ColliderHandle>& colliders, BroadPhase& broadPhase, const bool toStatic)
+		{
+			for (const ColliderHandle handle : colliders)
+			{
+				Collider& col = this->colliders[handle];
+
+				BroadPhaseMovedProxy moved;
+				col.broadPhaseProxy = toStatic ? broadPhase.MoveToStatic(col.broadPhaseProxy, moved) : broadPhase.MoveToActive(col.broadPhaseProxy, moved);
+
+				if (moved.moved)
+					this->colliders[moved.collider].broadPhaseProxy = moved.proxy;
+			}
+		}
+
 		void Clear()
 		{
 			colliders.clear();

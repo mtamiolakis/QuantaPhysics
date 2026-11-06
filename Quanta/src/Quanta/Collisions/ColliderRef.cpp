@@ -133,6 +133,9 @@ namespace Quanta
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).SetLayer(layer);
+
+		// Update proxy ref too.
+		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, GetOwner(), layer, GetIsTrigger());
 	}
 
 	bool ColliderRef::GetIsTrigger() const
@@ -149,6 +152,9 @@ namespace Quanta
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
+
+		// Update proxy ref.
+		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, GetOwner(), GetLayer(), trigger);
 
 		// Update trigger system
 		trigger ? physicsWorld->triggers.AddTrigger(handle) : physicsWorld->triggers.RemoveTrigger(handle);
