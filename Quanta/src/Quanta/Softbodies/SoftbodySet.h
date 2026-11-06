@@ -5,6 +5,8 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/Softbody.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
+
 namespace Quanta {
 
 	struct QUANTA_API SoftbodySet

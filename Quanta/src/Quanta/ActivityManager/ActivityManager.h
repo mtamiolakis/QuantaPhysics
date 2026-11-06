@@ -74,7 +74,7 @@ namespace Quanta
 
 						bool underThreshold = true;
 
-						for (int i = 0; i < body.ParticleCount(); i++)
+						for (int j = 0; j < body.ParticleCount(); j++)
 						{
 							if (body.vel[i].LengthSqr() > bodyActivity.sleepVelocityThreshold)
 							{
@@ -84,7 +84,7 @@ namespace Quanta
 						}
 
 						// Moving
-						if (underThreshold)
+						if (!underThreshold)
 						{
 							bodyActivity.sleepCandidate = false;
 							bodyActivity.timestepsUnderThreshold = 0;
