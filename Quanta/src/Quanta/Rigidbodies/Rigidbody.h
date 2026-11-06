@@ -13,6 +13,11 @@ namespace Quanta
 		Math::Quaternion rotation;
 		Math::Vector3 invInertia;
 
+		float linearDamping;
+		float angularDamping;
+
+		float gravityScale;
+
 		// Padding
 	};
 

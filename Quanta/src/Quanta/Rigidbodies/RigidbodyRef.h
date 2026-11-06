@@ -110,9 +110,21 @@ namespace Quanta
 		
 		void SetLinearVelocity(const Math::Vector3& vel) const;
 
+		float GetLinearDamping() const;
+
+		void SetLinearDamping(float damping) const;
+
 		Math::Vector3 GetAngularVelocity() const;
 
 		void SetAngularVelocity(const Math::Vector3& angVel) const;
+
+		float GetAngularDamping() const;
+
+		void SetAngularDamping(float damping) const;
+
+		float GetGravityScale() const;
+
+		void SetGravityScale(float gravityScale) const;
 
 		/// <summary>
 		/// Gets the velocity of a point.

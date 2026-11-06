@@ -63,7 +63,7 @@ namespace Quanta
 				// Kinematic bodies (infinite mass) just follow the velocity they were given.
 				if (state.invMass != 0)
 				{
-					velocity.linearVel += h * worldOptions.gravity;
+					velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
 
 					// Apply velocity clamping
 					const float velSqr = velocity.linearVel.LengthSqr();
@@ -86,6 +86,11 @@ namespace Quanta
 
 						velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
 					}
+
+					// Apply velocity damping
+					// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+					velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
+					velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
 				}
 
 				// Store current pose and velocity
