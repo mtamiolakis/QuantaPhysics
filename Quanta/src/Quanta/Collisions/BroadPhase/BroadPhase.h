@@ -288,6 +288,31 @@ namespace Quanta
 			}
 		}
 
+		// Visits every active (not sleeping or static) collider whose proxy overlaps 'bounds'. 'visit' returns false to stop.
+		template <typename Visit>
+		void QueryActive(const Math::Bounds& bounds, Visit&& visit) const
+		{
+			const Simd::Bounds4 queryBounds = Simd::Bounds4::FromBounds(bounds);
+
+			trees[kActiveIndex].tree.Query(queryBounds, [&](int leaf)
+				{
+					return visit(trees[kActiveIndex].colliders[leaf].collider);;
+				});
+		}
+
+		// Visits every static (or sleeping) collider whose proxy overlaps 'bounds'. 'visit' returns false to stop.
+		template <typename Visit>
+		void QueryStatic(const Math::Bounds& bounds, Visit&& visit) const
+		{
+			const Simd::Bounds4 queryBounds = Simd::Bounds4::FromBounds(bounds);
+			bool stopped = false;
+
+			trees[kStaticIndex].tree.Query(queryBounds, [&](int leaf)
+				{
+					return visit(trees[kStaticIndex].colliders[leaf].collider);;
+				});
+		}
+
 		// Visits every collider whose proxy the ray enters within its distance, roughly nearest first.
 		// visit(collider, maxDistance) may shorten maxDistance, and returns false to stop.
 		template <typename Visit>

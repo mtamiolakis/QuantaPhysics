@@ -19,6 +19,37 @@ namespace Quanta
 		return body.IsValid() ? physicsWorld->rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(bodyFrame) : bodyFrame;
 	}
 
+	void ColliderRef::WakeAffectedBodies() const
+	{
+		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
+		
+		switch (col.owner.GetOwnerType())
+		{
+		case OwnerType::Rigidbody:
+			physicsWorld->MarkToWake(RigidbodyHandle(col.owner.GetOwnerHandle()));
+			return;
+		case OwnerType::Softbody:
+			physicsWorld->MarkToWake(SoftbodyHandle(col.owner.GetOwnerHandle()));
+			return;
+		case OwnerType::None:
+			// Wake up any nearby bodies.
+			Math::Bounds bounds = physicsWorld->broadPhase.GetBounds(col.broadPhaseProxy);
+
+			physicsWorld->broadPhase.QueryStatic(bounds, [&](const ColliderHandle nearbyColHandle)
+				{
+					Collider& nearbyCol = physicsWorld->colliders.GetInternalCollider(nearbyColHandle);
+
+					if (nearbyCol.owner.GetOwnerType() == OwnerType::Rigidbody)
+						physicsWorld->MarkToWake(RigidbodyHandle(nearbyCol.owner.GetOwnerHandle()));
+					else if (nearbyCol.owner.GetOwnerType() == OwnerType::Softbody)
+						physicsWorld->MarkToWake(SoftbodyHandle(nearbyCol.owner.GetOwnerHandle()));
+
+					// Continue
+					return true;
+				});
+			return;
+		}
+	}
 
 	bool ColliderRef::IsValid() const
 	{
@@ -84,14 +115,22 @@ namespace Quanta
 
 			// The collider moved, recalculate automatic centre of mass and inertia if needed.
 			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+
 			break;
 		}
 		case OwnerType::None:
 		{
+			// Wake up any bodies in the current position
+			WakeAffectedBodies();
+
 			// Static: the pose is its world pose.
 			col.localPose = normalized;
 			physicsWorld->colliders.GetInternalColliderWorldPose(handle) = normalized;
 			physicsWorld->broadPhase.UpdateProxy(col.broadPhaseProxy, physicsWorld->shapes.ComputeBounds(col.shape, normalized), 0.0f);
+
+			// Wake up any bodies in the updated position
+			WakeAffectedBodies();
+
 			break;
 		}
 		default:
@@ -136,6 +175,9 @@ namespace Quanta
 
 		// Update proxy ref too.
 		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, GetOwner(), layer, GetIsTrigger());
+
+		// Wake up all affected bodies
+		WakeAffectedBodies();
 	}
 
 	bool ColliderRef::GetIsTrigger() const
@@ -158,6 +200,8 @@ namespace Quanta
 
 		// Update trigger system
 		trigger ? physicsWorld->triggers.AddTrigger(handle) : physicsWorld->triggers.RemoveTrigger(handle);
+
+		WakeAffectedBodies();
 	}
 
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const
@@ -178,8 +222,7 @@ namespace Quanta
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial = material;
+
+		WakeAffectedBodies();
 	}
-
-
-
 }

@@ -22,6 +22,8 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
+		physicsWorld.options.solverSubsteps = 12;
+
 		// Floor
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
