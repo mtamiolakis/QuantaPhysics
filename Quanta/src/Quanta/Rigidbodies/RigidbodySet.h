@@ -9,6 +9,8 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
+
 #include <stdint.h>
 
 namespace Quanta {
