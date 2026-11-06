@@ -33,8 +33,8 @@ namespace Quanta
 		Math::Vector3 linearVelocity = Math::Vector3::Zero(); // Linear Velocity at spawn.
 		Math::Vector3 angularVelocity = Math::Vector3::Zero(); // Angular Velocity at spawn.
 
-		float sleepVelocityThreshold = 0.3f;  // The velocity under which a body can sleep.
-		uint8_t sleepTimestepsThreshold = 30; // How many timesteps a body should be under the sleep velocity threshold in order to sleep.
+		float sleepVelocityThreshold = 0.2f;  // The velocity under which a body can sleep.
+		uint8_t sleepTimestepsThreshold = 20; // How many timesteps a body should be under the sleep velocity threshold in order to sleep.
 
 		RigidbodyDescription()
 		{}

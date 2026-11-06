@@ -14,11 +14,14 @@ namespace Quanta {
 
 		std::vector<Softbody> bodies;
 
+		std::vector<BodyActivity> activity;
+
 		SoftbodySet(int expectedBodyCount)
 			:bodies(), indexToHandle()
 		{
 			bodies.reserve(expectedBodyCount);
 			indexToHandle.reserve(expectedBodyCount);
+			activity.reserve(expectedBodyCount);
 		}
 
 		uint32_t Size() const
@@ -34,6 +37,7 @@ namespace Quanta {
 
 			indexToHandle.reserve(expectedBodyCount);
 			bodies.reserve(expectedBodyCount);
+			activity.reserve(expectedBodyCount);
 		}
 
 		uint32_t Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle)
@@ -42,6 +46,7 @@ namespace Quanta {
 
 			bodies.push_back(Softbody(desc, pose));
 			indexToHandle.push_back(handle);
+			activity.push_back(BodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
 
 			return index;
 		}
@@ -52,7 +57,8 @@ namespace Quanta {
 			const uint32_t index = Size();
 
 			indexToHandle.push_back(source.indexToHandle[sourceIndex]);
-			bodies.push_back(source.bodies[sourceIndex]);
+			bodies.push_back(std::move(source.bodies[sourceIndex]));
+			activity.push_back(std::move(source.activity[sourceIndex]));
 
 			return index;
 		}
@@ -79,10 +85,12 @@ namespace Quanta {
 				swappedBody = indexToHandle[lastIndex];
 
 				bodies[index] = std::move(bodies[lastIndex]);
+				activity[index] = std::move(activity[lastIndex]);
 				indexToHandle[index] = swappedBody;
 			}
 
 			bodies.pop_back();
+			activity.pop_back();
 			indexToHandle.pop_back();
 
 			return true;
@@ -91,6 +99,7 @@ namespace Quanta {
 		void Clear()
 		{
 			bodies.clear();
+			activity.clear();
 			indexToHandle.clear();
 		}
 	};

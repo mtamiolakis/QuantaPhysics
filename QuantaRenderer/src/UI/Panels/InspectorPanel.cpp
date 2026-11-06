@@ -617,6 +617,8 @@ namespace QuantaRenderer::UI
 		}
 		ImGui::SetItemTooltip("Zero both velocities.");
 
+		ImGui::TextDisabled("Velocity: %.3f", body.GetAngularVelocity().Length() + body.GetLinearVelocity().Length());
+
 		DrawRigidbodyJoints(world, RigidbodyHandle(bodyHandle));
 	}
 

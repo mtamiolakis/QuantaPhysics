@@ -401,6 +401,11 @@ namespace Quanta
 	{
 		return GetMemoryLocation(handle).GetSetIndex() != 0;
 	}
+
+	bool RigidbodyCollection::IsRigidbodySleepCandidate(const RigidbodyHandle handle) const
+	{
+		return GetInternalActivity(handle).sleepCandidate;
+	}
 	
 	void RigidbodyCollection::Clear()
 	{
@@ -508,11 +513,17 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
 	}
 
+	const BodyActivity& RigidbodyCollection::GetInternalActivity(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+	}
+
 	const RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const
 	{
 		const auto& memLoc = GetMemoryLocation(handle);
 
 		return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
 	}
-
 }

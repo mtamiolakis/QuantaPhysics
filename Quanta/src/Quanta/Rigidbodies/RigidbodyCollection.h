@@ -11,6 +11,8 @@
 
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
+
 namespace Quanta {
 
 	class ColliderCollection;
@@ -87,6 +89,8 @@ namespace Quanta {
 
 		bool IsRigidbodySleeping(const RigidbodyHandle handle) const;
 
+		bool IsRigidbodySleepCandidate(const RigidbodyHandle handle) const;
+
 		void Clear();
 
 		// ----- Getters for internal data -----
@@ -119,6 +123,8 @@ namespace Quanta {
 		const RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle) const;
 
 		const CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle) const;
+
+		const BodyActivity& GetInternalActivity(const RigidbodyHandle handle) const;
 
 		const RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const;
 	};

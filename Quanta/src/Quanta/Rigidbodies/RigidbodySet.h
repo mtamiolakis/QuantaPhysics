@@ -24,7 +24,7 @@ namespace Quanta {
 		std::vector<Math::Pose> prevPose;		// Previous step pose.
 		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
-		std::vector<RigidbodyActivity> activity; // Sleep activity.
+		std::vector<BodyActivity> activity; // Sleep activity.
 
 		// --- Cold data for each body ---
 		std::vector<RigidbodyDescriptionProperties> descriptionProperties; // The properties the body is set up with.
@@ -114,7 +114,7 @@ namespace Quanta {
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
-			activity.push_back(RigidbodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
+			activity.push_back(BodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
 
 			collisionDetectionMode.push_back(desc.collisionDetectionMode);
 
