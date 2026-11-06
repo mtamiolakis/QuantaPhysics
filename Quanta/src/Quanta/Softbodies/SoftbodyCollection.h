@@ -62,6 +62,10 @@ namespace Quanta {
 
 		bool SoftbodyExists(const SoftbodyHandle handle) const;
 
+		bool IsSoftbodySleeping(const SoftbodyHandle handle) const;
+
+		bool IsSoftbodySleepCandidate(const SoftbodyHandle handle) const;
+
 		void ApplyPendingChanges();
 
 		void Clear();
@@ -69,8 +73,5 @@ namespace Quanta {
 		Softbody& GetInternalSoftbody(const SoftbodyHandle handle);
 
 		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const;
-
 	};
-
-
 }

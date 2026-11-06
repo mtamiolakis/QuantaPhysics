@@ -39,11 +39,10 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
 	}
 
+	// Wake the islands that awake bodies have contacts with, before anything is solved against them.
 	{
 		QT_PROFILE_SCOPE("Wake Bodies");
-		if (options.enableSleeping)
-			activityManager.WakeBodies(collisionFilter, rigidbodies, joints, colliders, broadPhase);
-		else
+		if (!options.enableSleeping)
 			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
 	}
 
@@ -83,6 +82,12 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
 			narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Wake Bodies");
+			if (options.enableSleeping)
+				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
 		}
 
 		{

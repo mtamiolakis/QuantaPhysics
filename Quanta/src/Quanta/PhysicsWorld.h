@@ -554,7 +554,17 @@ namespace Quanta
 
 		bool IsSleeping(SoftbodyHandle handle) const
 		{
-			return false;
+			return softbodies.IsSoftbodySleeping(handle);
+		}
+
+		bool IsSleepCandidate(RigidbodyHandle handle) const
+		{
+			return rigidbodies.IsRigidbodySleepCandidate(handle);
+		}
+
+		bool IsSleepCandidate(SoftbodyHandle handle) const
+		{
+			return softbodies.IsSoftbodySleepCandidate(handle);
 		}
 
 		// Clears the simulation of all bodies.

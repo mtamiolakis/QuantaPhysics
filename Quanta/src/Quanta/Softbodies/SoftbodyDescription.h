@@ -62,7 +62,8 @@ namespace Quanta {
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
-		float particleDamping;
+		float particleDamping = 0.05f;
+		float gravityScale = 1.0f;
 
 		float sleepVelocityThreshold = 0.2f;  // The velocity under which a body can sleep.
 		uint8_t sleepTimestepsThreshold = 20; // How many timesteps a body should be under the sleep velocity threshold in order to sleep.
@@ -74,8 +75,6 @@ namespace Quanta {
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
-
-			this->particleDamping = 0.01f;
 		}
 
 		Math::Bounds ComputeBounds() const
