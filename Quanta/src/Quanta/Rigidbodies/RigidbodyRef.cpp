@@ -44,6 +44,14 @@ namespace Quanta
 		return physicsWorld->IsSleeping(handle);
 	}
 
+	void RigidbodyRef::WakeUp() const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
 	void RigidbodyRef::SetIsKinematic(bool enabled) const
 	{
 		if (!IsValid() || enabled == IsKinematic())
@@ -58,6 +66,8 @@ namespace Quanta
 			vel.linearVel = Math::Vector3::Zero();
 			vel.angularVel = Math::Vector3::Zero();
 		}
+
+		WakeUp();
 	}
 
 	float RigidbodyRef::GetMass() const
@@ -80,6 +90,8 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).mass = mass;
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
+
+		WakeUp();
 	}
 
 	// ---- Centre of mass ----
@@ -123,6 +135,8 @@ namespace Quanta
 			UpdateMassProperties();   // moves the centre, and recomputes an automatic inertia about it
 		else
 			properties.centerOfMass = GetCenterOfMass();
+
+		WakeUp();
 	}
 
 	void RigidbodyRef::SetCenterOfMass(Math::Vector3 pos) const
@@ -141,6 +155,8 @@ namespace Quanta
 		// An automatic inertia is taken about the centre: recompute it about the new one.
 		if (properties.automaticInertiaTensorEnabled)
 			UpdateMassProperties();
+
+		WakeUp();
 	}
 
 	// ---- Inertia tensor ----
@@ -186,6 +202,8 @@ namespace Quanta
 			properties.inertia = GetInertiaTensor();   // read while it's still automatic
 			properties.automaticInertiaTensorEnabled = false;
 		}
+
+		WakeUp();
 	}
 
 	void RigidbodyRef::SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const
@@ -202,6 +220,8 @@ namespace Quanta
 		// The mass frame's axes become the tensor's; the centre stays where it is.
 		physicsWorld->rigidbodies.SetMassFrame(handle, Math::Pose(GetCenterOfMass(), properties.inertia.inertiaTensorRotation), physicsWorld->colliders, physicsWorld->joints);
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
+	
+		WakeUp();
 	}
 
 	CollisionDetectionMode RigidbodyRef::GetCollisionDetectionMode() const
@@ -276,6 +296,8 @@ namespace Quanta
 		state.rotation = pose.rotation.Normalized();
 
 		UpdateBodyColliders();
+
+		WakeUp();
 	}
 
 	Math::Quaternion RigidbodyRef::GetMassFrameRotation() const
@@ -316,6 +338,8 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel = vel;
+
+		WakeUp();
 	}
 
 	float RigidbodyRef::GetLinearDamping() const
@@ -348,6 +372,8 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel = angVel;
+
+		WakeUp();
 	}
 
 	float RigidbodyRef::GetAngularDamping() const
@@ -380,6 +406,8 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale = gravityScale;
+
+		WakeUp();
 	}
 
 	/// <summary>
@@ -418,6 +446,8 @@ namespace Quanta
 
 		// v += impulse / mass
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += state.invMass * impulse;
+
+		WakeUp();
 	}
 
 	// Changes the angular velocity as if a twist 'impulse' (world space) was applied to the body.
@@ -434,6 +464,8 @@ namespace Quanta
 		const Math::Vector3 deltaAngularVel = state.rotation.Rotate(localImpulse * state.invInertia);
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += deltaAngularVel;
+
+		WakeUp();
 	}
 
 	// Applies 'impulse' at 'worldPoint'.

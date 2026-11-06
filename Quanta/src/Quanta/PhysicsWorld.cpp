@@ -28,9 +28,11 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 	// Before solving do bookeeping:
 	// - Apply body updates
+	// - Wake all bodies, queued for waking up
 	{
 		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
 		softbodies.ApplyPendingChanges();
+		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase);
 	}
 
 	// Find broad phase pairs
@@ -39,7 +41,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
 	}
 
-	// Wake the islands that awake bodies have contacts with, before anything is solved against them.
+	// Wake all islands if sleeping is disabled.
 	{
 		QT_PROFILE_SCOPE("Wake Bodies");
 		if (!options.enableSleeping)

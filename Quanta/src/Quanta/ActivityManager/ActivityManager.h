@@ -475,8 +475,7 @@ namespace Quanta
 			SleepIslands(context);
 		}
 
-		// After the broad phase, before the solve: wakes the islands an awake collider has contacts with,
-		// by the same test that links bodies into islands, so no contact reaches a sleeping body.
+		// After the narrow phase, all sleeping colliders that are colliding with active objects are woken up.
 		void WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, NarrowPhase& narrowPhase)
 		{
 			if (sleepingIslandCount == 0)
@@ -532,6 +531,30 @@ namespace Quanta
 			}
 
 			WakeMarked(context);
+		}
+
+		void WakeMarked(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			WakeMarked(context);
+		}
+
+		// Marks a body for waking at the start of the next timestep.
+		void MarkToWake(RigidbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+
+			ResetActivity(rigidbodies.GetInternalActivity(body));
+			MarkToWake(SetOf(context, OwnerHandle(body)));
+		}
+
+		// Marks a body for waking at the start of the next timestep.
+		void MarkToWake(SoftbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		{
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+
+			ResetActivity(softbodies.GetInternalActivity(body));
+			MarkToWake(SetOf(context, OwnerHandle(body)));
 		}
 
 		// Number of islands asleep now.

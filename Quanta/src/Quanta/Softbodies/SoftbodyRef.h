@@ -71,6 +71,10 @@ namespace Quanta
 
 		int GetParticleBIndex() const;
 
+		void SetParticleAIndex(int index) const;
+
+		void SetParticleBIndex(int index) const;
+
 		float GetRestDistance() const;
 
 		void SetRestDistance(float restDistance) const;
@@ -104,13 +108,13 @@ namespace Quanta
 
 		int GetParticleDIndex() const;
 
-		int SetParticleAIndex(int index) const;
+		void SetParticleAIndex(int index) const;
 
-		int SetParticleBIndex(int index) const;
+		void SetParticleBIndex(int index) const;
 
-		int SetParticleCIndex(int index) const;
+		void SetParticleCIndex(int index) const;
 
-		int SetParticleDIndex(int index) const;
+		void SetParticleDIndex(int index) const;
 
 		float GetRestVolume() const;
 
@@ -136,6 +140,9 @@ namespace Quanta
 
 		bool IsSleeping() const;
 
+		// Wakes up this body, if asleep, at the next time step.
+		void WakeUp() const;
+
 		float GetDamping() const;
 
 		void SetDamping(float damping) const;
@@ -144,6 +151,8 @@ namespace Quanta
 
 		void SetGravityScale(float gravityScale) const;
 		
+		void StopMotion() const;
+
 		int ParticleCount() const;
 
 		int DistanceConstraintCount() const;

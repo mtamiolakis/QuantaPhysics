@@ -39,6 +39,9 @@ namespace Quanta
 
 		bool IsSleeping() const;
 
+		// Wakes up this body, if asleep, at the next time step.
+		void WakeUp() const;
+
 		void SetIsKinematic(bool enabled) const;
 
 		float GetMass() const;
