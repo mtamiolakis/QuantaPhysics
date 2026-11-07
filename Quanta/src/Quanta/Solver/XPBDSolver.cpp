@@ -63,7 +63,7 @@ namespace Quanta
 				// Kinematic bodies (infinite mass) just follow the velocity they were given.
 				if (state.invMass != 0)
 				{
-					velocity.linearVel += h * worldOptions.gravity;
+					velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
 
 					// Apply velocity clamping
 					const float velSqr = velocity.linearVel.LengthSqr();
@@ -86,6 +86,11 @@ namespace Quanta
 
 						velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
 					}
+
+					// Apply velocity damping
+					// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+					velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
+					velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
 				}
 
 				// Store current pose and velocity
@@ -111,13 +116,15 @@ namespace Quanta
 	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
 		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+
+		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
+
 		for (int p = 0; p < body.particles.size(); p++)
 		{
 			if (body.particles[p].invMass == 0)
 				continue;
 
-			body.vel[p] += h * worldOptions.gravity;
-
+			body.vel[p] += gravityForce;
 
 			// Apply velocity clamping
 			const float velSqr = body.vel[p].LengthSqr();
@@ -125,6 +132,10 @@ namespace Quanta
 			{
 				body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
 			}
+
+			// Apply velocity damping
+			// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+			body.vel[p] = (1.0f / (1.0f + h * body.particleDamping)) * body.vel[p];
 
 			// Store current position
 			body.prevPos[p] = body.particles[p].pos;

@@ -2,8 +2,6 @@
 
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
-#include <Quanta/Collisions/CollisionFilter.h>
-#include <Quanta/Collisions/CollisionMatrix.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/ColliderCollection.h>
@@ -417,14 +415,6 @@ namespace Quanta
 				if (!dynamicA && !dynamicB)
 					continue;
 
-				// The same filters as contact generation (the per-collider filter is left out: preparing one extra shape is harmless).
-				if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-					continue;
-				if (colA.GetIsTrigger() || colB.GetIsTrigger())
-					continue;
-				if (!worldOptions.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-					continue;
-
 				if (dynamicA)
 					collidersToPrepare.push_back(pair.colA);
 				if (dynamicB)
@@ -432,7 +422,7 @@ namespace Quanta
 			}
 
 			// Self-colliding colliders.
-			for (const Softbody& body : softbodies.GetActiveSetReadOnly().bodies)
+			for (const Softbody& body : softbodies.GetActiveSet().bodies)
 			{
 				for (const ColliderHandle handle : body.attachedColliders)
 				{
@@ -469,7 +459,7 @@ namespace Quanta
 				});
 		}
 
-		void GenerateContacts(const PhysicsWorldOptions& options, const CollisionFilter& collisionFilter, const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
+		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
 		{
 			// Clear old contacts
 			rigidContacts.clear();
@@ -490,27 +480,9 @@ namespace Quanta
 					for (int i = start; i < end; i++)
 					{
 						const BroadPhasePair& pair = i < pairCount ? pairs[i] : selfPairs[i - pairCount];
-						const bool selfPair = pair.colA == pair.colB;
-
 						const Collider& colA = colliders.colliders[pair.colA];
 						const Collider& colB = colliders.colliders[pair.colB];
 
-						// Different colliders of the same body never collide. A collider with itself is self collision.
-						if (!selfPair)
-						{
-							if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-								continue;
-
-							if (!options.collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-								continue;
-
-							if (!collisionFilter.ShouldCollide(pair.colA, colA.owner, pair.colB, colB.owner))
-								continue;
-						}
-
-						// Triggers should not collide
-						if (colA.GetIsTrigger() || colB.GetIsTrigger())
-							continue;
 
 						// Rigid-Rigid contacts
 						if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
@@ -562,7 +534,7 @@ namespace Quanta
 								surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial),
 								surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial));
 
-							const NeighborData* selfNeighbors = selfPair ? &softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
+							const NeighborData* selfNeighbors = pair.colA == pair.colB ? &softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
 
 							shapes.VisitDynamic(colA.shape, [&](const auto& shapeA)
 								{

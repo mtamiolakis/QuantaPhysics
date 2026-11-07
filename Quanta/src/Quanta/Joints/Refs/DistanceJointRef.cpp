@@ -122,6 +122,8 @@ namespace Quanta
 
 		auto& joint = physicsWorld->joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
 		joint.localAnchorA = BodyToMass(joint.bodyA, PointPose(anchor)).position;
+
+		WakeAffectedBodies();
 	}
 
 	void DistanceJointRef::SetAnchorB(const Math::Vector3& anchor) const
@@ -137,12 +139,14 @@ namespace Quanta
 		{
 			auto& joint = joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
 			joint.localAnchorB = BodyToMass(joint.bodyB, PointPose(anchor)).position;   // the world keeps it in world space
+			WakeAffectedBodies();
 			break;
 		}
 		case JointType::DistanceParticleRigid:
 		{
 			auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
 			joint.localAnchor = BodyToMass(joint.body, PointPose(anchor)).position;
+			WakeAffectedBodies();
 			break;
 		}
 		default:
@@ -161,6 +165,7 @@ namespace Quanta
 			return;
 
 		GetSettings().minDistance = distance;
+		WakeAffectedBodies();
 	}
 
 	void DistanceJointRef::SetMaxDistance(float distance) const
@@ -169,6 +174,7 @@ namespace Quanta
 			return;
 
 		GetSettings().maxDistance = distance;
+		WakeAffectedBodies();
 	}
 
 	void DistanceJointRef::SetLength(float length) const
@@ -184,6 +190,7 @@ namespace Quanta
 		DistanceJointSettings& settings = GetSettings();
 		settings.minDistance = min;
 		settings.maxDistance = max;
+		WakeAffectedBodies();
 	}
 
 	float DistanceJointRef::GetCompliance() const
@@ -197,6 +204,7 @@ namespace Quanta
 			return;
 
 		GetSettings().compliance = compliance;
+		WakeAffectedBodies();
 	}
 
 	float DistanceJointRef::GetDamping() const
@@ -228,30 +236,10 @@ namespace Quanta
 			};
 
 		SetIgnoreJointColliders(ownerOf(GetEndA()), ownerOf(GetEndB()), !enabled);
+		WakeAffectedBodies();
 	}
 
 	// ---- State read-outs ----
-
-	Math::Vector3 DistanceJointRef::WorldPosition(const DistanceJointEnd& end) const
-	{
-		switch (end.kind)
-		{
-		case DistanceJointEnd::Kind::Rigidbody:
-		{
-			// The end's anchor is relative to the body's origin: the body's pose takes it to the world.
-			const RigidbodyState* state = GetRigidbodyState(end.rigidbody);
-			if (state == nullptr)
-				return end.anchor;
-
-			const Math::Vector3 massAnchor = BodyToMass(end.rigidbody, PointPose(end.anchor)).position;
-			return state->position + state->rotation.Rotate(massAnchor);
-		}
-		case DistanceJointEnd::Kind::Particle:
-			return physicsWorld->softbodies.GetInternalSoftbody(end.softbody).particles[end.particle].pos;
-		default:
-			return end.anchor;
-		}
-	}
 
 	float DistanceJointRef::GetDistance() const
 	{
@@ -280,5 +268,40 @@ namespace Quanta
 	bool DistanceJointRef::IsAtMaxDistance() const
 	{
 		return IsValid() && GetDistance() >= GetSettings().maxDistance - kTolerance;
+	}
+
+
+	Math::Vector3 DistanceJointRef::WorldPosition(const DistanceJointEnd& end) const
+	{
+		switch (end.kind)
+		{
+		case DistanceJointEnd::Kind::Rigidbody:
+		{
+			// The end's anchor is relative to the body's origin: the body's pose takes it to the world.
+			const RigidbodyState* state = GetRigidbodyState(end.rigidbody);
+			if (state == nullptr)
+				return end.anchor;
+
+			const Math::Vector3 massAnchor = BodyToMass(end.rigidbody, PointPose(end.anchor)).position;
+			return state->position + state->rotation.Rotate(massAnchor);
+		}
+		case DistanceJointEnd::Kind::Particle:
+			return physicsWorld->softbodies.GetInternalSoftbody(end.softbody).particles[end.particle].pos;
+		default:
+			return end.anchor;
+		}
+	}
+
+	void DistanceJointRef::WakeAffectedBodies() const
+	{
+		// We only need to wake one of the bodies.
+		// Since they are on the same island all the bodies will wake.
+
+		DistanceJointEnd endA = GetEndA();
+
+		if (endA.kind == DistanceJointEnd::Kind::Rigidbody)
+			physicsWorld->MarkToWake(endA.rigidbody);
+		else if (endA.kind == DistanceJointEnd::Kind::Particle)
+			physicsWorld->MarkToWake(endA.softbody);
 	}
 }

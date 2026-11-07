@@ -71,6 +71,8 @@ namespace Quanta
 
 		FixedJoint& joint = GetInternalJoint();
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+
+		WakeAffectedBodies();
 	}
 
 	void FixedJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
@@ -80,6 +82,8 @@ namespace Quanta
 
 		FixedJoint& joint = GetInternalJoint();
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+
+		WakeAffectedBodies();
 	}
 
 	// ---- Parameters ----
@@ -98,6 +102,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().compliance = compliance;
+
+		WakeAffectedBodies();
 	}
 
 	float FixedJointRef::GetLinearDamping() const
@@ -139,20 +145,11 @@ namespace Quanta
 
 		const FixedJoint& joint = GetInternalJoint();
 		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+	
+		WakeAffectedBodies();
 	}
 
-	// ---- State read-outs ----
-
-	void FixedJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
-	{
-		const FixedJoint& joint = GetInternalJoint();
-		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
-		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
-
-		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
-	}
-
+	// ---- State read-outs 
 	Math::Quaternion FixedJointRef::GetRelativeRotation() const
 	{
 		if (!IsValid())
@@ -188,5 +185,22 @@ namespace Quanta
 		const Math::Quaternion relative = GetRelativeRotation();
 		const float sinHalf = std::sqrt(relative.x * relative.x + relative.y * relative.y + relative.z * relative.z);
 		return 2.0f * std::atan2(sinHalf, std::abs(relative.w));
+	}
+
+	void FixedJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
+	{
+		const FixedJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
+	}
+
+	void FixedJointRef::WakeAffectedBodies() const
+	{
+		// We only need to wake one of the bodies.
+		// Since they are on the same island all the bodies will wake.
+		physicsWorld->MarkToWake(GetBody());
 	}
 }

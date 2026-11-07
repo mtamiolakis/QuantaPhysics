@@ -71,6 +71,10 @@ namespace Quanta
 
 		int GetParticleBIndex() const;
 
+		void SetParticleAIndex(int index) const;
+
+		void SetParticleBIndex(int index) const;
+
 		float GetRestDistance() const;
 
 		void SetRestDistance(float restDistance) const;
@@ -104,13 +108,13 @@ namespace Quanta
 
 		int GetParticleDIndex() const;
 
-		int SetParticleAIndex(int index) const;
+		void SetParticleAIndex(int index) const;
 
-		int SetParticleBIndex(int index) const;
+		void SetParticleBIndex(int index) const;
 
-		int SetParticleCIndex(int index) const;
+		void SetParticleCIndex(int index) const;
 
-		int SetParticleDIndex(int index) const;
+		void SetParticleDIndex(int index) const;
 
 		float GetRestVolume() const;
 
@@ -130,9 +134,24 @@ namespace Quanta
 
 		SoftbodyRef(SoftbodyHandle handle, PhysicsWorld* physicsWorld);
 
+		bool IsValid() const;
+
 		const SoftbodyHandle& GetHandle() const;
 
-		bool IsValid() const;
+		bool IsSleeping() const;
+
+		// Wakes up this body, if asleep, at the next time step.
+		void WakeUp() const;
+
+		float GetDamping() const;
+
+		void SetDamping(float damping) const;
+
+		float GetGravityScale() const;
+
+		void SetGravityScale(float gravityScale) const;
+		
+		void StopMotion() const;
 
 		int ParticleCount() const;
 
@@ -184,6 +203,12 @@ namespace Quanta
 		/// <param name="index">The volume constraint index.</param>
 		/// <returns>The reference to the volume constraint.</returns>
 		VolumeConstraintRef GetVolumeConstraintRef(int index) const;
+
+		/// <summary>
+		/// Gets the number of materials this body has.
+		/// </summary>
+		/// <returns>The number of materials.</returns>
+		int GetMaterialCount() const;
 
 		/// <summary>
 		/// Gets the physics material with the given index.

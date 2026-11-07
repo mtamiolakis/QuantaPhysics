@@ -32,7 +32,7 @@ namespace Quanta
 		CombineMode rollingCombine = CombineMode::Average;		// deformation of either side resists rolling
 
 		SurfaceMaterialDescription()
-			: staticFriction(0.6f), kineticFriction(0.5f), restitution(0.0f), rollingResistance(0.0f)
+			: staticFriction(0.6f), kineticFriction(0.5f), restitution(0.0f), rollingResistance(0.1f)
 		{}
 
 		SurfaceMaterialDescription(float staticFriction, float kineticFriction, float restitution, float rollingResistance)

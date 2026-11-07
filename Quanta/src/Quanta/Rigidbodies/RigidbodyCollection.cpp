@@ -98,9 +98,26 @@ namespace Quanta
 		return bodySets[0];
 	}
 	
-	const RigidbodySet& RigidbodyCollection::GetActiveSetReadOnly() const
+	const RigidbodySet& RigidbodyCollection::GetActiveSet() const
 	{
 		return bodySets[0];
+	}
+
+	RigidbodySet& RigidbodyCollection::GetOrCreateSet(int setIndex, int expectedBodyCount)
+	{
+		while ((int)bodySets.size() <= setIndex)
+			bodySets.emplace_back(0);
+
+		RigidbodySet& set = bodySets[setIndex];
+		set.ReserveCapacity(expectedBodyCount);
+		return set;
+	}
+
+	void RigidbodyCollection::ReleaseSet(int setIndex)
+	{
+		bodySets[setIndex].Clear();
+
+		// TODO: If needed, also shrink memory of the set.
 	}
 	
 	RigidbodyHandle RigidbodyCollection::Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
@@ -116,10 +133,54 @@ namespace Quanta
 		return handle;
 	}
 
+	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
+	{
+		// Remove Swap Back
+		RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+
+		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
+
+		RigidbodyHandle swappedBodyHandle;
+		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
+		{
+			// Fix the swapped body handle (index -> removed body index)
+			if (swappedBodyHandle.IsValid())
+				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
+
+			// Invalidate the removed body's memory location.
+			handleToMemoryLocation[handle].Invalidate();
+			idPool.Release(handle);
+		}
+	}
+
+	void RigidbodyCollection::MoveToSet(const RigidbodyHandle handle, const int toSetIndex)
+	{
+		RigidbodyMemoryLocation& location = handleToMemoryLocation[handle];
+		const int fromSetIndex = location.GetSetIndex();
+		const int index = location.GetIndex();
+
+		if (fromSetIndex == toSetIndex)
+			return;
+
+		assert(toSetIndex < (int)bodySets.size());
+
+		RigidbodySet& from = bodySets[fromSetIndex];
+		RigidbodySet& to = bodySets[toSetIndex];
+
+		const uint32_t newIndex = to.AddFrom(from, index);
+
+		RigidbodyHandle swapped;
+		from.RemoveAtSwapBack(index, swapped);
+
+		if (swapped.IsValid())
+			handleToMemoryLocation[swapped].SetIndex(index);
+
+		location = RigidbodyMemoryLocation(toSetIndex, (int)newIndex);
+	}
+
+	// Updates automatic properties, ignores trigger colliders.
 	void RigidbodyCollection::UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes)
 	{
-		// TODO: Ignore trigger colliders from mass calculations.
-
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 		const int index = memLoc.GetIndex();
@@ -130,7 +191,13 @@ namespace Quanta
 		// No colliders (or no volume): nothing to compute from, keep the current values.
 		float totalVolume = 0.0f;
 		for (const ColliderHandle c : set.attachedColliders[index])
-			totalVolume += shapes.ComputeVolume(colliders.colliders[c].shape);
+		{
+			Collider& col = colliders.colliders[c];
+			if (col.GetIsTrigger())
+				continue;
+
+			totalVolume += shapes.ComputeVolume(col.shape);
+		}
 		if (totalVolume <= 0.0f)
 			return;
 
@@ -190,17 +257,23 @@ namespace Quanta
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
 			totalColVolume += shapes.ComputeVolume(shape);
 		}
 
 		Math::Vector3 center = Math::Vector3::Zero();
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
-			center += shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * colliders.colliders[col].localPose).position;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
+			center += shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * col.localPose).position;
 		}
 		center = center * (1.0f / totalColVolume);
 
@@ -224,8 +297,11 @@ namespace Quanta
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
 			totalColVolume += shapes.ComputeVolume(shape);
 		}
 
@@ -239,6 +315,10 @@ namespace Quanta
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
 			const ColliderHandle col = attachedColliders[i];
+
+			if (colliders.colliders[col].GetIsTrigger())
+				continue;
+
 			const ShapeHandle& shape = colliders.colliders[col].shape;
 
 			const float partVolume = shapes.ComputeVolume(shape);
@@ -329,30 +409,20 @@ namespace Quanta
 
 		return bodySets[memLoc.GetSetIndex()].attachedColliders[memLoc.GetIndex()];
 	}
-	
-	void RigidbodyCollection::Remove(const RigidbodyHandle handle)
-	{
-		// Remove Swap Back
-		RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
-
-		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
-
-		RigidbodyHandle swappedBodyHandle;
-		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
-		{
-			// Fix the swapped body handle (index -> removed body index)
-			if (swappedBodyHandle.IsValid())
-				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
 			
-			// Invalidate the removed body's memory location.
-			handleToMemoryLocation[handle].Invalidate();
-			idPool.Release(handle);
-		}
-	}
-		
 	bool RigidbodyCollection::RigidbodyExists(const RigidbodyHandle handle) const
 	{
 		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
+	}
+
+	bool RigidbodyCollection::IsRigidbodySleeping(const RigidbodyHandle handle) const
+	{
+		return GetMemoryLocation(handle).GetSetIndex() != 0;
+	}
+
+	bool RigidbodyCollection::IsRigidbodySleepCandidate(const RigidbodyHandle handle) const
+	{
+		return GetInternalActivity(handle).sleepCandidate;
 	}
 	
 	void RigidbodyCollection::Clear()
@@ -411,6 +481,13 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
 	}
 
+	BodyActivity& RigidbodyCollection::GetInternalActivity(const RigidbodyHandle handle)
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+	}
+
 	RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle)
 	{
 		const auto& memLoc = GetMemoryLocation(handle);
@@ -461,11 +538,17 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
 	}
 
+	const BodyActivity& RigidbodyCollection::GetInternalActivity(const RigidbodyHandle handle) const
+	{
+		const auto& memLoc = GetMemoryLocation(handle);
+
+		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+	}
+
 	const RigidbodyDescriptionProperties& RigidbodyCollection::GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const
 	{
 		const auto& memLoc = GetMemoryLocation(handle);
 
 		return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
 	}
-
 }

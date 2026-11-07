@@ -71,6 +71,8 @@ namespace Quanta
 
 		SliderJoint& joint = GetInternalJoint();
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+	
+		WakeAffectedBodies();
 	}
 
 	void SliderJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
@@ -80,6 +82,8 @@ namespace Quanta
 
 		SliderJoint& joint = GetInternalJoint();
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- Parameters ----
@@ -98,6 +102,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().compliance = compliance;
+	
+		WakeAffectedBodies();
 	}
 
 	float SliderJointRef::GetLinearDamping() const
@@ -139,6 +145,8 @@ namespace Quanta
 
 		const SliderJoint& joint = GetInternalJoint();
 		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- Limits ----
@@ -151,6 +159,8 @@ namespace Quanta
 		SliderJoint& joint = GetInternalJoint();
 		joint.minLimit = { true, restitution, min, compliance };
 		joint.maxLimit = { true, restitution, max, compliance };
+	
+		WakeAffectedBodies();
 	}
 
 	void SliderJointRef::DisableLimits() const
@@ -161,13 +171,32 @@ namespace Quanta
 		SliderJoint& joint = GetInternalJoint();
 		joint.minLimit.enabled = false;
 		joint.maxLimit.enabled = false;
+	
+		WakeAffectedBodies();
 	}
 
 	JointLimit SliderJointRef::GetMinLimit() const { return IsValid() ? GetInternalJoint().minLimit : JointLimit(); }
 	JointLimit SliderJointRef::GetMaxLimit() const { return IsValid() ? GetInternalJoint().maxLimit : JointLimit(); }
 
-	void SliderJointRef::SetMinLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().minLimit = limit; }
-	void SliderJointRef::SetMaxLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().maxLimit = limit; }
+	void SliderJointRef::SetMinLimit(const JointLimit& limit) const 
+	{
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().minLimit = limit;
+	
+		WakeAffectedBodies();
+	}
+
+	void SliderJointRef::SetMaxLimit(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().maxLimit = limit;
+	
+		WakeAffectedBodies();
+	}
 
 	// ---- Motor ----
 
@@ -182,6 +211,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().motor = motor;
+	
+		WakeAffectedBodies();
 	}
 
 	void SliderJointRef::SetMotorPosition(float position, float maxForce, float compliance) const
@@ -200,24 +231,11 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().motor.mode = JointMotor::Mode::Off;
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- State read-outs ----
-
-	void SliderJointRef::GetAnchors(Math::Vector3& pA, Math::Vector3& pB, Math::Vector3& axis) const
-	{
-		// The stored anchors are in each body's mass frame, which is where the body state is.
-		const SliderJoint& joint = GetInternalJoint();
-		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
-		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
-
-		pA = a != nullptr ? a->position + a->rotation.Rotate(joint.localAnchorA.position) : joint.localAnchorA.position;
-		pB = b != nullptr ? b->position + b->rotation.Rotate(joint.localAnchorB.position) : joint.localAnchorB.position;
-
-		const Math::Quaternion qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-		axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
-	}
-
 	float SliderJointRef::GetPosition() const
 	{
 		if (!IsValid())
@@ -302,5 +320,26 @@ namespace Quanta
 
 		const JointLimit& limit = GetInternalJoint().maxLimit;
 		return limit.enabled && GetPosition() >= limit.limit - 1e-4f;
+	}
+
+	void SliderJointRef::GetAnchors(Math::Vector3& pA, Math::Vector3& pB, Math::Vector3& axis) const
+	{
+		// The stored anchors are in each body's mass frame, which is where the body state is.
+		const SliderJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		pA = a != nullptr ? a->position + a->rotation.Rotate(joint.localAnchorA.position) : joint.localAnchorA.position;
+		pB = b != nullptr ? b->position + b->rotation.Rotate(joint.localAnchorB.position) : joint.localAnchorB.position;
+
+		const Math::Quaternion qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+	}
+
+	void SliderJointRef::WakeAffectedBodies() const
+	{
+		// We only need to wake one of the bodies.
+		// Since they are on the same island all the bodies will wake.
+		physicsWorld->MarkToWake(GetBody());
 	}
 }

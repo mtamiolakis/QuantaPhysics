@@ -130,6 +130,7 @@ namespace Quanta
 	{
 		// General
 		float particleDamping;
+		float gravityScale;
 
 		// Particles
 		std::vector<Quanta::Math::Vector3> prevPos; // Curr position
@@ -179,6 +180,7 @@ namespace Quanta
 
 			// Add data from description
 			particleDamping = desc.particleDamping;
+			gravityScale = desc.gravityScale;
 
 			// The rotation must be unit length to rotate without scaling the body.
 			const Quanta::Math::Pose spawnPose(pose.position, pose.rotation.Normalized());
@@ -205,7 +207,6 @@ namespace Quanta
 				particles.push_back({ worldPosition, pDesc.inverseMass });
 				vel.push_back(Math::Vector3::Zero());
 			}
-
 
 			// Distance Constraints
 			{
@@ -323,6 +324,16 @@ namespace Quanta
 			}
 
 			return b;
+		}
+
+		// Stops the velocity of all particles.
+		void StopMotion()
+		{
+			for (size_t p = 0; p < particles.size(); p++)
+			{
+				vel[p] = Math::Vector3::Zero();
+				prevPos[p] = particles[p].pos;
+			}
 		}
 
 	private:

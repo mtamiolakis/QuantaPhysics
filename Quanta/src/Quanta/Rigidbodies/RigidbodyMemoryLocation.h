@@ -1,43 +1,33 @@
 #pragma once
 
+#include <stdint.h>
+
 namespace Quanta {
 	struct RigidbodyMemoryLocation
 	{
 	private:
-		unsigned int packedValue;
+		int32_t setIndex;
+		int32_t index;
 
 	public:
 		RigidbodyMemoryLocation()
-			: packedValue(0u)
+			: setIndex(-1), index(-1)
 		{}
 
-		/// <summary>
-		/// Creates a new memory location indexer.
-		/// </summary>
-		/// <param name="setIndex">The set this body belongs to.</param>
-		/// <param name="index">The index of this body in the specified body set.</param>
 		RigidbodyMemoryLocation(int setIndex, int index)
-			:packedValue((unsigned int)((setIndex << 24) | index | (1 << 31)))
+			: setIndex(setIndex), index(index)
 		{}
 
-		unsigned int GetRawValue() const { return this->packedValue; }
+		inline int GetSetIndex() const { return setIndex; }
 
-		inline int GetSetIndex() const { return (int)((packedValue & 0x7F000000) >> 24); }
+		inline int GetIndex() const { return index; }
 
-		inline int GetIndex() const { return (int)(packedValue & 0x00FFFFFF); }
+		inline void SetSetIndex(int newSetIndex) { setIndex = newSetIndex; }
 
-		inline void SetSetIndex(int setIndex) 
-		{
-			packedValue = (unsigned int)((setIndex << 24) | GetIndex() | (1 << 31));
-		}
+		inline void SetIndex(int newIndex) { index = newIndex; }
 
-		inline void SetIndex(int index)
-		{
-			packedValue = (unsigned int)((GetSetIndex() << 24) | index | (1 << 31));
-		}
+		inline bool IsValid() const { return setIndex >= 0; }
 
-		inline bool IsValid() const { return (packedValue & (1 << 31)) > 0; } // Use this to make sure that the index is valid. We set the MSB with 1 when the TypedIndex is valid.
-	
-		inline void Invalidate() { packedValue = 0u; }
+		inline void Invalidate() { setIndex = -1; index = -1; }
 	};
 }
