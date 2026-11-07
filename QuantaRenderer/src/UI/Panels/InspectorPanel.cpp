@@ -831,7 +831,7 @@ namespace QuantaRenderer::UI
 		changed |= ImGui::DragFloat("Rolling resistance", &desc.rollingResistance, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 		changed |= CombineCombo("Friction combine", desc.frictionCombine);
 		changed |= CombineCombo("Restitution combine", desc.restitutionCombine);
-		changed |= CombineCombo("Rolling Friction combine", desc.rollingCombine);
+		changed |= CombineCombo("Rolling Resistance combine", desc.rollingCombine);
 
 		if (changed)
 			world.Update(materialHandle, desc);
