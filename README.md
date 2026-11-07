@@ -13,9 +13,9 @@ RoadMap:
     - [x] Softbody - World Anchor
     - [x] Rigidbody - World Anchor
 - Collsions:
-  -  [ ] Broad Phase [Trees WIP]
+  -  [x] Broad Phase
   -  [x] Narrow Phase
   -  [x] Resolve
--  [ ] SIMD (Gather & Scatter)
+-  [ ] SIMD (Gather & Scatter) (Partially Done)
 -  [ ] Demo Scenes [WIP]
 -  [ ] Performance Metrics
