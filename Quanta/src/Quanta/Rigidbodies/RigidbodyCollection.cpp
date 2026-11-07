@@ -178,10 +178,9 @@ namespace Quanta
 		location = RigidbodyMemoryLocation(toSetIndex, (int)newIndex);
 	}
 
+	// Updates automatic properties, ignores trigger colliders.
 	void RigidbodyCollection::UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes)
 	{
-		// TODO: Ignore trigger colliders from mass calculations.
-
 		const RigidbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 		RigidbodySet& set = bodySets[memLoc.GetSetIndex()];
 		const int index = memLoc.GetIndex();
@@ -192,7 +191,13 @@ namespace Quanta
 		// No colliders (or no volume): nothing to compute from, keep the current values.
 		float totalVolume = 0.0f;
 		for (const ColliderHandle c : set.attachedColliders[index])
-			totalVolume += shapes.ComputeVolume(colliders.colliders[c].shape);
+		{
+			Collider& col = colliders.colliders[c];
+			if (col.GetIsTrigger())
+				continue;
+
+			totalVolume += shapes.ComputeVolume(col.shape);
+		}
 		if (totalVolume <= 0.0f)
 			return;
 
@@ -252,17 +257,23 @@ namespace Quanta
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
 			totalColVolume += shapes.ComputeVolume(shape);
 		}
 
 		Math::Vector3 center = Math::Vector3::Zero();
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
-			center += shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * colliders.colliders[col].localPose).position;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
+			center += shapes.ComputeVolume(shape) * (bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()] * col.localPose).position;
 		}
 		center = center * (1.0f / totalColVolume);
 
@@ -286,8 +297,11 @@ namespace Quanta
 		float totalColVolume = 0.0f;
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
-			const ColliderHandle col = attachedColliders[i];
-			const ShapeHandle& shape = colliders.colliders[col].shape;
+			const Collider& col = colliders.colliders[attachedColliders[i]];
+			if (col.GetIsTrigger())
+				continue;
+
+			const ShapeHandle& shape = col.shape;
 			totalColVolume += shapes.ComputeVolume(shape);
 		}
 
@@ -301,6 +315,10 @@ namespace Quanta
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
 			const ColliderHandle col = attachedColliders[i];
+
+			if (colliders.colliders[col].GetIsTrigger())
+				continue;
+
 			const ShapeHandle& shape = colliders.colliders[col].shape;
 
 			const float partVolume = shapes.ComputeVolume(shape);

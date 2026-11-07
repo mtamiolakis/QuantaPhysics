@@ -25,7 +25,7 @@ namespace Quanta
 		// ---- Connection ----
 
 		/// <summary>
-		/// Gets the main end of the joint: a particle or a rigidbody point (never the world).
+		/// Gets the main end of the joint: a particle or a rigidbody point.
 		/// </summary>
 		/// <returns>The main end. A rigidbody end's anchor is relative to the body's origin.</returns>
 		DistanceJointEnd GetEndA() const;
@@ -101,5 +101,7 @@ namespace Quanta
 
 		// An end's world position.
 		Math::Vector3 WorldPosition(const DistanceJointEnd& end) const;
+
+		void WakeAffectedBodies() const;
 	};
 }
