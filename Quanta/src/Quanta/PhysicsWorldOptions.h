@@ -19,7 +19,7 @@ namespace Quanta
 
 		// Collision Options
 		float broadPhaseMargin = 0.02f;      // Broad phase: how far a collider can move before its tree bounds are updated.
-		float speculativeDistance = 0.005f;  // Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
+		float speculativeDistance = 0.01f;  // Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
 
 		CollisionMatrix collisionMatrix;
 
@@ -47,7 +47,7 @@ namespace Quanta
 			pw.solveVolumeConstraints = true;
 
 			pw.broadPhaseMargin = 0.02f;
-			pw.speculativeDistance = 0.005f;
+			pw.speculativeDistance = 0.01f;
 
 			pw.collisionMatrix = CollisionMatrix();
 
