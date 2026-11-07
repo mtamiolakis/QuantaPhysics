@@ -99,5 +99,7 @@ namespace Quanta
 
 		FixedJoint& GetInternalJoint() const;
 		void GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const;
+
+		void WakeAffectedBodies() const;
 	};
 }

@@ -48,8 +48,11 @@ namespace Quanta
 		BallJointDescription::SwingShape GetSwingShape() const;
 		void SetSwingShape(BallJointDescription::SwingShape shape) const;
 
-		void SetSwingLimit(float halfAngle, float compliance = 0.0f, float restitution = 0.0f) const;   // a round cone
+		// Set swing limit a round cone
+		void SetSwingLimit(float halfAngle, float compliance = 0.0f, float restitution = 0.0f) const;
+
 		void SetSwingLimits(float yMin, float yMax, float zMin, float zMax, float compliance = 0.0f, float restitution = 0.0f) const;
+
 		void DisableSwingLimits() const;
 
 		// Each side on its own (e.g. only limit swinging forward).
@@ -87,5 +90,7 @@ namespace Quanta
 
 		BallJoint& GetInternalJoint() const;
 		void GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const;
+
+		void WakeAffectedBodies() const;
 	};
 }

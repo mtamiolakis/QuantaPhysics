@@ -7,6 +7,7 @@
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
 #include <cassert>
+#include <stdint.h>
 
 namespace Quanta
 {
@@ -32,9 +33,16 @@ namespace Quanta
 		Math::Vector3 linearVelocity = Math::Vector3::Zero(); // Linear Velocity at spawn.
 		Math::Vector3 angularVelocity = Math::Vector3::Zero(); // Angular Velocity at spawn.
 
+		float linearDamping = 0.0f;
+		float angularDamping = 0.05f;
+
+		float gravityScale = 1.0f;
+
+		float sleepVelocityThreshold = 0.15f;  // The velocity under which a body can sleep.
+		uint8_t sleepTimestepsThreshold = 20; // How many timesteps a body should be under the sleep velocity threshold in order to sleep.
+
 		RigidbodyDescription()
-		{
-		}
+		{}
 
 		/// <summary>
 		/// Set object kinematic.

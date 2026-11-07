@@ -46,6 +46,64 @@ namespace Quanta
 		return physicsWorld!= nullptr && physicsWorld->softbodies.SoftbodyExists(handle);
 	}
 
+	bool SoftbodyRef::IsSleeping() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleeping(handle);
+	}
+
+	void SoftbodyRef::WakeUp() const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	float SoftbodyRef::GetDamping() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalBody().particleDamping;
+	}
+
+	void SoftbodyRef::SetDamping(float damping) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalBody().particleDamping = damping;
+	}
+
+	float SoftbodyRef::GetGravityScale() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalBody().gravityScale;
+	}
+
+	void SoftbodyRef::SetGravityScale(float gravityScale) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalBody().gravityScale = gravityScale;
+
+		WakeUp();
+	}
+
+	void SoftbodyRef::StopMotion() const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalBody().StopMotion();
+	}
+
 	int SoftbodyRef::ParticleCount() const
 	{
 		return GetInternalBody().ParticleCount();
@@ -96,6 +154,11 @@ namespace Quanta
 		return VolumeConstraintRef(handle, index, physicsWorld);
 	}
 
+	int SoftbodyRef::GetMaterialCount() const
+	{
+		return GetInternalBody().physicsMaterials.size();
+	}
+
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const
 	{
 		return GetInternalBody().physicsMaterials[index];
@@ -105,6 +168,8 @@ namespace Quanta
 	{
 		GetInternalBody().physicsMaterials[index] = material;
 		GetInternalBody().materialsChanged = true;
+
+		WakeUp();
 	}
 
 	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
@@ -198,6 +263,8 @@ namespace Quanta
 	void ParticleRef::SetInvMass(float invMass) const
 	{
 		GetInternalParticle().invMass = invMass;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	float ParticleRef::GetInvMass() const
@@ -241,6 +308,8 @@ namespace Quanta
 
 		body.distanceConstraintHandleToMaterialIndex[index] = newMaterialIndex;
 		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].distanceConstraintCompliance;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	int DistanceConstraintRef::GetParticleAIndex() const
@@ -253,6 +322,18 @@ namespace Quanta
 		return GetInternalConstraint().b;
 	}
 
+	void DistanceConstraintRef::SetParticleAIndex(int index) const
+	{
+		GetInternalConstraint().a = index;
+		physicsWorld->MarkToWake(handle);
+	}
+
+	void DistanceConstraintRef::SetParticleBIndex(int index) const
+	{
+		GetInternalConstraint().b = index;
+		physicsWorld->MarkToWake(handle);
+	}
+
 	float DistanceConstraintRef::GetRestDistance() const
 	{
 		return GetInternalConstraint().restDistance;
@@ -261,6 +342,8 @@ namespace Quanta
 	void DistanceConstraintRef::SetRestDistance(float restDistance) const
 	{
 		GetInternalConstraint().restDistance = restDistance;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	// ========= Volume Constraint Ref ===========
@@ -299,6 +382,8 @@ namespace Quanta
 
 		body.volumeConstraintHandleToMaterialIndex[index] = newMaterialIndex;
 		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance * 36.0f; // The internal compliance is multiplied by 36 to avoid hot divisions later.
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	int VolumeConstraintRef::GetParticleAIndex() const
@@ -321,24 +406,28 @@ namespace Quanta
 		return GetInternalConstraint().d;
 	}
 
-	int VolumeConstraintRef::SetParticleAIndex(int index) const
+	void VolumeConstraintRef::SetParticleAIndex(int index) const
 	{
-		return GetInternalConstraint().a = index;
+		GetInternalConstraint().a = index;
+		physicsWorld->MarkToWake(handle);
 	}
 
-	int VolumeConstraintRef::SetParticleBIndex(int index) const
+	void VolumeConstraintRef::SetParticleBIndex(int index) const
 	{
-		return GetInternalConstraint().b = index;
+		GetInternalConstraint().b = index;
+		physicsWorld->MarkToWake(handle);
 	}
 
-	int VolumeConstraintRef::SetParticleCIndex(int index) const
+	void VolumeConstraintRef::SetParticleCIndex(int index) const
 	{
-		return GetInternalConstraint().c = index;
+		GetInternalConstraint().c = index;
+		physicsWorld->MarkToWake(handle);
 	}
 
-	int VolumeConstraintRef::SetParticleDIndex(int index) const
+	void VolumeConstraintRef::SetParticleDIndex(int index) const
 	{
-		return GetInternalConstraint().d = index;
+		GetInternalConstraint().d = index;
+		physicsWorld->MarkToWake(handle);
 	}
 
 	float VolumeConstraintRef::GetRestVolume() const
@@ -349,5 +438,7 @@ namespace Quanta
 	void VolumeConstraintRef::SetRestVolume(float restVolume) const
 	{
 		GetInternalConstraint().restVolume6 = restVolume * 6.0f;
+
+		physicsWorld->MarkToWake(handle);
 	}
 }

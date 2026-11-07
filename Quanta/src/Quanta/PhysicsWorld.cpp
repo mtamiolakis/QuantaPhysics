@@ -28,15 +28,24 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 	// Before solving do bookeeping:
 	// - Apply body updates
+	// - Wake all bodies, queued for waking up
 	{
 		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
 		softbodies.ApplyPendingChanges();
+		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase);
 	}
 
 	// Find broad phase pairs
 	{
 		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs();
+		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
+	}
+
+	// Wake all islands if sleeping is disabled.
+	{
+		QT_PROFILE_SCOPE("Wake Bodies");
+		if (!options.enableSleeping)
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
 	}
 
 	// Solver loop
@@ -74,7 +83,13 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
-			narrowPhase.GenerateContacts(options, collisionFilter, broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Wake Bodies");
+			if (options.enableSleeping)
+				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
 		}
 
 		{
@@ -112,7 +127,19 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		triggers.Update(*this, threadPool);
 	}
 
-	// TODO: Sleep bodies
+	// Sleep Bodies
+	if(options.enableSleeping)
+	{
+		{
+			QT_PROFILE_SCOPE("Update Sleep Candidates");
+			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, threadPool);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Sleep Bodies");
+			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
+		}
+	}
 
 	QT_STEP_END();
 }

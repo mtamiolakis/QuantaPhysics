@@ -147,5 +147,7 @@ namespace Quanta
 
 		// The anchors in the world, and the slide axis (from A's frame, like the solver).
 		void GetAnchors(Math::Vector3& pA, Math::Vector3& pB, Math::Vector3& axis) const;
+
+		void WakeAffectedBodies() const;
 	};
 }
