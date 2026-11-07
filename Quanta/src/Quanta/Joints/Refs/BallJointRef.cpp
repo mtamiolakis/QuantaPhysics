@@ -29,6 +29,23 @@ namespace Quanta
 		return physicsWorld->joints.GetInternalJoint<BallJoint>(handle);
 	}
 
+	void BallJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
+	{
+		const BallJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
+	}
+
+	void BallJointRef::WakeAffectedBodies() const
+	{
+		// We only need to wake one of the bodies.
+		// Since they are on the same island all the bodies will wake.
+		physicsWorld->MarkToWake(GetBody());
+	}
+
 	// ---- Connection ----
 
 	RigidbodyHandle BallJointRef::GetBody() const
@@ -72,6 +89,8 @@ namespace Quanta
 
 		BallJoint& joint = GetInternalJoint();
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+
+		WakeAffectedBodies();
 	}
 
 	void BallJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
@@ -81,6 +100,8 @@ namespace Quanta
 
 		BallJoint& joint = GetInternalJoint();
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+
+		WakeAffectedBodies();
 	}
 
 	// ---- Parameters ----
@@ -99,6 +120,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().compliance = compliance;
+
+		WakeAffectedBodies();
 	}
 
 	float BallJointRef::GetLinearDamping() const
@@ -124,6 +147,8 @@ namespace Quanta
 
 		const BallJoint& joint = GetInternalJoint();
 		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+
+		WakeAffectedBodies();
 	}
 
 	// ---- Swing limits ----
@@ -142,11 +167,14 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().swingShape = shape;
+
+		WakeAffectedBodies();
 	}
 
 	void BallJointRef::SetSwingLimit(float halfAngle, float compliance, float restitution) const
 	{
 		SetSwingLimits(-halfAngle, halfAngle, -halfAngle, halfAngle, compliance, restitution);
+		WakeAffectedBodies();
 	}
 
 	void BallJointRef::SetSwingLimits(float yMin, float yMax, float zMin, float zMax, float compliance, float restitution) const
@@ -159,6 +187,7 @@ namespace Quanta
 		joint.swingYMax = { true, restitution, yMax, compliance };
 		joint.swingZMin = { true, restitution, zMin, compliance };
 		joint.swingZMax = { true, restitution, zMax, compliance };
+		WakeAffectedBodies();
 	}
 
 	void BallJointRef::DisableSwingLimits() const
@@ -171,6 +200,7 @@ namespace Quanta
 		joint.swingYMax.enabled = false;
 		joint.swingZMin.enabled = false;
 		joint.swingZMax.enabled = false;
+		WakeAffectedBodies();
 	}
 
 	JointLimit BallJointRef::GetSwingYMin() const { return IsValid() ? GetInternalJoint().swingYMin : JointLimit(); }
@@ -178,10 +208,41 @@ namespace Quanta
 	JointLimit BallJointRef::GetSwingZMin() const { return IsValid() ? GetInternalJoint().swingZMin : JointLimit(); }
 	JointLimit BallJointRef::GetSwingZMax() const { return IsValid() ? GetInternalJoint().swingZMax : JointLimit(); }
 
-	void BallJointRef::SetSwingYMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingYMin = limit; }
-	void BallJointRef::SetSwingYMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingYMax = limit; }
-	void BallJointRef::SetSwingZMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingZMin = limit; }
-	void BallJointRef::SetSwingZMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().swingZMax = limit; }
+	void BallJointRef::SetSwingYMin(const JointLimit& limit) const 
+	{ 
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().swingYMin = limit;
+		WakeAffectedBodies();
+	}
+
+	void BallJointRef::SetSwingYMax(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().swingYMax = limit;
+		WakeAffectedBodies();
+	}
+
+	void BallJointRef::SetSwingZMin(const JointLimit& limit) const 
+	{ 
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().swingZMin = limit;
+		WakeAffectedBodies();
+	}
+
+	void BallJointRef::SetSwingZMax(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+	
+		GetInternalJoint().swingZMax = limit;
+		WakeAffectedBodies();
+	}
 
 	// ---- Twist limits ----
 
@@ -193,6 +254,7 @@ namespace Quanta
 		BallJoint& joint = GetInternalJoint();
 		joint.twistMin = { true, restitution, min, compliance };
 		joint.twistMax = { true, restitution, max, compliance };
+		WakeAffectedBodies();
 	}
 
 	void BallJointRef::DisableTwistLimit() const
@@ -203,25 +265,30 @@ namespace Quanta
 		BallJoint& joint = GetInternalJoint();
 		joint.twistMin.enabled = false;
 		joint.twistMax.enabled = false;
+		WakeAffectedBodies();
 	}
 
 	JointLimit BallJointRef::GetTwistMin() const { return IsValid() ? GetInternalJoint().twistMin : JointLimit(); }
 	JointLimit BallJointRef::GetTwistMax() const { return IsValid() ? GetInternalJoint().twistMax : JointLimit(); }
 
-	void BallJointRef::SetTwistMin(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().twistMin = limit; }
-	void BallJointRef::SetTwistMax(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().twistMax = limit; }
+	void BallJointRef::SetTwistMin(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+		GetInternalJoint().twistMin = limit;
+		WakeAffectedBodies();
+	}
+
+	void BallJointRef::SetTwistMax(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalJoint().twistMax = limit;
+		WakeAffectedBodies();
+	}
 
 	// ---- State read-outs ----
-
-	void BallJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
-	{
-		const BallJoint& joint = GetInternalJoint();
-		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
-		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
-
-		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
-	}
 
 	Math::Quaternion BallJointRef::GetRelativeRotation() const
 	{

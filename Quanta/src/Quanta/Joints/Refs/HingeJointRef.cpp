@@ -72,6 +72,8 @@ namespace Quanta
 
 		HingeJoint& joint = GetInternalJoint();
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
+	
+		WakeAffectedBodies();
 	}
 
 	void HingeJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
@@ -81,6 +83,8 @@ namespace Quanta
 
 		HingeJoint& joint = GetInternalJoint();
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- Parameters ----
@@ -99,6 +103,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().compliance = compliance;
+	
+		WakeAffectedBodies();
 	}
 
 	float HingeJointRef::GetLinearDamping() const
@@ -140,6 +146,8 @@ namespace Quanta
 
 		const HingeJoint& joint = GetInternalJoint();
 		SetIgnoreJointColliders(OwnerOf(joint.bodyA), OwnerOf(joint.bodyB), !enabled);
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- Limits ----
@@ -152,6 +160,8 @@ namespace Quanta
 		HingeJoint& joint = GetInternalJoint();
 		joint.minLimit = { true, restitution, min, compliance };
 		joint.maxLimit = { true, restitution, max, compliance };
+	
+		WakeAffectedBodies();
 	}
 
 	void HingeJointRef::DisableLimits() const
@@ -162,13 +172,33 @@ namespace Quanta
 		HingeJoint& joint = GetInternalJoint();
 		joint.minLimit.enabled = false;
 		joint.maxLimit.enabled = false;
+	
+	
+		WakeAffectedBodies();
 	}
 
 	JointLimit HingeJointRef::GetMinLimit() const { return IsValid() ? GetInternalJoint().minLimit : JointLimit(); }
 	JointLimit HingeJointRef::GetMaxLimit() const { return IsValid() ? GetInternalJoint().maxLimit : JointLimit(); }
 
-	void HingeJointRef::SetMinLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().minLimit = limit; }
-	void HingeJointRef::SetMaxLimit(const JointLimit& limit) const { if (IsValid()) GetInternalJoint().maxLimit = limit; }
+	void HingeJointRef::SetMinLimit(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().minLimit = limit;
+	
+		WakeAffectedBodies();
+	}
+	
+	void HingeJointRef::SetMaxLimit(const JointLimit& limit) const
+	{
+		if (!IsValid())
+			return;
+		
+		GetInternalJoint().maxLimit = limit;
+	
+		WakeAffectedBodies();
+	}
 
 	// ---- Motor ----
 
@@ -183,6 +213,8 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().motor = motor;
+	
+		WakeAffectedBodies();
 	}
 
 	void HingeJointRef::SetMotorPosition(float angle, float maxTorque, float compliance) const
@@ -201,20 +233,11 @@ namespace Quanta
 			return;
 
 		GetInternalJoint().motor.mode = JointMotor::Mode::Off;
+	
+		WakeAffectedBodies();
 	}
 
 	// ---- State read-outs ----
-
-	void HingeJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
-	{
-		const HingeJoint& joint = GetInternalJoint();
-		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
-		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
-
-		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
-	}
-
 	float HingeJointRef::GetAngle() const
 	{
 		if (!IsValid())
@@ -295,5 +318,22 @@ namespace Quanta
 
 		const JointLimit& limit = GetInternalJoint().maxLimit;
 		return limit.enabled && GetAngle() >= limit.limit - 1e-3f;
+	}
+
+	void HingeJointRef::GetFrames(Math::Quaternion& qA, Math::Quaternion& qB) const
+	{
+		const HingeJoint& joint = GetInternalJoint();
+		const RigidbodyState* a = GetRigidbodyState(joint.bodyA);
+		const RigidbodyState* b = GetRigidbodyState(joint.bodyB);
+
+		qA = a != nullptr ? a->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		qB = b != nullptr ? b->rotation * joint.localAnchorB.rotation : joint.localAnchorB.rotation;
+	}
+
+	void HingeJointRef::WakeAffectedBodies() const
+	{
+		// We only need to wake one of the bodies.
+		// Since they are on the same island all the bodies will wake.
+		physicsWorld->MarkToWake(GetBody());
 	}
 }

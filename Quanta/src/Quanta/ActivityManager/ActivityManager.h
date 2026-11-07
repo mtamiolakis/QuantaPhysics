@@ -533,6 +533,7 @@ namespace Quanta
 			WakeMarked(context);
 		}
 
+		// Wakes all marked bodies
 		void WakeMarked(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
 		{
 			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };

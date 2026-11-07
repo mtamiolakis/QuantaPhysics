@@ -457,6 +457,24 @@ namespace Quanta
 			}
 		}
 
+		// The body at the first end of a joint: always a body (the second end may be the world).
+		OwnerHandle GetFirstOwner(const JointHandle handle)
+		{
+			const JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+
+			switch (memLoc.GetJointType())
+			{
+			case (int)JointType::DistanceRigidRigid:       return OwnerHandle(GetInternalJoint<DistanceJoint_RigidRigid>(handle).bodyA);
+			case (int)JointType::DistanceParticleRigid:    return OwnerHandle(GetInternalJoint<DistanceJoint_ParticleRigid>(handle).softbody);
+			case (int)JointType::DistanceParticleParticle: return OwnerHandle(GetInternalJoint<DistanceJoint_ParticleParticle>(handle).softbodyA);
+			case (int)JointType::FixedJoint:               return OwnerHandle(GetInternalJoint<FixedJoint>(handle).bodyA);
+			case (int)JointType::BallJoint:                return OwnerHandle(GetInternalJoint<BallJoint>(handle).bodyA);
+			case (int)JointType::HingeJoint:               return OwnerHandle(GetInternalJoint<HingeJoint>(handle).bodyA);
+			case (int)JointType::SliderJoint:              return OwnerHandle(GetInternalJoint<SliderJoint>(handle).bodyA);
+			default:                                       return OwnerHandle();
+			}
+		}
+
 		void MoveToSet(const JointHandle handle, const int toSetIndex)
 		{
 			JointMemoryLocation& location = handleToMemoryLocation[handle];

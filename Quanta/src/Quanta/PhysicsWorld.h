@@ -208,6 +208,9 @@ namespace Quanta
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
+			// Wake island
+			MarkToWake(handle);
+
 			// Remove the body itself.
 			softbodies.Remove(handle);
 		}
@@ -248,6 +251,9 @@ namespace Quanta
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
+			// Wake island
+			MarkToWake(handle);
+
 			// Remove the body itself.
 			rigidbodies.Remove(handle);
 		}
@@ -265,26 +271,47 @@ namespace Quanta
 		// ------ Joints -------
 		JointHandle Add(const DistanceJointDescription& desc)
 		{
+			// Awake joint bodies.
+			DistanceJointEnd endA = desc.GetEndA();
+			DistanceJointEnd endB = desc.GetEndB();
+
+			MarkToWake(endA.softbody);
+			MarkToWake(endB.softbody);
+			MarkToWake(endA.rigidbody);
+			MarkToWake(endB.rigidbody);
+
 			return joints.Add(desc, softbodies, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const FixedJointDescription& desc)
 		{
+			MarkToWake(desc.GetBody());
+			MarkToWake(desc.GetConnectedBody());
+
 			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const BallJointDescription& desc)
 		{
+			MarkToWake(desc.GetBody());
+			MarkToWake(desc.GetConnectedBody());
+
 			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const HingeJointDescription& desc)
 		{
+			MarkToWake(desc.GetBody());
+			MarkToWake(desc.GetConnectedBody());
+
 			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
 		JointHandle Add(const SliderJointDescription& desc)
 		{
+			MarkToWake(desc.GetBody());
+			MarkToWake(desc.GetConnectedBody());
+
 			return joints.Add(desc, rigidbodies, collisionFilter);
 		}
 
@@ -297,6 +324,9 @@ namespace Quanta
 
 		void Remove(const JointHandle handle)
 		{
+			// Wake the island of the joint's bodies.
+			MarkToWake(joints.GetFirstOwner(handle));
+
 			// Remove the actual joint and from to the internal lookup data of the bodies.
 			joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
 		}
@@ -325,6 +355,8 @@ namespace Quanta
 			return surfaceMaterials.Add(desc);
 		}
 
+		// Updates the material
+		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
 		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 		{
 			surfaceMaterials.Update(handle, desc);
@@ -343,15 +375,30 @@ namespace Quanta
 		// ------ Colliders -------
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
-			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
-			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
-			if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
-				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
 			// Add to triggers if the added collider is trigger.
 			if (desc.isTrigger)
+			{
 				triggers.AddTrigger(handle);
+				return handle;
+			}
+
+			if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
+				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+				MarkToWake(RigidbodyHandle(desc.owner.GetOwnerHandle()));
+			}
+			else if (desc.owner.GetOwnerType() == OwnerType::Softbody)
+			{
+				MarkToWake(SoftbodyHandle(desc.owner.GetOwnerHandle()));
+			}
+			else
+			{
+				MarkToWakeAroundCollider(handle);
+			}
 
 			return handle;
 		}
@@ -364,19 +411,36 @@ namespace Quanta
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
 		{
 			collisionFilter.SetIgnored(a, b, ignore);
+
+			const Collider& colA = colliders.colliders[a];
+			const Collider& colB = colliders.colliders[b];
+
+			MarkToWake(colA.owner);
+			MarkToWake(colB.owner);
 		}
 
 		void Remove(const ColliderHandle handle)
 		{
-			const OwnerHandle owner = colliders.colliders[handle].owner;
+			const Collider& col = colliders.colliders[handle];
+			const OwnerHandle owner = col.owner;
+			const bool isTrigger = col.GetIsTrigger();
 
 			// Remove first from trigger system
 			triggers.OnColliderRemoved(handle);
 
+			// Wake bodies.
+			if (!isTrigger)
+			{
+				if (owner.GetOwnerType() == OwnerType::None)
+					MarkToWakeAroundCollider(handle);
+				else
+					MarkToWake(owner);
+			}
+
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 
 			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
-			if (owner.GetOwnerType() == OwnerType::Rigidbody)
+			if (!isTrigger && owner.GetOwnerType() == OwnerType::Rigidbody)
 				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
 		}
 
@@ -569,12 +633,43 @@ namespace Quanta
 
 		void MarkToWake(RigidbodyHandle handle)
 		{
+			if (!handle.IsValid())
+				return;
+
 			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
 		}
 
 		void MarkToWake(SoftbodyHandle handle)
 		{
+			if (!handle.IsValid())
+				return;
+
 			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+		}
+
+		void MarkToWake(OwnerHandle handle)
+		{
+			if (handle.GetOwnerType() == OwnerType::Rigidbody)
+				MarkToWake(RigidbodyHandle(handle.GetOwnerHandle()));
+			else if (handle.GetOwnerType() == OwnerType::Softbody)
+				MarkToWake(SoftbodyHandle(handle.GetOwnerHandle()));
+		}
+
+		// Marks all bodies overlapping the given collider's bounds.
+		void MarkToWakeAroundCollider(ColliderHandle handle)
+		{
+			Collider& col = colliders.GetInternalCollider(handle);
+
+			// Wake up any nearby bodies.
+			Math::Bounds bounds = broadPhase.GetBounds(col.broadPhaseProxy);
+
+			broadPhase.QueryStatic(bounds, [&](const ColliderHandle nearbyColHandle)
+				{
+					MarkToWake(colliders.GetInternalCollider(nearbyColHandle).owner);
+
+					// Continue
+					return true;
+				});
 		}
 
 		void WakeAll()
