@@ -48,6 +48,12 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
 	}
 
+	{
+		QT_PROFILE_SCOPE("Narrow - Generate Rigid Contacts");
+		// Build contact lists
+		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.speculativeDistance, dt, threadPool);
+	}
+
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
 	float h = dt / subSteps;
@@ -69,7 +75,6 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		// This is done to stabilize the collisions.
 		{
 			QT_PROFILE_SCOPE("Update Candidate Colliders");
-			colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetRigidPairs(), rigidbodies);
 			colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetSoftPairs(), rigidbodies);
 		}
 
@@ -82,10 +87,9 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
+			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
 			// Build contact lists
 			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
-			narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.speculativeDistance, h, threadPool);
 		}
 
 		{

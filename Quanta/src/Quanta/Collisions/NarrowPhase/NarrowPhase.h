@@ -376,8 +376,11 @@ namespace Quanta
 			const Collider& colA = colliders.colliders[pair.colA];
 			const Collider& colB = colliders.colliders[pair.colB];
 
+			const Math::Vector3 approach = GetDisplacement(rigidbodies, colA.owner, dt) - GetDisplacement(rigidbodies, colB.owner, dt);
+			const float pairMargin = margin + approach.Length();
+
 			ContactManifold manifold;
-			if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
+			if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], pairMargin, manifold))
 				return;
 
 			// Get materials
