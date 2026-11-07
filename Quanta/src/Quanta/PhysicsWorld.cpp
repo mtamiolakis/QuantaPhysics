@@ -35,17 +35,17 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase);
 	}
 
-	// Find broad phase pairs
-	{
-		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
-	}
-
 	// Wake all islands if sleeping is disabled.
 	{
 		QT_PROFILE_SCOPE("Wake Bodies");
 		if (!options.enableSleeping)
 			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+	}
+
+	// Find broad phase pairs
+	{
+		QT_PROFILE_SCOPE("Broad Phase");
+		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
 	}
 
 	// Solver loop
@@ -69,7 +69,8 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		// This is done to stabilize the collisions.
 		{
 			QT_PROFILE_SCOPE("Update Candidate Colliders");
-			colliders.UpdateCandidateRigidbodyColliderPositions(rigidbodies, broadPhase);
+			colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetRigidPairs(), rigidbodies);
+			colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetSoftPairs(), rigidbodies);
 		}
 
 		{
@@ -83,7 +84,8 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Contacts");
 			// Build contact lists
-			narrowPhase.GenerateContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.speculativeDistance, h, threadPool);
 		}
 
 		{
@@ -93,8 +95,8 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-		QT_PROFILE_SCOPE("Solve Contacts");
-		solver.SolveContacts(options, h);
+			QT_PROFILE_SCOPE("Solve Contacts");
+			solver.SolveContacts(options, h);
 		}
 
 		{
@@ -111,9 +113,9 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Update colliders (bounds & world positions)
 	{
 		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt);
+		colliders.UpdateActiveRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt);
 
-		colliders.UpdateSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
+		colliders.UpdateActiveSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
 	}
 
 	// Detect trigger events
