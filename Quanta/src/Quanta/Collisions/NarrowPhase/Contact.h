@@ -88,9 +88,13 @@ namespace Quanta
 	{
 		Math::Vector3 localPointA;
 		Math::Vector3 localPointB;
+
+		// The contact point as a world offset from each body's center of mass at detection (the world point for a static collider).
+		// It moves with the center but doesn't roll with the body, so a rolling contact stays under the body during the step.
+		Math::Vector3 offsetA;
+		Math::Vector3 offsetB;
+		
 		float correctionLambda;			// Size of this substep's positional correction due to contact solving (0 when the contact wasn't touching) - Added by the solver.
-		//float normalLambda;
-		//float tangentLambda;
 	};
 
 	// Rigid - Rigid contact
@@ -102,6 +106,9 @@ namespace Quanta
 		Math::Vector3 normal; // World space
 		RigidContactManifoldPoint points[4];
 		int pointCount;
+
+		Math::Quaternion rotationA;
+		Math::Quaternion rotationB;
 
 		// Bookeeping to avoid per contact point calculations.
 		float staticFriction;

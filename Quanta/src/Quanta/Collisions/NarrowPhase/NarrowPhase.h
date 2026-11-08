@@ -63,7 +63,7 @@ namespace Quanta
 		std::vector<BroadPhasePair> selfPairs;
 
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
-		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
+		static Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
 		{
 			if (owner.GetOwnerType() == OwnerType::None)
 				return worldPoint;
@@ -74,8 +74,17 @@ namespace Quanta
 			return state.rotation.Inverse().Rotate(worldPoint - state.position);
 		}
 
+		static const RigidbodyState* BodyState(const RigidbodyCollection& rigidbodies, OwnerHandle owner)
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return nullptr;
+
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			return &rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
+
 		// How far a collider's body moves in the next step, in speculative mode. 0 for static colliders and discrete bodies.
-		Math::Vector3 NarrowPhase::GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt) const
+		static Math::Vector3 GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt)
 		{
 			if (owner.GetOwnerType() != OwnerType::Rigidbody)
 				return Math::Vector3::Zero();
@@ -356,22 +365,6 @@ namespace Quanta
 			}
 		}
 
-		void PrepareGenerateContactWorkers(int workerCount)
-		{
-			// Ensure Scratch copies are enough
-
-			while (blockScratchContacts.size() < workerCount)
-			{
-				blockScratchContacts.push_back({});
-			}
-
-			// Clear all scratch copies
-			for (int i = 0; i < blockScratchContacts.size(); i++)
-			{
-				blockScratchContacts[i].Clear();
-			}
-		}
-
 		template<typename T>
 		static void Gather(std::vector<T>& destination, std::vector<BlockContacts>& workers, std::vector<T> BlockContacts::* list)
 		{
@@ -384,16 +377,107 @@ namespace Quanta
 				destination.insert(destination.end(), (w.*list).begin(), (w.*list).end());
 		}
 
-		void GatherContacts()
-		{
-			// TODO: We may improve this by copying the data in parallel.
+		// Generate contacts per type
 
-			// Gather all contacts, in one contiguous array.
-			Gather(rigidContacts, blockScratchContacts, &BlockContacts::rigidContacts);
-			Gather(rigidParticleContacts, blockScratchContacts, &BlockContacts::rigidParticleContacts);
-			Gather(rigidTriangleContacts, blockScratchContacts, &BlockContacts::rigidTriangleContacts);
-			Gather(particleTriangleContacts, blockScratchContacts, &BlockContacts::particleTriangleContacts);
-			Gather(particleParticleContacts, blockScratchContacts, &BlockContacts::particleParticleContacts);
+		// Generates a RigidContactManifold from the given Rigid-Rigid broad phase pair.
+		void GenerateRigidRigidContact(const BroadPhasePair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin, float dt, BlockContacts& out)
+		{
+			const Collider& colA = colliders.colliders[pair.colA];
+			const Collider& colB = colliders.colliders[pair.colB];
+
+			const Math::Vector3 approach = GetDisplacement(rigidbodies, colA.owner, dt) - GetDisplacement(rigidbodies, colB.owner, dt);
+			const float pairMargin = margin + approach.Length();
+
+			ContactManifold manifold;
+			if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], pairMargin, manifold))
+				return;
+
+			// Get materials
+			const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
+			const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
+
+			const RigidbodyState* stateA = BodyState(rigidbodies, colA.owner);
+			const RigidbodyState* stateB = BodyState(rigidbodies, colB.owner);
+
+			const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
+
+			RigidContactManifold contact = {};
+			contact.ownerA = colA.owner;
+			contact.ownerB = colB.owner;
+			contact.normal = manifold.normal;
+			contact.pointCount = manifold.pointCount;
+
+			contact.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
+			contact.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
+
+			contact.staticFriction = combined.staticFriction;
+			contact.kineticFriction = combined.kineticFriction;
+
+			contact.restitution = combined.restitution;
+			contact.rollingResistance = combined.rollingResistance;
+
+			for (int i = 0; i < manifold.pointCount; i++)
+			{
+				// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
+				const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
+				const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
+
+				contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
+				contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
+				contact.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
+				contact.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
+				contact.points[i].correctionLambda = 0.0f;
+			}
+
+			out.rigidContacts.push_back(contact);
+		}
+
+		// Generates a Soft-Rigid contact type from the given Soft-Rigid broad phase pair.
+		void GenerateSoftRigidContact(const BroadPhasePair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin, float dt, BlockContacts& out)
+		{
+			const Collider& colA = colliders.colliders[pair.colA];
+			const Collider& colB = colliders.colliders[pair.colB];
+
+			const bool softIsA = colA.owner.GetOwnerType() == OwnerType::Softbody;
+			const ColliderHandle softHandle = softIsA ? pair.colA : pair.colB;
+			const ColliderHandle rigidHandle = softIsA ? pair.colB : pair.colA;
+
+			const Collider& soft = colliders.colliders[softHandle];
+			const Collider& rigid = colliders.colliders[rigidHandle];
+
+			const SurfaceMaterial combined = SurfaceMaterial::Combine(
+				surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial),
+				surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial));
+
+			shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
+				{
+					CollideSoftRigid(shapes, rigidbodies, softShape, soft.owner.GetOwnerHandle(),
+						rigid, colliders.worldPose[rigidHandle], combined, margin, out);
+				});
+		}
+
+		// Generates a Soft-Soft contact type from the given Soft-Soft broad phase pair.
+		void GenerateSoftSoftContact(const BroadPhasePair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies, float margin, float dt, BlockContacts& out)
+		{
+			const Collider& colA = colliders.colliders[pair.colA];
+			const Collider& colB = colliders.colliders[pair.colB];
+
+			const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
+			const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
+
+			const SurfaceMaterial combined = SurfaceMaterial::Combine(
+				surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial),
+				surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial));
+
+			const NeighborData* selfNeighbors = pair.colA == pair.colB ? &softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
+
+			shapes.VisitDynamic(colA.shape, [&](const auto& shapeA)
+				{
+					shapes.VisitDynamic(colB.shape, [&](const auto& shapeB)
+						{
+							CollideSoftSoft(shapeA, handleA, shapeB, handleB, selfNeighbors, combined, margin, out);
+						});
+				});
 		}
 
 	public:
@@ -405,7 +489,7 @@ namespace Quanta
 			selfPairs.clear();
 
 			// Colliders in pairs.
-			for (const BroadPhasePair& pair : broadPhase.GetPairs())
+			for (const BroadPhasePair& pair : broadPhase.GetSoftPairs())
 			{
 				const Collider& colA = colliders.colliders[pair.colA];
 				const Collider& colB = colliders.colliders[pair.colB];
@@ -459,19 +543,67 @@ namespace Quanta
 				});
 		}
 
-		void GenerateContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
+		void GenerateRigidContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
+		{
+			rigidContacts.clear();
+
+			const std::vector<BroadPhasePair>& pairs = broadPhase.GetRigidPairs();
+
+			// Ensure Scratch copies are enough
+			while (blockScratchContacts.size() < threadPool.GetWorkerCount())
+			{
+				blockScratchContacts.push_back({});
+			}
+
+			// Clear all scratch copies
+			for (int i = 0; i < blockScratchContacts.size(); i++)
+			{
+				blockScratchContacts[i].rigidContacts.clear();
+			}
+
+			// Parallely detect contacts
+			const int pairCount = (int)pairs.size();
+			const int totalCount = pairCount;
+
+			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker)
+				{
+					for (int i = start; i < end; i++)
+					{
+						const BroadPhasePair& pair = pairs[i];
+
+						GenerateRigidRigidContact(pair, colliders, surfaceMaterials, shapes, rigidbodies, margin, dt, blockScratchContacts[worker]);
+					}
+				});
+
+			Gather(rigidContacts, blockScratchContacts, &BlockContacts::rigidContacts);
+		}
+
+		void GenerateSoftContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
 		{
 			// Clear old contacts
-			rigidContacts.clear();
 			rigidParticleContacts.clear();
 			rigidTriangleContacts.clear();
 			particleTriangleContacts.clear();
 			particleParticleContacts.clear();
 
-			PrepareGenerateContactWorkers(threadPool.GetWorkerCount());
+			const std::vector<BroadPhasePair>& pairs = broadPhase.GetSoftPairs();
+
+			// Ensure Scratch copies are enough
+			while (blockScratchContacts.size() < threadPool.GetWorkerCount())
+			{
+				blockScratchContacts.push_back({});
+			}
+
+			// Clear all scratch copies
+			for (int i = 0; i < blockScratchContacts.size(); i++)
+			{
+				blockScratchContacts[i].rigidParticleContacts.clear();
+				blockScratchContacts[i].rigidTriangleContacts.clear();
+				blockScratchContacts[i].particleTriangleContacts.clear();
+				blockScratchContacts[i].particleParticleContacts.clear();
+			}
 
 			// Parallely detect contacts
-			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
 			const int pairCount = (int)pairs.size();
 			const int totalCount = pairCount + (int)selfPairs.size();
 
@@ -483,94 +615,24 @@ namespace Quanta
 						const Collider& colA = colliders.colliders[pair.colA];
 						const Collider& colB = colliders.colliders[pair.colB];
 
-
-						// Rigid-Rigid contacts
-						if ((colA.owner.GetOwnerType() == OwnerType::Rigidbody || colA.owner.GetOwnerType() == OwnerType::None) && (colB.owner.GetOwnerType() == OwnerType::Rigidbody || colB.owner.GetOwnerType() == OwnerType::None))
-						{
-							ContactManifold manifold;
-							if (!Collide(shapes, colA.shape, colliders.worldPose[pair.colA], colB.shape, colliders.worldPose[pair.colB], margin, manifold))
-								continue;
-
-							// Get materials
-							const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
-							const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
-
-							const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
-
-							RigidContactManifold contact = {};
-							contact.ownerA = colA.owner;
-							contact.ownerB = colB.owner;
-							contact.normal = manifold.normal;
-							contact.pointCount = manifold.pointCount;
-
-
-							contact.staticFriction = combined.staticFriction;
-							contact.kineticFriction = combined.kineticFriction;
-
-							contact.restitution = combined.restitution;
-							contact.rollingResistance = combined.rollingResistance;
-
-							for (int i = 0; i < manifold.pointCount; i++)
-							{
-								// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
-								const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
-								const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
-
-								contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
-								contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
-								contact.points[i].correctionLambda = 0.0f;
-							}
-
-							blockScratchContacts[worker].rigidContacts.push_back(contact);
-						}
-
 						// Soft-Soft contacts (and self collision)
-						else if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
+						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 						{
-							const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
-							const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
-
-							const SurfaceMaterial combined = SurfaceMaterial::Combine(
-								surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial),
-								surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial));
-
-							const NeighborData* selfNeighbors = pair.colA == pair.colB ? &softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
-
-							shapes.VisitDynamic(colA.shape, [&](const auto& shapeA)
-								{
-									shapes.VisitDynamic(colB.shape, [&](const auto& shapeB)
-										{
-											CollideSoftSoft(shapeA, handleA, shapeB, handleB, selfNeighbors, combined, margin, blockScratchContacts[worker]);
-										});
-								});
+							GenerateSoftSoftContact(pair, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, margin, dt, blockScratchContacts[worker]);
 						}
 
 						// Soft-Rigid contacts
 						else
 						{
-							const bool softIsA = colA.owner.GetOwnerType() == OwnerType::Softbody;
-							const ColliderHandle softHandle = softIsA ? pair.colA : pair.colB;
-							const ColliderHandle rigidHandle = softIsA ? pair.colB : pair.colA;
-
-							const Collider& soft = colliders.colliders[softHandle];
-							const Collider& rigid = colliders.colliders[rigidHandle];
-
-							const SurfaceMaterial combined = SurfaceMaterial::Combine(
-								surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial),
-								surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial));
-
-							shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
-								{
-									CollideSoftRigid(shapes, rigidbodies, softShape, soft.owner.GetOwnerHandle(),
-										rigid, colliders.worldPose[rigidHandle], combined, margin, blockScratchContacts[worker]);
-								});
+							GenerateSoftRigidContact(pair, colliders, surfaceMaterials, shapes, rigidbodies, margin, dt, blockScratchContacts[worker]);
 						}
-			
 					}
+				});
 
-			});
-
-			GatherContacts();
+			Gather(rigidParticleContacts, blockScratchContacts, &BlockContacts::rigidParticleContacts);
+			Gather(rigidTriangleContacts, blockScratchContacts, &BlockContacts::rigidTriangleContacts);
+			Gather(particleTriangleContacts, blockScratchContacts, &BlockContacts::particleTriangleContacts);
+			Gather(particleParticleContacts, blockScratchContacts, &BlockContacts::particleParticleContacts);
 		}
 
 		std::vector<RigidContactManifold>& GetRigidContacts()

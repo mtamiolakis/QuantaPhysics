@@ -33,6 +33,29 @@ namespace Quanta
 	private:
 		Collections::IdPool idPool;
 
+		// Updates the given collider of a rigidbody.
+		void UpdateRigidbodyCollider(ColliderHandle handle, const RigidbodyCollection& rigidbodies)
+		{
+			const OwnerHandle owner = colliders[handle].owner;
+
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return;
+
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+
+			const Collider& collider = colliders[handle];
+
+			// Update world pose
+			const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+
+			const Math::Pose world(
+				state.position + state.rotation.Rotate(local.position),
+				state.rotation * local.rotation);
+
+			worldPose[handle] = world;
+		}
+
 	public:
 
 		ColliderCollection() = default;
@@ -171,8 +194,8 @@ namespace Quanta
 			return idPool.IsIdUsed(handle);
 		}
 
-		// Updates the rigidbody collider positions and their bounds in the broad phase and their world pose.
-		void UpdateRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
+		// Updates the bounds/position of all rigid colliders belonging to active rigidbodies.
+		void UpdateActiveRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
 		{
 			// Iterate over each active object's collider and update their bounds.
 
@@ -227,90 +250,8 @@ namespace Quanta
 			}
 		}
 
-		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
-		{
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
-			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
-
-			// Iterate over colliders
-			for (int j = 0; j < bodyColliderHandles.size(); j++)
-			{
-				const ColliderHandle handle = bodyColliderHandles[j];
-
-				const Collider& collider = colliders[handle];
-
-				// Update world pose
-				const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-
-				const Math::Pose world(
-					state.position + state.rotation.Rotate(local.position),
-					state.rotation * local.rotation);
-
-				worldPose[handle] = world;
-
-				// Compute Bounds
-				Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
-				bounds.min -= speculativeDistance;
-				bounds.max += speculativeDistance;
-
-				// Update proxy
-				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
-			}
-		}
-
-		// Updates the positions of the colliders
-		// of the broad phase pairs. Used to stabilize contact solve.
-		void UpdateCandidateRigidbodyColliderPositions(const RigidbodyCollection& rigidbodies, const BroadPhase& broadPhase)
-		{
-			const std::vector<BroadPhasePair>& pairs = broadPhase.GetPairs();
-
-			for (int i = 0; i < pairs.size(); i++)
-			{
-				ColliderHandle handle = pairs[i].colA;
-				OwnerHandle owner = colliders[handle].owner;
-
-				if (owner.GetOwnerType() == OwnerType::Rigidbody)
-				{
-					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
-					const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-
-					const Collider& collider = colliders[handle];
-
-					// Update world pose
-					const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-
-					const Math::Pose world(
-						state.position + state.rotation.Rotate(local.position),
-						state.rotation * local.rotation);
-
-					worldPose[handle] = world;
-				}
-
-				// Second collider
-				handle = pairs[i].colB;
-				owner = colliders[handle].owner;
-				if (owner.GetOwnerType() == OwnerType::Rigidbody)
-				{
-					const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
-					const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-
-					const Collider& collider = colliders[handle];
-
-					// Update world pose
-					const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-
-					const Math::Pose world(
-						state.position + state.rotation.Rotate(local.position),
-						state.rotation * local.rotation);
-
-					worldPose[handle] = world;
-				}
-			}
-
-		}
-
-		// Updates the bounds of the softbodies in the broad phase
-		void UpdateSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt, Collections::ThreadPool& threadPool)
+		// Updates the bounds of all softbody colliders belonging to active softbodies.
+		void UpdateActiveSoftbodyColliders(const SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt, Collections::ThreadPool& threadPool)
 		{
 			const SoftbodySet& activeSet = softbodies.GetActiveSet();
 
@@ -353,7 +294,53 @@ namespace Quanta
 				}
 			}
 		}
-	
+
+
+		// Updates the positions of the rigidbody colliders found in the 'candidatePairs' list.
+		void UpdateCandidateRigidbodyColliderPositions(const std::vector<BroadPhasePair>& candidatePairs, const RigidbodyCollection& rigidbodies)
+		{
+			for (const BroadPhasePair& pair : candidatePairs)
+			{
+				UpdateRigidbodyCollider(pair.colA, rigidbodies);
+				UpdateRigidbodyCollider(pair.colB, rigidbodies);
+			}
+
+		}
+
+
+		// Updates the position and bounds of all colliders belonging to the given rigidbody.
+		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
+		{
+			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
+
+			// Iterate over colliders
+			for (int j = 0; j < bodyColliderHandles.size(); j++)
+			{
+				const ColliderHandle handle = bodyColliderHandles[j];
+
+				const Collider& collider = colliders[handle];
+
+				// Update world pose
+				const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+
+				const Math::Pose world(
+					state.position + state.rotation.Rotate(local.position),
+					state.rotation * local.rotation);
+
+				worldPose[handle] = world;
+
+				// Compute Bounds
+				Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+				bounds.min -= speculativeDistance;
+				bounds.max += speculativeDistance;
+
+				// Update proxy
+				broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
+			}
+		}
+
+		
 		// Moves a body's colliders' proxies between the broad phase trees: to the static tree when it sleeps, back when it wakes.
 		void MoveColliders(const std::vector<ColliderHandle>& colliders, BroadPhase& broadPhase, const bool toStatic)
 		{

@@ -72,7 +72,9 @@ namespace Quanta
 		};
 
 		ProxyTree trees[2]; // Active, static
-		std::vector<BroadPhasePair> broadPhasePairs;
+
+		std::vector<BroadPhasePair> rigidPairs;			// Only Rigid-Rigid
+		std::vector<BroadPhasePair> softPairs;			// Rigid-Soft & Soft-Soft
 
 		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement)
 		{
@@ -84,6 +86,11 @@ namespace Quanta
 
 
 			return BroadPhaseProxyIndex(treeIndex, leaf);
+		}
+
+		static bool IsRigid(const ColliderInfo& collider)
+		{
+			return collider.owner.GetOwnerType() == OwnerType::Rigidbody || collider.owner.GetOwnerType() == OwnerType::None;
 		}
 
 	public:
@@ -184,7 +191,9 @@ namespace Quanta
 			return trees[index.GetTreeIndex()].tree.GetLeafBounds(index.GetLeafIndex()).ToBounds();
 		}
 
-		// TODO: Run the rebuilds as a task alongside the narrow phase if we detect large spikes in the broad phase.
+		// Generate all pairs:
+		// rigidPairs -> Rigid-Rigid
+		// softPairs  -> Rigid-Soft & Soft-Soft
 		void GeneratePairs(const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter)
 		{
 			ProxyTree& active = trees[kActiveIndex];
@@ -193,14 +202,12 @@ namespace Quanta
 			active.tree.RebuildMoved();
 			statics.tree.RebuildMoved();
 
-			broadPhasePairs.clear();
+			rigidPairs.clear();
+			softPairs.clear();
 
-			active.tree.FindSelfOverlaps([&](int a, int b)
+			// Filters a pair, then sorts it by type: rigid-rigid contacts are made once per step, the others every substep.
+			auto addPair = [&](const ColliderInfo& colA, const ColliderInfo& colB)
 				{
-					// Check for collision filtering.
-					const ColliderInfo& colA = active.colliders[a];
-					const ColliderInfo& colB = active.colliders[b];
-
 					// Self collision
 					if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
 						return;
@@ -217,39 +224,22 @@ namespace Quanta
 					if (!collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner))
 						return;
 
-					// Finally, since all tests pass, we add them pairs
-					broadPhasePairs.push_back({ colA.collider, colB.collider });
-				});
+					std::vector<BroadPhasePair>& pairs = IsRigid(colA) && IsRigid(colB) ? rigidPairs : softPairs;
+					pairs.push_back({ colA.collider, colB.collider });
+				};
 
-			active.tree.FindOverlaps(statics.tree, [&](int a, int s)
-				{
-					// Check for collision filtering.
-					const ColliderInfo& colA = active.colliders[a];
-					const ColliderInfo& colB = statics.colliders[s];
-
-					// Self collision
-					if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-						return;
-
-					// Triggers follow other path for checks
-					if (colA.GetIsTrigger() || colB.GetIsTrigger())
-						return;
-
-					// Check collision matrix
-					if (!collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-						return;
-
-					// Check specific collision pairs
-					if (!collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner))
-						return;
-
-					broadPhasePairs.push_back({ colA.collider, colB.collider });
-				});
+			active.tree.FindSelfOverlaps([&](int a, int b) { addPair(active.colliders[a], active.colliders[b]); });
+			active.tree.FindOverlaps(statics.tree, [&](int a, int s) { addPair(active.colliders[a], statics.colliders[s]); });
 		}
 
-		const std::vector<BroadPhasePair>& GetPairs() const
+		const std::vector<BroadPhasePair>& GetRigidPairs() const
 		{
-			return broadPhasePairs;
+			return rigidPairs;
+		}
+
+		const std::vector<BroadPhasePair>& GetSoftPairs() const
+		{
+			return softPairs;
 		}
 
 		// Calls f(bounds, isStatic) for every proxy's stored bounds.
@@ -346,7 +336,8 @@ namespace Quanta
 
 		void Clear()
 		{
-			broadPhasePairs.clear();
+			rigidPairs.clear();
+			softPairs.clear();
 
 			for (ProxyTree& proxyTree : trees)
 			{
