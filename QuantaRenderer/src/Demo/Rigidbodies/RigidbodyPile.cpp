@@ -207,7 +207,7 @@ namespace QuantaRenderer::Demos
 		run.stepMilliseconds += milliseconds;
 		run.broadPhaseMilliseconds += broadPhase;
 		run.updateCollidersMilliseconds += updateColliders;
-		run.pairs += (double)physicsWorld.broadPhase.GetPairs().size();
+		run.pairs += (double)physicsWorld.broadPhase.GetRigidPairs().size();
 
 		if (run.steps == kRunSteps)
 		{
@@ -281,7 +281,7 @@ namespace QuantaRenderer::Demos
 
 		const int statics = (int)pegs.size() + (int)walls.size() + 1;
 		ImGui::Text("%d bodies, %d static colliders, %d substeps", (int)bodies.size(), statics, physicsWorld.options.solverSubsteps);
-		ImGui::Text("Pairs: %d", (int)physicsWorld.broadPhase.GetPairs().size());
+		ImGui::Text("Pairs: %d", (int)physicsWorld.broadPhase.GetRigidPairs().size());
 		ImGui::Text("Step: %.2f ms", stepMilliseconds);
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps.");
 
