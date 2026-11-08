@@ -502,20 +502,22 @@ namespace Quanta
 		}
 
 		/// <summary>
-		/// Gets the total number of constraints.
+		/// Gets the total number of joints.
 		/// </summary>
-		void Size()
+		int Size() const
 		{
 			int res = 0;
 			for (int i = 0; i < jointSets.size(); i++)
 			{
-				JointSet& set = jointSets[i];
+				const JointSet& set = jointSets[i];
 				res += set.Size();
 			}
+
+			return res;
 		}
 
 		/// <summary>
-		/// Removes all constraints from the collection.
+		/// Removes all joints from the collection.
 		/// </summary>
 		void Clear()
 		{
