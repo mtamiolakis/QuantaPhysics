@@ -63,7 +63,7 @@ namespace Quanta
 		std::vector<BroadPhasePair> selfPairs;
 
 		// A world point in the owner's mass frame. A static collider has no body, so its points stay in world space.
-		Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
+		static Math::Vector3 ToBodyLocal(const RigidbodyCollection& rigidbodies, OwnerHandle owner, const Math::Vector3& worldPoint)
 		{
 			if (owner.GetOwnerType() == OwnerType::None)
 				return worldPoint;
@@ -74,8 +74,17 @@ namespace Quanta
 			return state.rotation.Inverse().Rotate(worldPoint - state.position);
 		}
 
+		static const RigidbodyState* BodyState(const RigidbodyCollection& rigidbodies, OwnerHandle owner)
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return nullptr;
+
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			return &rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
+
 		// How far a collider's body moves in the next step, in speculative mode. 0 for static colliders and discrete bodies.
-		Math::Vector3 NarrowPhase::GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt) const
+		static Math::Vector3 GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt)
 		{
 			if (owner.GetOwnerType() != OwnerType::Rigidbody)
 				return Math::Vector3::Zero();
@@ -387,6 +396,9 @@ namespace Quanta
 			const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
 			const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
 
+			const RigidbodyState* stateA = BodyState(rigidbodies, colA.owner);
+			const RigidbodyState* stateB = BodyState(rigidbodies, colB.owner);
+
 			const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
 
 			RigidContactManifold contact = {};
@@ -395,6 +407,8 @@ namespace Quanta
 			contact.normal = manifold.normal;
 			contact.pointCount = manifold.pointCount;
 
+			contact.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
+			contact.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
 
 			contact.staticFriction = combined.staticFriction;
 			contact.kineticFriction = combined.kineticFriction;
@@ -410,6 +424,8 @@ namespace Quanta
 
 				contact.points[i].localPointA = ToBodyLocal(rigidbodies, colA.owner, onA);
 				contact.points[i].localPointB = ToBodyLocal(rigidbodies, colB.owner, onB);
+				contact.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
+				contact.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
 				contact.points[i].correctionLambda = 0.0f;
 			}
 

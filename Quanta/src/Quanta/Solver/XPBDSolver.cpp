@@ -27,8 +27,17 @@
 
 #include <Quanta/Collections/ThreadPool.h>
 
+
 namespace Quanta
 {
+	// How far a body turned since a contact was detected.
+	static Math::Vector3 TurnSince(const RigidbodyState& body, const Math::Quaternion& atDetection)
+	{
+		const Math::Quaternion dq = body.rotation * atDetection.Inverse();
+		const float scale = dq.w >= 0.0f ? 2.0f : -2.0f;
+		return Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+	}
+
 	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
 		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), narrowPhase(narrowPhase)
 	{
@@ -298,19 +307,24 @@ namespace Quanta
 			const RigidAccess accessB = GetRigid(contact.ownerB);
 			RigidbodyState* bodyA = accessA.state;  const Math::Pose* prevA = accessA.prevPose;
 			RigidbodyState* bodyB = accessB.state;  const Math::Pose* prevB = accessB.prevPose;
-
+			const Vector3 turnA = bodyA != nullptr ? TurnSince(*bodyA, contact.rotationA) : Vector3::Zero();
+			const Vector3 turnB = bodyB != nullptr ? TurnSince(*bodyB, contact.rotationB) : Vector3::Zero();
 
 			// Solve contacts
 			for (int i = 0; i < contact.pointCount; i++)
 			{
 				RigidContactManifoldPoint& point = contact.points[i];
 
-				// Where the two points are now: the bodies have moved since the narrow phase.
-				const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
-				const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
+				// The contact moves with the centers of mass, at the offsets it was detected at.
+				const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
+				const Vector3 pB = bodyB != nullptr ? bodyB->position + point.offsetB : point.offsetB;
+
+				// The depth also follows the turning, to first order: a tipping corner sinks, a rolling surface doesn't rise.
+				const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
+				const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
 
 				// How far they overlap along the normal. A contact only pushes, never pulls.
-				const float depth = Vector3::Dot(pA - pB, contact.normal);
+				const float depth = Vector3::Dot(turnedA - turnedB, contact.normal);
 				if (depth <= 0.0f)
 				{
 					point.correctionLambda = 0.0f;
@@ -841,8 +855,8 @@ namespace Quanta
 				if (point.correctionLambda <= 0.0f)
 					continue;
 
-				const Vector3 pA = stateA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*stateA, point.localPointA) : point.localPointA;
-				const Vector3 pB = stateB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*stateB, point.localPointB) : point.localPointB;
+				const Vector3 pA = stateA != nullptr ? stateA->position + point.offsetA : point.offsetA;
+				const Vector3 pB = stateB != nullptr ? stateB->position + point.offsetB : point.offsetB;
 
 				const Vector3 rA = stateA != nullptr ? pA - stateA->position : Vector3::Zero();
 				const Vector3 rB = stateB != nullptr ? pB - stateB->position : Vector3::Zero();
