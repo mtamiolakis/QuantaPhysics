@@ -26,6 +26,7 @@ namespace Quanta
 		// Midway between the two surfaces.
 		out.points[0].point = poseA.position + (a.radius - 0.5f * (radiusSum - distance)) * out.normal;
 		out.points[0].depth = radiusSum - distance;
+		out.points[0].featureId = 0u;
 		out.pointCount = 1;
 
 		return true;

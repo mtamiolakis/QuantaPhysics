@@ -7,12 +7,15 @@
 
 #include <Quanta/Math/Math.h>
 
+#include <stdint.h>
+
 namespace Quanta
 {
 	struct ContactManifoldPoint
 	{
 		Math::Vector3 point; // World space point
 		float depth; // Positive when overlaping
+		uint16_t featureId; // Which features of the two shapes made this point. Same id across steps mean that these shapes have the same contact.
 	};
 
 	// A contact manifold with up to 4 points.
