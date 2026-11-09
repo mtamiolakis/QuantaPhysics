@@ -447,8 +447,20 @@ namespace Quanta
 				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
 		}
 
-		const TriggerEvents& GetTriggerEvents() const { return triggers.GetEvents(); }
-		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const { return triggers.GetOverlaps(trigger); }
+		const ContactEvents& GetContactEvents() const
+		{
+			return contactCache.GetContactEvents();
+		}
+
+		const TriggerEvents& GetTriggerEvents() const 
+		{ 
+			return triggers.GetEvents();
+		}
+		
+		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const 
+		{ 
+			return triggers.GetOverlaps(trigger);
+		}
 
 		// ------ Queries ------
 		// Closest hit.
