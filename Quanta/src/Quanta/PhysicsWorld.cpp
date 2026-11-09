@@ -32,14 +32,14 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
 		softbodies.ApplyPendingChanges();
-		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase);
+		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 	}
 
 	// Wake all islands if sleeping is disabled.
 	{
 		QT_PROFILE_SCOPE("Wake Bodies");
 		if (!options.enableSleeping)
-			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 	}
 
 	// Find broad phase pairs
