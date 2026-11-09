@@ -208,6 +208,9 @@ namespace Quanta
 				// Remove from triggers
 				triggers.OnColliderRemoved(col);
 
+				// Remove contacts
+				contactCache.RemovePairsOf(col, contactConstraints);
+
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
@@ -250,6 +253,9 @@ namespace Quanta
 
 				// Remove from triggers
 				triggers.OnColliderRemoved(col);
+
+				// Remove contacts
+				contactCache.RemovePairsOf(col, contactConstraints);
 
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
@@ -392,6 +398,10 @@ namespace Quanta
 			{
 				// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+
+				// The anchors are in the old mass frame.
+				RemoveContactsOf(RigidbodyHandle(desc.owner.GetOwnerHandle()));
+
 				MarkToWake(RigidbodyHandle(desc.owner.GetOwnerHandle()));
 			}
 			else if (desc.owner.GetOwnerType() == OwnerType::Softbody)
@@ -440,11 +450,28 @@ namespace Quanta
 					MarkToWake(owner);
 			}
 
+			// Remove contacts
+			if (!isTrigger)
+				contactCache.RemovePairsOf(handle, contactConstraints);
+
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 
 			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 			if (!isTrigger && owner.GetOwnerType() == OwnerType::Rigidbody)
+			{
 				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
+
+				// The anchors are in the old mass frame.
+				RemoveContactsOf(RigidbodyHandle(owner.GetOwnerHandle()));
+			}
+		}
+
+		// Removes the contacts of every collider of the body.
+		// They will be regenerated at next time step if the object still collides.
+		void RemoveContactsOf(const RigidbodyHandle body)
+		{
+			for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(body))
+				contactCache.RemovePairsOf(collider, contactConstraints);
 		}
 
 		const ContactEvents& GetContactEvents() const

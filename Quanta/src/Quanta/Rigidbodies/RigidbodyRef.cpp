@@ -21,6 +21,9 @@ namespace Quanta
 	{
 		// Also applies the result (and keeps a kinematic body kinematic).
 		physicsWorld->rigidbodies.UpdateAutomaticMassProperties(handle, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+
+		// The anchors are in the old mass frame.
+		physicsWorld->RemoveContactsOf(handle);
 	}
 
 	bool RigidbodyRef::IsValid() const
@@ -296,6 +299,9 @@ namespace Quanta
 		state.rotation = pose.rotation.Normalized();
 
 		UpdateBodyColliders();
+
+		// The old anchors would pull it back to where it was.
+		physicsWorld->RemoveContactsOf(handle);
 
 		WakeUp();
 	}

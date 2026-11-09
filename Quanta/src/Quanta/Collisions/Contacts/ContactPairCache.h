@@ -92,11 +92,12 @@ namespace Quanta
 		std::vector<uint8_t> constraintToPairFlags;		// ConstraintHandle to Flags
 
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
-		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported at the end of the step.
-
+		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
 
 		ContactEvents contactEvents;
 		ContactCacheStats stats;
+
+		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
 
 		// Grows the per handle arrays to fit a handle.
 		void EnsureHandle(ContactConstraintHandle handle)
@@ -312,6 +313,34 @@ namespace Quanta
 			return contactEvents;
 		}
 	
+		// Removes all pairs involving the given collider
+		void RemovePairsOf(ColliderHandle collider, ContactConstraintCollection& contactCollection)
+		{
+			// Collected first: erasing from the map while walking it would invalidate the walk.
+			pairsToRemove.clear();
+			for (const auto& [pair, handle] : pairToConstraint)
+			{
+				if (pair.First() == collider || pair.Second() == collider)
+					pairsToRemove.push_back(pair);
+			}
+
+			for (const ColliderPair& pair : pairsToRemove)
+			{
+				const auto it = pairToConstraint.find(pair);
+				const ContactConstraintHandle handle = it->second;
+
+				if (constraintToPairFlags[handle] & WasTouching)
+					pendingEnd.push_back(pair);
+
+				pairToConstraint.erase(it);
+				constraintToPairFlags[handle] = 0;
+				constraintToPair[handle] = ColliderPair();
+
+				// By handle: works whichever set the contact is in.
+				contactCollection.Remove(handle);
+			}
+		}
+
 		const ContactCacheStats& GetStats() const
 		{
 			return stats;
