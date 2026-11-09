@@ -438,6 +438,7 @@ namespace Quanta
 				cc.points[i].anchorB = ToBodyLocal(rigidbodies, colB.owner, onB);
 				cc.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
 				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
+				cc.points[i].featureId = manifold.points[i].featureId;
 				cc.points[i].correctionLambda = 0.0f;
 			}
 

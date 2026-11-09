@@ -6,6 +6,7 @@
 #include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
 #include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/Contacts/ContactMatching.h>
+#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 
 #include <stdint.h>
 #include <vector>
@@ -52,6 +53,10 @@ namespace Quanta
 				ConstraintStream<ParticleTriangleContactConstraint>
 					> streams;
 
+			int reusedContacts = 0;
+			int reusedPoints = 0;
+			int carriedAnchors = 0;
+
 			template <typename T>
 			void Add(const T& constraint, ColliderPair pair)
 			{
@@ -88,6 +93,7 @@ namespace Quanta
 
 		std::vector<ColliderPair> contactEnterEvents;
 		std::vector<ColliderPair> contactExitEvents;
+		ContactCacheStats stats;
 
 		// Grows the per handle arrays to fit a handle.
 		void EnsureHandle(ContactConstraintHandle handle)
@@ -116,13 +122,13 @@ namespace Quanta
 			}
 		}
 
-	public:
 		static uint64_t Key(ColliderHandle a, ColliderHandle b)
 		{
 			if (a > b)
 				std::swap(a, b);
 			return ((uint64_t)(uint32_t)(int)a << 32) | (uint64_t)(uint32_t)(int)b;
 		}
+	public:
 
 		// Prepares the add channels for workers (1 for each).
 		void PrepareAddChannels(int channelCount)
@@ -169,9 +175,15 @@ namespace Quanta
 					//assert(contacts.handleToMemoryLocation[handle].IsActive());
 
 					RigidRigidContactConstraint& old = contactConstraints.GetInternalContactConstraint<RigidRigidContactConstraint>(handle);
-					UpdateContactConstraint(constraint, old);
+					int carried = UpdateContactConstraint(constraint, old);
 
 					constraintToPairFlags[handle] |= Updated;
+
+					ContactConstraintChannel& stats = pendingAdd[channel];
+					stats.reusedContacts++;
+					stats.reusedPoints += constraint.pointCount;
+					stats.carriedAnchors += carried;
+
 					return;
 				}
 			}
@@ -182,6 +194,8 @@ namespace Quanta
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
 		void FlushRigid(ContactConstraintCollection& contactCollection)
 		{
+			stats = {};
+
 			// 1. Stale contacts. Backwards, since removal swaps the last contact into the removed one's place.
 			std::vector<ContactConstraintHandle>& handles = contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().indexToHandle;
 
@@ -204,6 +218,7 @@ namespace Quanta
 				pairToConstraint.erase(pair);
 
 				flag = 0;
+				stats.removedContacts++;
 				contactCollection.Remove(handle);
 			}
 
@@ -225,8 +240,16 @@ namespace Quanta
 					//assert(inserted && "A pair was added twice");
 				}
 
+				stats.addedContacts += (int)stream.constraints.size();
+				stats.reusedContacts += channel.reusedContacts;
+				stats.reusedPoints += channel.reusedPoints;
+				stats.carriedAnchors += channel.carriedAnchors;
+				channel.reusedContacts = channel.reusedPoints = channel.carriedAnchors = 0;
+
 				stream.Clear();
 			}
+
+			stats.contacts = (int)contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().Size();
 		}
 
 		// Flushes all queued soft-rigid & soft-soft constraints into the constraint collection.
@@ -279,6 +302,11 @@ namespace Quanta
 				else
 					flag &= ~WasTouching;
 			}
+		}
+	
+		const ContactCacheStats& GetStats() const
+		{
+			return stats;
 		}
 	};
 }
