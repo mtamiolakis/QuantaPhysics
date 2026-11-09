@@ -167,7 +167,7 @@ namespace Quanta
 
 		// Groups the awake bodies into islands (linked by the last substep's contacts and by joints)
 		// and keeps the islands whose nodes are all sleep candidates, in islandNodes / islandStarts.
-		void BuildIslands(const ActivityContext& context, NarrowPhase& narrowPhase)
+		void BuildIslands(const ActivityContext& context, ContactConstraintCollection& contactConstraints)
 		{
 			islandNodes.clear();
 			islandStarts.clear();
@@ -201,19 +201,21 @@ namespace Quanta
 			}
 
 			// 2. Contacts link their two bodies
-			for (const RigidContactManifold& contact : narrowPhase.GetRigidContacts())
+			ContactConstraintSet& activeContactSet = contactConstraints.GetActiveSet();
+
+			for (const RigidRigidContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidContactConstraint>().constraints)
 				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
 
-			for (const RigidParticleContact& contact : narrowPhase.GetRigidParticleContacts())
+			for (const RigidParticleContactConstraint& contact : activeContactSet.GetTypeSet<RigidParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
 
-			for (const RigidTriangleContact& contact : narrowPhase.GetRigidTriangleContacts())
+			for (const RigidTriangleContactConstraint& contact : activeContactSet.GetTypeSet<RigidTriangleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
 
-			for (const ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
-				Link(SoftNode(context.softbodies, contact.particleBody), SoftNode(context.softbodies, contact.triangleBody));
+			for (const ParticleTriangleContactConstraint& contact : activeContactSet.GetTypeSet<ParticleTriangleContactConstraint>().constraints)
+				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
 
-			for (const ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+			for (const ParticleParticleContactConstraint& contact : activeContactSet.GetTypeSet<ParticleParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
 
 			// 3. Joints link their two bodies. The world end of a joint is no node.
@@ -467,47 +469,49 @@ namespace Quanta
 		}
 
 		// End of a step: puts every island whose bodies are all sleep candidates to sleep.
-		void SleepBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, NarrowPhase& narrowPhase)
+		void SleepBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
 			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
 
-			BuildIslands(context, narrowPhase);
+			BuildIslands(context, contactConstraints);
 			SleepIslands(context);
 		}
 
 		// After the narrow phase, all sleeping colliders that are colliding with active objects are woken up.
-		void WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, NarrowPhase& narrowPhase)
+		void WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
 			if (sleepingIslandCount == 0)
 				return;
 
 			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
 
-			for (const RigidContactManifold& contact : narrowPhase.GetRigidContacts())
+			ContactConstraintSet& activeContacts = contactConstraints.GetActiveSet();
+
+			for (const RigidRigidContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, contact.ownerA));
 				MarkToWake(SetOf(context, contact.ownerB));
 			}
 
-			for (const RigidParticleContact& contact : narrowPhase.GetRigidParticleContacts())
+			for (const RigidParticleContactConstraint& contact : activeContacts.GetTypeSet<RigidParticleContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.softbody)));
 				MarkToWake(SetOf(context, contact.rigidOwner));
 			}
 
-			for (const RigidTriangleContact& contact : narrowPhase.GetRigidTriangleContacts())
+			for (const RigidTriangleContactConstraint& contact : activeContacts.GetTypeSet<RigidTriangleContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.softbody)));
 				MarkToWake(SetOf(context, contact.rigidOwner));
 			}
 
-			for (const ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
+			for (const ParticleTriangleContactConstraint& contact : activeContacts.GetTypeSet<ParticleTriangleContactConstraint>().constraints)
 			{
-				MarkToWake(SetOf(context, OwnerHandle(contact.particleBody)));
-				MarkToWake(SetOf(context, OwnerHandle(contact.triangleBody)));
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
 			}
 
-			for (const ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+			for (const ParticleParticleContactConstraint& contact : activeContacts.GetTypeSet<ParticleParticleContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));

@@ -35,7 +35,7 @@
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
-#include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
+#include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/CollisionFilter.h>
@@ -149,6 +149,8 @@ namespace Quanta
 		ColliderCollection colliders;
 		BroadPhase broadPhase;
 		NarrowPhase narrowPhase;
+		ContactPairCache contactCache;
+		ContactConstraintCollection contactConstraints;
 		SurfaceMaterialCollection surfaceMaterials;
 		CollisionFilter collisionFilter;
 		TriggerSystem triggers;

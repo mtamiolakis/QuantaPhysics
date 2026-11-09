@@ -33,13 +33,11 @@ namespace Quanta
 		{
 			std::vector<T> constraints;				// Constraints.
 			std::vector<ColliderPair> pairs;		// The pair that generated the constraint.
-			std::vector<uint8_t> state;				// Touching or not.
 
 			void Clear()
 			{
 				constraints.clear();
 				pairs.clear();
-				state.clear();
 			}
 		};
 
@@ -55,13 +53,12 @@ namespace Quanta
 					> streams;
 
 			template <typename T>
-			void Add(const T& constraint, ColliderPair pair, bool isTouching)
+			void Add(const T& constraint, ColliderPair pair)
 			{
 				ConstraintStream<T>& stream = std::get<ConstraintStream<T>>(streams);
 
 				stream.constraints.push_back(constraint);
 				stream.pairs.push_back(pair);
-				stream.state.push_back(isTouching);
 			}
 
 			template <typename T>
@@ -135,18 +132,31 @@ namespace Quanta
 			{
 				pendingAdd.push_back({});
 			}
+		}
 
-			// Clear all streams of every channel
+		void ClearAllAddChannels()
+		{
+			// Clear streams of every channel
 			for (int i = 0; i < pendingAdd.size(); i++)
 			{
 				pendingAdd[i].Clear();
+			}
+		}
+		
+		template <typename T>
+		void ClearAddStreamsOfType()
+		{
+			// Clear streams of every channel
+			for (int i = 0; i < pendingAdd.size(); i++)
+			{
+				pendingAdd[i].Get<T>().Clear();
 			}
 		}
 
 		// Updates the constraint of the pair immediately if it exists or
 		// queues a new constraint to be added on the next flush.
 		template <typename T>
-		void UpdateOrQueueAdd(int channel, const T& constraint, ColliderPair pair, bool isTouching, ContactConstraintCollection& contactConstraints)
+		void UpdateOrQueueAdd(int channel, const T& constraint, ColliderPair pair, ContactConstraintCollection& contactConstraints)
 		{
 			// For now we only cache rigid-rigid pairs, so skip entirely the other pair types.
 			if constexpr (T::Type == ContactConstraintType::RigidRigid)
@@ -166,7 +176,7 @@ namespace Quanta
 				}
 			}
 			
-			pendingAdd[channel].Add(constraint, pair, isTouching);
+			pendingAdd[channel].Add(constraint, pair);
 		}
 
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
