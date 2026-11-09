@@ -639,7 +639,7 @@ namespace Quanta
 			if (!handle.IsValid())
 				return;
 
-			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		void MarkToWake(SoftbodyHandle handle)
@@ -647,7 +647,7 @@ namespace Quanta
 			if (!handle.IsValid())
 				return;
 
-			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		void MarkToWake(OwnerHandle handle)
@@ -677,7 +677,7 @@ namespace Quanta
 
 		void WakeAll()
 		{
-			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		const ContactCacheStats& GetContactCacheStats() const 

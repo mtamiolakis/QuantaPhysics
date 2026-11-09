@@ -9,7 +9,7 @@
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
-#include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
+#include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
 
 #include <vector>
 #include <algorithm>
@@ -24,6 +24,7 @@ namespace Quanta
 		JointCollection& joints;
 		ColliderCollection& colliders;
 		BroadPhase& broadPhase;
+		ContactConstraintCollection& contacts;
 	};
 
 	/// Puts islands of still bodies to sleep and wakes them again.
@@ -48,6 +49,9 @@ namespace Quanta
 		std::vector<int> rootToIsland;
 		std::vector<uint32_t> islandCursor;
 		std::vector<OwnerHandle> islandOwners;   // islandNodes as handles: the indices change while bodies are moved
+
+		std::vector<int> islandSetIndex;                                // Per island found this step: its sleeping set
+		std::vector<std::pair<ContactConstraintHandle, int>> islandContacts;   // Active rigid contacts of sleeping islands, with their island
 
 		// Waking
 		std::vector<uint8_t> setMarkedToWake;   // Per set index: already in setsToWake
@@ -334,6 +338,31 @@ namespace Quanta
 				}
 			}
 
+			// The rigid contacts of the sleeping islands, while the node indices are still valid.
+			// A contact links its two bodies, so both are in the same island, or one of them is static.
+			{
+				islandContacts.clear();
+
+				const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
+
+				for (size_t i = 0; i < rigid.constraints.size(); i++)
+				{
+					const RigidRigidContactConstraint& contact = rigid.constraints[i];
+
+					int node = NodeOf(context, contact.ownerA);
+					if (node < 0)
+						node = NodeOf(context, contact.ownerB);
+					if (node < 0)
+						continue;
+
+					const int island = rootToIsland[Find((uint32_t)node)];
+					if (island >= 0)
+						islandContacts.emplace_back(rigid.indexToHandle[i], island);
+				}
+			}
+
+			islandSetIndex.resize(islandCount);
+
 			for (int k = 0; k < islandCount; k++)
 			{
 				const uint32_t start = islandStarts[k];
@@ -344,6 +373,8 @@ namespace Quanta
 				context.rigidbodies.GetOrCreateSet(setIndex, 0);
 				context.softbodies.GetOrCreateSet(setIndex, 0);
 				context.joints.GetOrCreateSet(setIndex);
+				context.contacts.GetOrCreateSet(setIndex);
+				islandSetIndex[k] = setIndex;
 				sleepingIslandCount++;
 
 				for (uint32_t i = start; i < end; i++)
@@ -354,6 +385,10 @@ namespace Quanta
 					else
 						SleepSoftbody(context, SoftbodyHandle(owner.GetOwnerHandle()), setIndex);
 				}
+
+				// Contacts last, by handle: their active indices change as they're moved.
+				for (const auto& [handle, island] : islandContacts)
+					context.contacts.MoveToSet(handle, islandSetIndex[island]);
 			}
 		}
 
@@ -397,9 +432,20 @@ namespace Quanta
 				}
 			}
 
+			if (setIndex < (int)context.contacts.constraintSets.size())
+			{
+				ContactConstraintTypeSet<RigidRigidContactConstraint>& sleeping =
+					context.contacts.constraintSets[setIndex].GetTypeSet<RigidRigidContactConstraint>();
+
+				for (int n = (int)sleeping.Size(); n > 0; n--)
+					context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);
+			}
+
 			context.rigidbodies.ReleaseSet(setIndex);
 			context.softbodies.ReleaseSet(setIndex);
 			context.joints.ReleaseSet(setIndex);
+			if (setIndex < (int)context.contacts.constraintSets.size())
+				context.contacts.ReleaseSet(setIndex);
 
 			setIdPool.Release(setIndex);
 			sleepingIslandCount--;
@@ -471,7 +517,7 @@ namespace Quanta
 		// End of a step: puts every island whose bodies are all sleep candidates to sleep.
 		void SleepBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			BuildIslands(context, contactConstraints);
 			SleepIslands(context);
@@ -483,7 +529,7 @@ namespace Quanta
 			if (sleepingIslandCount == 0)
 				return;
 
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			ContactConstraintSet& activeContacts = contactConstraints.GetActiveSet();
 
@@ -521,12 +567,12 @@ namespace Quanta
 		}
 
 		// Wakes every sleeping island, when sleeping is turned off.
-		void WakeAll(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		void WakeAll(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
 			if (sleepingIslandCount == 0)
 				return;
 
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			for (int setIndex = 1; setIndex < (int)context.rigidbodies.bodySets.size(); setIndex++)
 			{
@@ -538,25 +584,25 @@ namespace Quanta
 		}
 
 		// Wakes all marked bodies
-		void WakeMarked(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		void WakeMarked(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 			WakeMarked(context);
 		}
 
 		// Marks a body for waking at the start of the next timestep.
-		void MarkToWake(RigidbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		void MarkToWake(RigidbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			ResetActivity(rigidbodies.GetInternalActivity(body));
 			MarkToWake(SetOf(context, OwnerHandle(body)));
 		}
 
 		// Marks a body for waking at the start of the next timestep.
-		void MarkToWake(SoftbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase)
+		void MarkToWake(SoftbodyHandle body, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
-			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase };
+			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			ResetActivity(softbodies.GetInternalActivity(body));
 			MarkToWake(SetOf(context, OwnerHandle(body)));
