@@ -26,10 +26,15 @@ namespace Quanta
 	};
 
 	// --- Rigid - Rigid ---
+	enum RigidRigidContactPointFlags : uint8_t
+	{
+		Solved = 1 << 0,  // Was this contact point solved during the current step? (Persists across substeps, reset at the start of the step)
+	};
 
 	// A contact point for a rigid contact manifold
 	struct RigidRigidContactPoint
 	{
+
 		Math::Vector3 anchorA;	// Local point relative to rigidbody, or world if owner is static collider.
 		Math::Vector3 offsetA;	// The contact pt as a world offset from the body's center of mass at detection.
 
@@ -37,6 +42,7 @@ namespace Quanta
 		Math::Vector3 offsetB;	// The contact pt as a world offset from the body's center of mass at detection.
 
 		uint16_t featureId;	// A per pair unique id based on which shape primitives collide.
+		uint8_t	 flags;		// Various flags (see RigidRigidContactPointFlags)
 
 		// Solver extras
 		float correctionLambda;			// Size of this substep's positional correction due to contact solving (0 when the contact wasn't touching) - Added by the solver.
