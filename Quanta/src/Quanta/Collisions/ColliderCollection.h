@@ -297,14 +297,13 @@ namespace Quanta
 
 
 		// Updates the positions of the rigidbody colliders found in the 'candidatePairs' list.
-		void UpdateCandidateRigidbodyColliderPositions(const std::vector<BroadPhasePair>& candidatePairs, const RigidbodyCollection& rigidbodies)
+		void UpdateCandidateRigidbodyColliderPositions(const std::vector<ColliderPair>& candidatePairs, const RigidbodyCollection& rigidbodies)
 		{
-			for (const BroadPhasePair& pair : candidatePairs)
+			for (const ColliderPair& pair : candidatePairs)
 			{
-				UpdateRigidbodyCollider(pair.colA, rigidbodies);
-				UpdateRigidbodyCollider(pair.colB, rigidbodies);
+				UpdateRigidbodyCollider(pair.First(), rigidbodies);
+				UpdateRigidbodyCollider(pair.Second(), rigidbodies);
 			}
-
 		}
 
 

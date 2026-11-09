@@ -75,6 +75,7 @@ namespace Quanta
 		// Midway between the sphere's surface (radius back from the center) and the box's surface (distance back from it).
 		out.points[0].point = poseA.position - (0.5f * (a.radius + distance)) * outwardWorld;
 		out.points[0].depth = a.radius - distance;
+		out.points[0].featureId = 0;
 		out.pointCount = 1;
 
 		return true;

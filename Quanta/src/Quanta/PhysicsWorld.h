@@ -35,7 +35,7 @@
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
-#include <Quanta/Collisions/BroadPhase/BroadPhasePair.h>
+#include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/CollisionFilter.h>
@@ -56,6 +56,7 @@
 #include <Quanta/Collections/ThreadPool.h>
 
 #include <Quanta/Collisions/TriggerSystem.h>
+#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
 
@@ -149,6 +150,8 @@ namespace Quanta
 		ColliderCollection colliders;
 		BroadPhase broadPhase;
 		NarrowPhase narrowPhase;
+		ContactPairCache contactCache;
+		ContactConstraintCollection contactConstraints;
 		SurfaceMaterialCollection surfaceMaterials;
 		CollisionFilter collisionFilter;
 		TriggerSystem triggers;
@@ -205,6 +208,9 @@ namespace Quanta
 				// Remove from triggers
 				triggers.OnColliderRemoved(col);
 
+				// Remove contacts
+				contactCache.RemovePairsOf(col, contactConstraints);
+
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
 
@@ -247,6 +253,9 @@ namespace Quanta
 
 				// Remove from triggers
 				triggers.OnColliderRemoved(col);
+
+				// Remove contacts
+				contactCache.RemovePairsOf(col, contactConstraints);
 
 				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 			}
@@ -389,6 +398,10 @@ namespace Quanta
 			{
 				// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 				rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+
+				// The anchors are in the old mass frame.
+				RemoveContactsOf(RigidbodyHandle(desc.owner.GetOwnerHandle()));
+
 				MarkToWake(RigidbodyHandle(desc.owner.GetOwnerHandle()));
 			}
 			else if (desc.owner.GetOwnerType() == OwnerType::Softbody)
@@ -437,15 +450,44 @@ namespace Quanta
 					MarkToWake(owner);
 			}
 
+			// Remove contacts
+			if (!isTrigger)
+				contactCache.RemovePairsOf(handle, contactConstraints);
+
 			colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 
 			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
 			if (!isTrigger && owner.GetOwnerType() == OwnerType::Rigidbody)
+			{
 				rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
+
+				// The anchors are in the old mass frame.
+				RemoveContactsOf(RigidbodyHandle(owner.GetOwnerHandle()));
+			}
 		}
 
-		const TriggerEvents& GetTriggerEvents() const { return triggers.GetEvents(); }
-		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const { return triggers.GetOverlaps(trigger); }
+		// Removes the contacts of every collider of the body.
+		// They will be regenerated at next time step if the object still collides.
+		void RemoveContactsOf(const RigidbodyHandle body)
+		{
+			for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(body))
+				contactCache.RemovePairsOf(collider, contactConstraints);
+		}
+
+		const ContactEvents& GetContactEvents() const
+		{
+			return contactCache.GetContactEvents();
+		}
+
+		const TriggerEvents& GetTriggerEvents() const 
+		{ 
+			return triggers.GetEvents();
+		}
+		
+		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const 
+		{ 
+			return triggers.GetOverlaps(trigger);
+		}
 
 		// ------ Queries ------
 		// Closest hit.
@@ -636,7 +678,7 @@ namespace Quanta
 			if (!handle.IsValid())
 				return;
 
-			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		void MarkToWake(SoftbodyHandle handle)
@@ -644,7 +686,7 @@ namespace Quanta
 			if (!handle.IsValid())
 				return;
 
-			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		void MarkToWake(OwnerHandle handle)
@@ -674,7 +716,12 @@ namespace Quanta
 
 		void WakeAll()
 		{
-			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+		}
+
+		const ContactCacheStats& GetContactCacheStats() const 
+		{
+			return contactCache.GetStats();
 		}
 
 		// Clears the simulation of all bodies.
@@ -691,6 +738,8 @@ namespace Quanta
 			collisionFilter.Clear();
 			surfaceMaterials.Clear();
 			broadPhase.Clear();
+			contactCache.Clear();
+			contactConstraints.Clear();
 
 			// Joints
 			joints.Clear();

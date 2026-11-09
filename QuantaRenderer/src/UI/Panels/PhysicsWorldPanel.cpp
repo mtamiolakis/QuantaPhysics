@@ -1,6 +1,7 @@
 #include "PhysicsWorldPanel.h"
 
 #include <Application/ApplicationContext.h>
+#include <Quanta.h>
 
 #include <imgui.h>
 
@@ -68,6 +69,10 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Collisions");
 
+		const Quanta::ContactCacheStats& s = world->GetContactCacheStats();
+		ImGui::TextDisabled("Contacts: %d (reused %d, added %d, removed %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts);
+		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.reusedPoints);
+
 		if (ImGui::DragFloat("Broad phase margin", &options.broadPhaseMargin, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
 			options.speculativeDistance = std::min(options.broadPhaseMargin, options.speculativeDistance);
 		ImGui::SetItemTooltip("Grows every collider's bounds: pairs are found a little before they touch.");
@@ -80,11 +85,6 @@ namespace QuantaRenderer::UI
 			DrawCollisionMatrix(options.collisionMatrix, context);
 			ImGui::TreePop();
 		}
-
-		ImGui::SeparatorText("World bounds");
-
-		ImGui::DragFloat3("Min", &options.worldBounds.min.x, 0.1f, -10000.0f, 10000.0f, "%.1f");
-		ImGui::DragFloat3("Max", &options.worldBounds.max.x, 0.1f, -10000.0f, 10000.0f, "%.1f");
 
 		ImGui::SeparatorText("Additional settings");
 		ImGui::Checkbox("Use gyroscopic term", &options.useGyroscopicTerm);

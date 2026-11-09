@@ -32,13 +32,13 @@ namespace Quanta
 		}
 
 		/// <summary>
-		/// Gets the total number of constraints in this set.
+		/// Gets the total number of joints in this set.
 		/// </summary>
-		/// <returns>The number of constraints.</returns>
+		/// <returns>The number of joints.</returns>
 		int Size() const
 		{
 			int size = 0;
-			std::apply([&](auto&... sets) { ((size += (int)sets.joints.size()), ...); }, typeSets);
+			std::apply([&](auto&... sets) { ((size += (int)sets.Size()), ...); }, typeSets);
 			return size;
 		}
 
