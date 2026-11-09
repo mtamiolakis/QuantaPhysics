@@ -31,6 +31,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// - Wake all bodies, queued for waking up
 	{
 		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
+		contactCache.ClearContactEvents();
 		softbodies.ApplyPendingChanges();
 		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 	}
@@ -114,6 +115,12 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			QT_PROFILE_SCOPE("Solve Velocities");
 			solver.SolveVelocities(options, h);
 		}
+	}
+
+	// Contact events, from what touched during the substeps.
+	{
+		QT_PROFILE_SCOPE("Contact Events");
+		contactCache.GenerateContactEvents(contactConstraints);
 	}
 
 	// Update colliders (bounds & world positions)

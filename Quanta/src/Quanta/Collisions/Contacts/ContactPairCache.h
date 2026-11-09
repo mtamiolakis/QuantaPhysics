@@ -7,6 +7,7 @@
 #include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/Contacts/ContactMatching.h>
 #include <Quanta/Collisions/Contacts/ContactCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactEvents.h>
 
 #include <stdint.h>
 #include <vector>
@@ -90,9 +91,10 @@ namespace Quanta
 		std::vector<uint8_t> constraintToPairFlags;		// ConstraintHandle to Flags
 
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
+		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported at the end of the step.
 
-		std::vector<ColliderPair> contactEnterEvents;
-		std::vector<ColliderPair> contactExitEvents;
+
+		ContactEvents contactEvents;
 		ContactCacheStats stats;
 
 		// Grows the per handle arrays to fit a handle.
@@ -213,7 +215,7 @@ namespace Quanta
 				const ColliderPair pair = constraintToPair[handle];
 
 				if (flag & WasTouching)
-					contactExitEvents.push_back(pair);
+					contactEvents.end.push_back(pair);
 
 				pairToConstraint.erase(pair);
 
@@ -266,13 +268,14 @@ namespace Quanta
 
 		void ClearContactEvents()
 		{
-			contactEnterEvents.clear();
-			contactExitEvents.clear();
+			contactEvents.begin.clear();
+			contactEvents.end.assign(pendingEnd.begin(), pendingEnd.end());
+			pendingEnd.clear();
 		}
 
 		void GenerateContactEvents(ContactConstraintCollection& contactCollection)
 		{
-			const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
+			ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
 
 			for (size_t i = 0; i < rigid.constraints.size(); i++)
 			{
@@ -280,28 +283,32 @@ namespace Quanta
 				uint8_t& flag = constraintToPairFlags[handle];
 
 				bool touching = false;
-				const RigidRigidContactConstraint& constraint = rigid.constraints[i];
+				RigidRigidContactConstraint& constraint = rigid.constraints[i];
 				for (int j = 0; j < constraint.pointCount; j++)
 				{
-					if ((constraint.points[j].flags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0)
-					{
-						touching = true;
-						break;
-					}
+					uint8_t& pointFlags = constraint.points[j].flags;
+					touching |= (pointFlags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0;
+					pointFlags &= (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
 				}
+
 
 				const bool wasTouching = (flag & WasTouching) != 0;
 
 				if (touching && !wasTouching)
-					contactEnterEvents.push_back(constraintToPair[handle]);
+					contactEvents.begin.push_back(constraintToPair[handle]);
 				else if (!touching && wasTouching)
-					contactExitEvents.push_back(constraintToPair[handle]);
+					contactEvents.end.push_back(constraintToPair[handle]);
 
 				if (touching)
 					flag |= WasTouching;
 				else
 					flag &= ~WasTouching;
 			}
+		}
+
+		const ContactEvents& GetContactEvents() const
+		{
+			return contactEvents;
 		}
 	
 		const ContactCacheStats& GetStats() const
