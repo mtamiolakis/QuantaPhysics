@@ -82,7 +82,8 @@ namespace Quanta
 
 			void Clear()
 			{
-				std::apply([](auto&... sream) { ((sream.Clear()), ...); }, streams);
+				std::apply([](auto&... stream) { ((stream.Clear()), ...); }, streams);
+				reusedContacts = reusedPoints = carriedAnchors = 0;
 			}
 		};
 
@@ -314,6 +315,21 @@ namespace Quanta
 		const ContactCacheStats& GetStats() const
 		{
 			return stats;
+		}
+	
+		// Clears everything. (Does not shrink memory)
+		void Clear()
+		{
+			ClearAllAddChannels();
+
+			contactEvents.begin.clear();
+			contactEvents.end.clear();
+			pendingEnd.clear();
+
+			pairToConstraint.clear();
+			constraintToPair.clear();
+			constraintToPairFlags.clear();
+			stats = {};
 		}
 	};
 }

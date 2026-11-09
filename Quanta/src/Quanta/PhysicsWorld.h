@@ -711,6 +711,8 @@ namespace Quanta
 			collisionFilter.Clear();
 			surfaceMaterials.Clear();
 			broadPhase.Clear();
+			contactCache.Clear();
+			contactConstraints.Clear();
 
 			// Joints
 			joints.Clear();
