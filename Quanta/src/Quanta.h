@@ -5,6 +5,7 @@
 // Generic
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/PhysicsWorld.h>
+#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 
 // Math types
 #include <Quanta/Math/Math.h>

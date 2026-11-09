@@ -16,8 +16,8 @@
 #include <Quanta/Handles/OwnerHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
-#include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
-#include <Quanta/Collisions/NarrowPhase/Contact.h>
+#include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
+#include <Quanta/Collisions/Contacts/ContactConstraint.h>
 
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
@@ -26,6 +26,7 @@
 #include <Quanta/Profiler/Profiler.h>
 
 #include <Quanta/Collections/ThreadPool.h>
+#include <Quanta/Utilities/ParallelFor.h>
 
 
 namespace Quanta
@@ -38,10 +39,9 @@ namespace Quanta
 		return Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
 	}
 
-	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase)
-		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), narrowPhase(narrowPhase)
-	{
-	}
+	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints)
+		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), contactConstraintCollection(contactConstraints)
+	{}
 
 	Quanta::XPBDSolver::~XPBDSolver()
 	{}
@@ -290,17 +290,15 @@ namespace Quanta
 		SolveParticleTriangleContacts(worldOptions, invHSqr);
 
 		SolveParticleParticleContacts(worldOptions, invHSqr);
-
-		SolveWorldBoundsContacts(worldOptions, invHSqr);
 	}
 
 	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		using Math::Vector3;
 
-		std::vector<RigidContactManifold>& contacts = narrowPhase.GetRigidContacts();
+		std::vector<RigidRigidContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().constraints;
 
-		for (RigidContactManifold& contact : contacts)
+		for (RigidRigidContactConstraint& contact : contacts)
 		{
 			// A static collider has no body: its points are already in world space.
 			const RigidAccess accessA = GetRigid(contact.ownerA);
@@ -313,7 +311,7 @@ namespace Quanta
 			// Solve contacts
 			for (int i = 0; i < contact.pointCount; i++)
 			{
-				RigidContactManifoldPoint& point = contact.points[i];
+				RigidRigidContactPoint& point = contact.points[i];
 
 				// The contact moves with the centers of mass, at the offsets it was detected at.
 				const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
@@ -341,9 +339,12 @@ namespace Quanta
 				else if (bodyB != nullptr)
 					point.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
 
+				// Mark the contact as solved, if we applied correction
+				if (point.correctionLambda > 0.0f)
+					point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
 			}
 
-			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
+			ApplyStaticFriction(contact, bodyA, bodyB, invHSqr);
 		}
 	}
 
@@ -351,7 +352,10 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
-		for (RigidParticleContact& contact : narrowPhase.GetRigidParticleContacts())
+		std::vector<RigidParticleContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidParticleContactConstraint>().constraints;
+
+
+		for (RigidParticleContactConstraint& contact : contacts)
 		{
 			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
 			Particle& particle = body.particles[contact.particle];
@@ -363,7 +367,7 @@ namespace Quanta
 
 			// ---- Normal: push the particle out of the surface, by its radius ----
 			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
-			const float depth = contact.radius - Vector3::Dot(particle.pos - onRigid, contact.normal);
+			const float depth = contact.particleRadius - Vector3::Dot(particle.pos - onRigid, contact.normal);
 
 			if (depth <= 0.0f)
 			{
@@ -406,8 +410,8 @@ namespace Quanta
 
 			// Stick while undoing it all takes no more than staticFriction * the push; otherwise slide with kineticFriction * the push.
 			const float lambdaTangent = slideLength / w;
-			const float staticLimit = contact.staticFriction * contact.correctionLambda;
-			const float kineticLimit = contact.kineticFriction * contact.correctionLambda;
+			const float staticLimit = contact.material.staticFriction * contact.correctionLambda;
+			const float kineticLimit = contact.material.kineticFriction * contact.correctionLambda;
 
 			const Vector3 correction = lambdaTangent <= staticLimit ? tangentSlide : (kineticLimit / lambdaTangent) * tangentSlide;
 
@@ -422,7 +426,9 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
-		for (RigidTriangleContact& contact : narrowPhase.GetRigidTriangleContacts())
+		std::vector<RigidTriangleContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidTriangleContactConstraint>().constraints;
+
+		for (RigidTriangleContactConstraint& contact : contacts)
 		{
 			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
 
@@ -432,7 +438,7 @@ namespace Quanta
 			const Math::Pose* rigidPrev = rigidAccess.prevPose;
 
 			Particle* p[3] = { &body.particles[contact.particles[0]], &body.particles[contact.particles[1]], &body.particles[contact.particles[2]] };
-			const Vector3& b = contact.bar;
+			const Vector3& b = contact.barycentric;
 
 			// How easily the point on the triangle moves: each corner by its weight squared.
 			const float wTriangle = b[0] * b[0] * p[0]->invMass + b[1] * b[1] * p[1]->invMass + b[2] * b[2] * p[2]->invMass;
@@ -441,7 +447,7 @@ namespace Quanta
 			const Vector3 onTriangle = b[0] * p[0]->pos + b[1] * p[1]->pos + b[2] * p[2]->pos;
 			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
 
-			const float depth = contact.thickness - Vector3::Dot(onTriangle - onRigid, contact.normal);
+			const float depth = contact.triangleContactRadius - Vector3::Dot(onTriangle - onRigid, contact.normal);
 			if (depth <= 0.0f)
 			{
 				contact.correctionLambda = 0.0f;
@@ -482,7 +488,7 @@ namespace Quanta
 
 			// Stick while undoing it all takes no more than staticFriction * the push; otherwise slide with kineticFriction * the push.
 			const float lambdaTangent = slideLength / wT;
-			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
 
 			for (int k = 0; k < 3; k++)
 				p[k]->pos -= (limit * b[k] * p[k]->invMass) * t;
@@ -496,18 +502,20 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
-		for (ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
-		{
-			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.particleBody);
-			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.triangleBody);
+		std::vector<ParticleTriangleContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<ParticleTriangleContactConstraint>().constraints;
 
-			Particle& p = particleBody.particles[contact.particle];
-			Particle* c[3] = { &triangleBody.particles[contact.corners[0]], &triangleBody.particles[contact.corners[1]], &triangleBody.particles[contact.corners[2]] };
-			const Vector3& b = contact.bar;
+		for (ParticleTriangleContactConstraint& contact : contacts)
+		{
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+
+			Particle& p = particleBody.particles[contact.particleA];
+			Particle* c[3] = { &triangleBody.particles[contact.particlesB[0]], &triangleBody.particles[contact.particlesB[1]], &triangleBody.particles[contact.particlesB[2]] };
+			const Vector3& b = contact.barycentricB;
 
 			// ---- Normal ----
 			const Vector3 onTriangle = b[0] * c[0]->pos + b[1] * c[1]->pos + b[2] * c[2]->pos;
-			const float depth = contact.thickness - Vector3::Dot(p.pos - onTriangle, contact.normal);
+			const float depth = contact.distance - Vector3::Dot(p.pos - onTriangle, contact.normal);
 			if (depth <= 0.0f)
 			{
 				contact.correctionLambda = 0.0f;
@@ -528,9 +536,9 @@ namespace Quanta
 
 			// ---- Friction: the particle's slide over the triangle point since the start of the substep ----
 			const Vector3 triNow = b[0] * c[0]->pos + b[1] * c[1]->pos + b[2] * c[2]->pos;
-			const Vector3 triBefore = b[0] * triangleBody.prevPos[contact.corners[0]] + b[1] * triangleBody.prevPos[contact.corners[1]] + b[2] * triangleBody.prevPos[contact.corners[2]];
+			const Vector3 triBefore = b[0] * triangleBody.prevPos[contact.particlesB[0]] + b[1] * triangleBody.prevPos[contact.particlesB[1]] + b[2] * triangleBody.prevPos[contact.particlesB[2]];
 
-			const Vector3 slide = (p.pos - particleBody.prevPos[contact.particle]) - (triNow - triBefore);
+			const Vector3 slide = (p.pos - particleBody.prevPos[contact.particleA]) - (triNow - triBefore);
 			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
 			const float slideLength = tangentSlide.Length();
 			if (slideLength < 1e-7f)
@@ -538,7 +546,7 @@ namespace Quanta
 
 			const Vector3 t = tangentSlide / slideLength;
 			const float lambdaTangent = slideLength / w;
-			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
 
 			p.pos -= (limit * p.invMass) * t;
 			for (int k = 0; k < 3; k++)
@@ -550,7 +558,9 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
-		for (ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+		std::vector<ParticleParticleContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<ParticleParticleContactConstraint>().constraints;
+
+		for (ParticleParticleContactConstraint& contact : contacts)
 		{
 			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
 			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
@@ -585,107 +595,64 @@ namespace Quanta
 
 			const Vector3 t = tangentSlide / slideLength;
 			const float lambdaTangent = slideLength / w;
-			const float limit = lambdaTangent <= contact.staticFriction * lambda ? lambdaTangent : contact.kineticFriction * lambda;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
 
 			a.pos -= (limit * a.invMass) * t;
 			b.pos += (limit * b.invMass) * t;
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-	{
-		const float staticFriction = 0.6f;
-		const float kineticFriction = 0.5f;
-
-		// For now only solve softbody-world bounds
-		SoftbodySet& active = softbodyCollection.GetActiveSet();
-		for (int i = 0; i < active.Size(); i++)
-		{
-			Softbody& body = active.bodies[i];
-
-			for (int j = 0; j < body.ParticleCount(); j++)
-			{
-				Math::Vector3& p = body.particles[j].pos;
-				const Math::Vector3& start = body.prevPos[j];
-
-				if (p.y < worldOptions.worldBounds.min.y)
-				{
-					const float penetration = worldOptions.worldBounds.min.y - p.y;   // stands in for the normal force
-					p.y = worldOptions.worldBounds.min.y;
-
-					// Movement along the floor during this substep
-					const float dx = p.x - start.x;
-					const float dz = p.z - start.z;
-					const float slide = std::sqrt(dx * dx + dz * dz);
-
-					if (slide <= staticFriction * penetration)
-					{
-						// Sticks: cancel the sliding completely
-						p.x = start.x;
-						p.z = start.z;
-					}
-					else if (slide > 0.0f)
-					{
-						// Slides: remove part of the movement
-						const float keep = std::max(0.0f, 1.0f - kineticFriction * penetration / slide);
-						p.x = start.x + dx * keep;
-						p.z = start.z + dz * keep;
-					}
-				}
-			}
-		}
-	}
-
-	void Quanta::XPBDSolver::ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
+	// Static friction: holds each anchored point in place against its partner. When the slide since anchoring is too large
+	// for the normal push to hold, the point slips: B's anchor moves under A's, and kinetic friction acts in the velocity pass.
+	void Quanta::XPBDSolver::ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
 		using Math::Vector3;
-		using Math::Pose;
 
-		// Apply friction at each point of the contact
-		// Apply Friction (TODO: Maybe apply friction in centroid of manifold, instead of each point)
 		for (int i = 0; i < contact.pointCount; i++)
 		{
-			const RigidContactManifoldPoint& point = contact.points[i];
+			RigidRigidContactPoint& point = contact.points[i];
 
-			// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
 			if (point.correctionLambda <= 0.0f)
 				continue;
 
-			// Where the two points are now, after the push, and where they were at the start of the substep.
-			const Vector3 pAafterCol = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.localPointA) : point.localPointA;
-			const Vector3 pBafterCol = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.localPointB) : point.localPointB;
-			const Vector3 pAprev = prevA != nullptr ? prevA->LocalToWorld(point.localPointA) : point.localPointA;
-			const Vector3 pBprev = prevB != nullptr ? prevB->LocalToWorld(point.localPointB) : point.localPointB;
+			// The two anchors now. They were together when anchored: the gap between them is how far A slid over B since.
+			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
+			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
 
-			// How far A slid over B, along the surface only.
-			const Vector3 dp = (pAafterCol - pAprev) - (pBafterCol - pBprev);
-			const Vector3 dpTangent = dp - Vector3::Dot(dp, contact.normal) * contact.normal;
+			// Along the surface only.
+			const Vector3 gap = pA - pB;
+			const Vector3 gapTangent = gap - Vector3::Dot(gap, contact.normal) * contact.normal;
 
-			const float dpLength = dpTangent.Length();
-			if (dpLength < 1e-7f)
+			const float gapLength = gapTangent.Length();
+			if (gapLength < 1e-7f)
 				continue;
 
-			// The correction it takes to undo the slide, compared to what the normal push allows.
-			const Vector3 t = dpTangent / dpLength;
-			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pAafterCol - bodyA->position, t) : 0.0f;
-			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pBafterCol - bodyB->position, t) : 0.0f;
+			// The correction it takes to close the gap, compared to what the normal push allows.
+			const Vector3 t = gapTangent / gapLength;
+			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pA - bodyA->position, t) : 0.0f;
+			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pB - bodyB->position, t) : 0.0f;
 
 			if (wA + wB < 1e-12f)
 				continue;
 
-			const float lambdaTangent = dpLength / (wA + wB);
+			const float lambdaTangent = gapLength / (wA + wB);
 
-			// Check if static friction should be applied
-			if (lambdaTangent >= contact.staticFriction * point.correctionLambda)
-				continue;
-
-			// Apply corrections
-			if (bodyA != nullptr && bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-			else if (bodyA != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-			else if (bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyB, pBafterCol, pAafterCol, -dpTangent, 0.0f, invHSqr);
+			if (lambdaTangent < contact.material.staticFriction * point.correctionLambda)
+			{
+				// Stick: pull the anchors back together.
+				if (bodyA != nullptr && bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, gapTangent, 0.0f, invHSqr);
+				else if (bodyA != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, gapTangent, 0.0f, invHSqr);
+				else if (bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -gapTangent, 0.0f, invHSqr);
+			}
+			else
+			{
+				// Slip: B's anchor moves under A's, so the next substep measures only its own slide.
+				const Vector3 newB = pB + gapTangent;
+				point.anchorB = bodyB != nullptr ? bodyB->rotation.Inverse().Rotate(newB - bodyB->position) : newB;
+			}
 		}
 	}
 
@@ -771,37 +738,39 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
+		ContactConstraintSet& activeContactConstraintSet = contactConstraintCollection.GetActiveSet();
+
 		// Pushing a particle out of an overlap moves it 'depth' within one substep, which UpdateVelocities turns into a speed of depth / h:
 		// at small h, a few millimetres become metres per second. Like the rigid contacts' velocity pass (here without restitution),
 		// remove the normal velocity of every contact that was pushed apart this substep: the push fixes the overlap without launching anything.
 
-		for (const ParticleTriangleContact& contact : narrowPhase.GetParticleTriangleContacts())
+		for (const ParticleTriangleContactConstraint& contact : activeContactConstraintSet.GetTypeSet<ParticleTriangleContactConstraint>().constraints)
 		{
 			if (contact.correctionLambda <= 0.0f)
 				continue;
 
-			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.particleBody);
-			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.triangleBody);
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyB);
 
-			const Vector3& b = contact.bar;
-			const uint32_t* c = contact.corners;
+			const Vector3& b = contact.barycentricB;
+			const uint32_t* c = contact.particlesB;
 
-			const float wP = particleBody.particles[contact.particle].invMass;
+			const float wP = particleBody.particles[contact.particleA].invMass;
 			const float wC[3] = { triangleBody.particles[c[0]].invMass, triangleBody.particles[c[1]].invMass, triangleBody.particles[c[2]].invMass };
 			const float w = wP + b[0] * b[0] * wC[0] + b[1] * b[1] * wC[1] + b[2] * b[2] * wC[2];
 			if (w < 1e-12f)
 				continue;
 
 			const Vector3 vTriangle = b[0] * triangleBody.vel[c[0]] + b[1] * triangleBody.vel[c[1]] + b[2] * triangleBody.vel[c[2]];
-			const float vn = Vector3::Dot(particleBody.vel[contact.particle] - vTriangle, contact.normal);
+			const float vn = Vector3::Dot(particleBody.vel[contact.particleA] - vTriangle, contact.normal);
 			const float lambda = -vn / w;
 
-			particleBody.vel[contact.particle] += (lambda * wP) * contact.normal;
+			particleBody.vel[contact.particleA] += (lambda * wP) * contact.normal;
 			for (int k = 0; k < 3; k++)
 				triangleBody.vel[c[k]] -= (lambda * b[k] * wC[k]) * contact.normal;
 		}
 
-		for (const ParticleParticleContact& contact : narrowPhase.GetParticleParticleContacts())
+		for (const ParticleParticleContactConstraint& contact : activeContactConstraintSet.GetTypeSet<ParticleParticleContactConstraint>().constraints)
 		{
 			if (contact.correctionLambda <= 0.0f)
 				continue;
@@ -834,7 +803,7 @@ namespace Quanta
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
 
-		for (RigidContactManifold& contact : narrowPhase.GetRigidContacts())
+		for (RigidRigidContactConstraint& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().constraints)
 		{
 			// The bodies (nullptr for a static collider).
 			const RigidAccess accessA = GetRigid(contact.ownerA);
@@ -849,7 +818,7 @@ namespace Quanta
 
 			for (int i = 0; i < contact.pointCount; i++)
 			{
-				RigidContactManifoldPoint& point = contact.points[i];
+				RigidRigidContactPoint& point = contact.points[i];
 
 				// Only contacts that touched in this substep.
 				if (point.correctionLambda <= 0.0f)
@@ -878,7 +847,7 @@ namespace Quanta
 				const Vector3 vt = v - vn * n;
 
 				// The velocity change to apply: restitution along the normal, friction along the surface.
-				const float e = vnBefore <= restingSpeed ? 0.0f : contact.restitution;
+				const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
 				Vector3 dv = (-vn + std::min(-e * vnBefore, 0.0f)) * n;
 
 				const float slideSpeed = vt.Length();
@@ -890,7 +859,7 @@ namespace Quanta
 
 					if (wtA + wtB > 1e-12f)
 					{
-						const float frictionImpulse = std::min(contact.kineticFriction * point.correctionLambda / h, slideSpeed / (wtA + wtB));
+						const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda / h, slideSpeed / (wtA + wtB));
 						ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, -frictionImpulse * t);
 					}
 				}
@@ -911,7 +880,7 @@ namespace Quanta
 			}
 		
 			// Rolling resistance: slow the relative rolling, up to what the surfaces allow
-			if (totalLambda > 0.0f && contact.rollingResistance > 0.0f)
+			if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
 			{
 				const Vector3 wA = velA != nullptr ? velA->angularVel : Vector3::Zero();
 				const Vector3 wB = velB != nullptr ? velB->angularVel : Vector3::Zero();
@@ -933,7 +902,7 @@ namespace Quanta
 					{
 						// The angular impulse that would stop the rolling, and the most the contact allows.
 						const float stop = rollingSpeed / (kA + kB);
-						const float allowed = contact.rollingResistance * (totalLambda / h) * lever;
+						const float allowed = contact.material.rollingResistance * (totalLambda / h) * lever;
 						const Vector3 impulse = std::min(stop, allowed) * axis;
 
 						if (stateA != nullptr) velA->angularVel -= ConstraintSolvers::ApplyInverseInertia(*stateA, impulse);

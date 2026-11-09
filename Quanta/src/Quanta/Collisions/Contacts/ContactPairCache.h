@@ -1,0 +1,364 @@
+#pragma once
+
+#include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Handles/ContactConstraintHandle.h>
+#include <Quanta/Collisions/Contacts/ContactConstraint.h>
+#include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
+#include <Quanta/Collisions/ColliderPair.h>
+#include <Quanta/Collisions/Contacts/ContactMatching.h>
+#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactEvents.h>
+
+#include <stdint.h>
+#include <vector>
+#include <tuple>
+#include <utility>
+#include <unordered_map>
+
+namespace Quanta
+{
+	// A storage for contacts.
+	// After narrow phase, contacts are added/updated/removed from the cache
+	// The solver then gets the contacts from the cache.
+	// This allows us to have persistent contacts, with friction anchors and contact events.
+	class ContactPairCache
+	{
+	private:
+		enum ContactFlags : uint8_t
+		{
+			Updated = 1 << 0,   // The narrow phase found this pair's manifold this step
+			WasTouching = 1 << 1,   // Touched during the previous step: for begin and end events
+		};
+
+		template <typename T>
+		struct ConstraintStream
+		{
+			std::vector<T> constraints;				// Constraints.
+			std::vector<ColliderPair> pairs;		// The pair that generated the constraint.
+
+			void Clear()
+			{
+				constraints.clear();
+				pairs.clear();
+			}
+		};
+
+		// Streams with Lists of contstaints (to be used for adding from multiple threads)
+		struct alignas(64) ContactConstraintChannel
+		{
+			std::tuple<
+				ConstraintStream<RigidRigidContactConstraint>,
+				ConstraintStream<RigidParticleContactConstraint>,
+				ConstraintStream<RigidTriangleContactConstraint>,
+				ConstraintStream<ParticleParticleContactConstraint>,
+				ConstraintStream<ParticleTriangleContactConstraint>
+					> streams;
+
+			int reusedContacts = 0;
+			int reusedPoints = 0;
+			int carriedAnchors = 0;
+
+			template <typename T>
+			void Add(const T& constraint, ColliderPair pair)
+			{
+				ConstraintStream<T>& stream = std::get<ConstraintStream<T>>(streams);
+
+				stream.constraints.push_back(constraint);
+				stream.pairs.push_back(pair);
+			}
+
+			template <typename T>
+			ConstraintStream<T>& Get()
+			{
+				return std::get<ConstraintStream<T>>(streams);
+			}
+
+			int ConstraintCount()
+			{
+				int cnt = 0;
+				std::apply([&](auto&... s) { ((cnt += (int)s.constraints.size()), ...); }, streams);
+				return cnt;
+			}
+
+			void Clear()
+			{
+				std::apply([](auto&... stream) { ((stream.Clear()), ...); }, streams);
+				reusedContacts = reusedPoints = carriedAnchors = 0;
+			}
+		};
+
+		std::unordered_map<ColliderPair, ContactConstraintHandle, ColliderPair::Hash> pairToConstraint;	// Pair to ConstraintHandle
+		std::vector<ColliderPair> constraintToPair;		// ConstraintHandle to Pair
+		std::vector<uint8_t> constraintToPairFlags;		// ConstraintHandle to Flags
+
+		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
+		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
+
+		ContactEvents contactEvents;
+		ContactCacheStats stats;
+
+		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
+
+		// Grows the per handle arrays to fit a handle.
+		void EnsureHandle(ContactConstraintHandle handle)
+		{
+			const size_t index = (size_t)(int)handle;
+			if (index >= constraintToPairFlags.size())
+			{
+				constraintToPairFlags.resize(index + 1, 0);
+				constraintToPair.resize(index + 1);
+			}
+		}
+
+		template <typename T>
+		void FlushSoftType(ContactConstraintCollection& contactCollection)
+		{
+			contactCollection.ClearType<T>();
+
+			for (ContactConstraintChannel& channel : pendingAdd)
+			{
+				ConstraintStream<T>& stream = channel.Get<T>();
+
+				for (const T& constraint : stream.constraints)
+					contactCollection.Add(constraint);
+
+				stream.Clear();
+			}
+		}
+
+		static uint64_t Key(ColliderHandle a, ColliderHandle b)
+		{
+			if (a > b)
+				std::swap(a, b);
+			return ((uint64_t)(uint32_t)(int)a << 32) | (uint64_t)(uint32_t)(int)b;
+		}
+	public:
+
+		// Prepares the add channels for workers (1 for each).
+		void PrepareAddChannels(int channelCount)
+		{
+			// Ensure we have enough channels
+			while (pendingAdd.size() < channelCount)
+			{
+				pendingAdd.push_back({});
+			}
+		}
+
+		void ClearAllAddChannels()
+		{
+			// Clear streams of every channel
+			for (int i = 0; i < pendingAdd.size(); i++)
+			{
+				pendingAdd[i].Clear();
+			}
+		}
+		
+		template <typename T>
+		void ClearAddStreamsOfType()
+		{
+			// Clear streams of every channel
+			for (int i = 0; i < pendingAdd.size(); i++)
+			{
+				pendingAdd[i].Get<T>().Clear();
+			}
+		}
+
+		// Updates the constraint of the pair immediately if it exists or
+		// queues a new constraint to be added on the next flush.
+		template <typename T>
+		void UpdateOrQueueAdd(int channel, const T& constraint, ColliderPair pair, ContactConstraintCollection& contactConstraints)
+		{
+			// For now we only cache rigid-rigid pairs, so skip entirely the other pair types.
+			if constexpr (T::Type == ContactConstraintType::RigidRigid)
+			{
+				const auto it = pairToConstraint.find(pair);
+
+				if (it != pairToConstraint.end())
+				{
+					const ContactConstraintHandle handle = it->second;
+					//assert(contacts.handleToMemoryLocation[handle].IsActive());
+
+					RigidRigidContactConstraint& old = contactConstraints.GetInternalContactConstraint<RigidRigidContactConstraint>(handle);
+					int carried = UpdateContactConstraint(constraint, old);
+
+					constraintToPairFlags[handle] |= Updated;
+
+					ContactConstraintChannel& stats = pendingAdd[channel];
+					stats.reusedContacts++;
+					stats.reusedPoints += constraint.pointCount;
+					stats.carriedAnchors += carried;
+
+					return;
+				}
+			}
+			
+			pendingAdd[channel].Add(constraint, pair);
+		}
+
+		// Flushes all queued rigid-rigid constraints into the constraint collection.
+		void FlushRigid(ContactConstraintCollection& contactCollection)
+		{
+			stats = {};
+
+			// 1. Stale contacts. Backwards, since removal swaps the last contact into the removed one's place.
+			std::vector<ContactConstraintHandle>& handles = contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().indexToHandle;
+
+			for (int i = (int)handles.size() - 1; i >= 0; i--)
+			{
+				const ContactConstraintHandle handle = handles[i];
+				uint8_t& flag = constraintToPairFlags[handle];
+				
+				if (flag & Updated)
+				{
+					flag &= ~Updated;
+					continue;
+				}
+
+				const ColliderPair pair = constraintToPair[handle];
+
+				if (flag & WasTouching)
+					contactEvents.end.push_back(pair);
+
+				pairToConstraint.erase(pair);
+
+				flag = 0;
+				stats.removedContacts++;
+				contactCollection.Remove(handle);
+			}
+
+			// 2. New pairs from every worker.
+			for (ContactConstraintChannel& channel : pendingAdd)
+			{
+				ConstraintStream<RigidRigidContactConstraint>& stream = channel.Get<RigidRigidContactConstraint>();
+
+				for (size_t i = 0; i < stream.constraints.size(); i++)
+				{
+					const ContactConstraintHandle handle = contactCollection.Add(stream.constraints[i]);
+					const ColliderPair pair = stream.pairs[i];
+
+					EnsureHandle(handle);
+					constraintToPair[handle] = pair;
+					constraintToPairFlags[handle] = 0;
+
+					const bool inserted = pairToConstraint.emplace(pair, handle).second;
+					//assert(inserted && "A pair was added twice");
+				}
+
+				stats.addedContacts += (int)stream.constraints.size();
+				stats.reusedContacts += channel.reusedContacts;
+				stats.reusedPoints += channel.reusedPoints;
+				stats.carriedAnchors += channel.carriedAnchors;
+				channel.reusedContacts = channel.reusedPoints = channel.carriedAnchors = 0;
+
+				stream.Clear();
+			}
+
+			stats.contacts = (int)contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().Size();
+		}
+
+		// Flushes all queued soft-rigid & soft-soft constraints into the constraint collection.
+		void FlushSoft(ContactConstraintCollection& contactCollection)
+		{
+			// For now soft-soft & soft-rigid pairs do not utilize caching.
+			// Just clear all the contacts from the constraint set and replace with the new.
+
+			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
+			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);
+		}
+
+		void ClearContactEvents()
+		{
+			contactEvents.begin.clear();
+			contactEvents.end.assign(pendingEnd.begin(), pendingEnd.end());
+			pendingEnd.clear();
+		}
+
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection)
+		{
+			ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = contactCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
+
+			for (size_t i = 0; i < rigid.constraints.size(); i++)
+			{
+				const ContactConstraintHandle handle = rigid.indexToHandle[i];
+				uint8_t& flag = constraintToPairFlags[handle];
+
+				bool touching = false;
+				RigidRigidContactConstraint& constraint = rigid.constraints[i];
+				for (int j = 0; j < constraint.pointCount; j++)
+				{
+					uint8_t& pointFlags = constraint.points[j].flags;
+					touching |= (pointFlags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0;
+					pointFlags &= (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
+				}
+
+
+				const bool wasTouching = (flag & WasTouching) != 0;
+
+				if (touching && !wasTouching)
+					contactEvents.begin.push_back(constraintToPair[handle]);
+				else if (!touching && wasTouching)
+					contactEvents.end.push_back(constraintToPair[handle]);
+
+				if (touching)
+					flag |= WasTouching;
+				else
+					flag &= ~WasTouching;
+			}
+		}
+
+		const ContactEvents& GetContactEvents() const
+		{
+			return contactEvents;
+		}
+	
+		// Removes all pairs involving the given collider
+		void RemovePairsOf(ColliderHandle collider, ContactConstraintCollection& contactCollection)
+		{
+			// Collected first: erasing from the map while walking it would invalidate the walk.
+			pairsToRemove.clear();
+			for (const auto& [pair, handle] : pairToConstraint)
+			{
+				if (pair.First() == collider || pair.Second() == collider)
+					pairsToRemove.push_back(pair);
+			}
+
+			for (const ColliderPair& pair : pairsToRemove)
+			{
+				const auto it = pairToConstraint.find(pair);
+				const ContactConstraintHandle handle = it->second;
+
+				if (constraintToPairFlags[handle] & WasTouching)
+					pendingEnd.push_back(pair);
+
+				pairToConstraint.erase(it);
+				constraintToPairFlags[handle] = 0;
+				constraintToPair[handle] = ColliderPair();
+
+				// By handle: works whichever set the contact is in.
+				contactCollection.Remove(handle);
+			}
+		}
+
+		const ContactCacheStats& GetStats() const
+		{
+			return stats;
+		}
+	
+		// Clears everything. (Does not shrink memory)
+		void Clear()
+		{
+			ClearAllAddChannels();
+
+			contactEvents.begin.clear();
+			contactEvents.end.clear();
+			pendingEnd.clear();
+
+			pairToConstraint.clear();
+			constraintToPair.clear();
+			constraintToPairFlags.clear();
+			stats = {};
+		}
+	};
+}

@@ -86,6 +86,7 @@ namespace Quanta
 						ContactManifoldPoint& point = out.points[out.pointCount++];
 						point.point = 0.5f * (onA + onB);
 						point.depth = depth;
+						point.featureId = (uint16_t)(1 + i);
 					}
 				}
 
@@ -98,6 +99,7 @@ namespace Quanta
 		ContactManifoldPoint& point = out.points[out.pointCount++];
 		point.point = 0.5f * ((closestA + a.radius * out.normal) + (closestB - b.radius * out.normal));
 		point.depth = radiusSum - distance;
+		point.featureId = 0u;
 
 		return true;
 	}
