@@ -11,7 +11,9 @@ namespace Quanta::BoxBoxDetail
 	using Math::Vector3;
 
 	// Clips a polygon to the side of a plane where dot(p, normal) <= offset. Returns the new number of points.
-	inline int ClipPolygon(const Vector3* in, int count, const Vector3& normal, float offset, Vector3* out)
+	// Each point carries a feature id. Each edge (from a point to the next) carries a tag: the incident edge or clip plane it lies on.
+	inline int ClipPolygon(const Vector3* in, const uint8_t* inIds, const uint8_t* inTags, int count, const Vector3& normal, float offset, int plane,
+		Vector3* out, uint8_t* outIds, uint8_t* outTags)
 	{
 		int outCount = 0;
 
@@ -24,13 +26,23 @@ namespace Quanta::BoxBoxDetail
 			const float nextDistance = Vector3::Dot(next, normal) - offset;
 
 			if (currentDistance <= 0.0f)
-				out[outCount++] = current;
+			{
+				out[outCount] = current;
+				outIds[outCount] = inIds[i];
+				outTags[outCount] = inTags[i];
+				outCount++;
+			}
 
 			// The edge crosses the plane: keep the crossing point.
 			if ((currentDistance < 0.0f) != (nextDistance < 0.0f) && currentDistance != 0.0f && nextDistance != 0.0f)
 			{
 				const float t = currentDistance / (currentDistance - nextDistance);
-				out[outCount++] = current + t * (next - current);
+				out[outCount] = current + t * (next - current);
+				outIds[outCount] = (uint8_t)(16 + inTags[i] * 4 + plane);
+
+				// Leaving the kept side: the next edge runs along the clip plane. Entering: along the edge it crossed.
+				outTags[outCount] = currentDistance < 0.0f ? (uint8_t)(4 + plane) : inTags[i];
+				outCount++;
 			}
 		}
 
@@ -98,7 +110,7 @@ namespace Quanta::BoxBoxDetail
 	// against the face of the other box that faces it most. Writes the points on each box's surface, returns how many.
 	inline int ClipFaces(const Vector3& referenceCenter, const Vector3* referenceAxes, const float* referenceExtents, int referenceAxis,
 		const Vector3& normal, const Vector3& incidentCenter, const Vector3* incidentAxes, const float* incidentExtents,
-		Vector3* onReference, Vector3* onIncident, float margin)
+		Vector3* onReference, Vector3* onIncident, uint16_t* outIds, float margin)
 	{
 		// The reference face's center. Everything below is relative to it, which keeps the clip planes simple.
 		const Vector3 faceCenter = referenceCenter + referenceExtents[referenceAxis] * normal;
@@ -124,23 +136,28 @@ namespace Quanta::BoxBoxDetail
 		const Vector3 edge1 = incidentExtents[i1] * incidentAxes[i1];
 		const Vector3 edge2 = incidentExtents[i2] * incidentAxes[i2];
 
-		// Its corners, in order around the face.
+		// Its corners, in order around the face. Corner i starts edge i.
 		Vector3 polygon[8] = { center + edge1 + edge2, center - edge1 + edge2, center - edge1 - edge2, center + edge1 - edge2 };
+		uint8_t polygonIds[8] = { 0, 1, 2, 3 };
+		uint8_t polygonTags[8] = { 0, 1, 2, 3 };
+
 		Vector3 clipped[8];
+		uint8_t clippedIds[8];
+		uint8_t clippedTags[8];
 		int count = 4;
 
-		// Keep the part over the reference face: clip against its four sides.
 		const int u = (referenceAxis + 1) % 3;
 		const int v = (referenceAxis + 2) % 3;
 
-		count = ClipPolygon(polygon, count, referenceAxes[u], referenceExtents[u], clipped);
-		count = ClipPolygon(clipped, count, -referenceAxes[u], referenceExtents[u], polygon);
-		count = ClipPolygon(polygon, count, referenceAxes[v], referenceExtents[v], clipped);
-		count = ClipPolygon(clipped, count, -referenceAxes[v], referenceExtents[v], polygon);
+		count = ClipPolygon(polygon, polygonIds, polygonTags, count, referenceAxes[u], referenceExtents[u], 0, clipped, clippedIds, clippedTags);
+		count = ClipPolygon(clipped, clippedIds, clippedTags, count, -referenceAxes[u], referenceExtents[u], 1, polygon, polygonIds, polygonTags);
+		count = ClipPolygon(polygon, polygonIds, polygonTags, count, referenceAxes[v], referenceExtents[v], 2, clipped, clippedIds, clippedTags);
+		count = ClipPolygon(clipped, clippedIds, clippedTags, count, -referenceAxes[v], referenceExtents[v], 3, polygon, polygonIds, polygonTags);
 
 		// Keep the points below the reference face: those are inside the reference box.
 		Vector3 points[8];
 		float depths[8];
+		uint8_t ids[8];
 		int pointCount = 0;
 
 		for (int i = 0; i < count; i++)
@@ -150,6 +167,7 @@ namespace Quanta::BoxBoxDetail
 			{
 				points[pointCount] = polygon[i];
 				depths[pointCount] = -height;
+				ids[pointCount] = polygonIds[i];
 				pointCount++;
 			}
 		}
@@ -157,10 +175,14 @@ namespace Quanta::BoxBoxDetail
 		int kept[4];
 		const int keptCount = ReducePoints(points, depths, pointCount, normal, kept);
 
+		// Which face of the incident box: its axis and which side.
+		const uint16_t incidentFace = (uint16_t)(incidentAxis * 2 + (side > 0.0f ? 1 : 0));
+
 		for (int i = 0; i < keptCount; i++)
 		{
 			onIncident[i] = points[kept[i]] + faceCenter;
 			onReference[i] = onIncident[i] + depths[kept[i]] * normal;   // Moved up onto the reference face
+			outIds[i] = (uint16_t)((incidentFace << 8) | ids[kept[i]]);
 		}
 
 		return keptCount;
@@ -295,13 +317,24 @@ namespace Quanta
 			Vector3 edgeA = poseA.position;
 			Vector3 edgeB = poseB.position;
 
+			uint16_t edgeBitsA = 0u;
+			uint16_t edgeBitsB = 0u;
+
 			for (int k = 0; k < 3; k++)
 			{
 				if (k != i)
-					edgeA += ((Vector3::Dot(axesA[k], normal) >= 0.0f ? ea[k] : -ea[k])) * axesA[k];
+				{
+					const bool positive = Vector3::Dot(axesA[k], normal) >= 0.0f;
+					edgeA += (positive ? ea[k] : -ea[k]) * axesA[k];
+					edgeBitsA |= (uint16_t)(positive ? 1 : 0) << k;
+				}
 
 				if (k != j)
-					edgeB += ((Vector3::Dot(axesB[k], normal) >= 0.0f ? -eb[k] : eb[k])) * axesB[k];
+				{
+					const bool positive = Vector3::Dot(axesB[k], normal) >= 0.0f;
+					edgeB += (positive ? -eb[k] : eb[k]) * axesB[k];
+					edgeBitsB |= (uint16_t)(positive ? 1 : 0) << k;
+				}
 			}
 
 			const Vector3 halfA = ea[i] * axesA[i];
@@ -320,6 +353,7 @@ namespace Quanta
 			out.normal = normal;
 			out.points[0].point = 0.5f * (onA + onB);
 			out.points[0].depth = Vector3::Dot(onA - onB, normal);
+			out.points[0].featureId = (uint16_t)(0x8000 | ((bestAxis - 6) << 6) | (edgeBitsA << 3) | edgeBitsB); // The top bit marks an edge pair: the axis pair, and which edge of each box.
 			out.pointCount = 1;
 
 			return true;
@@ -328,31 +362,35 @@ namespace Quanta
 		// ------ A face against the other box's face: up to 4 points from clipping ------
 		Vector3 onReference[4];
 		Vector3 onIncident[4];
+		uint16_t ids[4];
 		int count;
+
+		// Which face is the reference: 0-5 on A, 6-11 on B (axis and side).
+		const uint16_t referenceFace = (uint16_t)(bestAxis * 2 + (bestSign > 0.0f ? 1 : 0));
 
 		if (bestAxis < 3)
 		{
-			// A's face. Its outward normal points from A towards B: it is the contact normal.
 			out.normal = bestSign * axesA[bestAxis];
-			count = ClipFaces(poseA.position, axesA, ea, bestAxis, out.normal, poseB.position, axesB, eb, onReference, onIncident, margin);
+			count = ClipFaces(poseA.position, axesA, ea, bestAxis, out.normal, poseB.position, axesB, eb, onReference, onIncident, ids, margin);
 
 			for (int k = 0; k < count; k++)
 			{
 				out.points[k].point = 0.5f * (onReference[k] + onIncident[k]);
 				out.points[k].depth = Vector3::Dot(onReference[k] - onIncident[k], out.normal);
+				out.points[k].featureId = (uint16_t)((referenceFace << 11) | ids[k]);
 			}
 		}
 		else
 		{
-			// B's face. Its outward normal points from B towards A: the opposite of the contact normal.
 			const int j = bestAxis - 3;
 			out.normal = bestSign * axesB[j];
-			count = ClipFaces(poseB.position, axesB, eb, j, -out.normal, poseA.position, axesA, ea, onReference, onIncident, margin);
+			count = ClipFaces(poseB.position, axesB, eb, j, -out.normal, poseA.position, axesA, ea, onReference, onIncident, ids, margin);
 
 			for (int k = 0; k < count; k++)
 			{
 				out.points[k].point = 0.5f * (onIncident[k] + onReference[k]);
 				out.points[k].depth = Vector3::Dot(onIncident[k] - onReference[k], out.normal);
+				out.points[k].featureId = (uint16_t)((referenceFace << 11) | ids[k]);
 			}
 		}
 

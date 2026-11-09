@@ -339,6 +339,9 @@ namespace Quanta
 				else if (bodyB != nullptr)
 					point.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
 
+				// Mark the contact as solved, if we applied correction
+				if (point.correctionLambda > 0.0f)
+					point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
 			}
 
 			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
