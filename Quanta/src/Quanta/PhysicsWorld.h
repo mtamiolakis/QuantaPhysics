@@ -56,6 +56,7 @@
 #include <Quanta/Collections/ThreadPool.h>
 
 #include <Quanta/Collisions/TriggerSystem.h>
+#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
 
@@ -677,6 +678,11 @@ namespace Quanta
 		void WakeAll()
 		{
 			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase);
+		}
+
+		const ContactCacheStats& GetContactCacheStats() const 
+		{
+			return contactCache.GetStats();
 		}
 
 		// Clears the simulation of all bodies.

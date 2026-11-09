@@ -344,7 +344,7 @@ namespace Quanta
 					point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
 			}
 
-			ApplyStaticFriction(contact, bodyA, bodyB, prevA, prevB, invHSqr);
+			ApplyStaticFriction(contact, bodyA, bodyB, invHSqr);
 		}
 	}
 
@@ -602,57 +602,57 @@ namespace Quanta
 		}
 	}
 
-
-	void Quanta::XPBDSolver::ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr)
+	// Static friction: holds each anchored point in place against its partner. When the slide since anchoring is too large
+	// for the normal push to hold, the point slips: B's anchor moves under A's, and kinetic friction acts in the velocity pass.
+	void Quanta::XPBDSolver::ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
 		using Math::Vector3;
-		using Math::Pose;
 
-		// Apply friction at each point of the contact
-		// Apply Friction (TODO: Maybe apply friction in centroid of manifold, instead of each point)
 		for (int i = 0; i < contact.pointCount; i++)
 		{
-			const RigidRigidContactPoint& point = contact.points[i];
+			RigidRigidContactPoint& point = contact.points[i];
 
-			// ---- Static friction: if the surfaces hold, undo this substep's sliding completely ----
 			if (point.correctionLambda <= 0.0f)
 				continue;
 
-			// Where the two points are now, after the push, and where they were at the start of the substep.
-			const Vector3 pAafterCol = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
-			const Vector3 pBafterCol = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
-			const Vector3 pAprev = prevA != nullptr ? prevA->LocalToWorld(point.anchorA) : point.anchorA;
-			const Vector3 pBprev = prevB != nullptr ? prevB->LocalToWorld(point.anchorB) : point.anchorB;
+			// The two anchors now. They were together when anchored: the gap between them is how far A slid over B since.
+			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
+			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
 
-			// How far A slid over B, along the surface only.
-			const Vector3 dp = (pAafterCol - pAprev) - (pBafterCol - pBprev);
-			const Vector3 dpTangent = dp - Vector3::Dot(dp, contact.normal) * contact.normal;
+			// Along the surface only.
+			const Vector3 gap = pA - pB;
+			const Vector3 gapTangent = gap - Vector3::Dot(gap, contact.normal) * contact.normal;
 
-			const float dpLength = dpTangent.Length();
-			if (dpLength < 1e-7f)
+			const float gapLength = gapTangent.Length();
+			if (gapLength < 1e-7f)
 				continue;
 
-			// The correction it takes to undo the slide, compared to what the normal push allows.
-			const Vector3 t = dpTangent / dpLength;
-			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pAafterCol - bodyA->position, t) : 0.0f;
-			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pBafterCol - bodyB->position, t) : 0.0f;
+			// The correction it takes to close the gap, compared to what the normal push allows.
+			const Vector3 t = gapTangent / gapLength;
+			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pA - bodyA->position, t) : 0.0f;
+			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pB - bodyB->position, t) : 0.0f;
 
 			if (wA + wB < 1e-12f)
 				continue;
 
-			const float lambdaTangent = dpLength / (wA + wB);
+			const float lambdaTangent = gapLength / (wA + wB);
 
-			// Check if static friction should be applied
-			if (lambdaTangent >= contact.material.staticFriction * point.correctionLambda)
-				continue;
-
-			// Apply corrections
-			if (bodyA != nullptr && bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-			else if (bodyA != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyA, pAafterCol, pBafterCol, dpTangent, 0.0f, invHSqr);
-			else if (bodyB != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*bodyB, pBafterCol, pAafterCol, -dpTangent, 0.0f, invHSqr);
+			if (lambdaTangent < contact.material.staticFriction * point.correctionLambda)
+			{
+				// Stick: pull the anchors back together.
+				if (bodyA != nullptr && bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, gapTangent, 0.0f, invHSqr);
+				else if (bodyA != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, gapTangent, 0.0f, invHSqr);
+				else if (bodyB != nullptr)
+					ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -gapTangent, 0.0f, invHSqr);
+			}
+			else
+			{
+				// Slip: B's anchor moves under A's, so the next substep measures only its own slide.
+				const Vector3 newB = pB + gapTangent;
+				point.anchorB = bodyB != nullptr ? bodyB->rotation.Inverse().Rotate(newB - bodyB->position) : newB;
+			}
 		}
 	}
 

@@ -6,10 +6,12 @@ namespace Quanta
 {
     // Updates an existing contact's constraint with the new one, keeping what persists:
     // the friction anchors of points that come from the same features and whose material points didn't move on their bodies.
-    inline void UpdateContactConstraint(const RigidRigidContactConstraint& newConstraint, RigidRigidContactConstraint& constraintToUpdate)
+    inline int UpdateContactConstraint(const RigidRigidContactConstraint& newConstraint, RigidRigidContactConstraint& constraintToUpdate)
     {
         constexpr float maxDriftSqr = 0.001f * 0.001f;     // 1 mm
         constexpr float minNormalDot = 0.95f;
+
+        int anchorsCarried = 0;
 
         // Start from the new constraint, then bring back the anchors that persist from the old one.
         // Built on the side, since the matching reads the old points while their slots are being replaced.
@@ -27,11 +29,12 @@ namespace Quanta
                     if (previous.featureId != point.featureId)
                         continue;
 
-                    if ((previous.anchorA - point.anchorA).LengthSqr() < maxDriftSqr &&
+                    if ((previous.anchorA - point.anchorA).LengthSqr() < maxDriftSqr ||
                         (previous.anchorB - point.anchorB).LengthSqr() < maxDriftSqr)
                     {
                         point.anchorA = previous.anchorA;
                         point.anchorB = previous.anchorB;
+                        anchorsCarried++;
                     }
 
                     // Copy flags over.
@@ -46,5 +49,6 @@ namespace Quanta
         }
 
         constraintToUpdate = updated;
+        return anchorsCarried;
     }
 }

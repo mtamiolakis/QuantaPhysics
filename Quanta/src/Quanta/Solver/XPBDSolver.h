@@ -55,7 +55,7 @@ namespace Quanta
 
 		RigidAccess GetRigid(RigidbodyHandle body);
 		RigidAccess GetRigid(OwnerHandle owner);
-		void ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr);
+		void ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
 
 		// Joints
 		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
