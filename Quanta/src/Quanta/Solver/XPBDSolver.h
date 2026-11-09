@@ -6,13 +6,12 @@ namespace Quanta
 {
 	class SoftbodyCollection;
 	class RigidbodyCollection;
+	class ContactConstraintCollection;
 	class JointCollection;
-	class NarrowPhase;
 	struct Softbody;
 	struct ConstraintSet;
 	struct PhysicsWorldOptions;
-	struct RigidContactManifold;
-	struct RigidContactManifoldPoint;
+	struct RigidRigidContactConstraint;
 	struct RigidbodyState;
 	struct RigidbodyVelocity;
 	struct OwnerHandle;
@@ -32,8 +31,8 @@ namespace Quanta
 	private:
 		SoftbodyCollection& softbodyCollection;
 		RigidbodyCollection& rigidbodyCollection;
+		ContactConstraintCollection& contactConstraintCollection;
 		JointCollection& jointCollection;
-		NarrowPhase& narrowPhase;
 
 		// Softbody Methods
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
@@ -56,7 +55,7 @@ namespace Quanta
 
 		RigidAccess GetRigid(RigidbodyHandle body);
 		RigidAccess GetRigid(OwnerHandle owner);
-		void ApplyStaticFriction(RigidContactManifold& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr);
+		void ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const Math::Pose* prevA, const Math::Pose* prevB, const float invHSqr);
 
 		// Joints
 		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
@@ -72,8 +71,6 @@ namespace Quanta
 
 		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
-		void SolveWorldBoundsContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
-
 		// Solve Velocities
 		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
@@ -81,7 +78,7 @@ namespace Quanta
 		// Combined Methods
 
 	public:
-		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, NarrowPhase& narrowPhase);
+		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints);
 		~XPBDSolver();
 
 

@@ -11,7 +11,7 @@ Quanta::PhysicsWorld::PhysicsWorld()
 }
 
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, narrowPhase), options(options), threadPool(allocOptions.workerCount)
+	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(allocOptions.workerCount)
 {
 }
 
@@ -51,7 +51,8 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		QT_PROFILE_SCOPE("Narrow - Generate Rigid Contacts");
 		// Build contact lists
-		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, options.speculativeDistance, dt, threadPool);
+		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
+		contactCache.FlushRigid(contactConstraints);
 	}
 
 	// Solver loop
@@ -89,13 +90,14 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
 			// Build contact lists
-			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, h, threadPool);
+			contactCache.FlushSoft(contactConstraints);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Wake Bodies");
 			if (options.enableSleeping)
-				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
+				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
 		{
@@ -143,7 +145,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		{
 			QT_PROFILE_SCOPE("Sleep Bodies");
-			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, narrowPhase);
+			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 	}
 

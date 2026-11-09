@@ -77,10 +77,16 @@ namespace Quanta
 			return constraintSets[memLoc.GetSetIndex()].GetTypeSet<T>().constraints[memLoc.GetIndex()];
 		}
 
+		// Adds the constraint to a set (the active one by default) and returns its handle.
 		template <typename T>
-		ContactConstraintHandle Add(T contactConstraint)
+		ContactConstraintHandle Add(const T& contactConstraint)
 		{
+			const ContactConstraintHandle handle(idPool.Get());
 
+			const uint32_t index = GetActiveSet().GetTypeSet<T>().Add(contactConstraint, handle);
+			SaveHandleToMemoryLocationMapping(handle, ContactConstraintMemoryLocation(0, (int)T::Type, (int)index));
+
+			return handle;
 		}
 
 		void Remove(const ContactConstraintHandle handle)
