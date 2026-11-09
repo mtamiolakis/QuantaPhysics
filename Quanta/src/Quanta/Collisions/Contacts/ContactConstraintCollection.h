@@ -158,6 +158,21 @@ namespace Quanta
 			idPool.Clear();
 		}
 
+		// Removes every constraint of one type from a set, releasing their handles.
+		template <typename T>
+		void ClearType(int setIndex = 0)
+		{
+			ContactConstraintTypeSet<T>& typeSet = constraintSets[setIndex].GetTypeSet<T>();
+
+			for (const ContactConstraintHandle handle : typeSet.indexToHandle)
+			{
+				handleToMemoryLocation[handle].Invalidate();
+				idPool.Release(handle);
+			}
+
+			typeSet.Clear();
+		}
+
 		bool ConstraintExists(const ContactConstraintHandle handle) const
 		{
 			return handleToMemoryLocation.size() > handle && handleToMemoryLocation[handle].IsValid();
