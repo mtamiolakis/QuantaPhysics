@@ -191,6 +191,15 @@ namespace Quanta
 			return trees[index.GetTreeIndex()].tree.GetLeafBounds(index.GetLeafIndex()).ToBounds();
 		}
 
+		// Gets the bounds of all the objects in broad phase.
+		Math::Bounds GetWorldBounds()
+		{
+			Math::Bounds b = trees[0].tree.GetBounds().ToBounds();
+			b.Encapsulate(trees[1].tree.GetBounds().ToBounds());
+
+			return b;
+		}
+
 		// Generate all pairs:
 		// rigidPairs -> Rigid-Rigid
 		// softPairs  -> Rigid-Soft & Soft-Soft
