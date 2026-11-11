@@ -3,6 +3,7 @@
 #include "ThreadPool.h"
 
 #include <Quanta/Platform.h>
+#include <Quanta/Profiler/Profiler.h>
 
 namespace Quanta::Collections
 {
@@ -92,7 +93,11 @@ namespace Quanta::Collections
 
 	void ThreadPool::Run(Task* task)
 	{
-		task->function(task->context);
+		{
+			// On the timeline: this thread is working. Closed before the task is marked done.
+			QT_PROFILE_ZONE("Work");
+			task->function(task->context);
+		}
 		task->done.store(true, std::memory_order_release);
 	}
 

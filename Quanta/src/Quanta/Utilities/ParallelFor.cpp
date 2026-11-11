@@ -2,6 +2,8 @@
 
 #include "ParallelFor.h"
 
+#include <Quanta/Profiler/Profiler.h>
+
 namespace Quanta::Utilities
 {
 	namespace
@@ -88,7 +90,11 @@ namespace Quanta::Utilities
 		}
 
 		// The caller is worker 0.
-		RunBlocks(&tasks[0]);
+		{
+			// On the timeline: the caller works too, before it waits for the others.
+			QT_PROFILE_ZONE("Work");
+			RunBlocks(&tasks[0]);
+		}
 
 		for (int i = 1; i < taskCount; i++)
 		{
