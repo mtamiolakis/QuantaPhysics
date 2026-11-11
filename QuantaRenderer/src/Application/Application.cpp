@@ -5,6 +5,7 @@
 #include <UI/Panels/InspectorPanel.h>
 #include <UI/Panels/PhysicsWorldPanel.h>
 #include <UI/Panels/ProfilerPanel.h>   // empty unless QT_PROFILE is defined
+#include <UI/Panels/TimelinePanel.h>   // empty unless QT_PROFILE is defined
 #include <UI/Panels/ViewPanel.h>
 
 #include <raylib.h>
@@ -213,6 +214,7 @@ namespace QuantaRenderer
 #if defined(QT_PROFILE)
 		// Only with the engine's profiler (the Profile configuration).
 		panels.push_back(std::make_unique<UI::ProfilerPanel>());
+		panels.push_back(std::make_unique<UI::TimelinePanel>());
 #endif
 	}
 
