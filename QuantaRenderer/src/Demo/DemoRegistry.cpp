@@ -13,6 +13,7 @@
 #include <Demo/Rigidbodies/RagdollTumbler.h>
 #include <Demo/Rigidbodies/RigidbodyPile.h>
 #include <Demo/Softbodies/SoftbodyBowl.h>
+#include <Demo/Softbodies/SoftbodyTumbler.h>
 
 
 // Softbodies
@@ -32,6 +33,7 @@ namespace QuantaRenderer::Demos
 		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Benchmark", "Rigidbody Pile", &Create<RigidbodyPile> },
 		{ "Benchmark", "Softbody Bowl", &Create<SoftbodyBowl> },
+		{ "Benchmark", "Softbody Tumbler", &Create<SoftbodyTumbler> },
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
