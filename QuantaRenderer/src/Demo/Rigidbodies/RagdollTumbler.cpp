@@ -32,7 +32,7 @@ namespace QuantaRenderer::Demos
 		// so the only thing that can be in a spot is another ragdoll.
 		constexpr int kMaxRagdolls = 150;
 		constexpr int kMaxBatch = 10;                 // the spots: 5 levels x 2 rows
-		constexpr int kInitialRagdolls = 10;
+		constexpr int kInitialRagdolls = 70;
 		constexpr float kSpawnInterval = 0.5f;        // s of simulation between tries, so each batch falls clear of the spots
 		constexpr float kRagdollMass = 70.0f;
 		constexpr float kRagdollCenterHeight = 0.9f;  // standing, its middle above its feet
@@ -70,6 +70,7 @@ namespace QuantaRenderer::Demos
 
 		SpawnDrum();
 		SpawnRagdolls(kInitialRagdolls);
+		spawnTarget = kInitialRagdolls;
 
 		simulate = true;
 	}
