@@ -507,7 +507,7 @@ namespace Quanta
 		for (ParticleTriangleContactConstraint& contact : contacts)
 		{
 			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
-			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyB);
 
 			Particle& p = particleBody.particles[contact.particleA];
 			Particle* c[3] = { &triangleBody.particles[contact.particlesB[0]], &triangleBody.particles[contact.particlesB[1]], &triangleBody.particles[contact.particlesB[2]] };
