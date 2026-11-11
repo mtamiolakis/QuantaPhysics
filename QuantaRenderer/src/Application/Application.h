@@ -3,6 +3,7 @@
 #include <Application/ApplicationContext.h>
 #include <Application/CameraController.h>
 #include <Application/ViewSettings.h>
+#include <Benchmark/BenchmarkRunner.h>
 #include <Demo/Demo.h>
 #include <Input/InputDispatcher.h>
 #include <Rendering/Renderer.h>
@@ -56,5 +57,12 @@ namespace QuantaRenderer
 		int pendingDemoIndex = 0;		// Loaded at the start of the next frame; -1 for none
 
 		bool showImGuiDemo = false;
+
+		// Runs the "Benchmark" demos one after the other and writes their step times to a CSV file.
+		BenchmarkRunner benchmark;
+		char benchmarkLabel[64] = "";
+
+		// One frame of a benchmark run: loads its next scene, or runs and times one step.
+		void UpdateBenchmark();
 	};
 }
