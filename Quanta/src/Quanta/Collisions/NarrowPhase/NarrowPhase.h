@@ -2,6 +2,8 @@
 
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
+#include <Quanta/Collisions/NarrowPhase/PairContext.h>
+#include <Quanta/Collisions/NarrowPhase/ContactConstraintWriter.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/ColliderCollection.h>
@@ -75,17 +77,15 @@ namespace Quanta
 			return dt * set.vel[memLoc.GetIndex()].linearVel;
 		}
 
-		// Spheres of A against spheres of B.B's points look for A's around them, in A's hash.
-		// selfNeighbors: set for self collision (A and B are the same shape); mesh neighbours never collide then.
 		template <typename ShapeA, typename ShapeB>
-		static void CollidePointsPoints(int worker, const ColliderPair colliders, const ShapeA & shapeA, SoftbodyHandle handleA, const ShapeB & shapeB, SoftbodyHandle handleB,
-			const NeighborData * selfNeighbors, const SurfaceMaterial & material, ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin)
+		static void CollidePointsPoints(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA, const ShapeB& shapeB, SoftbodyHandle handleB,
+			const NeighborData* selfNeighbors)
 		{
 			using Math::Vector3;
 
 			const bool self = selfNeighbors != nullptr;
 			const float distance = shapeA.GetRadius() + shapeB.GetRadius();
-			const float reach = distance + margin;
+			const float reach = distance + ctx.margin;
 			const Vector3 extent(reach, reach, reach);
 
 			for (uint32_t k = 0; k < shapeB.PointCount(); k++)
@@ -110,16 +110,7 @@ namespace Quanta
 						if ((shapeA.PointPosition(point) - pB).LengthSqr() > reach * reach)
 							return;
 
-						ParticleParticleContactConstraint cc = {};
-						cc.bodyA = handleA;
-						cc.bodyB = handleB;
-						cc.particleA = particleA;
-						cc.particleB = particleB;
-						cc.distance = distance;
-						cc.material.staticFriction = material.staticFriction;
-						cc.material.kineticFriction = material.kineticFriction;
-
-						contactCache.UpdateOrQueueAdd(worker, cc, colliders, contactConstraints);
+						ctx.writer.WriteParticleParticle(ctx, handleA, particleA, handleB, particleB, distance);
 					});
 			}
 		}
@@ -127,13 +118,13 @@ namespace Quanta
 		// Points of one shape against the triangles of another. Each triangle looks for points around it, in the points' hash.
 		// selfNeighbors: self collision (the same shape): a triangle's own corners, and particles next to them in the mesh, are skipped.
 		template <typename PointsShape, typename TrianglesShape>
-		static void CollidePointsTriangles(int worker, const ColliderPair colliders, const PointsShape& points, SoftbodyHandle pointsHandle, const TrianglesShape& tris, SoftbodyHandle trisHandle,
-			const NeighborData* selfNeighbors, const SurfaceMaterial& material, ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin)
+		static void CollidePointsTriangles(const PairContext& ctx, const PointsShape& points, SoftbodyHandle pointsHandle,
+			const TrianglesShape& tris, SoftbodyHandle trisHandle, const NeighborData* selfNeighbors)
 		{
 			using Math::Vector3;
 
 			const float thickness = points.GetRadius() + tris.GetRadius();
-			const float grow = thickness + margin;
+			const float grow = thickness + ctx.margin;
 
 			Math::Bounds region = points.GetBounds();
 			const Math::Bounds& own = tris.GetBounds();
@@ -201,24 +192,11 @@ namespace Quanta
 							Vector3 bar, normal;
 							if (!Collide(points.PointPosition(point), points.PointPreviousPosition(point),
 								a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
-								thickness, margin, bar, normal))
+								thickness, ctx.margin, bar, normal))
 								return;
 
-							ParticleTriangleContactConstraint cc = {};
-							
-							cc.bodyA = pointsHandle;
-							cc.particleA = particle;
-							cc.bodyB = trisHandle;
-							cc.particlesB[0] = i0;
-							cc.particlesB[1] = i1;
-							cc.particlesB[2] = i2;
-							cc.barycentricB = bar;
-							cc.normal = normal;
-							cc.distance = thickness;
-							cc.material.staticFriction = material.staticFriction;
-							cc.material.kineticFriction = material.kineticFriction;
-
-							contactCache.UpdateOrQueueAdd(worker, cc, colliders, contactConstraints);
+							const uint32_t corners[3] = { i0, i1, i2 };
+							ctx.writer.WriteParticleTriangle(ctx, pointsHandle, particle, trisHandle, corners, bar, normal, thickness);
 						});
 
 					return true;
@@ -227,15 +205,14 @@ namespace Quanta
 
 		// Spheres of a dynamic shape against a rigid or static collider. Only points inside the collider's bounds can touch it.
 		template <typename SoftShape>
-		void CollidePointsRigid(int worker, const ColliderPair colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies,
-			const SoftShape& soft, SoftbodyHandle softHandle, const Collider& rigid, const Math::Pose& rigidPose, const SurfaceMaterial& material,
-			ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin)
+		static void CollidePointsRigid(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle, 
+			const Collider& rigid, const Math::Pose& rigidPose)
 		{
 			const float radius = soft.GetRadius();
 
-			Math::Bounds bounds = shapes.ComputeBounds(rigid.shape, rigidPose);
-			bounds.min -= radius + margin;
-			bounds.max += radius + margin;
+			Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
+			bounds.min -= radius + ctx.margin;
+			bounds.max += radius + ctx.margin;
 
 			// A collider larger than the body (the ground) covers more cells than there are points: the hash falls back to a scan.
 			soft.QueryPoints(bounds, [&](uint32_t point)
@@ -245,39 +222,25 @@ namespace Quanta
 						return;
 
 					ContactPoint hit;
-					if (!Collide(shapes, rigid.shape, rigidPose, p, radius, margin, hit))
+					if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, p, radius, ctx.margin, hit))
 						return;
 
-					RigidParticleContactConstraint cc = {};
-					
-					cc.rigidOwner = rigid.owner;
-					cc.localPointRigid = ToBodyLocal(rigidbodies, rigid.owner, hit.point);
-					
-					cc.softbody = softHandle;
-					cc.particle = soft.PointParticle(point);
-					cc.particleRadius = radius;
-					
-					cc.normal = hit.normal;
-					cc.material.staticFriction = material.staticFriction;
-					cc.material.kineticFriction = material.kineticFriction;
-
-					contactCache.UpdateOrQueueAdd(worker, cc, colliders, contactConstraints);
+					ctx.writer.WriteParticleRigid(ctx, softHandle, soft.PointParticle(point), radius, rigid, hit);
 				});
 		}
 
 		// Triangles of a dynamic shape against a rigid or static collider (the corners' vertex contacts are made separately).
 		template <typename TrianglesShape>
-		void CollideTrianglesRigid(int worker, const ColliderPair colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies,
-			const TrianglesShape& soft, SoftbodyHandle softHandle, const Collider& rigid, const Math::Pose& rigidPose, const SurfaceMaterial& material,
-			ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin)
+		static void CollideTrianglesRigid(const PairContext& ctx, const TrianglesShape& soft, SoftbodyHandle softHandle, 
+			const Collider& rigid, const Math::Pose& rigidPose)
 		{
 			using Math::Vector3;
 
 			const float thickness = soft.GetRadius();
 
-			Math::Bounds bounds = shapes.ComputeBounds(rigid.shape, rigidPose);
-			bounds.min -= thickness + margin;
-			bounds.max += thickness + margin;
+			Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
+			bounds.min -= thickness + ctx.margin;
+			bounds.max += thickness + ctx.margin;
 
 			soft.QueryTriangles(bounds, [&](uint32_t t)
 				{
@@ -296,7 +259,7 @@ namespace Quanta
 					const Vector3 outward = cross / area2;
 
 					TriangleContactManifold hits;
-					if (!Collide(shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, margin, hits))
+					if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, ctx.margin, hits))
 						return true;
 
 					for (int h = 0; h < hits.count; h++)
@@ -308,78 +271,63 @@ namespace Quanta
 						if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
 							continue;
 
-						RigidTriangleContactConstraint cc = {};
-						
-						cc.softbody = softHandle;
-						cc.particles[0] = soft.PointParticle(v0);
-						cc.particles[1] = soft.PointParticle(v1);
-						cc.particles[2] = soft.PointParticle(v2);
-						cc.barycentric = hit.bar;
-						cc.rigidOwner = rigid.owner;
-						cc.localPointRigid = ToBodyLocal(rigidbodies, rigid.owner, hit.point);
-						cc.normal = hit.normal;
-						cc.triangleContactRadius = thickness;
-						cc.material.staticFriction = material.staticFriction;
-						cc.material.kineticFriction = material.kineticFriction;
-
-						contactCache.UpdateOrQueueAdd(worker, cc, colliders, contactConstraints);
+						const uint32_t corners[3] = { soft.PointParticle(v0), soft.PointParticle(v1), soft.PointParticle(v2) };
+						ctx.writer.WriteTriangleRigid(ctx, softHandle, corners, thickness, rigid, hit);
 					}
+
 					return true;
 				});
 		}
 
 		// Soft-soft: picks the kernel from what the two shapes are made of.
 		template <typename ShapeA, typename ShapeB>
-		static void CollideSoftSoft(int worker, const ColliderPair colliders, const ShapeA& shapeA, SoftbodyHandle handleA, const ShapeB& shapeB, SoftbodyHandle handleB,
-			const NeighborData* selfNeighbors, const SurfaceMaterial& material, ContactPairCache& contactCache,
-			ContactConstraintCollection& contactConstraints, float margin)
+		static void CollideSoftSoft(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA, 
+			const ShapeB& shapeB, SoftbodyHandle handleB, const NeighborData* selfNeighbors)
 		{
 			static_assert(ShapeA::kHasPoints && ShapeB::kHasPoints, "No soft-soft kernel for these shapes yet");
 
 			if constexpr (ShapeA::kHasTriangles && ShapeB::kHasTriangles)
 			{
 				// Each one's corners against the other's triangles. Self collision: the same shape, one pass covers it.
-				CollidePointsTriangles(worker, colliders, shapeB, handleB, shapeA, handleA, selfNeighbors, material, contactCache, contactConstraints, margin);
+				CollidePointsTriangles(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
 				if (!selfNeighbors)
-					CollidePointsTriangles(worker, colliders, shapeA, handleA, shapeB, handleB, selfNeighbors, material, contactCache, contactConstraints, margin);
+					CollidePointsTriangles(ctx, shapeA, handleA, shapeB, handleB, selfNeighbors);
 			}
 			else if constexpr (ShapeA::kHasTriangles)
 			{
 				// B's spheres against A's triangles, and A's corners against B's spheres.
-				CollidePointsTriangles(worker, colliders, shapeB, handleB, shapeA, handleA, selfNeighbors, material, contactCache, contactConstraints, margin);
-				CollidePointsPoints(worker, colliders, shapeA, handleA, shapeB, handleB, selfNeighbors, material, contactCache, contactConstraints, margin);
+				CollidePointsTriangles(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
+				CollidePointsPoints(ctx, shapeA, handleA, shapeB, handleB, selfNeighbors);
 			}
 			else if constexpr (ShapeB::kHasTriangles)
 			{
-				CollidePointsTriangles(worker, colliders, shapeA, handleA, shapeB, handleB, selfNeighbors, material, contactCache, contactConstraints, margin);
-				CollidePointsPoints(worker, colliders, shapeB, handleB, shapeA, handleA, selfNeighbors, material, contactCache, contactConstraints, margin);
+				CollidePointsTriangles(ctx, shapeA, handleA, shapeB, handleB, selfNeighbors);
+				CollidePointsPoints(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
 			}
 			else
 			{
 				// Walk the smaller one, query the larger one's hash.
 				if (shapeB.PointCount() <= shapeA.PointCount())
-					CollidePointsPoints(worker, colliders, shapeA, handleA, shapeB, handleB, selfNeighbors, material, contactCache, contactConstraints, margin);
+					CollidePointsPoints(ctx, shapeA, handleA, shapeB, handleB, selfNeighbors);
 				else
-					CollidePointsPoints(worker, colliders, shapeB, handleB, shapeA, handleA, selfNeighbors, material, contactCache, contactConstraints, margin);
+					CollidePointsPoints(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
 			}
 		}
 
 		// Soft-rigid: picks the kernel from what the soft shape is made of.
 		template <typename SoftShape>
-		void CollideSoftRigid(int worker, const ColliderPair colliders, const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, 
-			const SoftShape& soft, SoftbodyHandle softHandle, const Collider& rigid, const Math::Pose& rigidPose, const SurfaceMaterial& material,
-			ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin)
+		void CollideSoftRigid(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle, const Collider& rigid, const Math::Pose& rigidPose)
 		{
 			if constexpr (SoftShape::kHasTriangles)
 			{
 				// Vertex contacts first: one per corner with one normal, so a particle shared by several triangles
 				// isn't pushed in different directions by each of them. Then the triangles' insides.
-				CollidePointsRigid(worker, colliders, shapes, rigidbodies, soft, softHandle, rigid, rigidPose, material, contactCache, contactConstraints, margin);
-				CollideTrianglesRigid(worker, colliders, shapes, rigidbodies, soft, softHandle, rigid, rigidPose, material, contactCache, contactConstraints, margin);
+				CollidePointsRigid(ctx, soft, softHandle, rigid, rigidPose);
+				CollideTrianglesRigid(ctx, soft, softHandle, rigid, rigidPose);
 			}
 			else if constexpr (SoftShape::kHasPoints)
 			{
-				CollidePointsRigid(worker, colliders, shapes, rigidbodies, soft, softHandle, rigid, rigidPose, material, contactCache, contactConstraints, margin);
+				CollidePointsRigid(ctx, soft, softHandle, rigid, rigidPose);
 			}
 			else
 			{
@@ -387,112 +335,48 @@ namespace Quanta
 			}
 		}
 
-		// Generate contacts per type
+		// ----- Generate contacts per type -----
 
 		// Rigid-Rigid
-		void GenerateRigidRigidContact(int worker, const ColliderPair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials,
-			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints,
-			float margin, float dt)
+		void GenerateRigidRigidContact(PairContext& ctx, float dt)
 		{
-			const Collider& colA = colliders.colliders[pair.First()];
-			const Collider& colB = colliders.colliders[pair.Second()];
-
-			const Math::Vector3 approach = GetDisplacement(rigidbodies, colA.owner, dt) - GetDisplacement(rigidbodies, colB.owner, dt);
-			const float pairMargin = margin + approach.Length();
+			const Math::Vector3 approach = GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderA.owner, dt) - GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderB.owner, dt);
+			ctx.margin += approach.Length();
 
 			ContactManifold manifold;
-			if (!Collide(shapes, colA.shape, colliders.worldPose[pair.First()], colB.shape, colliders.worldPose[pair.Second()], pairMargin, manifold))
+			if (!Collide(ctx.narrowCtx.shapes, ctx.colliderA.shape, ctx.PoseA(), ctx.colliderB.shape, ctx.PoseB(), ctx.margin, manifold))
 				return;
 
-			// Get materials
-			const SurfaceMaterial& matA = surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial);
-			const SurfaceMaterial& matB = surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial);
-
-			const RigidbodyState* stateA = BodyState(rigidbodies, colA.owner);
-			const RigidbodyState* stateB = BodyState(rigidbodies, colB.owner);
-
-			const SurfaceMaterial combined = SurfaceMaterial::Combine(matA, matB);
-
-			RigidRigidContactConstraint cc = {};
-			cc.ownerA = colA.owner;
-			cc.ownerB = colB.owner;
-			cc.normal = manifold.normal;
-			cc.pointCount = manifold.pointCount;
-
-			cc.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
-			cc.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
-
-			cc.material.staticFriction = combined.staticFriction;
-			cc.material.kineticFriction = combined.kineticFriction;
-
-			cc.material.restitution = combined.restitution;
-			cc.material.rollingResistance = combined.rollingResistance;
-
-			for (int i = 0; i < manifold.pointCount; i++)
-			{
-				// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
-				const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
-				const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
-
-				cc.points[i].anchorA = ToBodyLocal(rigidbodies, colA.owner, onA);
-				cc.points[i].anchorB = ToBodyLocal(rigidbodies, colB.owner, onB);
-				cc.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
-				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
-				cc.points[i].featureId = manifold.points[i].featureId;
-				cc.points[i].correctionLambda = 0.0f;
-			}
-
-			contactCache.UpdateOrQueueAdd(worker, cc, pair, contactConstraints);
+			ctx.writer.WriteConvex(ctx, manifold);
 		}
 
-		// Generates a Soft-Rigid contact type from the given Soft-Rigid broad phase pair.
-		void GenerateSoftRigidContact(int worker, const ColliderPair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials,
-			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints,
-			float margin, float dt)
+		// Soft-Rigid
+		void GenerateSoftRigidContact(const PairContext& c)
 		{
-			const Collider& colA = colliders.colliders[pair.First()];
-			const Collider& colB = colliders.colliders[pair.Second()];
+			const bool softIsA = c.colliderA.owner.GetOwnerType() == OwnerType::Softbody;
+			const Collider& soft = softIsA ? c.colliderA : c.colliderB;
+			const Collider& rigid = softIsA ? c.colliderB : c.colliderA;
+			const Math::Pose& rigidPose = softIsA ? c.PoseB() : c.PoseA();
 
-			const bool softIsA = colA.owner.GetOwnerType() == OwnerType::Softbody;
-			const ColliderHandle softHandle = softIsA ? pair.First() : pair.Second();
-			const ColliderHandle rigidHandle = softIsA ? pair.Second() : pair.First();
-
-			const Collider& soft = colliders.colliders[softHandle];
-			const Collider& rigid = colliders.colliders[rigidHandle];
-
-			const SurfaceMaterial combined = SurfaceMaterial::Combine(
-				surfaceMaterials.GetInternalMaterial(soft.surfaceMaterial),
-				surfaceMaterials.GetInternalMaterial(rigid.surfaceMaterial));
-
-			shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
+			c.narrowCtx.shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
 				{
-					CollideSoftRigid(worker, pair, shapes, rigidbodies, softShape, soft.owner.GetOwnerHandle(),
-						rigid, colliders.worldPose[rigidHandle], combined, contactCache, contactConstraints, margin);
+					CollideSoftRigid(c, softShape, soft.owner.GetOwnerHandle(), rigid, rigidPose);
 				});
 		}
 
-		// Generates a Soft-Soft contact type from the given Soft-Soft broad phase pair.
-		void GenerateSoftSoftContact(int worker, const ColliderPair& pair, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials,
-			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies, ContactPairCache& contactCache,
-			ContactConstraintCollection& contactConstraints, float margin, float dt)
+		// Soft-Soft
+		void GenerateSoftSoftContact(const PairContext& c)
 		{
-			const Collider& colA = colliders.colliders[pair.First()];
-			const Collider& colB = colliders.colliders[pair.Second()];
+			const SoftbodyHandle handleA = c.colliderA.owner.GetOwnerHandle();
+			const SoftbodyHandle handleB = c.colliderB.owner.GetOwnerHandle();
 
-			const SoftbodyHandle handleA = colA.owner.GetOwnerHandle();
-			const SoftbodyHandle handleB = colB.owner.GetOwnerHandle();
+			const NeighborData* selfNeighbors = c.pair.First() == c.pair.Second() ? &c.narrowCtx.softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
 
-			const SurfaceMaterial combined = SurfaceMaterial::Combine(
-				surfaceMaterials.GetInternalMaterial(colA.surfaceMaterial),
-				surfaceMaterials.GetInternalMaterial(colB.surfaceMaterial));
-
-			const NeighborData* selfNeighbors = pair.First() == pair.Second() ? &softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
-
-			shapes.VisitDynamic(colA.shape, [&](const auto& shapeA)
+			c.narrowCtx.shapes.VisitDynamic(c.colliderA.shape, [&](const auto& shapeA)
 				{
-					shapes.VisitDynamic(colB.shape, [&](const auto& shapeB)
+					c.narrowCtx.shapes.VisitDynamic(c.colliderB.shape, [&](const auto& shapeB)
 						{
-							CollideSoftSoft(worker, pair, shapeA, handleA, shapeB, handleB, selfNeighbors, combined, contactCache, contactConstraints, margin);
+							CollideSoftSoft(c, shapeA, handleA, shapeB, handleB, selfNeighbors);
 						});
 				});
 		}
@@ -562,25 +446,23 @@ namespace Quanta
 		}
 
 		void GenerateRigidContacts(const BroadPhase& broadPhase, const ColliderCollection& colliders, const SurfaceMaterialCollection& surfaceMaterials,
-			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints,
-			float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
+			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies,
+			ContactPairCache& contactCache, ContactConstraintCollection& contactConstraints, float margin,
+			float dt, Quanta::Collections::ThreadPool& threadPool)
 		{
-			const std::vector<ColliderPair>& pairs = broadPhase.GetRigidPairs();
+			const NarrowPhaseContext ctx{ colliders, shapes, surfaceMaterials, rigidbodies, softbodies };
+			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
 
 			contactCache.PrepareAddChannels(threadPool.GetWorkerCount());
 			contactCache.ClearAddStreamsOfType<RigidRigidContactConstraint>();
 
-			// Parallely detect contacts
-			const int pairCount = (int)pairs.size();
-			const int totalCount = pairCount;
-
-			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker)
+			const std::vector<ColliderPair>& pairs = broadPhase.GetRigidPairs();
+			Utilities::ParallelFor(threadPool, (int)pairs.size(), 4, [&](int start, int end, int worker)
 				{
 					for (int i = start; i < end; i++)
 					{
-						const ColliderPair& pair = pairs[i];
-
-						GenerateRigidRigidContact(worker, pair, colliders, surfaceMaterials, shapes, rigidbodies, contactCache, contactConstraints, margin, dt);
+						PairContext c(ctx, writer, worker, pairs[i], margin);
+						GenerateRigidRigidContact(c, dt);
 					}
 				});
 		}
@@ -589,6 +471,9 @@ namespace Quanta
 			const ShapeCollection& shapes, const RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, ContactPairCache& contactCache,
 			ContactConstraintCollection& contactConstraints, float margin, float dt, Quanta::Collections::ThreadPool& threadPool)
 		{
+			const NarrowPhaseContext ctx{ colliders, shapes, surfaceMaterials, rigidbodies, softbodies };
+			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
+
 			contactCache.PrepareAddChannels(threadPool.GetWorkerCount());
 			
 			// Clear old contacts
@@ -611,16 +496,18 @@ namespace Quanta
 						const Collider& colA = colliders.colliders[pair.First()];
 						const Collider& colB = colliders.colliders[pair.Second()];
 
+						PairContext c(ctx, writer, worker, pairs[i], margin);
+
 						// Soft-Soft contacts (and self collision)
 						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 						{
-							GenerateSoftSoftContact(worker, pair, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, margin, dt);
+							GenerateSoftSoftContact(c);
 						}
 
 						// Soft-Rigid contacts
 						else
 						{
-							GenerateSoftRigidContact(worker, pair, colliders, surfaceMaterials, shapes, rigidbodies, contactCache, contactConstraints, margin, dt);
+							GenerateSoftRigidContact(c);
 						}
 					}
 				});
