@@ -8,6 +8,7 @@
 #include <Quanta/Profiler/Profiler.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace QuantaRenderer::UI
 {
@@ -38,7 +39,7 @@ namespace QuantaRenderer::UI
 		void FitStep() { viewMin = 0.0; viewMax = 1.0; }
 
 		void DrawControls(const Quanta::TimelineRecorder& timeline);
-		void DrawTimeline(const Quanta::ProfileCapture& capture, int laneCount, float fixedDtMs);
+		void DrawTimeline(const Quanta::ProfileCapture& capture, const std::vector<int>& liveThreads, float fixedDtMs);
 	};
 }
 

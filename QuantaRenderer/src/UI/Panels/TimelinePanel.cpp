@@ -76,8 +76,16 @@ namespace QuantaRenderer::UI
 
 		DrawControls(timeline);
 
+		// The threads still running: lanes of exited threads (an earlier thread pool) are skipped.
+		std::vector<int> liveThreads;
+		for (int t = 0; t < timeline.GetLaneCount(); t++)
+		{
+			if (timeline.IsLaneAlive(t))
+				liveThreads.push_back(t);
+		}
+
 		const Quanta::ProfileCapture& capture = paused ? frozen : timeline.GetCapture(0);
-		DrawTimeline(capture, timeline.GetLaneCount(), 1000.0f * context.fixedDt);
+		DrawTimeline(capture, liveThreads, 1000.0f * context.fixedDt);
 	}
 
 	void TimelinePanel::DrawControls(const Quanta::TimelineRecorder& timeline)
@@ -126,7 +134,7 @@ namespace QuantaRenderer::UI
 		ImGui::Text("Step %u: %.3f ms", shown.stepIndex, (double)(shown.end - shown.start) / 1.0e6);
 	}
 
-	void TimelinePanel::DrawTimeline(const Quanta::ProfileCapture& capture, int laneCount, float fixedDtMs)
+	void TimelinePanel::DrawTimeline(const Quanta::ProfileCapture& capture, const std::vector<int>& liveThreads, float fixedDtMs)
 	{
 		if (capture.lanes.empty())
 			return;
@@ -143,9 +151,9 @@ namespace QuantaRenderer::UI
 		for (const Quanta::ProfileZone& zone : mainLane.zones)
 			mainRows = std::max(mainRows, zone.depth + 1);
 
-		// Every other thread known to the profiler gets a row, idle or not, so a thread that never woke shows up empty.
+		// Every other running thread gets a row, idle or not, so a thread that never woke shows up empty.
 		std::vector<int> workerThreads;
-		for (int t = 0; t < laneCount; t++)
+		for (const int t : liveThreads)
 		{
 			if (t != mainLane.thread)
 				workerThreads.push_back(t);
