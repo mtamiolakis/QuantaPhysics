@@ -130,7 +130,7 @@ namespace Quanta
 			const int laneTotal = laneCount.load(std::memory_order_acquire);
 			for (int i = 0; i < laneTotal; i++)
 			{
-				if (i != mainLane && !lanes[i].zones.empty())
+				if (i != mainLane && alive[i].load(std::memory_order_acquire) && !lanes[i].zones.empty())
 					take(i);
 			}
 
@@ -143,15 +143,41 @@ namespace Quanta
 		// 0 is the newest step, 1 the one before, and so on, up to GetCaptureCount() - 1.
 		const ProfileCapture& GetCapture(int age) const { return history[(newest - age + kHistory) % kHistory]; }
 
-		// How many threads have recorded anything so far.
+		// Lanes [0, GetLaneCount()) have been used; check IsLaneAlive, since lanes of exited threads are freed for reuse.
 		int GetLaneCount() const { return laneCount.load(std::memory_order_acquire); }
 
-		// For GetThreadLane only.
+		// Whether the lane belongs to a thread that is still running.
+		bool IsLaneAlive(int lane) const { return alive[lane].load(std::memory_order_acquire); }
+
+		// For GetThreadLane only: a free lane of an exited thread, or a new one.
 		int RegisterLane()
 		{
-			const int index = laneCount.fetch_add(1);
-			assert(index < kMaxLanes && "More threads than profiler lanes");
-			return index;
+			std::lock_guard<std::mutex> lock(laneMutex);
+
+			const int used = laneCount.load(std::memory_order_relaxed);
+			for (int i = 0; i < used; i++)
+			{
+				if (!alive[i].load(std::memory_order_relaxed))
+				{
+					alive[i].store(true, std::memory_order_release);
+					return i;
+				}
+			}
+
+			assert(used < kMaxLanes && "More threads than profiler lanes");
+			alive[used].store(true, std::memory_order_release);
+			laneCount.store(used + 1, std::memory_order_release);
+			return used;
+		}
+
+		// For the thread's exit only: its lane is freed for the next new thread.
+		void ReleaseLane(int lane)
+		{
+			std::lock_guard<std::mutex> lock(laneMutex);
+
+			lanes[lane].zones.clear();
+			lanes[lane].depth = 0;
+			alive[lane].store(false, std::memory_order_release);
 		}
 
 	private:
@@ -162,7 +188,9 @@ namespace Quanta
 		};
 
 		LiveLane lanes[kMaxLanes];
+		std::atomic<bool> alive[kMaxLanes] = {};
 		std::atomic<int> laneCount{ 0 };
+		std::mutex laneMutex;           // Registering and releasing lanes: rare, when threads start and exit
 		std::atomic<bool> recording{ false };
 
 		int64_t stepStart = 0;
