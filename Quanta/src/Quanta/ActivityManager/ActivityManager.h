@@ -491,7 +491,7 @@ namespace Quanta
 		void UpdateSleepCandidates(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, Collections::ThreadPool& threadPool)
 		{
 			RigidbodySet& rigidSet = rigidbodies.GetActiveSet();
-			Utilities::ParallelFor(threadPool, (int)rigidSet.Size(), 512, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, (int)rigidSet.Size(), 512, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
 					{
@@ -501,7 +501,7 @@ namespace Quanta
 				});
 
 			SoftbodySet& softSet = softbodies.GetActiveSet();
-			Utilities::ParallelFor(threadPool, (int)softSet.Size(), 1, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, (int)softSet.Size(), 1, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
 					{

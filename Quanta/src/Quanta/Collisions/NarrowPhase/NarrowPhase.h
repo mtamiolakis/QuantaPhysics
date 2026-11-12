@@ -96,7 +96,7 @@ namespace Quanta
 			collidersToPrepare.erase(std::unique(collidersToPrepare.begin(), collidersToPrepare.end()), collidersToPrepare.end());
 
 			// One shape per task. Colliders of the same body read the same body, but write only their own shape.
-			Utilities::ParallelFor(threadPool, (int)collidersToPrepare.size(), 1, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, (int)collidersToPrepare.size(), 1, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
 					{
@@ -116,15 +116,15 @@ namespace Quanta
 			const NarrowPhaseContext ctx{ colliders, shapes, surfaceMaterials, rigidbodies, softbodies };
 			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
 
-			contactCache.PrepareAddChannels(threadPool.GetWorkerCount());
+			contactCache.PrepareAddChannels(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
 			contactCache.ClearAddStreamsOfType<RigidRigidContactConstraint>();
 
 			const std::vector<ColliderPair>& pairs = broadPhase.GetRigidPairs();
-			Utilities::ParallelFor(threadPool, (int)pairs.size(), 4, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, (int)pairs.size(), 4, [&](int start, int end, int worker, int block)
 				{
 					for (int i = start; i < end; i++)
 					{
-						PairContext c(ctx, writer, worker, pairs[i], margin, dt);
+						PairContext c(ctx, writer, block, pairs[i], margin, dt);
 						PairHandlers::Dispatch(c);
 					}
 				});
@@ -137,7 +137,7 @@ namespace Quanta
 			const NarrowPhaseContext ctx{ colliders, shapes, surfaceMaterials, rigidbodies, softbodies };
 			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
 
-			contactCache.PrepareAddChannels(threadPool.GetWorkerCount());
+			contactCache.PrepareAddChannels(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
 			
 			// Clear old contacts
 			contactCache.ClearAddStreamsOfType<RigidParticleContactConstraint>();
@@ -151,7 +151,7 @@ namespace Quanta
 			const int pairCount = (int)pairs.size();
 			const int totalCount = pairCount + (int)selfPairs.size();
 
-			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker, int block)
 				{
 					for (int i = start; i < end; i++)
 					{
@@ -159,7 +159,7 @@ namespace Quanta
 						const Collider& colA = colliders.colliders[pair.First()];
 						const Collider& colB = colliders.colliders[pair.Second()];
 
-						PairContext c(ctx, writer, worker, pair, margin, dt);
+						PairContext c(ctx, writer, block, pair, margin, dt);
 
 						// Soft-Soft contacts (and self collision)
 						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
