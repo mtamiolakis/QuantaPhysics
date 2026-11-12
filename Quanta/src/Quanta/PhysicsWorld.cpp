@@ -52,7 +52,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		QT_PROFILE_SCOPE("Narrow - Generate Rigid Contacts");
 		// Build contact lists
-		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
+		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
 		contactCache.FlushRigid(contactConstraints);
 	}
 

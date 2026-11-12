@@ -2,6 +2,8 @@
 
 #include "ParallelFor.h"
 
+#include <Quanta/Profiler/Profiler.h>
+
 namespace Quanta::Utilities
 {
 	namespace
@@ -40,7 +42,7 @@ namespace Quanta::Utilities
 
 				const int start = block * shared.blockSize;
 				const int end = std::min(start + shared.blockSize, shared.itemCount);
-				shared.function(start, end, task->workerIndex, shared.context);
+				shared.function(start, end, task->workerIndex, block, shared.context);
 			}
 		}
 	}
@@ -54,14 +56,15 @@ namespace Quanta::Utilities
 
 		const int workerCount = std::min(pool.GetWorkerCount(), kMaxWorkers);
 
-		// About 4 blocks per worker, so a fast worker can take over a slow one's share; never smaller than minBlockSize.
-		const int targetBlocks = 4 * workerCount;
+		// About kBlocksPerWorker blocks per worker, so a fast worker can take over a slow one's share; never smaller than minBlockSize.
+		// The block size never goes below itemCount / targetBlocks, so there are never more than targetBlocks blocks.
+		const int targetBlocks = kBlocksPerWorker * workerCount;
 		const int blockSize = std::max(std::max(minBlockSize, 1), (itemCount + targetBlocks - 1) / targetBlocks);
 		const int blockCount = (itemCount + blockSize - 1) / blockSize;
 
 		if (workerCount == 1 || blockCount == 1)
 		{
-			function(0, itemCount, 0, context);
+			function(0, itemCount, 0, 0, context);
 			return;
 		}
 
@@ -88,7 +91,11 @@ namespace Quanta::Utilities
 		}
 
 		// The caller is worker 0.
-		RunBlocks(&tasks[0]);
+		{
+			// On the timeline: the caller works too, before it waits for the others.
+			QT_PROFILE_ZONE("Work");
+			RunBlocks(&tasks[0]);
+		}
 
 		for (int i = 1; i < taskCount; i++)
 		{

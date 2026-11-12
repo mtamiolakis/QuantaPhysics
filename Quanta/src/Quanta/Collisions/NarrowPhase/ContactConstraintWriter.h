@@ -1,0 +1,143 @@
+#pragma once
+
+#include <Quanta/Collisions/NarrowPhase/Contact.h>
+#include <Quanta/Collisions/NarrowPhase/PairContext.h>
+#include <Quanta/Collisions/Contacts/ContactConstraint.h>
+#include <Quanta/Collisions/Contacts/ContactPairCache.h>
+#include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
+
+namespace Quanta
+{
+	// Converts contacts from the narrow phase to constraints and hands them to the contact pair cache.
+	// Each call writes to its own stream, so this is thread safe.
+	class ContactConstraintWriter
+	{
+	public:
+		ContactConstraintWriter(ContactPairCache& cache, ContactConstraintCollection& constraints, const RigidbodyCollection& rigidbodies)
+			: cache(cache), constraints(constraints), rigidbodies(rigidbodies)
+		{}
+
+		// Rigid-rigid
+		void WriteConvex(const PairContext& c, const ContactManifold& manifold)
+		{
+			const RigidbodyState* stateA = BodyState(c.colliderA.owner);
+			const RigidbodyState* stateB = BodyState(c.colliderB.owner);
+
+			RigidRigidContactConstraint cc = {};
+			cc.ownerA = c.colliderA.owner;
+			cc.ownerB = c.colliderB.owner;
+			cc.normal = manifold.normal;
+			cc.pointCount = manifold.pointCount;
+			cc.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
+			cc.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
+			cc.material = { c.material.staticFriction, c.material.kineticFriction, c.material.restitution, c.material.rollingResistance };
+
+			for (int i = 0; i < manifold.pointCount; i++)
+			{
+				// The test gives one point per contact, midway between the two surfaces. Each body gets the point on its own surface.
+				const Math::Vector3 onA = manifold.points[i].point + (0.5f * manifold.points[i].depth) * manifold.normal;
+				const Math::Vector3 onB = manifold.points[i].point - (0.5f * manifold.points[i].depth) * manifold.normal;
+
+				cc.points[i].anchorA = ToBodyLocal(c.colliderA.owner, onA);
+				cc.points[i].anchorB = ToBodyLocal(c.colliderB.owner, onB);
+				cc.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
+				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
+				cc.points[i].featureId = manifold.points[i].featureId;
+				cc.points[i].correctionLambda = 0.0f;
+			}
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Softbody Particle - Rigid
+		void WriteParticleRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle, float radius, const Collider& rigid, const ContactPoint& hit)
+		{
+			RigidParticleContactConstraint cc = {};
+			cc.rigidOwner = rigid.owner;
+			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.softbody = softbody;
+			cc.particle = particle;
+			cc.particleRadius = radius;
+			cc.normal = hit.normal;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Softbody Triangle - Rigid
+		void WriteTriangleRigid(const PairContext& c, SoftbodyHandle softbody, const uint32_t particles[3], float thickness, const Collider& rigid, const TriangleContact& hit)
+		{
+			RigidTriangleContactConstraint cc = {};
+			cc.softbody = softbody;
+			cc.particles[0] = particles[0];
+			cc.particles[1] = particles[1];
+			cc.particles[2] = particles[2];
+			cc.barycentric = hit.bar;
+			cc.rigidOwner = rigid.owner;
+			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.normal = hit.normal;
+			cc.triangleContactRadius = thickness;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Softbody Particle - Softbody Particle
+		void WriteParticleParticle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t particleB, float distance)
+		{
+			ParticleParticleContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.bodyB = bodyB;
+			cc.particleA = particleA;
+			cc.particleB = particleB;
+			cc.distance = distance;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Softbody Particle vs Softbody Triangle
+		void WriteParticleTriangle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, const uint32_t particlesB[3],
+			const Math::Vector3& bar, const Math::Vector3& normal, float thickness)
+		{
+			ParticleTriangleContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.particleA = particleA;
+			cc.bodyB = bodyB;
+			cc.particlesB[0] = particlesB[0];
+			cc.particlesB[1] = particlesB[1];
+			cc.particlesB[2] = particlesB[2];
+			cc.barycentricB = bar;
+			cc.normal = normal;
+			cc.distance = thickness;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+	private:
+		ContactPairCache& cache;
+		ContactConstraintCollection& constraints;
+		const RigidbodyCollection& rigidbodies;
+
+		// A world point in the owner's mass frame. For static colliders return the given point as is.
+		Math::Vector3 ToBodyLocal(OwnerHandle owner, const Math::Vector3& worldPoint) const
+		{
+			const RigidbodyState* state = BodyState(owner);
+			return state != nullptr ? state->rotation.Inverse().Rotate(worldPoint - state->position) : worldPoint;
+		}
+
+		const RigidbodyState* BodyState(OwnerHandle owner) const
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return nullptr;
+
+			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			return &rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
+	};
+}

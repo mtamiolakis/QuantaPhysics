@@ -256,7 +256,7 @@ namespace Quanta
 			const SoftbodySet& activeSet = softbodies.GetActiveSet();
 
 			// Update shape data.
-			Utilities::ParallelFor(threadPool, (int)activeSet.bodies.size(), 1, [&](int start, int end, int worker)
+			Utilities::ParallelFor(threadPool, (int)activeSet.bodies.size(), 1, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
 					{

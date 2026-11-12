@@ -2,11 +2,13 @@
 
 #include <Quanta/Shapes/DynamicShapeCore.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
-#include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Collections/UniformSpatialHashGrid.h>
 #include <Quanta/Utilities/SoftbodyUtilities.h>
+
+#include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <algorithm>
 #include <cassert>
@@ -17,6 +19,7 @@ namespace Quanta
 	struct SoftbodyParticlesShape
 	{
 		static constexpr ShapeType Type = ShapeType::SoftbodyParticles;
+		static constexpr ShapeCategory Category = ShapeCategory::Dynamic;
 
 		static constexpr bool kDynamic = true;
 		static constexpr bool kHasPoints = true;

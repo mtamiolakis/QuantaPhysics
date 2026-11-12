@@ -42,6 +42,11 @@ namespace QuantaRenderer::Demos
 			}
 		}
 
+		virtual void SetSimulating(bool simulating) override
+		{
+			simulate = simulating;
+		}
+
 		virtual void Step(const float dt)
 		{
 			physicsWorld.TimeStep(dt);

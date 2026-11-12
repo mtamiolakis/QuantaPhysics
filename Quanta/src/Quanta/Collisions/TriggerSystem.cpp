@@ -77,7 +77,7 @@ namespace Quanta
 		pendingEnd.clear();
 
 		// Each trigger only writes its own state.
-		Utilities::ParallelFor(threadPool, (int)triggers.size(), 1, [&](int start, int end, int)
+		Utilities::ParallelFor(threadPool, (int)triggers.size(), 1, [&](int start, int end, int, int)
 			{
 				for (int t = start; t < end; t++)
 					UpdateTrigger(world, triggers[t]);

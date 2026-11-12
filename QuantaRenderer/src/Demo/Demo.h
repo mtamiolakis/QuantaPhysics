@@ -19,6 +19,9 @@ namespace QuantaRenderer::Demos
 
 		// Physics: zero or more times per frame, with a constant time step.
 		virtual void FixedUpdate() {}
+
+		// Runs or pauses the simulation, e.g. for a benchmark run. Demos without one ignore it.
+		virtual void SetSimulating(bool simulating) {}
 		
 		// Once per frame.
 		virtual void Update() {}

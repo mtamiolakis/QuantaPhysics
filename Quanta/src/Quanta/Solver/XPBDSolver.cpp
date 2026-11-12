@@ -160,7 +160,7 @@ namespace Quanta
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
 
-		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker)
+		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker, int)
 			{
 				for (int i = start; i < end; i++)
 				{
@@ -507,7 +507,7 @@ namespace Quanta
 		for (ParticleTriangleContactConstraint& contact : contacts)
 		{
 			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
-			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& triangleBody = softbodyCollection.GetInternalSoftbody(contact.bodyB);
 
 			Particle& p = particleBody.particles[contact.particleA];
 			Particle* c[3] = { &triangleBody.particles[contact.particlesB[0]], &triangleBody.particles[contact.particlesB[1]], &triangleBody.particles[contact.particlesB[2]] };
