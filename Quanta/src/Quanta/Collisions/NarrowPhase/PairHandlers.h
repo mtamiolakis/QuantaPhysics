@@ -75,9 +75,10 @@ namespace Quanta::PairHandlers
 	// The handler for each pair of categories, by [category of A][category of B]. nullptr: the pair never makes contacts.
 	constexpr Handler kHandlers[(int)ShapeCategory::Count][(int)ShapeCategory::Count] =
 	{
-		//                 Convex          Dynamic
-		/* Convex  */ { ConvexConvex,  DynamicConvex  },
-		/* Dynamic */ { DynamicConvex, DynamicDynamic },
+		//                 Convex		   NonConvex	  Dynamic
+		/* Convex    */ { ConvexConvex,		nullptr,	DynamicConvex	},
+		/* NonConvex */ { nullptr,			nullptr,	nullptr			},
+		/* Dynamic   */ { DynamicConvex,	nullptr,	DynamicDynamic	},
 	};
 
 	// Finds and writes the contacts of one pair, whatever its shapes.

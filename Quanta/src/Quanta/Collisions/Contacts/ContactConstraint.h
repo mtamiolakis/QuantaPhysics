@@ -11,6 +11,7 @@ namespace Quanta
 	enum class ContactConstraintType
 	{
 		RigidRigid,
+		RigidRigidNonConvex,
 		RigidParticle,
 		RigidTriangle,
 		ParticleParticle,
@@ -26,6 +27,8 @@ namespace Quanta
 	};
 
 	// --- Rigid - Rigid ---
+
+	// Rigid-Rigid Convex
 	enum RigidRigidContactPointFlags : uint8_t
 	{
 		Solved = 1 << 0,  // Was this contact point solved during the current step? (Persists across substeps, reset at the start of the step)
@@ -34,7 +37,6 @@ namespace Quanta
 	// A contact point for a rigid contact manifold
 	struct RigidRigidContactPoint
 	{
-
 		Math::Vector3 anchorA;	// Local point relative to rigidbody, or world if owner is static collider.
 		Math::Vector3 offsetA;	// The contact pt as a world offset from the body's center of mass at detection.
 
@@ -66,6 +68,33 @@ namespace Quanta
 		// Physical properties of contact (Combined from the 2 bodies' materials)
 		ContactSurfaceMaterialProperties material;
 	};
+
+	struct RigidRigidNonConvexContactPoint : RigidRigidContactPoint
+	{
+		Math::Vector3 normal;	// The contact normal=
+		uint32_t triangle;		// The index of the triangle this point is on.
+	};
+
+	// Rigid-Rigid non-convex shapes (separate normal per contact point)
+	struct RigidRigidNonConvexContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::RigidRigidNonConvex;
+
+		OwnerHandle ownerA;
+		OwnerHandle ownerB;
+
+		int pointCount;
+		RigidRigidNonConvexContactPoint points[4];
+
+		Math::Quaternion rotationA;
+		Math::Quaternion rotationB;
+
+		ContactSurfaceMaterialProperties material;
+	};
+
+	// The normal of point i: shared by the convex contact, the point's own for the nonconvex one.
+	inline const Math::Vector3& PointNormal(const RigidRigidContactConstraint& contact, int) { return contact.normal; }
+	inline const Math::Vector3& PointNormal(const RigidRigidNonConvexContactConstraint& contact, int i) { return contact.points[i].normal; }
 
 	// --- Rigid - Soft ---
 

@@ -13,6 +13,7 @@ namespace Quanta
 	{
 		std::tuple<
 			ContactConstraintTypeSet<RigidRigidContactConstraint>,
+			ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>,
 			ContactConstraintTypeSet<RigidParticleContactConstraint>,
 			ContactConstraintTypeSet<RigidTriangleContactConstraint>,
 			ContactConstraintTypeSet<ParticleParticleContactConstraint>,
@@ -21,6 +22,12 @@ namespace Quanta
 
 		template <typename T>
 		ContactConstraintTypeSet<T>& GetTypeSet()
+		{
+			return std::get<ContactConstraintTypeSet<T>>(typeSets);
+		}
+
+		template <typename T>
+		const ContactConstraintTypeSet<T>& GetTypeSet() const
 		{
 			return std::get<ContactConstraintTypeSet<T>>(typeSets);
 		}
@@ -51,6 +58,8 @@ namespace Quanta
 			{
 			case (int)ContactConstraintType::RigidRigid:
 				return AddFrom(source.GetTypeSet<RigidRigidContactConstraint>(), sourceIndex);
+			case (int)ContactConstraintType::RigidRigidNonConvex:
+				return AddFrom(source.GetTypeSet<RigidRigidNonConvexContactConstraint>(), sourceIndex);
 			case (int)ContactConstraintType::RigidParticle:
 				return AddFrom(source.GetTypeSet<RigidParticleContactConstraint>(), sourceIndex);
 			case (int)ContactConstraintType::RigidTriangle:
@@ -78,6 +87,8 @@ namespace Quanta
 			{
 			case (int)ContactConstraintType::RigidRigid:
 				return RemoveAtSwapBack<RigidRigidContactConstraint>(index, swappedConstraint);
+			case (int)ContactConstraintType::RigidRigidNonConvex:
+				return RemoveAtSwapBack<RigidRigidNonConvexContactConstraint>(index, swappedConstraint);
 			case (int)ContactConstraintType::RigidParticle:
 				return RemoveAtSwapBack<RigidParticleContactConstraint>(index, swappedConstraint);
 			case (int)ContactConstraintType::RigidTriangle:

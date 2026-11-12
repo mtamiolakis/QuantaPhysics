@@ -55,12 +55,17 @@ namespace Quanta
 
 		RigidAccess GetRigid(RigidbodyHandle body);
 		RigidAccess GetRigid(OwnerHandle owner);
-		void ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
+
+		template <typename T> 
+		void ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
 
 		// Joints
 		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
 
 		// Collisions
+		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+
+		template <typename T> 
 		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
@@ -73,9 +78,9 @@ namespace Quanta
 
 		// Solve Velocities
 		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		template <typename T> 
+		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
 		void SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
-
-		// Combined Methods
 
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints);

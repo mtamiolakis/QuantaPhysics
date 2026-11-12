@@ -8,6 +8,7 @@
 #include <Quanta/Shapes/SphereDescription.h>
 #include <Quanta/Shapes/BoxDescription.h>
 #include <Quanta/Shapes/CapsuleDescription.h>
+#include <Quanta/Shapes/TriangleMeshDescription.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
@@ -16,6 +17,7 @@
 #include <Quanta/Shapes/Sphere.h>
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
+#include <Quanta/Shapes/TriangleMesh.h>
 #include <Quanta/Shapes/SoftbodyParticlesShape.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShape.h>
 
@@ -41,10 +43,19 @@ namespace Quanta
 			return categories;
 		}
 
+		static constexpr bool InTypeOrder()
+		{
+			size_t index = 0;
+			bool inOrder = true;
+			((inOrder = inOrder && (size_t)Shapes::Type == index++), ...);
+			return inOrder;
+		}
+
 		static_assert(sizeof...(Shapes) == (size_t)ShapeType::Count, "Every shape type must be in the list");
+		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order");
 	};
 
-	using AllShapes = ShapeList<Sphere, Box, Capsule, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
+	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
 
 	class ShapeCollection
 	{
@@ -97,6 +108,13 @@ namespace Quanta
 			return ShapeHandle(Capsule::Type, index);
 		}
 
+		ShapeHandle Add(const TriangleMeshDescription& desc)
+		{
+			const int index = GetTypeSet<TriangleMesh>().Add(desc);
+
+			return ShapeHandle(TriangleMesh::Type, index);
+		}
+
 		ShapeHandle Add(const SoftbodyParticlesShapeDescription& desc)
 		{
 			const int index = GetTypeSet<SoftbodyParticlesShape>().Add(desc);
@@ -119,6 +137,7 @@ namespace Quanta
 
 			switch (handle.GetShapeType())
 			{
+				// Convex
 				case ShapeType::Sphere:  
 					GetTypeSet<Sphere>().Remove(shapeIndex);
 					break;
@@ -128,6 +147,13 @@ namespace Quanta
 				case ShapeType::Capsule:
 					GetTypeSet<Capsule>().Remove(shapeIndex);
 					break;
+
+				// Non-Convex
+				case ShapeType::TriangleMesh:
+					GetTypeSet<TriangleMesh>().Remove(shapeIndex);
+					break;
+
+				// Dynamic
 				case ShapeType::SoftbodyParticles:
 					GetTypeSet<SoftbodyParticlesShape>().Remove(shapeIndex);
 					break;
@@ -172,15 +198,17 @@ namespace Quanta
 			switch (handle.GetShapeType())
 			{
 			case ShapeType::Sphere:
-				return std::get<(size_t)ShapeType::Sphere>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+				return GetTypeSet<Sphere>().shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::Box:
-				return 	std::get<(size_t)ShapeType::Box>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+				return GetTypeSet<Box>().shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::Capsule:
-				return std::get<(size_t)ShapeType::Capsule>(typeSets).shapes[shapeIndex].ComputeBounds(worldPose);
+				return GetTypeSet<Capsule>().shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::TriangleMesh:
+				return GetTypeSet<TriangleMesh>().shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::SoftbodyParticles:
-				return std::get<ShapeTypeSet<SoftbodyParticlesShape>>(typeSets).shapes[shapeIndex].GetBounds();
+				return GetTypeSet<SoftbodyParticlesShape>().shapes[shapeIndex].GetBounds();
 			case ShapeType::SoftbodyTriangles:
-				return std::get<ShapeTypeSet<SoftbodyTrianglesShape>>(typeSets).shapes[shapeIndex].GetBounds();
+				return GetTypeSet<SoftbodyTrianglesShape>().shapes[shapeIndex].GetBounds();
 			default: assert(false); break;
 			}
 
