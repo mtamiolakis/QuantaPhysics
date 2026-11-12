@@ -163,6 +163,107 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// Spheres of a dynamic shape against a non-convex static triangle mesh.
+	template <typename SoftShape>
+	void CollidePointsMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+	{
+		using Math::Vector3;
+
+		static constexpr int kMaxHits = 4;
+		static constexpr float kSameDirection = 0.95f;   // Within about 18 degrees: one push
+
+		const float radius = soft.GetRadius();
+		const float reach = radius + ctx.margin;
+
+		// Only points near the mesh.
+		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(meshCollider.shape, meshPose);
+		bounds.min -= reach;
+		bounds.max += reach;
+
+		soft.QueryPoints(bounds, [&](uint32_t point)
+			{
+				const Vector3& p = soft.PointPosition(point);
+				if (!bounds.Contains(p))
+					return;
+
+				// In the mesh's space: its triangles are used as stored.
+				const Vector3 local = meshPose.WorldToLocal(p);
+				const Vector3 localPrevious = meshPose.WorldToLocal(soft.PointPreviousPosition(point));
+
+				// The triangles near the point's path over the substep.
+				Math::Bounds query(local, Vector3::Zero());
+				query.Encapsulate(localPrevious);
+				query.min -= reach;
+				query.max += reach;
+
+				struct Hit
+				{
+					Vector3 point;
+					Vector3 normal;
+					float depth;
+				};
+
+				Hit hits[kMaxHits];
+				int hitCount = 0;
+
+				mesh.QueryTriangles(query, [&](uint32_t t)
+					{
+						Vector3 a, b, c;
+						mesh.GetTriangle(t, a, b, c);
+						const Vector3& face = mesh.normals[t];
+
+						Hit hit;
+						uint16_t feature;
+						if (!TestParticleMeshTriangle(local, localPrevious, radius, a, b, c, face, ctx.margin, hit.point, hit.normal, feature))
+							return;
+
+						// On an inactive edge or corner, push along the face: a smooth surface has no edges to catch on.
+						if (!mesh.IsFeatureActive(t, feature))
+							hit.normal = face;
+
+						hit.depth = radius - Vector3::Dot(local - hit.point, hit.normal);
+
+						// A hit pushing the same way as one already found: keep the deeper.
+						for (int h = 0; h < hitCount; h++)
+						{
+							if (Vector3::Dot(hits[h].normal, hit.normal) > kSameDirection)
+							{
+								if (hit.depth > hits[h].depth)
+									hits[h] = hit;
+								return;
+							}
+						}
+
+						if (hitCount < kMaxHits)
+						{
+							hits[hitCount++] = hit;
+							return;
+						}
+
+						// Full: it replaces the shallowest, if it's deeper.
+						int shallowest = 0;
+						for (int h = 1; h < hitCount; h++)
+							if (hits[h].depth < hits[shallowest].depth)
+								shallowest = h;
+						if (hit.depth > hits[shallowest].depth)
+							hits[shallowest] = hit;
+					});
+
+				const uint32_t particle = soft.PointParticle(point);
+
+				for (int h = 0; h < hitCount; h++)
+				{
+					ContactPoint contact;
+					contact.point = meshPose.LocalToWorld(hits[h].point);
+					contact.normal = meshPose.DirectionLocalToWorld(hits[h].normal);
+					contact.depth = hits[h].depth;
+
+					ctx.writer.WriteParticleRigid(ctx, softHandle, particle, radius, meshCollider, contact);
+				}
+			});
+	}
+
 	// Triangles of a dynamic shape against a rigid or static collider (the corners' vertex contacts are made separately).
 	template <typename TrianglesShape>
 	void CollideTrianglesRigid(const PairContext& ctx, const TrianglesShape& soft, SoftbodyHandle softHandle,
@@ -266,6 +367,21 @@ namespace Quanta::SoftKernels
 		else
 		{
 			static_assert(sizeof(SoftShape) == 0, "No soft-rigid kernel for this shape yet");
+		}
+	}
+
+	// Soft-NonConvex mesh: the soft shape's points against the mesh's triangles.
+	template <typename SoftShape>
+	void CollideSoftMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+	{
+		if constexpr (SoftShape::kHasPoints)
+		{
+			CollidePointsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);
+		}
+		else if constexpr (SoftShape::kHasTriangles)
+		{
+			// TODO
 		}
 	}
 }

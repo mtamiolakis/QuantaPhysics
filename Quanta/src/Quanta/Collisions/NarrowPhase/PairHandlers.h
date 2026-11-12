@@ -120,6 +120,22 @@ namespace Quanta::PairHandlers
 			});
 	}
 
+	// Dynamic - NonConvex
+	inline void DynamicNonConvex(PairContext& ctx)
+	{
+		const bool softIsA = ctx.colliderA.owner.GetOwnerType() == OwnerType::Softbody;
+		const Collider& soft = softIsA ? ctx.colliderA : ctx.colliderB;
+		const Collider& meshCollider = softIsA ? ctx.colliderB : ctx.colliderA;
+		const Math::Pose& meshPose = softIsA ? ctx.PoseB() : ctx.PoseA();
+
+		const TriangleMesh& mesh = ctx.narrowCtx.shapes.Get<TriangleMesh>(meshCollider.shape);
+
+		ctx.narrowCtx.shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
+			{
+				SoftKernels::CollideSoftMesh(ctx, softShape, soft.owner.GetOwnerHandle(), meshCollider, meshPose, mesh);
+			});
+	}
+
 	// Dynamic - Dynamic
 	inline void DynamicDynamic(PairContext& ctx)
 	{
@@ -142,10 +158,10 @@ namespace Quanta::PairHandlers
 	// The handler for each pair of categories, by [category of A][category of B]. nullptr: the pair never makes contacts.
 	constexpr Handler kHandlers[(int)ShapeCategory::Count][(int)ShapeCategory::Count] =
 	{
-		//                 Convex		   NonConvex	  Dynamic
-		/* Convex    */ { ConvexConvex,		ConvexNonConvex,	DynamicConvex	},
-		/* NonConvex */ { ConvexNonConvex,	nullptr,			nullptr			},
-		/* Dynamic   */ { DynamicConvex,	nullptr,			DynamicDynamic	},
+		//                Convex			NonConvex			Dynamic
+		/* Convex    */ { ConvexConvex,		ConvexNonConvex,	DynamicConvex	 },
+		/* NonConvex */ { ConvexNonConvex,	nullptr,			DynamicNonConvex },
+		/* Dynamic   */ { DynamicConvex,	DynamicNonConvex,	DynamicDynamic	 },
 	};
 
 	// Finds and writes the contacts of one pair, whatever its shapes.
