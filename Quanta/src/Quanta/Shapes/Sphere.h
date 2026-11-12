@@ -5,6 +5,7 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Shapes/RayShapeHit.h>
@@ -16,6 +17,7 @@ namespace Quanta
 	struct Sphere
 	{
 		static constexpr ShapeType Type = ShapeType::Sphere;
+		static constexpr ShapeCategory Category = ShapeCategory::Convex;
 
 		float radius;
 

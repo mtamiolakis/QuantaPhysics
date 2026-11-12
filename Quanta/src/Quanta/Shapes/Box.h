@@ -5,6 +5,7 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Shapes/RayShapeHit.h>
@@ -18,6 +19,7 @@ namespace Quanta
 	struct Box
 	{
 		static constexpr ShapeType Type = ShapeType::Box;
+		static constexpr ShapeCategory Category = ShapeCategory::Convex;
 
 		Math::Vector3 halfExtents; // Half of the width, height, length
 
