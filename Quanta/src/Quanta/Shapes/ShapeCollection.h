@@ -19,10 +19,33 @@
 #include <Quanta/Shapes/SoftbodyParticlesShape.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShape.h>
 
+#include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
+
 #include <tuple>
+#include <array>
 
 namespace Quanta
 {
+	// Every shape type, once. The storage and the category lookup are both built from this list.
+	template <typename... Shapes>
+	struct ShapeList
+	{
+		using TypeSets = std::tuple<ShapeTypeSet<Shapes>...>;
+
+		// Each shape type's category, indexed by its ShapeType, read from the shapes' own constants.
+		static constexpr std::array<ShapeCategory, (size_t)ShapeType::Count> Categories()
+		{
+			std::array<ShapeCategory, (size_t)ShapeType::Count> categories = {};
+			((categories[(size_t)Shapes::Type] = Shapes::Category), ...);
+			return categories;
+		}
+
+		static_assert(sizeof...(Shapes) == (size_t)ShapeType::Count, "Every shape type must be in the list");
+	};
+
+	using AllShapes = ShapeList<Sphere, Box, Capsule, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
+
 	class ShapeCollection
 	{
 	private:
@@ -42,18 +65,16 @@ namespace Quanta
 		// within the shape arrays. This eliminates one extra lookup compared to the way we
 		// handle mapping on other collections
 
-		std::tuple<
-			ShapeTypeSet<Sphere>,
-			ShapeTypeSet<Box>,
-			ShapeTypeSet<Capsule>,
-			ShapeTypeSet<SoftbodyParticlesShape>,
-			ShapeTypeSet<SoftbodyTrianglesShape>
-		> typeSets;
+		AllShapes::TypeSets typeSets;
+
+		static constexpr std::array<ShapeCategory, (size_t)ShapeType::Count> kCategories = AllShapes::Categories();
 
 	public:
 		ShapeCollection()
 		{
 		}
+
+		static constexpr ShapeCategory GetCategory(ShapeType type) { return kCategories[(size_t)type]; }
 
 		ShapeHandle Add(const BoxDescription& desc)
 		{

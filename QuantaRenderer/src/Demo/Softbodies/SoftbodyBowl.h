@@ -53,13 +53,13 @@ namespace QuantaRenderer::Demos
 		std::vector<Instance> instances;
 
 		// Spawn settings, applied to the next spawns.
-		int selectedType = kTypeCount;            // an index into the types, or kTypeCount: random
+		int selectedType = 1;            // an index into the types, or kTypeCount: random
 		int collisionType = 2;                    // Surface Triangles
 		bool autoContactRadius = true;
 		float contactRadius = 0.03f;
 
-		int targetCount = 10;                     // the slider: how many the Spawn button fills the bowl up to
-		int spawnTarget = 0;                      // what's being filled up to now (0: not spawning)
+		int targetCount = 50;                     // the slider: how many the Spawn button fills the bowl up to
+		int spawnTarget = 50;                      // what's being filled up to now (0: not spawning)
 		float spawnTimer = 0.0f;                  // seconds of simulation until the next try
 
 		std::mt19937 random{ 12345 };             // seeded: the same choices every run

@@ -5,6 +5,7 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Queries/RaycastResult.h>
@@ -14,6 +15,7 @@ namespace Quanta
 	struct Capsule
 	{
 		static constexpr ShapeType Type = ShapeType::Capsule;
+		static constexpr ShapeCategory Category = ShapeCategory::Convex;
 
 		float radius;
 		float halfHeight;

@@ -5,6 +5,7 @@
 #include <UI/Panels/InspectorPanel.h>
 #include <UI/Panels/PhysicsWorldPanel.h>
 #include <UI/Panels/ProfilerPanel.h>   // empty unless QT_PROFILE is defined
+#include <UI/Panels/TimelinePanel.h>   // empty unless QT_PROFILE is defined
 #include <UI/Panels/ViewPanel.h>
 
 #include <raylib.h>
@@ -57,7 +58,9 @@ namespace QuantaRenderer
 			// Switch demos between frames, never while the old one is being used.
 			if (context.restartDemoRequested)
 			{
-				pendingDemoIndex = currentDemoIndex;
+				// Not during a benchmark run: it decides which scene is loaded, and when.
+				if (!benchmark.IsRunning())
+					pendingDemoIndex = currentDemoIndex;
 				context.restartDemoRequested = false;
 			}
 
@@ -73,15 +76,28 @@ namespace QuantaRenderer
 			if (demo)
 				demo->Update();
 
-			const float fixedDt = std::max(context.fixedDt, 0.001f);
-
-			accumulator += dt;
-			while (accumulator >= fixedDt)
+			if (benchmark.IsRunning())
 			{
-				if (demo)
-					demo->FixedUpdate();
-				accumulator -= fixedDt;
+				// Exactly one timed step per frame, whatever the frame rate: every run does the same work.
+				UpdateBenchmark();
 			}
+			else
+			{
+				const float fixedDt = std::max(context.fixedDt, 0.001f);
+
+				accumulator += dt;
+				while (accumulator >= fixedDt)
+				{
+					if (demo)
+						demo->FixedUpdate();
+					accumulator -= fixedDt;
+				}
+			}
+
+			// The run just ended or was cancelled: back to the demo that was open before it.
+			const int restore = benchmark.TakeDemoToRestore();
+			if (restore >= 0)
+				pendingDemoIndex = restore;
 
 			renderList.Clear();
 			if (demo)
@@ -203,6 +219,21 @@ namespace QuantaRenderer
 		accumulator = 0.0f;
 	}
 
+	void Application::UpdateBenchmark()
+	{
+		const int load = benchmark.TakeDemoToLoad();
+		if (load >= 0)
+		{
+			LoadDemo(load);
+			if (demo)
+				benchmark.OnDemoLoaded(*demo, context.physicsWorld);
+			return;
+		}
+
+		if (demo)
+			benchmark.Step(*demo, context.physicsWorld);
+	}
+
 	void Application::CreatePanels()
 	{
 		panels.push_back(std::make_unique<UI::DemoPanel>());
@@ -213,6 +244,7 @@ namespace QuantaRenderer
 #if defined(QT_PROFILE)
 		// Only with the engine's profiler (the Profile configuration).
 		panels.push_back(std::make_unique<UI::ProfilerPanel>());
+		panels.push_back(std::make_unique<UI::TimelinePanel>());
 #endif
 	}
 
@@ -296,7 +328,8 @@ namespace QuantaRenderer
 		if (!ImGui::BeginMainMenuBar())
 			return;
 
-		if (ImGui::BeginMenu("Demos"))
+		// No switching demos while a benchmark run owns them.
+		if (ImGui::BeginMenu("Demos", !benchmark.IsRunning()))
 		{
 			int count = 0;
 			const Demos::DemoInfo* demos = Demos::GetDemos(count);
@@ -336,6 +369,43 @@ namespace QuantaRenderer
 			ImGui::Separator();
 			ImGui::MenuItem("ImGui demo window", nullptr, &showImGuiDemo);
 			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Benchmark"))
+		{
+			if (benchmark.IsRunning())
+			{
+				if (ImGui::MenuItem("Cancel run"))
+					benchmark.Cancel();
+			}
+			else
+			{
+				ImGui::SetNextItemWidth(200.0f);
+				ImGui::InputTextWithHint("##BenchmarkLabel", "Label, e.g. before refactor", benchmarkLabel, sizeof(benchmarkLabel));
+
+				if (ImGui::MenuItem("Run all benchmark scenes"))
+					benchmark.Start(benchmarkLabel, currentDemoIndex, context.fixedDt);
+
+				ImGui::SetItemTooltip("Runs every demo of the Benchmark category, one step per frame: %.0f s of simulated time to settle,\n"
+					"then %.0f s measured, and writes the step times to a CSV file in the Benchmarks folder.",
+					BenchmarkRunner::kSettleSeconds, BenchmarkRunner::kSimulatedSeconds);
+			}
+
+			if (!benchmark.GetLastResult().empty())
+			{
+				ImGui::Separator();
+				ImGui::TextDisabled("Last run:");
+				ImGui::TextUnformatted(benchmark.GetLastResult().c_str());
+			}
+
+			ImGui::EndMenu();
+		}
+
+		// While a run is going, its progress in the menu bar.
+		if (benchmark.IsRunning())
+		{
+			const std::string status = benchmark.GetStatus();
+			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "%s", status.c_str());
 		}
 
 		const char* stats = TextFormat("%d FPS  %.2f ms", GetFPS(), 1000.0f * GetFrameTime());

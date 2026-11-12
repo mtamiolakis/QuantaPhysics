@@ -10,3 +10,4 @@ obj/
 **.vcxproj.filters
 **.vcxproj.user
 QuantaRenderer/imgui.ini
+QuantaRenderer/Benchmarks
