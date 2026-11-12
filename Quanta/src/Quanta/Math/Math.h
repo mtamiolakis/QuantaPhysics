@@ -5,6 +5,8 @@
 namespace Quanta::Math
 {
 	constexpr float kPi = 3.14159265358979323846f;
+	constexpr float kDegToRad = kPi / 180.0f;
+	constexpr float kRadToDeg = 180.0f / kPi;
 
 #pragma region Vector3
 	struct Vector3
@@ -322,8 +324,6 @@ namespace Quanta::Math
 		// Expects a unit quaternion.
 		Vector3 ToEuler() const
 		{
-			constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
-
 			// sin(x) is the rotation matrix's -m12.
 			const float sinX = 2.0f * (w * x - y * z);
 
