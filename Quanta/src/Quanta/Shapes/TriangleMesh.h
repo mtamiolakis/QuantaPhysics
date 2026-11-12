@@ -34,7 +34,7 @@ namespace Quanta
 		TriangleMesh() = default;
 
 		TriangleMesh(const TriangleMeshDescription& desc)
-			: vertices(desc.vertices), activeEdgeCosThreshold(desc.activeEdgeCosThreshold)
+			: vertices(desc.vertices), activeEdgeCosThreshold(std::cos(desc.activeEdgeAngle))
 		{
 			BuildTriangles(desc.indices);
 			FindActiveEdges();
@@ -46,7 +46,7 @@ namespace Quanta
 			TriangleMeshDescription desc;
 			desc.vertices = vertices;
 			desc.indices = indices;
-			desc.activeEdgeCosThreshold = activeEdgeCosThreshold;
+			desc.activeEdgeAngle = std::acos(activeEdgeCosThreshold);
 			return desc;
 		}
 
