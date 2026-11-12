@@ -2,11 +2,13 @@
 
 #include <Quanta/Shapes/DynamicShapeCore.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
-#include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Collections/UniformSpatialHashGrid.h>
 #include <Quanta/Utilities/SoftbodyUtilities.h>
+
+#include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
 #include <Quanta/Simd/Float4.h>
@@ -23,6 +25,7 @@ namespace Quanta
 	struct SoftbodyTrianglesShape
 	{
 		static constexpr ShapeType Type = ShapeType::SoftbodyTriangles;
+		static constexpr ShapeCategory Category = ShapeCategory::Dynamic;
 
 		static constexpr bool kDynamic = true;
 		static constexpr bool kHasPoints = true;

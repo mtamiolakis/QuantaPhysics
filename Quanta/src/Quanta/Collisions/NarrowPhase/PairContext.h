@@ -35,15 +35,16 @@ namespace Quanta
 		const Collider& colliderB;
 		SurfaceMaterial material;       // The two colliders' materials, combined
 		float margin;                   // Speculative distance
+		float dt;
 
-		PairContext(const NarrowPhaseContext& world, ContactConstraintWriter& writer, int worker, const ColliderPair& pair, float margin)
+		PairContext(const NarrowPhaseContext& world, ContactConstraintWriter& writer, int worker, const ColliderPair& pair, float margin, float dt)
 			: narrowCtx(world), writer(writer), worker(worker), pair(pair),
 			colliderA(world.colliders.colliders[pair.First()]),
 			colliderB(world.colliders.colliders[pair.Second()]),
 			material(SurfaceMaterial::Combine(
 				world.materials.GetInternalMaterial(colliderA.surfaceMaterial),
 				world.materials.GetInternalMaterial(colliderB.surfaceMaterial))),
-			margin(margin)
+			margin(margin), dt(dt)
 		{}
 
 		const Math::Pose& PoseA() const { return narrowCtx.colliders.worldPose[pair.First()]; }

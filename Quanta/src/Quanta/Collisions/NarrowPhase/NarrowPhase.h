@@ -4,6 +4,7 @@
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
 #include <Quanta/Collisions/NarrowPhase/PairContext.h>
 #include <Quanta/Collisions/NarrowPhase/ContactConstraintWriter.h>
+#include <Quanta/Collisions/NarrowPhase/PairHandlers.h>
 
 #include <Quanta/Collisions/NarrowPhase/SoftKernels.h>
 
@@ -42,67 +43,6 @@ namespace Quanta
 
 		// (c, c) for the self-colliding softbody colliders: the broad phase never pairs a collider with itself.
 		std::vector<ColliderPair> selfPairs;
-
-		// How far a collider's body moves in the next step, in speculative mode. 0 for static colliders and discrete bodies.
-		static Math::Vector3 GetDisplacement(const RigidbodyCollection& rigidbodies, OwnerHandle owner, float dt)
-		{
-			if (owner.GetOwnerType() != OwnerType::Rigidbody)
-				return Math::Vector3::Zero();
-
-			const RigidbodyMemoryLocation& memLoc = rigidbodies.GetMemoryLocation(owner.GetOwnerHandle());
-			const RigidbodySet& set = rigidbodies.bodySets[memLoc.GetSetIndex()];
-
-			if (set.collisionDetectionMode[memLoc.GetIndex()] != CollisionDetectionMode::Speculative)
-				return Math::Vector3::Zero();
-
-			return dt * set.vel[memLoc.GetIndex()].linearVel;
-		}
-
-		// ----- Generate contacts per type -----
-
-		// Rigid-Rigid
-		void GenerateRigidRigidContact(PairContext& ctx, float dt)
-		{
-			const Math::Vector3 approach = GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderA.owner, dt) - GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderB.owner, dt);
-			ctx.margin += approach.Length();
-
-			ContactManifold manifold;
-			if (!Collide(ctx.narrowCtx.shapes, ctx.colliderA.shape, ctx.PoseA(), ctx.colliderB.shape, ctx.PoseB(), ctx.margin, manifold))
-				return;
-
-			ctx.writer.WriteConvex(ctx, manifold);
-		}
-
-		// Soft-Rigid
-		void GenerateSoftRigidContact(const PairContext& c)
-		{
-			const bool softIsA = c.colliderA.owner.GetOwnerType() == OwnerType::Softbody;
-			const Collider& soft = softIsA ? c.colliderA : c.colliderB;
-			const Collider& rigid = softIsA ? c.colliderB : c.colliderA;
-			const Math::Pose& rigidPose = softIsA ? c.PoseB() : c.PoseA();
-
-			c.narrowCtx.shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
-				{
-					SoftKernels::CollideSoftRigid(c, softShape, soft.owner.GetOwnerHandle(), rigid, rigidPose);
-				});
-		}
-
-		// Soft-Soft
-		void GenerateSoftSoftContact(const PairContext& c)
-		{
-			const SoftbodyHandle handleA = c.colliderA.owner.GetOwnerHandle();
-			const SoftbodyHandle handleB = c.colliderB.owner.GetOwnerHandle();
-
-			const NeighborData* selfNeighbors = c.pair.First() == c.pair.Second() ? &c.narrowCtx.softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
-
-			c.narrowCtx.shapes.VisitDynamic(c.colliderA.shape, [&](const auto& shapeA)
-				{
-					c.narrowCtx.shapes.VisitDynamic(c.colliderB.shape, [&](const auto& shapeB)
-						{
-							SoftKernels::CollideSoftSoft(c, shapeA, handleA, shapeB, handleB, selfNeighbors);
-						});
-				});
-		}
 
 	public:
 		// Prepares (repacks positions, rebuilds the acceleration structure of) every dynamic shape the narrow phase will query this substep:
@@ -184,8 +124,8 @@ namespace Quanta
 				{
 					for (int i = start; i < end; i++)
 					{
-						PairContext c(ctx, writer, worker, pairs[i], margin);
-						GenerateRigidRigidContact(c, dt);
+						PairContext c(ctx, writer, worker, pairs[i], margin, dt);
+						PairHandlers::Dispatch(c);
 					}
 				});
 		}
@@ -219,18 +159,18 @@ namespace Quanta
 						const Collider& colA = colliders.colliders[pair.First()];
 						const Collider& colB = colliders.colliders[pair.Second()];
 
-						PairContext c(ctx, writer, worker, pair, margin);
+						PairContext c(ctx, writer, worker, pair, margin, dt);
 
 						// Soft-Soft contacts (and self collision)
 						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
 						{
-							GenerateSoftSoftContact(c);
+							PairHandlers::Dispatch(c);
 						}
 
 						// Soft-Rigid contacts
 						else
 						{
-							GenerateSoftRigidContact(c);
+							PairHandlers::Dispatch(c);
 						}
 					}
 				});
