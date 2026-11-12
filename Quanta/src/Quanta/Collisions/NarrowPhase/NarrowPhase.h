@@ -219,7 +219,7 @@ namespace Quanta
 						const Collider& colA = colliders.colliders[pair.First()];
 						const Collider& colB = colliders.colliders[pair.Second()];
 
-						PairContext c(ctx, writer, worker, pairs[i], margin);
+						PairContext c(ctx, writer, worker, pair, margin);
 
 						// Soft-Soft contacts (and self collision)
 						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
