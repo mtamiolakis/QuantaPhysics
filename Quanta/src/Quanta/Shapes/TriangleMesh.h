@@ -7,6 +7,8 @@
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
 
+#include <Quanta/Collisions/NarrowPhase/Tests/TriangleFeature.h>
+
 #include <vector>
 #include <cstdint>
 #include <unordered_map>
@@ -58,6 +60,21 @@ namespace Quanta
 		}
 
 		bool IsEdgeActive(uint32_t t, int edge) const { return (activeEdges[t] >> edge) & 1; }
+
+		bool IsFeatureActive(uint32_t t, uint16_t feature) const
+		{
+			switch (feature & TriangleFeature::Mask)
+			{
+			case TriangleFeature::Face:    return true;
+			case TriangleFeature::Edge0:   return IsEdgeActive(t, 0);
+			case TriangleFeature::Edge1:   return IsEdgeActive(t, 1);
+			case TriangleFeature::Edge2:   return IsEdgeActive(t, 2);
+			case TriangleFeature::Vertex0: return IsEdgeActive(t, 0) || IsEdgeActive(t, 2);
+			case TriangleFeature::Vertex1: return IsEdgeActive(t, 0) || IsEdgeActive(t, 1);
+			case TriangleFeature::Vertex2: return IsEdgeActive(t, 1) || IsEdgeActive(t, 2);
+			default:                       return true;
+			}
+		}
 
 		// The world bounds: the local bounds turned by the pose, as a box.
 		Math::Bounds ComputeBounds(const Math::Pose& worldPose) const

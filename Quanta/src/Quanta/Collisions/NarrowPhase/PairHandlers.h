@@ -3,6 +3,7 @@
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
 #include <Quanta/Collisions/NarrowPhase/PairContext.h>
 #include <Quanta/Collisions/NarrowPhase/ContactConstraintWriter.h>
+#include <Quanta/Collisions/NarrowPhase/MeshManifoldBuilder.h>
 #include <Quanta/Collisions/NarrowPhase/SoftKernels.h>
 #include <Quanta/Shapes/ShapeCategory.h>
 
@@ -37,6 +38,72 @@ namespace Quanta::PairHandlers
 			return;   // Not marked: FlushRigid removes the pair's contact, if it had one
 
 		ctx.writer.WriteConvex(ctx, manifold);
+	}
+
+	// Convex - NonConvex
+	inline void ConvexNonConvex(PairContext& ctx)
+	{
+		using Math::Vector3;
+
+		const bool meshIsA = ShapeCollection::GetCategory(ctx.colliderA.shape.GetShapeType()) == ShapeCategory::NonConvex;
+		const Collider& meshCollider = meshIsA ? ctx.colliderA : ctx.colliderB;
+		const Collider& convex = meshIsA ? ctx.colliderB : ctx.colliderA;
+		const Math::Pose& meshPose = meshIsA ? ctx.PoseA() : ctx.PoseB();
+		const Math::Pose& convexPose = meshIsA ? ctx.PoseB() : ctx.PoseA();
+
+		// NonConvex is always static for now.
+		ctx.margin += GetDisplacement(ctx.narrowCtx.rigidbodies, convex.owner, ctx.dt).Length();
+
+		const TriangleMesh& mesh = ctx.narrowCtx.shapes.Get<TriangleMesh>(meshCollider.shape);
+
+		// We convert the convex shape to local space and then do tree query.
+		const Math::Pose localPose = meshPose.WorldToLocal(convexPose);
+		const Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(convex.shape, localPose);
+		const Vector3 grow(ctx.margin, ctx.margin, ctx.margin);
+		const Math::Bounds query = Math::Bounds::FromMinMax(bounds.min - grow, bounds.max + grow);
+
+		MeshManifoldBuilder builder;
+
+		mesh.QueryTriangles(query, [&](uint32_t t)
+			{
+				Vector3 a, b, c;
+				mesh.GetTriangle(t, a, b, c);
+				const Vector3& face = mesh.normals[t];
+
+				ContactManifold hit;
+				if (!CollideMeshTriangle(ctx.narrowCtx.shapes, convex.shape, localPose, a, b, c, face, ctx.margin, hit))
+					return;
+
+				for (int i = 0; i < hit.pointCount; i++)
+				{
+					Vector3 normal = hit.normal;
+					float depth = hit.points[i].depth;
+
+					// On an inactive edge or corner, push along the face.
+					// This makes the objects slide smoothly on the surface.
+					if (!mesh.IsFeatureActive(t, hit.points[i].featureId))
+					{
+						depth *= std::max(Vector3::Dot(normal, face), 0.0f);
+						normal = face;
+					}
+
+					// Out of the mesh's space. The test's normal points from the mesh to the shape
+					NonConvexManifoldPoint point;
+					point.point = meshPose.LocalToWorld(hit.points[i].point);
+					point.normal = meshPose.DirectionLocalToWorld(meshIsA ? normal : -normal);
+					point.depth = depth;
+					point.triangle = t;
+					point.featureId = hit.points[i].featureId;
+					builder.Add(point);
+				}
+			});
+
+		if (builder.Count() == 0)
+			return;
+
+		NonConvexManifold manifold;
+		builder.Reduce(manifold);
+		ctx.writer.WriteNonConvex(ctx, manifold);
 	}
 
 	// Dynamic - Convex
@@ -76,9 +143,9 @@ namespace Quanta::PairHandlers
 	constexpr Handler kHandlers[(int)ShapeCategory::Count][(int)ShapeCategory::Count] =
 	{
 		//                 Convex		   NonConvex	  Dynamic
-		/* Convex    */ { ConvexConvex,		nullptr,	DynamicConvex	},
-		/* NonConvex */ { nullptr,			nullptr,	nullptr			},
-		/* Dynamic   */ { DynamicConvex,	nullptr,	DynamicDynamic	},
+		/* Convex    */ { ConvexConvex,		ConvexNonConvex,	DynamicConvex	},
+		/* NonConvex */ { ConvexNonConvex,	nullptr,			nullptr			},
+		/* Dynamic   */ { DynamicConvex,	nullptr,			DynamicDynamic	},
 	};
 
 	// Finds and writes the contacts of one pair, whatever its shapes.

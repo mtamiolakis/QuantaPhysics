@@ -11,6 +11,8 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
 
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereMeshTriangle.h>
+
 // Tests Shape vs Point
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
@@ -70,6 +72,17 @@ namespace Quanta
 		out.normal = -out.normal;
 
 		return touching;
+	}
+
+	// Tests a shape vs a Mesh's triangle
+	inline bool CollideMeshTriangle(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose,
+		const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& faceNormal, float margin, ContactManifold& out)
+	{
+		switch (shape.GetShapeType())
+		{
+		case ShapeType::Sphere: return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Sphere>(shape), pose, margin, out);
+		default:                return false;   // TODO: Capsule & Box
+		}
 	}
 
 	// Tests a shape vs particle (point w/ radius). Outputs the contact point
