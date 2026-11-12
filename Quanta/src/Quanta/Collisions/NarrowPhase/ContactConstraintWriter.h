@@ -46,7 +46,7 @@ namespace Quanta
 				cc.points[i].correctionLambda = 0.0f;
 			}
 
-			cache.UpdateOrQueueAdd(c.worker, cc, c.pair, constraints);
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Softbody Particle - Rigid
@@ -62,7 +62,7 @@ namespace Quanta
 			cc.material.staticFriction = c.material.staticFriction;
 			cc.material.kineticFriction = c.material.kineticFriction;
 
-			cache.UpdateOrQueueAdd(c.worker, cc, c.pair, constraints);
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Softbody Triangle - Rigid
@@ -81,7 +81,7 @@ namespace Quanta
 			cc.material.staticFriction = c.material.staticFriction;
 			cc.material.kineticFriction = c.material.kineticFriction;
 
-			cache.UpdateOrQueueAdd(c.worker, cc, c.pair, constraints);
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Softbody Particle - Softbody Particle
@@ -96,7 +96,7 @@ namespace Quanta
 			cc.material.staticFriction = c.material.staticFriction;
 			cc.material.kineticFriction = c.material.kineticFriction;
 
-			cache.UpdateOrQueueAdd(c.worker, cc, c.pair, constraints);
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Softbody Particle vs Softbody Triangle
@@ -116,7 +116,7 @@ namespace Quanta
 			cc.material.staticFriction = c.material.staticFriction;
 			cc.material.kineticFriction = c.material.kineticFriction;
 
-			cache.UpdateOrQueueAdd(c.worker, cc, c.pair, constraints);
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 	private:
