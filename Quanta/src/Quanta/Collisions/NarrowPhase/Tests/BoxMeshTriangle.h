@@ -135,6 +135,19 @@ namespace Quanta
 				return TriangleFeature::FromBarycentric(bar);
 			};
 
+		constexpr uint16_t kCorners[3] = { TriangleFeature::Vertex0, TriangleFeature::Vertex1, TriangleFeature::Vertex2 };
+		constexpr uint16_t kEdges[3] = { TriangleFeature::Edge0, TriangleFeature::Edge1, TriangleFeature::Edge2 };
+
+		// The triangle feature of a point made by clipping the triangle, from its clip id
+		auto clippedTriangleFeature = [&](uint8_t id)
+			{
+				if (id < 16)
+					return kCorners[id];
+
+				const int tag = (id - 16) / 4;
+				return tag < 3 ? kEdges[tag] : TriangleFeature::Face;
+			};
+
 		if (bestAxis == 0)
 		{
 			// ------ The triangle's face: the box's face that faces it most, clipped to the triangle ------
@@ -219,7 +232,7 @@ namespace Quanta
 				const Vector3 onBox = polygon[i] + height * N;
 				points[count] = 0.5f * (polygon[i] + onBox);
 				depths[count] = -height;
-				ids[count] = (uint16_t)(triangleFeature(polygon[i]) | (polygonIds[i] << 3) | (boxFace << 9) | (1u << 12));
+				ids[count] = (uint16_t)(clippedTriangleFeature(polygonIds[i]) | (polygonIds[i] << 3) | (boxFace << 9) | (1u << 12));
 				count++;
 			}
 		}
@@ -258,7 +271,10 @@ namespace Quanta
 			bestNormal = normal;
 			points[0] = 0.5f * (onBox + onTriangle);
 			depths[0] = Vector3::Dot(onTriangle - onBox, normal);
-			ids[0] = (uint16_t)(triangleFeature(onTriangle) | ((k | (edgeBits << 2)) << 3) | (2u << 12));
+			// On edge j, or at one of its ends.
+			const uint16_t feature = t <= 0.0f ? kCorners[j] : t >= 1.0f ? kCorners[(j + 1) % 3] : kEdges[j];
+
+			ids[0] = (uint16_t)(feature | ((k | (edgeBits << 2)) << 3) | (2u << 12));
 			count = 1;
 		}
 
