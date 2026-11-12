@@ -28,7 +28,7 @@ namespace Quanta
 	{
 		const NarrowPhaseContext& narrowCtx;
 		ContactConstraintWriter& writer;
-		int worker;
+		int channel; // Channel in which to output the generated contact constraints.
 
 		ColliderPair pair;
 		const Collider& colliderA;
@@ -37,8 +37,8 @@ namespace Quanta
 		float margin;                   // Speculative distance
 		float dt;
 
-		PairContext(const NarrowPhaseContext& world, ContactConstraintWriter& writer, int worker, const ColliderPair& pair, float margin, float dt)
-			: narrowCtx(world), writer(writer), worker(worker), pair(pair),
+		PairContext(const NarrowPhaseContext& world, ContactConstraintWriter& writer, int outChannel, const ColliderPair& pair, float margin, float dt)
+			: narrowCtx(world), writer(writer), channel(outChannel), pair(pair),
 			colliderA(world.colliders.colliders[pair.First()]),
 			colliderB(world.colliders.colliders[pair.Second()]),
 			material(SurfaceMaterial::Combine(
