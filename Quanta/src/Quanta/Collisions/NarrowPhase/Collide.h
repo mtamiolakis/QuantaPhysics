@@ -18,6 +18,7 @@
 
 // Tests Dynamic Shape vs Non-Convex Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/MeshEdgeTriangle.h>
 
 // Tests Shape vs Point
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
