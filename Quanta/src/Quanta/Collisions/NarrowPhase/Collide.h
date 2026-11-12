@@ -11,7 +11,9 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
 
+// Tests Shaepe vs Non-Convex Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleMeshTriangle.h>
 
 // Tests Shape vs Point
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
@@ -80,7 +82,10 @@ namespace Quanta
 	{
 		switch (shape.GetShapeType())
 		{
-		case ShapeType::Sphere: return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Sphere>(shape), pose, margin, out);
+		case ShapeType::Sphere:  
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Sphere>(shape), pose, margin, out);
+		case ShapeType::Capsule: 
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Capsule>(shape), pose, margin, out);
 		default:                return false;   // TODO: Capsule & Box
 		}
 	}
