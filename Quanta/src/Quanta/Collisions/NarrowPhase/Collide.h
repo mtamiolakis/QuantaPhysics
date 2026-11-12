@@ -16,17 +16,20 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleMeshTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxMeshTriangle.h>
 
+// Tests Dynamic Shape vs Non-Convex Shape
+#include <Quanta/Collisions/NarrowPhase/Tests/ParticleMeshTriangle.h>
+
 // Tests Shape vs Point
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxPoint.h>
 
-// Tests Shape vs Triangle
+// Tests Shape vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxTriangle.h>
 
-// Tests Particle vs Triangle
+// Tests Particle vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleTriangle.h>
 
 namespace Quanta
