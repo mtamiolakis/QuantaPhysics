@@ -160,7 +160,7 @@ namespace Quanta
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
 
-		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker)
+		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker, int)
 			{
 				for (int i = start; i < end; i++)
 				{
