@@ -8,20 +8,17 @@
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
 #include <Quanta/Shapes/TriangleMesh.h>
+#include <Quanta/Shapes/HeightField.h>
 
 #include <Quanta/Math/Geometry.h>
+
+#include <Quanta/Shapes/ShapeCategory.h>
 
 #include <cassert>
 #include <type_traits>
 
 namespace Quanta
 {
-	template <typename A, typename B, bool (*TestOverlap)(const A&, const Math::Pose&, const B&, const Math::Pose&)>
-	inline bool OverlapTestShapes(const ShapeCollection& shapes, ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB)
-	{
-		return TestOverlap(shapes.Get<A>(a), poseA, shapes.Get<B>(b), poseB);
-	}
-
 	// --- Overlap Tests ---
 
 	inline bool TestOverlap(const Sphere& a, const Math::Pose& poseA, const Sphere& b, const Math::Pose& poseB)
@@ -201,8 +198,9 @@ namespace Quanta
 	}
 
 	// ---- Shape vs Non-Convex Shape ----
-	template <typename T>
-	inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const TriangleMesh& mesh, const Math::Pose& meshPose)
+	template <typename T, typename NonConvexShape,
+		typename = std::enable_if_t<NonConvexShape::Category == ShapeCategory::NonConvex>>
+	inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const NonConvexShape& mesh, const Math::Pose& meshPose)
 	{
 		const Math::Pose localPose = meshPose.WorldToLocal(shapePose);
 		const Math::Bounds localBounds = shape.ComputeBounds(localPose);
@@ -220,36 +218,7 @@ namespace Quanta
 		return hit;
 	}
 
-	// The signature every entry of the table has: shapes given by handle.
-	using OverlapFunction = bool (*)(const ShapeCollection& shapes,
-		ShapeHandle a, const Math::Pose& poseA,
-		ShapeHandle b, const Math::Pose& poseB);
-
-	// The test for every pair of shape types, indexed by [type of A][type of B].
-	// Only filled where A's type comes before or is the same as B's.
-	constexpr OverlapFunction overlapTestTable[(int)ShapeType::Count][(int)ShapeType::Count] =
-	{
-		//              Sphere											Box																Capsule
-		/* Sphere  */ { OverlapTestShapes<Sphere, Sphere,TestOverlap>,	OverlapTestShapes<Sphere, Box, TestOverlap>,					OverlapTestShapes<Sphere, Capsule, TestOverlap>	},
-		/* Box     */ { nullptr,										OverlapTestShapes<Box, Box, TestOverlap>,						OverlapTestShapes<Box, Capsule, TestOverlap>		},
-		/* Capsule */ { nullptr,										nullptr,														OverlapTestShapes<Capsule, Capsule, TestOverlap>	},
-	};
-
-	// Shape overlaps shape (both registered in the collection)
-	inline bool Overlap(ShapeHandle a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, const ShapeCollection& shapes)
-	{
-		const int typeA = a.GetShapeTypeIndex();
-		const int typeB = b.GetShapeTypeIndex();
-
-		// The table only has the tests where A's type comes first.
-		if (typeA <= typeB)
-			return overlapTestTable[typeA][typeB](shapes, a, poseA, b, poseB);
-
-		// Otherwise test the pair the other way round.
-		return overlapTestTable[typeB][typeA](shapes, b, poseB, a, poseA);
-	}
-
-	// Unregistered shape (not in the collection) overlaps a registered shape.
+	// Generic shape vs shape.
 	template <typename T>
 	inline bool Overlap(const T& a, const Math::Pose& poseA, ShapeHandle b, const Math::Pose& poseB, const ShapeCollection& shapes)
 	{
@@ -259,35 +228,12 @@ namespace Quanta
 		case ShapeType::Box:     return TestOverlapAnyOrder(a, poseA, shapes.Get<Box>(b), poseB);
 		case ShapeType::Capsule: return TestOverlapAnyOrder(a, poseA, shapes.Get<Capsule>(b), poseB);
 		case ShapeType::TriangleMesh: return TestOverlap(a, poseA, shapes.Get<TriangleMesh>(b), poseB);
+		case ShapeType::HeightField: return TestOverlap(a, poseA, shapes.Get<HeightField>(b), poseB);
 		default: assert(false); return false;
 		}
 	}
 
-	// Shape overlaps particle (point w/ radius).
-	inline bool Overlap(ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& p, float radius, const ShapeCollection& shapes)
-	{
-		switch (shape.GetShapeType())
-		{
-		case ShapeType::Sphere:  return TestOverlap(shapes.Get<Sphere>(shape), pose, p, radius);
-		case ShapeType::Box:     return TestOverlap(shapes.Get<Box>(shape), pose, p, radius);
-		case ShapeType::Capsule: return TestOverlap(shapes.Get<Capsule>(shape), pose, p, radius);
-		default: return false;
-		}
-	}
-
-	// Shape overlaps triangle (w/ thickness).
-	inline bool Overlap(ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, float thickness, const ShapeCollection& shapes)
-	{
-		switch (shape.GetShapeType())
-		{
-		case ShapeType::Sphere:  return TestOverlap(shapes.Get<Sphere>(shape), pose, a, b, c, thickness);
-		case ShapeType::Box:     return TestOverlap(shapes.Get<Box>(shape), pose, a, b, c, thickness);
-		case ShapeType::Capsule: return TestOverlap(shapes.Get<Capsule>(shape), pose, a, b, c, thickness);
-		default: return false;
-		}
-	}
-
-	// ----- Shapes vs Dynamic shapes -----
+	// ----- Shapes vs Dynamic Shape Details (Particles/Triangles/Segments) -----
 
 	// The points of a dynamic shape whose spheres overlap a rigid shape. f(point) for each: return false to stop.
 	// Returns whether any did.

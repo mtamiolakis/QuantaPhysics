@@ -2,11 +2,14 @@
 
 #include <Quanta/Shapes/HeightFieldDescription.h>
 #include <Quanta/Math/Math.h>
+#include <Quanta/Math/Geometry.h>
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
 
 #include <Quanta/Collisions/NarrowPhase/Tests/TriangleFeature.h>
+
+#include <Quanta/Shapes/RayShapeHit.h>
 
 #include <vector>
 #include <cstdint>
@@ -187,6 +190,112 @@ namespace Quanta
 
 					if (!Call(f, 2 * cell) || !Call(f, 2 * cell + 1))
 						return;
+				}
+			}
+		}
+
+		// The nearest front face the ray hits. Walks the cells under the ray in order (2D DDA).
+		// TODO: skip cells by their height range, if long rays over large fields show up in the profiler.
+		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
+		{
+			using Math::Vector3;
+
+			// In the field's space. Only turned and moved, so distances stay the same.
+			const Vector3 origin = worldPose.WorldToLocal(r.origin);
+			const Vector3 direction = worldPose.DirectionWorldToLocal(r.direction);
+
+			// The part of the ray inside the bounds.
+			float tEnter = 0.0f;
+			float tExit = r.distance;
+
+			auto clip = [&](float o, float d, float low, float high)
+				{
+					if (std::abs(d) < 1e-12f)
+						return o >= low && o <= high;
+
+					float t0 = (low - o) / d;
+					float t1 = (high - o) / d;
+					if (t0 > t1)
+						std::swap(t0, t1);
+
+					tEnter = std::max(tEnter, t0);
+					tExit = std::min(tExit, t1);
+					return tEnter <= tExit;
+				};
+
+			if (!clip(origin.x, direction.x, localBounds.min.x, localBounds.max.x) ||
+				!clip(origin.y, direction.y, localBounds.min.y, localBounds.max.y) ||
+				!clip(origin.z, direction.z, localBounds.min.z, localBounds.max.z))
+				return false;
+
+			// The cell where the ray enters, and the distances to the next cell line along x and along z.
+			const Vector3 start = origin + tEnter * direction;
+			int x = (int)CellIndex(start.x, scale.x, CellsX());
+			int z = (int)CellIndex(start.z, scale.z, CellsZ());
+
+			const int stepX = direction.x > 0.0f ? 1 : -1;
+			const int stepZ = direction.z > 0.0f ? 1 : -1;
+
+			const bool alongX = std::abs(direction.x) > 1e-12f;
+			const bool alongZ = std::abs(direction.z) > 1e-12f;
+
+			float tNextX = alongX ? ((float)(x + (stepX > 0 ? 1 : 0)) * scale.x - origin.x) / direction.x : INFINITY;
+			float tNextZ = alongZ ? ((float)(z + (stepZ > 0 ? 1 : 0)) * scale.z - origin.z) / direction.z : INFINITY;
+			const float tDeltaX = alongX ? scale.x / std::abs(direction.x) : INFINITY;
+			const float tDeltaZ = alongZ ? scale.z / std::abs(direction.z) : INFINITY;
+
+			while (true)
+			{
+				const uint32_t cell = (uint32_t)z * CellsX() + (uint32_t)x;
+
+				if (!IsHole(cell))
+				{
+					bool found = false;
+					float best = tExit;
+
+					for (uint32_t t = 2 * cell; t < 2 * cell + 2; t++)
+					{
+						Vector3 a, b, c;
+						GetTriangle(t, a, b, c);
+
+						float distance, u, v;
+						if (!Math::RaycastTriangleFront(origin, direction, a, b, c, best, distance, u, v))
+							continue;
+
+						best = distance;
+						found = true;
+
+						outHit.distance = distance;
+						outHit.worldPosition = r.origin + distance * r.direction;
+						outHit.worldNormal = worldPose.DirectionLocalToWorld(TriangleNormal(t));
+						outHit.index = (int)t;
+						outHit.barycentric = Vector3(1.0f - u - v, u, v);
+					}
+
+					if (found)
+						return true;
+				}
+
+				// The next cell: across whichever cell line the ray reaches first.
+				if (tNextX < tNextZ)
+				{
+					if (tNextX > tExit)
+						return false;
+
+					x += stepX;
+					if (x < 0 || x >= (int)CellsX())
+						return false;
+					tNextX += tDeltaX;
+				}
+				else
+				{
+					if (tNextZ > tExit)
+						return false;
+
+					z += stepZ;
+					if (z < 0 || z >= (int)CellsZ())
+						return false;
+					tNextZ += tDeltaZ;
 				}
 			}
 		}

@@ -22,6 +22,10 @@ namespace QuantaRenderer::Demos
 	{
 		namespace qm = Quanta::Math;
 
+		const qm::Vector3 kFloorPos(0.0f, -1.0f, 0.0f);
+		const char* kFloorPath = "./resources/Terrain.glb";
+		const float kFloorScale = 1.0f;
+
 		// The ball floats in the middle, the static shapes stand in a ring around it.
 		const qm::Vector3 kBallCenter(0.0f, 1.8f, 0.0f);
 		const char* kBallPath = "./resources/Ball.msh";
@@ -39,9 +43,10 @@ namespace QuantaRenderer::Demos
 		const char* kProbeNames[] = { "Sphere", "Box", "Capsule" };
 		const char* kBallColliderNames[] = { "All particles", "Surface particles", "Surface triangles" };
 
-		const Color kSceneColor = { 200, 200, 210, 255 };
-		const Color kTriggerColor = { 170, 120, 220, 255 };
-		const Color kHitColor = { 230, 60, 50, 255 };
+		const Color kFloorColor = GRAY;
+		const Color kSceneColor = RAYWHITE;
+		const Color kTriggerColor = MAGENTA;
+		const Color kHitColor = RED;
 
 		::Vector3 ToRaylib(const qm::Vector3& v)
 		{
@@ -121,8 +126,6 @@ namespace QuantaRenderer::Demos
 		// No gravity: the softbody ball floats in place. Everything else is static.
 		physicsWorld.options.gravity = Math::Vector3::Zero();
 
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
-
 		SpawnScene();
 
 		ballLoaded = LoadBall();
@@ -152,7 +155,7 @@ namespace QuantaRenderer::Demos
 		{
 			const ShapeHandle handle = physicsWorld.Add(shape);
 			const Math::Pose pose(position, Math::Quaternion::Euler(euler.x, euler.y, euler.z));
-			sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger });
+			sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger, isTrigger? kTriggerColor : kSceneColor });
 		};
 
 		// A ring of eight shapes around the ball, alternating types.
@@ -170,8 +173,46 @@ namespace QuantaRenderer::Demos
 			}
 		}
 
+		SpawnFloor();
+
 		// A trigger, to check the 'hit triggers' option.
 		addStatic(BoxDescription(Math::Vector3(1.0f, 1.0f, 1.0f)), Math::Vector3(0.0f, 0.6f, kRingRadius + 1.6f), Math::Vector3(0.0f, 45.0f, 0.0f), true);
+	}
+
+	void Overlaps::SpawnFloor()
+	{
+		using namespace Quanta;
+		namespace qm = Quanta::Math;
+
+		Model floorModel = LoadModel(kFloorPath);
+
+
+		TriangleMeshDescription desc;
+
+		for (int m = 0; m < floorModel.meshCount; m++)
+		{
+			Mesh& mesh = floorModel.meshes[m];
+
+			const uint32_t first = (uint32_t)desc.vertices.size();
+
+			for (int v = 0; v < mesh.vertexCount; v++)
+			{
+				desc.vertices.push_back(kFloorScale * qm::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
+			}
+
+			for (int i = 0; i < 3 * mesh.triangleCount; i++)
+			{
+				desc.indices.push_back(first + (mesh.indices != nullptr ? (uint32_t)mesh.indices[i] : (uint32_t)i));
+			}
+
+			desc.activeEdgeAngle = 10.0f * qm::kDegToRad;
+
+			desc.Weld();
+		}
+
+		const ShapeHandle handle = physicsWorld.Add(desc);
+		const Math::Pose pose(kFloorPos, qm::Quaternion::Identity());
+		sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, false)), false, kFloorColor });
 	}
 
 	bool Overlaps::LoadBall()
@@ -333,12 +374,9 @@ namespace QuantaRenderer::Demos
 		// Query here, so the colours match the bodies as they're drawn this frame.
 		RunQueries();
 
-		SubmitColliderShape(list, floor, IsHit(floor) ? kHitColor : GRAY);
-
 		for (const SceneCollider& collider : sceneColliders)
 		{
-			const Color normal = collider.isTrigger ? kTriggerColor : kSceneColor;
-			SubmitColliderShape(list, collider.handle, IsHit(collider.handle) ? kHitColor : normal);
+			SubmitColliderShape(list, collider.handle, IsHit(collider.handle) ? kHitColor : collider.defaultColor);
 		}
 
 		// The ball is drawn as a wireframe in DrawDebug.
