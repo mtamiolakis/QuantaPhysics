@@ -22,6 +22,14 @@ namespace Quanta::ConstraintSolvers
 		return body.rotation.Rotate(local * body.invInertia);
 	}
 
+	// The world-space inverse inertia, R * diag(invInertia) * RTransposed.
+	inline Math::Matrix3x3 WorldInverseInertia(const RigidbodyState& body)
+	{
+		const Math::Matrix3x3 r = Math::Matrix3x3::RotationMatrix(body.rotation);
+		const Math::Matrix3x3 scaled(body.invInertia.x * r.col[0], body.invInertia.y * r.col[1], body.invInertia.z * r.col[2]);
+		return scaled * r.Transposed();
+	}
+
 	// How easily a body rotates about the world axis 'n'.
 	inline float GeneralizedInverseMassAngular(const RigidbodyState& body, const Math::Vector3& n)
 	{
