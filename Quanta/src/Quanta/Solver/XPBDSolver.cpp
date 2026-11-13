@@ -334,7 +334,7 @@ namespace Quanta
 				const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
 				const Vector3 pB = bodyB != nullptr ? bodyB->position + point.offsetB : point.offsetB;
 
-				// The depth also follows the turning, to first order: a tipping corner sinks, a rolling surface doesn't rise.
+				// The depth also follows the turning, to first order.
 				const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
 				const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
 
@@ -342,21 +342,21 @@ namespace Quanta
 
 				// How far they overlap along the normal. A contact only pushes, never pulls.
 				const float depth = Vector3::Dot(turnedA - turnedB, n);
-				if (depth <= 0.0f)
+				if (depth < 1e-6f)
 				{
 					point.correctionLambda = 0.0f;
 					continue;
 				}
 
-				const Vector3 error = depth * n;
-
 				// A moves against the normal, B along it, split by their generalized inverse masses.
-				if (bodyA != nullptr && bodyB != nullptr)
-					point.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, error, 0.0f, invHSqr);
-				else if (bodyA != nullptr)
-					point.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, error, 0.0f, invHSqr);
-				else if (bodyB != nullptr)
-					point.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -error, 0.0f, invHSqr);
+				// The offsets are from the centers of mass; a static side doesn't move, so its arm is zero.
+				const Vector3 rA = bodyA != nullptr ? point.offsetA : Vector3::Zero();
+				const Vector3 rB = bodyB != nullptr ? point.offsetB : Vector3::Zero();
+
+				point.correctionLambda = ConstraintSolvers::CorrectAlong(
+					bodyA, ConstraintSolvers::LinearArm(bodyA, rA, n),
+					bodyB, ConstraintSolvers::LinearArm(bodyB, rB, n),
+					n, depth, 0.0f, invHSqr);
 
 				// Mark the contact as solved, if we applied correction
 				if (point.correctionLambda > 0.0f)
@@ -623,6 +623,8 @@ namespace Quanta
 
 	// Static friction: holds each anchored point in place against its partner. 
 	// When the relative slide is too much, anchor moves and kinetic friction takes over.
+	// Static friction: holds each anchored point in place against its partner.
+	// When the relative slide is too much, the anchor moves and kinetic friction takes over.
 	template<typename T>
 	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
@@ -651,23 +653,21 @@ namespace Quanta
 
 			// The correction it takes to close the gap, compared to what the normal push allows.
 			const Vector3 t = gapTangent / gapLength;
-			const float wA = bodyA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyA, pA - bodyA->position, t) : 0.0f;
-			const float wB = bodyB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*bodyB, pB - bodyB->position, t) : 0.0f;
+			const Vector3 rA = bodyA != nullptr ? pA - bodyA->position : Vector3::Zero();
+			const Vector3 rB = bodyB != nullptr ? pB - bodyB->position : Vector3::Zero();
+			const ConstraintSolvers::CorrectionArm armA = ConstraintSolvers::LinearArm(bodyA, rA, t);
+			const ConstraintSolvers::CorrectionArm armB = ConstraintSolvers::LinearArm(bodyB, rB, t);
 
-			if (wA + wB < 1e-12f)
+			const float w = armA.w + armB.w;
+			if (w < 1e-12f)
 				continue;
 
-			const float lambdaTangent = gapLength / (wA + wB);
+			const float lambdaTangent = gapLength / w;
 
 			if (lambdaTangent < contact.material.staticFriction * point.correctionLambda)
 			{
-				// Stick: pull the anchors back together.
-				if (bodyA != nullptr && bodyB != nullptr)
-					ConstraintSolvers::ApplyLinearCorrection(*bodyA, *bodyB, pA, pB, gapTangent, 0.0f, invHSqr);
-				else if (bodyA != nullptr)
-					ConstraintSolvers::ApplyLinearCorrection(*bodyA, pA, pB, gapTangent, 0.0f, invHSqr);
-				else if (bodyB != nullptr)
-					ConstraintSolvers::ApplyLinearCorrection(*bodyB, pB, pA, -gapTangent, 0.0f, invHSqr);
+				// Stick: pull the anchors back together, with the arms already computed.
+				ConstraintSolvers::CorrectAlong(bodyA, armA, bodyB, armB, t, gapLength, 0.0f, invHSqr);
 			}
 			else
 			{

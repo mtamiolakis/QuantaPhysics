@@ -30,12 +30,6 @@ namespace Quanta::ConstraintSolvers
 		return scaled * r.Transposed();
 	}
 
-	// How easily a body rotates about the world axis 'n'.
-	inline float GeneralizedInverseMassAngular(const RigidbodyState& body, const Math::Vector3& n)
-	{
-		return Math::Vector3::Dot(n, ApplyInverseInertia(body, n));
-	}
-
 	// How easily the point at offset 'r' from the body's center of mass moves along the direction 'n'.
 	inline float GeneralizedInverseMass(const RigidbodyState& body, const Math::Vector3& r, const Math::Vector3& n)
 	{
@@ -43,108 +37,116 @@ namespace Quanta::ConstraintSolvers
 		return body.invMass + Math::Vector3::Dot(rn, ApplyInverseInertia(body, rn));
 	}
 
+	// Turns the body by the small rotation vector 'rotation': q += 1/2 [rotation, 0] q, renormalised.
+	inline void TurnBy(RigidbodyState& body, const Math::Vector3& rotation)
+	{
+		using Quanta::Math::Quaternion;
+
+		const Quaternion q = body.rotation;
+		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
+
+		body.rotation = Quaternion(
+			q.x + 0.5f * dq.x,
+			q.y + 0.5f * dq.y,
+			q.z + 0.5f * dq.z,
+			q.w + 0.5f * dq.w).Normalized();
+	}
+
 	// Moves and rotates one body by the positional impulse 'p' applied at offset 'r' from its center of mass.
 	inline void ApplyPositionalImpulse(RigidbodyState& body, const Math::Vector3& r, const Math::Vector3& p)
 	{
-		using Quanta::Math::Vector3;
-		using Quanta::Math::Quaternion;
-
-		// x += p / m
 		body.position += body.invMass * p;
-
-		// q += 1/2 [I^-1 (r x p), 0] q
-		const Vector3 rotation = ApplyInverseInertia(body, Vector3::Cross(r, p));
-
-		const Quaternion q = body.rotation;
-		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
-
-		body.rotation = Quaternion(
-			q.x + 0.5f * dq.x,
-			q.y + 0.5f * dq.y,
-			q.z + 0.5f * dq.z,
-			q.w + 0.5f * dq.w).Normalized();
+		TurnBy(body, ApplyInverseInertia(body, Math::Vector3::Cross(r, p)));
 	}
 
-	// Rotates one body by the angular positional impulse 'p' (a torque times h^2): q += 1/2 [I^-1 p, 0] q.
+	// Rotates one body by the angular positional impulse 'p' (a torque times h^2).
 	inline void ApplyAngularImpulse(RigidbodyState& body, const Math::Vector3& p)
 	{
-		using Quanta::Math::Vector3;
-		using Quanta::Math::Quaternion;
-
-		const Vector3 rotation = ApplyInverseInertia(body, p);
-
-		const Quaternion q = body.rotation;
-		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
-
-		body.rotation = Quaternion(
-			q.x + 0.5f * dq.x,
-			q.y + 0.5f * dq.y,
-			q.z + 0.5f * dq.z,
-			q.w + 0.5f * dq.w).Normalized();
+		TurnBy(body, ApplyInverseInertia(body, p));
 	}
 
-	// Corrects a rigidbody so that the error 'deltaP' between the world point 'p' and the 'worldAnchor' is removed.
-	inline float ApplyLinearCorrection(RigidbodyState& body, const Math::Vector3& p, const Math::Vector3& worldAnchor, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	// One body's side of a correction along a direction: its inverse mass there, and how it turns per unit of lambda.
+	// Computing it once serves both the lambda and the impulse.
+	struct CorrectionArm
+	{
+		float w = 0.0f;
+		Math::Vector3 turn = Math::Vector3::Zero();   // I^-1 (r x n), or I^-1 n for an angular correction
+	};
+
+	// The arm of the point at offset 'r' along 'n'. Zero for the world (nullptr).
+	inline CorrectionArm LinearArm(const RigidbodyState* body, const Math::Vector3& r, const Math::Vector3& n)
+	{
+		if (body == nullptr)
+			return {};
+
+		const Math::Vector3 rn = Math::Vector3::Cross(r, n);
+		const Math::Vector3 turn = ApplyInverseInertia(*body, rn);
+		return { body->invMass + Math::Vector3::Dot(rn, turn), turn };
+	}
+
+	// The arm of a rotation about 'n'. Zero for the world (nullptr).
+	inline CorrectionArm AngularArm(const RigidbodyState* body, const Math::Vector3& n)
+	{
+		if (body == nullptr)
+			return {};
+
+		const Math::Vector3 turn = ApplyInverseInertia(*body, n);
+		return { Math::Vector3::Dot(n, turn), turn };
+	}
+
+	// Moves the body by lambda along 'n' at its arm.
+	inline void ApplyArm(RigidbodyState& body, const CorrectionArm& arm, const Math::Vector3& n, float lambda)
+	{
+		body.position += (body.invMass * lambda) * n;
+		TurnBy(body, lambda * arm.turn);
+	}
+
+	// Removes the error 'c' along the unit direction 'n' between A's point and B's: A moves against n, B along it.
+	// a or b may be nullptr (the world). Returns the absolute value of lambda.
+	inline float CorrectAlong(RigidbodyState* a, const CorrectionArm& armA, RigidbodyState* b, const CorrectionArm& armB,
+		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	{
+		const float w = armA.w + armB.w + compliance * invDtSqr;
+		if (w < 1e-12f)
+			return 0.0f;                       // both immovable
+
+		// lambda = -C / (wA + wB + alpha / dt^2)
+		const float lambda = std::max(-c / w, -maxLambda);
+
+		if (a != nullptr) ApplyArm(*a, armA, n, lambda);
+		if (b != nullptr) ApplyArm(*b, armB, n, -lambda);
+
+		return std::abs(lambda);
+	}
+
+	// Moves the anchors pA (on a) and pB (on b) to remove 'deltaP' (a or b may be nullptr: the world).
+	// A moves against deltaP, B along it.
+	inline float ApplyLinearCorrectionAny(RigidbodyState* a, const Math::Vector3& pA, RigidbodyState* b, const Math::Vector3& pB, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
 		using Quanta::Math::Vector3;
 
-		// C = |dp|, n = dp / |dp|
 		const float c = deltaP.Length();
 		if (c < 1e-6f)
 			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
+		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
+		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
 
-		// Lever arms from each center of mass to its attachment point.
-		const Vector3 r1 = p - body.position;
+		return CorrectAlong(a, LinearArm(a, rA, n), b, LinearArm(b, rB, n), n, c, compliance, invDtSqr, maxLambda);
+	}
 
-		const float w1 = GeneralizedInverseMass(body, r1, n);
-
-		const float w = w1 + compliance * invDtSqr;
-		if (w < 1e-12f)
-			return 0.0f;                       // body is immovable
-
-		// lambda = -C / (w1 + w2 + alpha / dt^2)
-		const float lambda = std::max(-c / w, -maxLambda);
-		const Vector3 ip = lambda * n;
-
-		ApplyPositionalImpulse(body, r1, ip);
-
-		return std::abs(lambda);
+	// Corrects a rigidbody so that the error 'deltaP' between the world point 'p' and the 'worldAnchor' is removed.
+	inline float ApplyLinearCorrection(RigidbodyState& body, const Math::Vector3& p, const Math::Vector3& worldAnchor, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	{
+		return ApplyLinearCorrectionAny(&body, p, nullptr, worldAnchor, deltaP, compliance, invDtSqr, maxLambda);
 	}
 
 	// Corrects two rigidbodies so that the error 'deltaP' between the world points p1 (on body 1) and p2 (on body 2) is removed.
 	// Returns the absolute value of the lambda of the correction.
 	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2, const Math::Vector3& p1, const Math::Vector3& p2, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
-		using Quanta::Math::Vector3;
-
-		// C = |dp|, n = dp / |dp|
-		const float c = deltaP.Length();
-		if (c < 1e-6f)
-			return 0.0f;
-
-		const Vector3 n = (1.0f / c) * deltaP;
-
-		// Lever arms from each center of mass to its attachment point.
-		const Vector3 r1 = p1 - body1.position;
-		const Vector3 r2 = p2 - body2.position;
-
-		const float w1 = GeneralizedInverseMass(body1, r1, n);
-		const float w2 = GeneralizedInverseMass(body2, r2, n);
-
-		const float w = w1 + w2 + compliance * invDtSqr;
-		if (w < 1e-12f)
-			return 0.0f;                       // both bodies are immovable
-
-		// lambda = -C / (w1 + w2 + alpha / dt^2)
-		const float lambda = std::max(-c / w, -maxLambda);
-		const Vector3 p = lambda * n;
-
-		ApplyPositionalImpulse(body1, r1, p);
-		ApplyPositionalImpulse(body2, r2, Vector3(-p.x, -p.y, -p.z));
-
-		return std::abs(lambda);
+		return ApplyLinearCorrectionAny(&body1, p1, &body2, p2, deltaP, compliance, invDtSqr, maxLambda);
 	}
 
 	// Corrects a rigidbody and a particle so that the error 'deltaP' between the world point 'p1' (on the body) and the particle is removed.
@@ -153,44 +155,24 @@ namespace Quanta::ConstraintSolvers
 	{
 		using Quanta::Math::Vector3;
 
-		// C = |dp|, n = dp / |dp|
 		const float c = deltaP.Length();
 		if (c < 1e-6f)
 			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
-
-		// Lever arm from the body's center of mass to its attachment point.
-		const Vector3 r1 = p1 - body.position;
+		const CorrectionArm arm = LinearArm(&body, p1 - body.position, n);
 
 		// A particle has no rotation: its generalized inverse mass is just its inverse mass.
-		const float w1 = GeneralizedInverseMass(body, r1, n);
-		const float w2 = particle.invMass;
-
-		const float w = w1 + w2 + compliance * invDtSqr;
+		const float w = arm.w + particle.invMass + compliance * invDtSqr;
 		if (w < 1e-12f)
 			return 0.0f;                       // both are immovable
 
-		// lambda = -C / (w1 + w2 + alpha / dt^2)
 		const float lambda = std::max(-c / w, -maxLambda);
-		const Vector3 impulse = lambda * n;
 
-		ApplyPositionalImpulse(body, r1, impulse);
-		particle.pos += (-particle.invMass) * impulse;
+		ApplyArm(body, arm, n, lambda);
+		particle.pos += (-particle.invMass * lambda) * n;
 
 		return std::abs(lambda);
-	}
-
-	// Moves the anchors pA (on a) and pB (on b) to remove 'deltaP' (a or b may be nullptr: the world).
-	// The same convention as ApplyLinearCorrection: A moves against deltaP, B along it.
-	inline void ApplyLinearCorrectionAny(RigidbodyState* a, const Math::Vector3& pA, RigidbodyState* b, const Math::Vector3& pB, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
-	{
-		if (a != nullptr && b != nullptr)
-			ApplyLinearCorrection(*a, *b, pA, pB, deltaP, compliance, invDtSqr, maxLambda);
-		else if (a != nullptr)
-			ApplyLinearCorrection(*a, pA, pB, deltaP, compliance, invDtSqr, maxLambda);
-		else if (b != nullptr)
-			ApplyLinearCorrection(*b, pB, pA, -1.0f * deltaP, compliance, invDtSqr, maxLambda);
 	}
 
 	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
@@ -205,20 +187,18 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;
 
 		const Vector3 n = (1.0f / angle) * deltaRotation;
+		const CorrectionArm armA = AngularArm(a, n);
+		const CorrectionArm armB = AngularArm(b, n);
 
-		const float wA = a != nullptr ? GeneralizedInverseMassAngular(*a, n) : 0.0f;
-		const float wB = b != nullptr ? GeneralizedInverseMassAngular(*b, n) : 0.0f;
-
-		const float w = wA + wB + compliance * invDtSqr;
+		const float w = armA.w + armB.w + compliance * invDtSqr;
 		if (w < 1e-12f)
 			return 0.0f;                       // both immovable
 
 		// lambda = -angle / (wA + wB + alpha / h^2): A turns back by its share, B forward by its share.
 		const float lambda = std::max(-angle / w, -maxLambda);
-		const Vector3 p = lambda * n;
 
-		if (a != nullptr) ApplyAngularImpulse(*a, p);
-		if (b != nullptr) ApplyAngularImpulse(*b, Vector3(-p.x, -p.y, -p.z));
+		if (a != nullptr) TurnBy(*a, lambda * armA.turn);
+		if (b != nullptr) TurnBy(*b, -lambda * armB.turn);
 
 		return std::abs(lambda);
 	}
