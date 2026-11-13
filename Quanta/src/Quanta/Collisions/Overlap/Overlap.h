@@ -96,6 +96,27 @@ namespace Quanta
 		return (closestPt - particlePos).LengthSqr() <= (shape.radius + particleRadius) * (shape.radius + particleRadius);
 	}
 
+	// ---- Shape vs Non-Convex Shape ----
+	template <typename T, typename NonConvexShape,
+		typename = std::enable_if_t<NonConvexShape::Category == ShapeCategory::NonConvex>>
+		inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const NonConvexShape& mesh, const Math::Pose& meshPose)
+	{
+		const Math::Pose localPose = meshPose.WorldToLocal(shapePose);
+		const Math::Bounds localBounds = shape.ComputeBounds(localPose);
+
+		bool hit = false;
+		mesh.QueryTriangles(localBounds, [&](uint32_t t)
+			{
+				Math::Vector3 a, b, c;
+				mesh.GetTriangle(t, a, b, c);
+
+				hit = TestOverlap(shape, localPose, a, b, c, 0.0f);
+				return !hit;   // Stop at the first
+			});
+
+		return hit;
+	}
+
 	// ----- Shapes vs Softbody Triangles -----
 
 	// Sphere vs Triangle
@@ -195,27 +216,6 @@ namespace Quanta
 			return TestOverlap(a, poseA, b, poseB);
 		else
 			return TestOverlap(b, poseB, a, poseA);
-	}
-
-	// ---- Shape vs Non-Convex Shape ----
-	template <typename T, typename NonConvexShape,
-		typename = std::enable_if_t<NonConvexShape::Category == ShapeCategory::NonConvex>>
-	inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const NonConvexShape& mesh, const Math::Pose& meshPose)
-	{
-		const Math::Pose localPose = meshPose.WorldToLocal(shapePose);
-		const Math::Bounds localBounds = shape.ComputeBounds(localPose);
-
-		bool hit = false;
-		mesh.QueryTriangles(localBounds, [&](uint32_t t)
-			{
-				Math::Vector3 a, b, c;
-				mesh.GetTriangle(t, a, b, c);
-
-				hit = TestOverlap(shape, localPose, a, b, c, 0.0f);
-				return !hit;   // Stop at the first
-			});
-
-		return hit;
 	}
 
 	// Generic shape vs shape.
