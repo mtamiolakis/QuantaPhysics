@@ -373,7 +373,6 @@ namespace Quanta
 
 		std::vector<RigidParticleContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidParticleContactConstraint>().constraints;
 
-
 		for (RigidParticleContactConstraint& contact : contacts)
 		{
 			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
@@ -394,11 +393,11 @@ namespace Quanta
 				continue;
 			}
 
-			const Vector3 push = depth * contact.normal;
-
 			if (rigid != nullptr)
 			{
-				contact.correctionLambda = ConstraintSolvers::ApplyLinearCorrection(*rigid, particle, onRigid, push, 0.0f, invHSqr);
+				// The body moves against the normal, the particle along it.
+				const ConstraintSolvers::CorrectionArm arm = ConstraintSolvers::LinearArm(rigid, onRigid - rigid->position, contact.normal);
+				contact.correctionLambda = ConstraintSolvers::CorrectAlong(*rigid, arm, particle, contact.normal, depth, 0.0f, invHSqr);
 			}
 			else
 			{
@@ -406,7 +405,7 @@ namespace Quanta
 				if (particle.invMass <= 0.0f)
 					continue;
 
-				particle.pos += push;
+				particle.pos += depth * contact.normal;
 				contact.correctionLambda = depth / particle.invMass;
 			}
 
@@ -422,8 +421,8 @@ namespace Quanta
 				continue;
 
 			const Vector3 t = tangentSlide / slideLength;
-			const float wRigid = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, onRigidNow - rigid->position, t) : 0.0f;
-			const float w = particle.invMass + wRigid;
+			const ConstraintSolvers::CorrectionArm arm = ConstraintSolvers::LinearArm(rigid, rigid != nullptr ? onRigidNow - rigid->position : Vector3::Zero(), t);
+			const float w = particle.invMass + arm.w;
 			if (w < 1e-12f)
 				continue;
 
@@ -432,12 +431,13 @@ namespace Quanta
 			const float staticLimit = contact.material.staticFriction * contact.correctionLambda;
 			const float kineticLimit = contact.material.kineticFriction * contact.correctionLambda;
 
-			const Vector3 correction = lambdaTangent <= staticLimit ? tangentSlide : (kineticLimit / lambdaTangent) * tangentSlide;
+			const float undo = lambdaTangent <= staticLimit ? slideLength : (kineticLimit / lambdaTangent) * slideLength;
 
 			if (rigid != nullptr)
-				ConstraintSolvers::ApplyLinearCorrection(*rigid, particle, onRigidNow, -correction, 0.0f, invHSqr);
+				// A negative error along t: the particle moves back against t, the body along it.
+				ConstraintSolvers::CorrectAlong(*rigid, arm, particle, t, -undo, 0.0f, invHSqr);
 			else
-				particle.pos -= correction;
+				particle.pos -= undo * t;
 		}
 	}
 
@@ -473,8 +473,8 @@ namespace Quanta
 				continue;
 			}
 
-			const float wRigid = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, onRigid - rigid->position, contact.normal) : 0.0f;
-			const float w = wTriangle + wRigid;
+			const ConstraintSolvers::CorrectionArm arm = ConstraintSolvers::LinearArm(rigid, rigid != nullptr ? onRigid - rigid->position : Vector3::Zero(), contact.normal);
+			const float w = wTriangle + arm.w;
 			if (w < 1e-12f)
 				continue;
 
@@ -483,7 +483,7 @@ namespace Quanta
 				p[k]->pos += (lambda * b[k] * p[k]->invMass) * contact.normal;
 
 			if (rigid != nullptr)
-				ConstraintSolvers::ApplyPositionalImpulse(*rigid, onRigid - rigid->position, -lambda * contact.normal);
+				ConstraintSolvers::ApplyArm(*rigid, arm, contact.normal, -lambda);
 
 			contact.correctionLambda = lambda;
 
@@ -500,12 +500,12 @@ namespace Quanta
 				continue;
 
 			const Vector3 t = tangentSlide / slideLength;
-			const float wRigidT = rigid != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*rigid, rigidNow - rigid->position, t) : 0.0f;
-			const float wT = wTriangle + wRigidT;
+			const ConstraintSolvers::CorrectionArm armT = ConstraintSolvers::LinearArm(rigid, rigid != nullptr ? rigidNow - rigid->position : Vector3::Zero(), t);
+			const float wT = wTriangle + armT.w;
 			if (wT < 1e-12f)
 				continue;
 
-			// Stick while undoing it all takes no more than staticFriction * the push; otherwise slide with kineticFriction * the push.
+			// Stick while undoing it all takes no more than staticFriction * the push. Otherwise slide with kineticFriction * the push.
 			const float lambdaTangent = slideLength / wT;
 			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
 
@@ -513,7 +513,7 @@ namespace Quanta
 				p[k]->pos -= (limit * b[k] * p[k]->invMass) * t;
 
 			if (rigid != nullptr)
-				ConstraintSolvers::ApplyPositionalImpulse(*rigid, rigidNow - rigid->position, limit * t);
+				ConstraintSolvers::ApplyArm(*rigid, armT, t, limit);
 		}
 	}
 
