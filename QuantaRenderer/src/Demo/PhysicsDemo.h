@@ -71,6 +71,17 @@ namespace QuantaRenderer::Demos
 			return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
 		}
 
+		// Frees the drawn copy of a removed shape: its handle may be reused by the next shape added.
+		void ReleaseColliderMesh(Quanta::ShapeHandle shapeHandle)
+		{
+			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
+			if (found == colliderMeshes.end())
+				return;
+
+			UnloadMesh(found->second);
+			colliderMeshes.erase(found);
+		}
+
 	public:
 		PhysicsDemo(const Quanta::PhysicsWorldMemoryAllocationOptions& worldAllocOptions, const Quanta::PhysicsWorldOptions& worldOptions)
 			: Demo(), simulate(false), physicsWorld(worldAllocOptions, worldOptions)
