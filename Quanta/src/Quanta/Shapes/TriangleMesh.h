@@ -59,6 +59,18 @@ namespace Quanta
 			c = vertices[indices[3 * t + 2]];
 		}
 
+		const Math::Vector3& TriangleNormal(uint32_t t) const { return normals[t]; }
+
+		// The vertex indices of 't' triangle's corners.
+		void TriangleVertices(uint32_t t, uint32_t& i0, uint32_t& i1, uint32_t& i2) const
+		{
+			i0 = indices[3 * t];
+			i1 = indices[3 * t + 1];
+			i2 = indices[3 * t + 2];
+		}
+
+		const Math::Vector3& Vertex(uint32_t index) const { return vertices[index]; }
+
 		bool IsEdgeActive(uint32_t t, int edge) const { return (activeEdges[t] >> edge) & 1; }
 
 		bool IsFeatureActive(uint32_t t, uint16_t feature) const

@@ -274,6 +274,26 @@ namespace Quanta
 			}
 		}
 
+		// ----- Non-Convex Shapes -----
+
+		// Calls f with the non-convex shape the handle points at, as its own type.
+		template <typename F>
+		void VisitNonConvex(const ShapeHandle handle, F&& f) const
+		{
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::TriangleMesh:
+				f(GetTypeSet<TriangleMesh>().shapes[handle.GetIndex()]);
+				break;
+			case ShapeType::HeightField:
+				f(GetTypeSet<HeightField>().shapes[handle.GetIndex()]);
+				break;
+			default:
+				assert(false && "Not a non-convex shape");
+				break;
+			}
+		}
+
 		// ----- Dynamic Shapes -----
 
 		static bool IsDynamic(const ShapeType type)

@@ -41,22 +41,16 @@ namespace Quanta::PairHandlers
 	}
 
 	// Convex - NonConvex
-	inline void ConvexNonConvex(PairContext& ctx)
+	template <typename NonConvexShape>
+	void CollideConvexNonConvex(PairContext& ctx, const NonConvexShape& mesh, bool meshIsA)
 	{
 		using Math::Vector3;
 
-		const bool meshIsA = ShapeCollection::GetCategory(ctx.colliderA.shape.GetShapeType()) == ShapeCategory::NonConvex;
-		const Collider& meshCollider = meshIsA ? ctx.colliderA : ctx.colliderB;
 		const Collider& convex = meshIsA ? ctx.colliderB : ctx.colliderA;
 		const Math::Pose& meshPose = meshIsA ? ctx.PoseA() : ctx.PoseB();
 		const Math::Pose& convexPose = meshIsA ? ctx.PoseB() : ctx.PoseA();
 
-		// NonConvex is always static for now.
-		ctx.margin += GetDisplacement(ctx.narrowCtx.rigidbodies, convex.owner, ctx.dt).Length();
-
-		const TriangleMesh& mesh = ctx.narrowCtx.shapes.Get<TriangleMesh>(meshCollider.shape);
-
-		// We convert the convex shape to local space and then do tree query.
+		// We convert the convex shape to local space and then do the query.
 		const Math::Pose localPose = meshPose.WorldToLocal(convexPose);
 		const Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(convex.shape, localPose);
 		const Vector3 grow(ctx.margin, ctx.margin, ctx.margin);
@@ -68,7 +62,7 @@ namespace Quanta::PairHandlers
 			{
 				Vector3 a, b, c;
 				mesh.GetTriangle(t, a, b, c);
-				const Vector3& face = mesh.normals[t];
+				const Vector3 face = mesh.TriangleNormal(t);
 
 				ContactManifold hit;
 				if (!CollideMeshTriangle(ctx.narrowCtx.shapes, convex.shape, localPose, a, b, c, face, ctx.margin, hit))
@@ -105,6 +99,22 @@ namespace Quanta::PairHandlers
 		builder.Reduce(manifold);
 		ctx.writer.WriteNonConvex(ctx, manifold);
 	}
+	
+	// Convex - NonConvex
+	inline void ConvexNonConvex(PairContext& ctx)
+	{
+		const bool meshIsA = ShapeCollection::GetCategory(ctx.colliderA.shape.GetShapeType()) == ShapeCategory::NonConvex;
+		const Collider& meshCollider = meshIsA ? ctx.colliderA : ctx.colliderB;
+		const Collider& convex = meshIsA ? ctx.colliderB : ctx.colliderA;
+
+		// NonConvex is always static for now.
+		ctx.margin += GetDisplacement(ctx.narrowCtx.rigidbodies, convex.owner, ctx.dt).Length();
+
+		ctx.narrowCtx.shapes.VisitNonConvex(meshCollider.shape, [&](const auto& mesh)
+			{
+				CollideConvexNonConvex(ctx, mesh, meshIsA);
+			});
+	}
 
 	// Dynamic - Convex
 	inline void DynamicConvex(PairContext& ctx)
@@ -128,11 +138,12 @@ namespace Quanta::PairHandlers
 		const Collider& meshCollider = softIsA ? ctx.colliderB : ctx.colliderA;
 		const Math::Pose& meshPose = softIsA ? ctx.PoseB() : ctx.PoseA();
 
-		const TriangleMesh& mesh = ctx.narrowCtx.shapes.Get<TriangleMesh>(meshCollider.shape);
-
-		ctx.narrowCtx.shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
+		ctx.narrowCtx.shapes.VisitNonConvex(meshCollider.shape, [&](const auto& mesh)
 			{
-				SoftKernels::CollideSoftMesh(ctx, softShape, soft.owner.GetOwnerHandle(), meshCollider, meshPose, mesh);
+				ctx.narrowCtx.shapes.VisitDynamic(soft.shape, [&](const auto& softShape)
+					{
+						SoftKernels::CollideSoftMesh(ctx, softShape, soft.owner.GetOwnerHandle(), meshCollider, meshPose, mesh);
+					});
 			});
 	}
 
