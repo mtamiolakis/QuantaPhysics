@@ -710,4 +710,42 @@ namespace Quanta::Math
 	}
 
 #pragma endregion
+
+#pragma region RayTest
+
+	// Ray vs Triangle test. Triangle is counter-clockwise winding.
+	// If ray hits, 'outDistance' is the hit distance, whil 'outU' and 'outV' are the weights of 'b' and 'c' at the hit. weight of 'a' is 1-u-v.
+	inline bool RaycastTriangleFront(const Vector3& origin, const Vector3& direction, const Vector3& a, const Vector3& b, const Vector3& c,
+		float maxDistance, float& outDistance, float& outU, float& outV)
+	{
+		const Vector3 e1 = b - a;
+		const Vector3 e2 = c - a;
+
+		const Vector3 p = Vector3::Cross(direction, e2);
+		const float det = Vector3::Dot(e1, p);
+		if (det < 1e-12f)
+			return false;   // From behind, or along the triangle's plane
+
+		const float invDet = 1.0f / det;
+		const Vector3 s = origin - a;
+
+		const float u = Vector3::Dot(s, p) * invDet;
+		if (u < 0.0f || u > 1.0f)
+			return false;
+
+		const Vector3 q = Vector3::Cross(s, e1);
+		const float v = Vector3::Dot(direction, q) * invDet;
+		if (v < 0.0f || u + v > 1.0f)
+			return false;
+
+		const float distance = Vector3::Dot(e2, q) * invDet;
+		if (distance < 0.0f || distance > maxDistance)
+			return false;
+
+		outDistance = distance;
+		outU = u;
+		outV = v;
+		return true;
+	}
+#pragma endregion
 }

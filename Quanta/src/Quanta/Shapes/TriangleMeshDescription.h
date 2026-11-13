@@ -22,7 +22,7 @@ namespace Quanta
 		// Triangle indices, counter-clockwise winding.
 		std::vector<uint32_t> indices;
 
-		// Edges that bend more than this ANGLE between their two triangles are active, meaning that they push along their own normal.
+		// Edges that bend more than this angle between their two triangles are active, meaning that they push along their own normal.
 		// Flatter or concave edges push along the face instead, so bodies slide over them without catching.
 		float activeEdgeAngle = 8.0f * Math::kDegToRad;
 
