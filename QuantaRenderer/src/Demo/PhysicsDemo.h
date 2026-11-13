@@ -23,42 +23,63 @@ namespace QuantaRenderer::Demos
 		// GPU meshes of the triangle mesh shapes drawn so far, by shape handle. Freed with the demo.
 		mutable std::unordered_map<int, Mesh> colliderMeshes;
 
-		// A triangle mesh shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
+		// A non-convex shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
 		const Mesh& GetColliderMesh(Quanta::ShapeHandle shapeHandle) const
 		{
 			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
 			if (found != colliderMeshes.end())
 				return found->second;
 
-			const Quanta::TriangleMesh& shape = physicsWorld.shapes.Get<Quanta::TriangleMesh>(shapeHandle);
-			const int triangleCount = (int)shape.TriangleCount();
-
 			Mesh mesh = {};
-			mesh.triangleCount = triangleCount;
-			mesh.vertexCount = 3 * triangleCount;
 
-			// raylib frees these with its own allocator when the mesh is unloaded.
-			mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
-			mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
-
-			for (int t = 0; t < triangleCount; t++)
-			{
-				Quanta::Math::Vector3 corners[3];
-				shape.GetTriangle((uint32_t)t, corners[0], corners[1], corners[2]);
-				const Quanta::Math::Vector3& normal = shape.normals[t];
-
-				for (int k = 0; k < 3; k++)
+			physicsWorld.shapes.VisitNonConvex(shapeHandle, [&](const auto& shape)
 				{
-					float* v = mesh.vertices + 9 * t + 3 * k;
-					float* n = mesh.normals + 9 * t + 3 * k;
+					int triangleCount = 0;
+					for (uint32_t t = 0; t < shape.TriangleCount(); t++)
+						triangleCount += shape.HasTriangle(t) ? 1 : 0;
 
-					v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
-					n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
-				}
-			}
+					mesh.triangleCount = triangleCount;
+					mesh.vertexCount = 3 * triangleCount;
+
+					// raylib frees these with its own allocator when the mesh is unloaded.
+					mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+					mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+					int written = 0;
+					for (uint32_t t = 0; t < shape.TriangleCount(); t++)
+					{
+						if (!shape.HasTriangle(t))
+							continue;
+
+						Quanta::Math::Vector3 corners[3];
+						shape.GetTriangle(t, corners[0], corners[1], corners[2]);
+						const Quanta::Math::Vector3 normal = shape.TriangleNormal(t);
+
+						for (int k = 0; k < 3; k++)
+						{
+							float* v = mesh.vertices + 9 * written + 3 * k;
+							float* n = mesh.normals + 9 * written + 3 * k;
+
+							v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+							n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+						}
+						written++;
+					}
+				});
 
 			UploadMesh(&mesh, false);
 			return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
+		}
+
+		// Frees the drawn copy of a removed shape: its handle may be reused by the next shape added.
+		void ReleaseColliderMesh(Quanta::ShapeHandle shapeHandle)
+		{
+			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
+			if (found == colliderMeshes.end())
+				return;
+
+			UnloadMesh(found->second);
+			colliderMeshes.erase(found);
 		}
 
 	public:
@@ -238,6 +259,7 @@ namespace QuantaRenderer::Demos
 				break;
 			}
 			case Quanta::ShapeType::TriangleMesh:
+			case Quanta::ShapeType::HeightField:
 			{
 				// Built and uploaded the first time it's drawn, then reused.
 				const Mesh& mesh = GetColliderMesh(collider.shape);

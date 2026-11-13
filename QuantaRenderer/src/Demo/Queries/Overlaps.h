@@ -30,9 +30,9 @@ namespace QuantaRenderer::Demos
 		{
 			Quanta::ColliderHandle handle;
 			bool isTrigger = false;
+			Color defaultColor; // Color when not overlapping.
 		};
 
-		Quanta::ColliderHandle floor;
 		std::vector<SceneCollider> sceneColliders;
 
 		// The ball: floats in place (no gravity in this demo), loaded once from Ball.msh.
@@ -78,6 +78,7 @@ namespace QuantaRenderer::Demos
 		bool IsHit(Quanta::ColliderHandle handle) const;
 
 		void SpawnScene();
+		void SpawnFloor();
 		bool LoadBall();
 		void SetBallCollider(BallCollider type);
 		float ColliderRadius() const;

@@ -164,9 +164,9 @@ namespace Quanta::SoftKernels
 	}
 
 	// Spheres of a dynamic shape against a non-convex static triangle mesh.
-	template <typename SoftShape>
+	template <typename SoftShape, typename NonConvexShape>
 	void CollidePointsMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
-		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+		const Collider& meshCollider, const Math::Pose& meshPose, const NonConvexShape& mesh)
 	{
 		using Math::Vector3;
 
@@ -211,7 +211,7 @@ namespace Quanta::SoftKernels
 					{
 						Vector3 a, b, c;
 						mesh.GetTriangle(t, a, b, c);
-						const Vector3& face = mesh.normals[t];
+						const Vector3 face = mesh.TriangleNormal(t);
 
 						Hit hit;
 						uint16_t feature;
@@ -265,9 +265,9 @@ namespace Quanta::SoftKernels
 	}
 
 	// Triangles of a dynamic shape against a static triangle mesh's convex edges.
-	template <typename TrianglesShape>
+	template <typename TrianglesShape, typename NonConvexShape>
 	void CollideTrianglesMesh(const PairContext& ctx, const TrianglesShape& soft, SoftbodyHandle softHandle,
-		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+		const Collider& meshCollider, const Math::Pose& meshPose, const NonConvexShape& mesh)
 	{
 		using Math::Vector3;
 
@@ -316,14 +316,16 @@ namespace Quanta::SoftKernels
 						if (mesh.activeEdges[m] == 0)
 							return true;
 
+						uint32_t corner[3];
+						mesh.TriangleVertices(m, corner[0], corner[1], corner[2]);
 						for (int e = 0; e < 3; e++)
 						{
 							if (!mesh.IsEdgeActive(m, e))
 								continue;
 
 							// An edge shared by two triangles is found from both: test it once.
-							const uint32_t i0 = mesh.indices[3 * m + e];
-							const uint32_t i1 = mesh.indices[3 * m + (e + 1) % 3];
+							const uint32_t i0 = corner[e];
+							const uint32_t i1 = corner[(e + 1) % 3];
 							const uint64_t key = i0 < i1 ? ((uint64_t)i0 << 32) | i1 : ((uint64_t)i1 << 32) | i0;
 
 							bool seen = false;
@@ -335,7 +337,7 @@ namespace Quanta::SoftKernels
 								tested[testedCount++] = key;
 
 							TriangleContact hit;
-							if (!TestMeshEdgeTriangle(mesh.vertices[i0], mesh.vertices[i1], a, b, c, outward, thickness, ctx.margin, hit))
+							if (!TestMeshEdgeTriangle(mesh.Vertex(i0), mesh.Vertex(i1), a, b, c, outward, thickness, ctx.margin, hit))
 								continue;
 
 							// A hit at a corner is that particle's vertex contact, already made.
@@ -497,9 +499,9 @@ namespace Quanta::SoftKernels
 	}
 
 	// Soft-NonConvex mesh: the soft shape's points against the mesh's triangles.
-	template <typename SoftShape>
+	template <typename SoftShape, typename NonConvexShape>
 	void CollideSoftMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
-		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+		const Collider& meshCollider, const Math::Pose& meshPose, const NonConvexShape& mesh)
 	{
 		if constexpr (SoftShape::kHasTriangles)
 		{
