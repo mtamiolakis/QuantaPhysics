@@ -8,6 +8,8 @@
 #include <Quanta/Softbodies/SoftbodySet.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
+#include <Quanta/Handles/SoftbodyHandle.h>
+
 #include <assert.h>
 
 namespace Quanta {
@@ -78,12 +80,30 @@ namespace Quanta {
 
 		void Clear();
 
-		Softbody& GetInternalSoftbody(const SoftbodyHandle handle);
+		Softbody& GetInternalSoftbody(const SoftbodyHandle handle)
+		{
+			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
 
-		BodyActivity& GetInternalActivity(const SoftbodyHandle handle);
+			return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+		}
 
-		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const;
+		BodyActivity& GetInternalActivity(const SoftbodyHandle handle)
+		{
+			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+		}
 
-		const BodyActivity& GetInternalActivity(const SoftbodyHandle handle) const;
+		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const
+		{
+			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+
+			return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
+		}
+
+		const BodyActivity& GetInternalActivity(const SoftbodyHandle handle) const
+		{
+			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+		}
 	};
 }

@@ -10,6 +10,7 @@
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
 #include <Quanta/ActivityManager/BodyActivity.h>
+#include <Quanta/Solver/ConstraintSolvers.h>
 
 #include <stdint.h>
 
@@ -27,6 +28,9 @@ namespace Quanta {
 		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
 		std::vector<BodyActivity> activity; // Sleep activity.
+
+		// World inverse inertia, set after each substep's position solve. Used for the velocity solve.
+		std::vector<Math::Matrix3x3> invInertiaWorld;
 
 		// --- Cold data for each body ---
 		std::vector<RigidbodyDescriptionProperties> descriptionProperties; // The properties the body is set up with.
@@ -78,6 +82,7 @@ namespace Quanta {
 			vel.reserve(expectedBodyCount);
 			prevVel.reserve(expectedBodyCount);
 			activity.reserve(expectedBodyCount);
+			invInertiaWorld.reserve(expectedBodyCount);
 			collisionDetectionMode.reserve(expectedBodyCount);
 			localMassPose.reserve(expectedBodyCount);
 			descriptionProperties.reserve(expectedBodyCount);
@@ -117,6 +122,7 @@ namespace Quanta {
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			activity.push_back(BodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
+			invInertiaWorld.push_back(ConstraintSolvers::WorldInverseInertia(currState.back()));
 
 			collisionDetectionMode.push_back(desc.collisionDetectionMode);
 
@@ -142,6 +148,7 @@ namespace Quanta {
 			prevPose.push_back(source.prevPose[sourceIndex]);
 			prevVel.push_back(source.prevVel[sourceIndex]);
 			activity.push_back(source.activity[sourceIndex]);
+			invInertiaWorld.push_back(source.invInertiaWorld[sourceIndex]);
 
 			descriptionProperties.push_back(source.descriptionProperties[sourceIndex]);
 			localMassPose.push_back(source.localMassPose[sourceIndex]);
@@ -181,6 +188,8 @@ namespace Quanta {
 				localMassPose[index] = std::move(localMassPose[lastIndex]);
 				prevPose[index] = std::move(prevPose[lastIndex]);
 				activity[index] = std::move(activity[lastIndex]);
+				invInertiaWorld[index] = invInertiaWorld[lastIndex];
+
 				attachedJoints[index] = std::move(attachedJoints[lastIndex]);
 				attachedColliders[index] = std::move(attachedColliders[lastIndex]);
 				descriptionProperties[index] = std::move(descriptionProperties[lastIndex]);
@@ -193,6 +202,7 @@ namespace Quanta {
 			prevVel.pop_back();
 			prevPose.pop_back();
 			activity.pop_back();
+			invInertiaWorld.pop_back();
 
 			collisionDetectionMode.pop_back();
 			localMassPose.pop_back();
@@ -214,6 +224,7 @@ namespace Quanta {
 			prevPose.clear();
 			prevVel.clear();
 			activity.clear();
+			invInertiaWorld.clear();
 
 			collisionDetectionMode.clear();
 

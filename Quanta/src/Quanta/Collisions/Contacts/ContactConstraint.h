@@ -164,6 +164,7 @@ namespace Quanta
 
 		// Solver extras
 		float correctionLambda;
+		Math::Vector3 normal;   // From B towards A, set by the position pass
 	};
 
 	// Softbody Particle vs Softbody Triangle

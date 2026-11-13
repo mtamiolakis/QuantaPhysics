@@ -24,6 +24,12 @@ namespace Quanta
 	namespace Math
 	{
 		struct Pose;
+		struct Matrix3x3;
+	}
+
+	namespace ConstraintSolvers
+	{
+		struct VelocityBody;
 	}
 
 	class QUANTA_API XPBDSolver
@@ -51,6 +57,11 @@ namespace Quanta
 			RigidbodyVelocity* vel = nullptr;
 			RigidbodyVelocity* prevVel = nullptr;
 			const Math::Pose* prevPose = nullptr;
+			const Math::Matrix3x3* invInertiaWorld = nullptr;   // Valid in the velocity pass only
+
+			// The body for the velocity pass.
+			ConstraintSolvers::VelocityBody Velocity() const;
+			ConstraintSolvers::VelocityBody PrevVelocity() const;
 		};
 
 		RigidAccess GetRigid(RigidbodyHandle body);
