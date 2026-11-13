@@ -173,7 +173,7 @@ namespace Quanta
 
 		int GetBodyCount() const
 		{
-			return rigidbodies.GetActiveSet().Size() + softbodies.GetActiveSet().Size();
+			return GetSoftbodyCount() + GetRigidbodyCount();
 		}
 
 		// ------ Softbodies -------
@@ -226,6 +226,11 @@ namespace Quanta
 			return SoftbodyRef(handle, this);
 		}
 
+		int GetSoftbodyCount() const
+		{
+			return softbodies.Size();
+		}
+
 		// ------ Rigidbodies -------
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 		{
@@ -270,6 +275,11 @@ namespace Quanta
 		RigidbodyRef GetReference(const RigidbodyHandle handle)
 		{
 			return RigidbodyRef(handle, this);
+		}
+
+		int GetRigidbodyCount() const
+		{
+			return rigidbodies.Size();
 		}
 
 		const std::vector<ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const
@@ -338,6 +348,11 @@ namespace Quanta
 
 			// Remove the actual joint and from to the internal lookup data of the bodies.
 			joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
+		}
+
+		int GetJointCount() const
+		{
+			return joints.Size();
 		}
 
 		// ------ Shapes -------

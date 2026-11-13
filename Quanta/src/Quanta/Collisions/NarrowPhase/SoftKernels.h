@@ -163,6 +163,233 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// Spheres of a dynamic shape against a non-convex static triangle mesh.
+	template <typename SoftShape>
+	void CollidePointsMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+	{
+		using Math::Vector3;
+
+		static constexpr int kMaxHits = 4;
+		static constexpr float kSameDirection = 0.95f;   // Within about 18 degrees: one push
+
+		const float radius = soft.GetRadius();
+		const float reach = radius + ctx.margin;
+
+		// Only points near the mesh.
+		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(meshCollider.shape, meshPose);
+		bounds.min -= reach;
+		bounds.max += reach;
+
+		soft.QueryPoints(bounds, [&](uint32_t point)
+			{
+				const Vector3& p = soft.PointPosition(point);
+				if (!bounds.Contains(p))
+					return;
+
+				// In the mesh's space: its triangles are used as stored.
+				const Vector3 local = meshPose.WorldToLocal(p);
+				const Vector3 localPrevious = meshPose.WorldToLocal(soft.PointPreviousPosition(point));
+
+				// The triangles near the point's path over the substep.
+				Math::Bounds query(local, Vector3::Zero());
+				query.Encapsulate(localPrevious);
+				query.min -= reach;
+				query.max += reach;
+
+				struct Hit
+				{
+					Vector3 point;
+					Vector3 normal;
+					float depth;
+				};
+
+				Hit hits[kMaxHits];
+				int hitCount = 0;
+
+				mesh.QueryTriangles(query, [&](uint32_t t)
+					{
+						Vector3 a, b, c;
+						mesh.GetTriangle(t, a, b, c);
+						const Vector3& face = mesh.normals[t];
+
+						Hit hit;
+						uint16_t feature;
+						if (!TestParticleMeshTriangle(local, localPrevious, radius, a, b, c, face, ctx.margin, hit.point, hit.normal, feature))
+							return;
+
+						// On an inactive edge or corner, push along the face: a smooth surface has no edges to catch on.
+						if (!mesh.IsFeatureActive(t, feature))
+							hit.normal = face;
+
+						hit.depth = radius - Vector3::Dot(local - hit.point, hit.normal);
+
+						// A hit pushing the same way as one already found: keep the deeper.
+						for (int h = 0; h < hitCount; h++)
+						{
+							if (Vector3::Dot(hits[h].normal, hit.normal) > kSameDirection)
+							{
+								if (hit.depth > hits[h].depth)
+									hits[h] = hit;
+								return;
+							}
+						}
+
+						if (hitCount < kMaxHits)
+						{
+							hits[hitCount++] = hit;
+							return;
+						}
+
+						// Full: it replaces the shallowest, if it's deeper.
+						int shallowest = 0;
+						for (int h = 1; h < hitCount; h++)
+							if (hits[h].depth < hits[shallowest].depth)
+								shallowest = h;
+						if (hit.depth > hits[shallowest].depth)
+							hits[shallowest] = hit;
+					});
+
+				const uint32_t particle = soft.PointParticle(point);
+
+				for (int h = 0; h < hitCount; h++)
+				{
+					ContactPoint contact;
+					contact.point = meshPose.LocalToWorld(hits[h].point);
+					contact.normal = meshPose.DirectionLocalToWorld(hits[h].normal);
+					contact.depth = hits[h].depth;
+
+					ctx.writer.WriteParticleRigid(ctx, softHandle, particle, radius, meshCollider, contact);
+				}
+			});
+	}
+
+	// Triangles of a dynamic shape against a static triangle mesh's convex edges.
+	template <typename TrianglesShape>
+	void CollideTrianglesMesh(const PairContext& ctx, const TrianglesShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+	{
+		using Math::Vector3;
+
+		static constexpr int kMaxHits = 3;
+		static constexpr int kMaxEdges = 32;             // Edges tested per triangle, to skip the ones shared by two mesh triangles
+		static constexpr float kSameDirection = 0.95f;   // Within about 18 degrees: one push
+
+		const float thickness = soft.GetRadius();
+		const float reach = thickness + ctx.margin;
+
+		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(meshCollider.shape, meshPose);
+		bounds.min -= reach;
+		bounds.max += reach;
+
+		soft.QueryTriangles(bounds, [&](uint32_t t)
+			{
+				uint32_t v0, v1, v2;
+				soft.TriangleCorners(t, v0, v1, v2);
+
+				// In the mesh's space: its edges are used as stored.
+				const Vector3 a = meshPose.WorldToLocal(soft.PointPosition(v0));
+				const Vector3 b = meshPose.WorldToLocal(soft.PointPosition(v1));
+				const Vector3 c = meshPose.WorldToLocal(soft.PointPosition(v2));
+
+				// Outward, because the triangles are wound outwards.
+				const Vector3 cross = Vector3::Cross(b - a, c - a);
+				const float area2 = cross.Length();
+				if (area2 < 1e-12f)
+					return true;   // Collapsed triangle
+				const Vector3 outward = cross / area2;
+
+				Math::Bounds query(a, Vector3::Zero());
+				query.Encapsulate(b);
+				query.Encapsulate(c);
+				query.min -= reach;
+				query.max += reach;
+
+				TriangleContact hits[kMaxHits];
+				int hitCount = 0;
+
+				uint64_t tested[kMaxEdges];
+				int testedCount = 0;
+
+				mesh.QueryTriangles(query, [&](uint32_t m)
+					{
+						if (mesh.activeEdges[m] == 0)
+							return true;
+
+						for (int e = 0; e < 3; e++)
+						{
+							if (!mesh.IsEdgeActive(m, e))
+								continue;
+
+							// An edge shared by two triangles is found from both: test it once.
+							const uint32_t i0 = mesh.indices[3 * m + e];
+							const uint32_t i1 = mesh.indices[3 * m + (e + 1) % 3];
+							const uint64_t key = i0 < i1 ? ((uint64_t)i0 << 32) | i1 : ((uint64_t)i1 << 32) | i0;
+
+							bool seen = false;
+							for (int k = 0; k < testedCount && !seen; k++)
+								seen = tested[k] == key;
+							if (seen)
+								continue;
+							if (testedCount < kMaxEdges)
+								tested[testedCount++] = key;
+
+							TriangleContact hit;
+							if (!TestMeshEdgeTriangle(mesh.vertices[i0], mesh.vertices[i1], a, b, c, outward, thickness, ctx.margin, hit))
+								continue;
+
+							// A hit at a corner is that particle's vertex contact, already made.
+							constexpr float kVertex = 1.0f - 1e-4f;
+							if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
+								continue;
+
+							// Pushing the same way as one already found (two edges of one crest meeting at a corner): keep the deeper.
+							bool merged = false;
+							for (int h = 0; h < hitCount && !merged; h++)
+							{
+								if (Vector3::Dot(hits[h].normal, hit.normal) > kSameDirection)
+								{
+									if (hit.depth > hits[h].depth)
+										hits[h] = hit;
+									merged = true;
+								}
+							}
+							if (merged)
+								continue;
+
+							if (hitCount < kMaxHits)
+							{
+								hits[hitCount++] = hit;
+								continue;
+							}
+
+							// Full: it replaces the shallowest, if it's deeper.
+							int shallowest = 0;
+							for (int h = 1; h < hitCount; h++)
+								if (hits[h].depth < hits[shallowest].depth)
+									shallowest = h;
+							if (hit.depth > hits[shallowest].depth)
+								hits[shallowest] = hit;
+						}
+
+						return true;
+					});
+
+				const uint32_t corners[3] = { soft.PointParticle(v0), soft.PointParticle(v1), soft.PointParticle(v2) };
+
+				for (int h = 0; h < hitCount; h++)
+				{
+					TriangleContact contact = hits[h];
+					contact.point = meshPose.LocalToWorld(contact.point);
+					contact.normal = meshPose.DirectionLocalToWorld(contact.normal);
+
+					ctx.writer.WriteTriangleRigid(ctx, softHandle, corners, thickness, meshCollider, contact);
+				}
+
+				return true;
+			});
+	}
+
 	// Triangles of a dynamic shape against a rigid or static collider (the corners' vertex contacts are made separately).
 	template <typename TrianglesShape>
 	void CollideTrianglesRigid(const PairContext& ctx, const TrianglesShape& soft, SoftbodyHandle softHandle,
@@ -266,6 +493,22 @@ namespace Quanta::SoftKernels
 		else
 		{
 			static_assert(sizeof(SoftShape) == 0, "No soft-rigid kernel for this shape yet");
+		}
+	}
+
+	// Soft-NonConvex mesh: the soft shape's points against the mesh's triangles.
+	template <typename SoftShape>
+	void CollideSoftMesh(const PairContext& ctx, const SoftShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const TriangleMesh& mesh)
+	{
+		if constexpr (SoftShape::kHasTriangles)
+		{
+			CollidePointsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);		// Collide all particles against the triangles of the softbody.
+			CollideTrianglesMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);	// Collide convex details (edges) of the static mesh against the softbody triangles.
+		}
+		else if constexpr (SoftShape::kHasPoints)
+		{
+			CollidePointsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);
 		}
 	}
 }

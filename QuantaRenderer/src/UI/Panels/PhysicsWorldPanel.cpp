@@ -19,16 +19,6 @@ namespace QuantaRenderer::UI
 
 	void PhysicsWorldPanel::DrawContent(ApplicationContext& context)
 	{
-		// The fixed time step belongs to the application, so it's editable even without a world.
-		ImGui::SeparatorText("Time step");
-
-		float fixedDtMs = 1000.0f * context.fixedDt;
-		if (ImGui::SliderFloat("Fixed time step", &fixedDtMs, kMinFixedDtMs, kMaxFixedDtMs, "%.2f ms", ImGuiSliderFlags_AlwaysClamp))
-			context.fixedDt = 0.001f * fixedDtMs;
-		ImGui::SetItemTooltip("Simulated time per FixedUpdate. Smaller steps are more accurate and cost more per second.");
-
-		ImGui::TextDisabled("%.1f steps per second", 1.0f / context.fixedDt);
-
 		Quanta::PhysicsWorld* world = context.physicsWorld;
 		if (world == nullptr)
 		{
@@ -38,6 +28,30 @@ namespace QuantaRenderer::UI
 		}
 
 		Quanta::PhysicsWorldOptions& options = world->options;
+
+		ImGui::SeparatorText("World Stats");
+
+		ImGui::TextDisabled("Bodies Total: %d", world->GetBodyCount());
+		ImGui::TextDisabled("Rigidbodies: %d", world->GetRigidbodyCount());
+		ImGui::TextDisabled("Softbodies: %d", world->GetSoftbodyCount());
+		ImGui::TextDisabled("Joints: %d", world->GetJointCount());
+		const Quanta::ContactCacheStats& s = world->GetContactCacheStats();
+		ImGui::TextDisabled("Contacts: %d (reused %d, added %d, removed %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts);
+		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.reusedPoints);
+		if (options.enableSleeping)
+		{
+			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
+			ImGui::TextDisabled("Sleeping bodies: %d", world->GetSleepingBodyCount());
+		}
+
+		ImGui::SeparatorText("Time step");
+
+		float fixedDtMs = 1000.0f * context.fixedDt;
+		if (ImGui::SliderFloat("Fixed time step", &fixedDtMs, kMinFixedDtMs, kMaxFixedDtMs, "%.2f ms", ImGuiSliderFlags_AlwaysClamp))
+			context.fixedDt = 0.001f * fixedDtMs;
+		ImGui::SetItemTooltip("Simulated time per FixedUpdate. Smaller steps are more accurate and cost more per second.");
+
+		ImGui::TextDisabled("%.1f steps per second", 1.0f / context.fixedDt);
 
 		ImGui::SliderInt("Substeps", &options.solverSubsteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Solver substeps per fixed step. More substeps make stiffer, more stable contacts and constraints.");
@@ -61,17 +75,9 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Sleeping");
 		ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
-		if (options.enableSleeping)
-		{
-			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
-			ImGui::TextDisabled("Sleeping bodies: %d", world->GetSleepingBodyCount());
-		}
 
 		ImGui::SeparatorText("Collisions");
 
-		const Quanta::ContactCacheStats& s = world->GetContactCacheStats();
-		ImGui::TextDisabled("Contacts: %d (reused %d, added %d, removed %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts);
-		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.reusedPoints);
 
 		if (ImGui::DragFloat("Broad phase margin", &options.broadPhaseMargin, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
 			options.speculativeDistance = std::min(options.broadPhaseMargin, options.speculativeDistance);

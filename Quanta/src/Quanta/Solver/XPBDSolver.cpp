@@ -294,11 +294,18 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
+		SolveRigidRigidContacts<RigidRigidContactConstraint>(worldOptions, invHSqr);
+		SolveRigidRigidContacts<RigidRigidNonConvexContactConstraint>(worldOptions, invHSqr);
+	}
+
+	template<typename T>
+	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
 		using Math::Vector3;
 
-		std::vector<RigidRigidContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().constraints;
+		std::vector<T>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints;
 
-		for (RigidRigidContactConstraint& contact : contacts)
+		for (T& contact : contacts)
 		{
 			// A static collider has no body: its points are already in world space.
 			const RigidAccess accessA = GetRigid(contact.ownerA);
@@ -321,15 +328,17 @@ namespace Quanta
 				const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
 				const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
 
+				const Vector3 n = PointNormal(contact, i);
+
 				// How far they overlap along the normal. A contact only pushes, never pulls.
-				const float depth = Vector3::Dot(turnedA - turnedB, contact.normal);
+				const float depth = Vector3::Dot(turnedA - turnedB, n);
 				if (depth <= 0.0f)
 				{
 					point.correctionLambda = 0.0f;
 					continue;
 				}
 
-				const Vector3 error = depth * contact.normal;
+				const Vector3 error = depth * n;
 
 				// A moves against the normal, B along it, split by their generalized inverse masses.
 				if (bodyA != nullptr && bodyB != nullptr)
@@ -602,9 +611,10 @@ namespace Quanta
 		}
 	}
 
-	// Static friction: holds each anchored point in place against its partner. When the slide since anchoring is too large
-	// for the normal push to hold, the point slips: B's anchor moves under A's, and kinetic friction acts in the velocity pass.
-	void Quanta::XPBDSolver::ApplyStaticFriction(RigidRigidContactConstraint& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
+	// Static friction: holds each anchored point in place against its partner. 
+	// When the relative slide is too much, anchor moves and kinetic friction takes over.
+	template<typename T>
+	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
 		using Math::Vector3;
 
@@ -619,9 +629,11 @@ namespace Quanta
 			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
 			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
 
+			const Vector3 n = PointNormal(contact, i);
+
 			// Along the surface only.
 			const Vector3 gap = pA - pB;
-			const Vector3 gapTangent = gap - Vector3::Dot(gap, contact.normal) * contact.normal;
+			const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
 
 			const float gapLength = gapTangent.Length();
 			if (gapLength < 1e-7f)
@@ -798,12 +810,19 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		SolveRigidContactVelocities<RigidRigidContactConstraint>(worldOptions, h);
+		SolveRigidContactVelocities<RigidRigidNonConvexContactConstraint>(worldOptions, h);
+	}
+
+	template<typename T>
+	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	{
 		using Math::Vector3;
 
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
 
-		for (RigidRigidContactConstraint& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>().constraints)
+		for (T& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints)
 		{
 			// The bodies (nullptr for a static collider).
 			const RigidAccess accessA = GetRigid(contact.ownerA);
@@ -811,10 +830,10 @@ namespace Quanta
 			RigidbodyState* stateA = accessA.state; RigidbodyVelocity* velA = accessA.vel; RigidbodyVelocity* prevVelA = accessA.prevVel;
 			RigidbodyState* stateB = accessB.state; RigidbodyVelocity* velB = accessB.vel; RigidbodyVelocity* prevVelB = accessB.prevVel;
 
-			const Vector3& n = contact.normal;
 
 			float totalLambda = 0.0f;   // Normal corrections of the touching points
 			float lever = 0.0f;         // Distance from the rolling body's center to the contact
+			Vector3 rollingNormal = Vector3::Zero();
 
 			for (int i = 0; i < contact.pointCount; i++)
 			{
@@ -824,6 +843,8 @@ namespace Quanta
 				if (point.correctionLambda <= 0.0f)
 					continue;
 
+				const Vector3& n = PointNormal(contact, i);
+
 				const Vector3 pA = stateA != nullptr ? stateA->position + point.offsetA : point.offsetA;
 				const Vector3 pB = stateB != nullptr ? stateB->position + point.offsetB : point.offsetB;
 
@@ -832,6 +853,7 @@ namespace Quanta
 
 				totalLambda += point.correctionLambda;
 				lever = std::max(lever, stateA != nullptr && stateA->invMass > 0.0f ? rA.Length() : rB.Length());
+				rollingNormal += point.correctionLambda * n;
 
 				// Relative velocity at the contact. Positive normal part: approaching.
 				const Vector3 vRelA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *velA, pA) : Vector3::Zero();
@@ -878,7 +900,7 @@ namespace Quanta
 
 				ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, (dvLength / (wA + wB)) * direction);
 			}
-		
+
 			// Rolling resistance: slow the relative rolling, up to what the surfaces allow
 			if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
 			{
@@ -887,7 +909,8 @@ namespace Quanta
 
 				// Rolling only: spin around the normal is left alone.
 				const Vector3 wRel = wA - wB;
-				const Vector3 rolling = wRel - Vector3::Dot(wRel, n) * n;
+				const Vector3 nRoll = rollingNormal.Normalized();
+				const Vector3 rolling = wRel - Vector3::Dot(wRel, nRoll) * nRoll;
 
 				const float rollingSpeed = rolling.Length();
 				if (rollingSpeed > 1e-6f)
