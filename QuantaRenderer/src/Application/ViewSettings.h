@@ -13,8 +13,8 @@ namespace QuantaRenderer
 		float lightElevation = 55.0f;	// above the horizon
 
 		bool shadows = true;
-		float shadowArea = 30.0f;		// width of the square the shadow map covers, in metres, centred on the origin
-		float shadowSoftness = 0.05f;	// penumbra width per metre between occluder and receiver; 0 = hard
+		float shadowArea = 70.0f;		// width of the square the shadow map covers, in metres, centred on the origin
+		float shadowSoftness = 0.03f;	// penumbra width per metre between occluder and receiver; 0 = hard
 
 		// Debug views
 		bool showBroadPhaseBounds = false;	// every broad phase proxy's bounds, active and static
