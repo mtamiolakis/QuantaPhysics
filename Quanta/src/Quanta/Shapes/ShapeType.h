@@ -14,6 +14,7 @@ namespace Quanta
 
 		// Non-Convex
 		TriangleMesh,
+		HeightField,
 
 		// Softbodies
 		SoftbodyParticles,
