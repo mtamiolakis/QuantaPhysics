@@ -11,17 +11,26 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
 
+// Tests Shape vs Non-Convex Shape
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/BoxMeshTriangle.h>
+
+// Tests Dynamic Shape vs Non-Convex Shape
+#include <Quanta/Collisions/NarrowPhase/Tests/ParticleMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/MeshEdgeTriangle.h>
+
 // Tests Shape vs Point
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxPoint.h>
 
-// Tests Shape vs Triangle
+// Tests Shape vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxTriangle.h>
 
-// Tests Particle vs Triangle
+// Tests Particle vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleTriangle.h>
 
 namespace Quanta
@@ -70,6 +79,22 @@ namespace Quanta
 		out.normal = -out.normal;
 
 		return touching;
+	}
+
+	// Tests a shape vs a Mesh's triangle
+	inline bool CollideMeshTriangle(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose,
+		const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& faceNormal, float margin, ContactManifold& out)
+	{
+		switch (shape.GetShapeType())
+		{
+		case ShapeType::Sphere:  
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Sphere>(shape), pose, margin, out);
+		case ShapeType::Capsule: 
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Capsule>(shape), pose, margin, out);
+		case ShapeType::Box:     
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Box>(shape), pose, margin, out);
+		default:                return false;   // TODO: Capsule & Box
+		}
 	}
 
 	// Tests a shape vs particle (point w/ radius). Outputs the contact point

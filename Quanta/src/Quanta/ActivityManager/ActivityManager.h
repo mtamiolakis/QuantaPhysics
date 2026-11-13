@@ -210,6 +210,9 @@ namespace Quanta
 			for (const RigidRigidContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidContactConstraint>().constraints)
 				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
 
+			for (const RigidRigidNonConvexContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
+				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
+
 			for (const RigidParticleContactConstraint& contact : activeContactSet.GetTypeSet<RigidParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
 
@@ -343,21 +346,42 @@ namespace Quanta
 			{
 				islandContacts.clear();
 
-				const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
-
-				for (size_t i = 0; i < rigid.constraints.size(); i++)
 				{
-					const RigidRigidContactConstraint& contact = rigid.constraints[i];
+					const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
 
-					int node = NodeOf(context, contact.ownerA);
-					if (node < 0)
-						node = NodeOf(context, contact.ownerB);
-					if (node < 0)
-						continue;
+					for (size_t i = 0; i < rigid.constraints.size(); i++)
+					{
+						const RigidRigidContactConstraint& contact = rigid.constraints[i];
 
-					const int island = rootToIsland[Find((uint32_t)node)];
-					if (island >= 0)
-						islandContacts.emplace_back(rigid.indexToHandle[i], island);
+						int node = NodeOf(context, contact.ownerA);
+						if (node < 0)
+							node = NodeOf(context, contact.ownerB);
+						if (node < 0)
+							continue;
+
+						const int island = rootToIsland[Find((uint32_t)node)];
+						if (island >= 0)
+							islandContacts.emplace_back(rigid.indexToHandle[i], island);
+					}
+				}
+
+				{
+					const ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidNonConvexContactConstraint>();
+
+					for (size_t i = 0; i < rigid.constraints.size(); i++)
+					{
+						const RigidRigidNonConvexContactConstraint& contact = rigid.constraints[i];
+
+						int node = NodeOf(context, contact.ownerA);
+						if (node < 0)
+							node = NodeOf(context, contact.ownerB);
+						if (node < 0)
+							continue;
+
+						const int island = rootToIsland[Find((uint32_t)node)];
+						if (island >= 0)
+							islandContacts.emplace_back(rigid.indexToHandle[i], island);
+					}
 				}
 			}
 
@@ -434,11 +458,21 @@ namespace Quanta
 
 			if (setIndex < (int)context.contacts.constraintSets.size())
 			{
-				ContactConstraintTypeSet<RigidRigidContactConstraint>& sleeping =
-					context.contacts.constraintSets[setIndex].GetTypeSet<RigidRigidContactConstraint>();
+				{
+					ContactConstraintTypeSet<RigidRigidContactConstraint>& sleeping =
+						context.contacts.constraintSets[setIndex].GetTypeSet<RigidRigidContactConstraint>();
 
-				for (int n = (int)sleeping.Size(); n > 0; n--)
-					context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);
+					for (int n = (int)sleeping.Size(); n > 0; n--)
+						context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);
+				}
+
+				{
+					ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>& sleeping =
+						context.contacts.constraintSets[setIndex].GetTypeSet<RigidRigidNonConvexContactConstraint>();
+
+					for (int n = (int)sleeping.Size(); n > 0; n--)
+						context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);
+				}
 			}
 
 			context.rigidbodies.ReleaseSet(setIndex);
@@ -534,6 +568,12 @@ namespace Quanta
 			ContactConstraintSet& activeContacts = contactConstraints.GetActiveSet();
 
 			for (const RigidRigidContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidContactConstraint>().constraints)
+			{
+				MarkToWake(SetOf(context, contact.ownerA));
+				MarkToWake(SetOf(context, contact.ownerB));
+			}
+
+			for (const RigidRigidNonConvexContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, contact.ownerA));
 				MarkToWake(SetOf(context, contact.ownerB));

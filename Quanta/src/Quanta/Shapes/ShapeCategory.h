@@ -8,6 +8,7 @@ namespace Quanta
 	enum class ShapeCategory : uint8_t
 	{
 		Convex,
+		NonConvex,
 		Dynamic, // Deformable shape, for softbodies, etc
 		Count,
 	};

@@ -91,6 +91,14 @@ namespace Quanta {
 
 		bool IsRigidbodySleepCandidate(const RigidbodyHandle handle) const;
 
+		int Size() const
+		{
+			int cnt = 0;
+			for (auto& set : bodySets)
+				cnt += set.Size();
+			return cnt;
+		}
+
 		void Clear();
 
 		// ----- Getters for internal data -----

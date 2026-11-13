@@ -68,6 +68,14 @@ namespace Quanta {
 
 		void ApplyPendingChanges();
 
+		int Size() const
+		{
+			int cnt = 0;
+			for (auto& set : bodySets)
+				cnt += set.Size();
+			return cnt;
+		}
+
 		void Clear();
 
 		Softbody& GetInternalSoftbody(const SoftbodyHandle handle);

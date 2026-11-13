@@ -17,7 +17,7 @@ namespace Quanta
 			: cache(cache), constraints(constraints), rigidbodies(rigidbodies)
 		{}
 
-		// Rigid-rigid
+		// Convex-Convex
 		void WriteConvex(const PairContext& c, const ContactManifold& manifold)
 		{
 			const RigidbodyState* stateA = BodyState(c.colliderA.owner);
@@ -44,6 +44,41 @@ namespace Quanta
 				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
 				cc.points[i].featureId = manifold.points[i].featureId;
 				cc.points[i].correctionLambda = 0.0f;
+			}
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Convex-NonConvex
+		void WriteNonConvex(const PairContext& c, const NonConvexManifold& manifold)
+		{
+			const RigidbodyState* stateA = BodyState(c.colliderA.owner);
+			const RigidbodyState* stateB = BodyState(c.colliderB.owner);
+
+			RigidRigidNonConvexContactConstraint cc = {};
+			cc.ownerA = c.colliderA.owner;
+			cc.ownerB = c.colliderB.owner;
+			cc.pointCount = manifold.pointCount;
+			cc.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
+			cc.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
+			cc.material = { c.material.staticFriction, c.material.kineticFriction, c.material.restitution, c.material.rollingResistance };
+
+			for (int i = 0; i < manifold.pointCount; i++)
+			{
+				const NonConvexManifoldPoint& p = manifold.points[i];
+
+				// Each body gets the point on its own surface.
+				const Math::Vector3 onA = p.point + (0.5f * p.depth) * p.normal;
+				const Math::Vector3 onB = p.point - (0.5f * p.depth) * p.normal;
+
+				cc.points[i].anchorA = ToBodyLocal(c.colliderA.owner, onA);
+				cc.points[i].anchorB = ToBodyLocal(c.colliderB.owner, onB);
+				cc.points[i].offsetA = stateA != nullptr ? onA - stateA->position : onA;
+				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
+				cc.points[i].featureId = p.featureId;
+				cc.points[i].correctionLambda = 0.0f;
+				cc.points[i].normal = p.normal;
+				cc.points[i].triangle = p.triangle;
 			}
 
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);

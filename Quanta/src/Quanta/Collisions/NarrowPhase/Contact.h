@@ -26,6 +26,22 @@ namespace Quanta
 		int pointCount;
 	};
 
+	struct NonConvexManifoldPoint
+	{
+		Math::Vector3 point;    // World space, midway between the two surfaces
+		Math::Vector3 normal;   // World space, from A to B
+		float depth;            // Positive when overlapping
+		uint32_t triangle;      // The mesh triangle it's on
+		uint16_t featureId;     // Which part of the triangle (TriangleFeature)
+	};
+
+	// Same as Contact manifold, but each point has its own normal.
+	struct NonConvexManifold
+	{
+		NonConvexManifoldPoint points[4];
+		int pointCount = 0;
+	};
+
 	// A contact point
 	struct ContactPoint
 	{
