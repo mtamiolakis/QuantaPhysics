@@ -277,6 +277,16 @@ namespace Quanta
 		return owner.GetOwnerType() == OwnerType::Rigidbody ? GetRigid(RigidbodyHandle(owner.GetOwnerHandle())) : RigidAccess{};
 	}
 
+	Quanta::ConstraintSolvers::VelocityBody Quanta::XPBDSolver::RigidAccess::Velocity() const
+	{
+		return { state, vel, invInertiaWorld };
+	}
+
+	Quanta::ConstraintSolvers::VelocityBody Quanta::XPBDSolver::RigidAccess::PrevVelocity() const
+	{
+		return { state, prevVel, invInertiaWorld };
+	}
+
 	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		float invHSqr = 1.0f / (h * h);
@@ -821,42 +831,11 @@ namespace Quanta
 	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
 
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
 		const float invH = 1.0f / h;
-
-		// A body's velocity at offset r from its center of mass. Zero for a static side.
-		auto pointVelocity = [](const RigidbodyVelocity* v, const Vector3& r)
-			{
-				return v != nullptr ? v->linearVel + Vector3::Cross(v->angularVel, r) : Vector3::Zero();
-			};
-
-		// How easily the point at offset r moves along n.
-		auto inverseMass = [](const RigidAccess& body, const Vector3& r, const Vector3& n)
-			{
-				if (body.state == nullptr)
-					return 0.0f;
-
-				const Vector3 rn = Vector3::Cross(r, n);
-				return body.state->invMass + Vector3::Dot(rn, *body.invInertiaWorld * rn);
-			};
-
-		// +p on A, -p on B, at their offsets.
-		auto applyImpulse = [](const RigidAccess& a, const Vector3& rA, const RigidAccess& b, const Vector3& rB, const Vector3& p)
-			{
-				if (a.state != nullptr)
-				{
-					a.vel->linearVel += a.state->invMass * p;
-					a.vel->angularVel += *a.invInertiaWorld * Vector3::Cross(rA, p);
-				}
-
-				if (b.state != nullptr)
-				{
-					b.vel->linearVel -= b.state->invMass * p;
-					b.vel->angularVel -= *b.invInertiaWorld * Vector3::Cross(rB, p);
-				}
-			};
 
 		for (T& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints)
 		{
@@ -868,10 +847,12 @@ namespace Quanta
 			if (!touched)
 				continue;
 
-			// The bodies (all nullptr for a static collider).
-			const RigidAccess a = GetRigid(contact.ownerA);
-			const RigidAccess b = GetRigid(contact.ownerB);
-			const bool leverOnA = a.state != nullptr && a.state->invMass > 0.0f;
+			// The bodies (not bodies for a static collider).
+			const RigidAccess accessA = GetRigid(contact.ownerA);
+			const RigidAccess accessB = GetRigid(contact.ownerB);
+			const VelocityBody a = accessA.Velocity(), prevA = accessA.PrevVelocity();
+			const VelocityBody b = accessB.Velocity(), prevB = accessB.PrevVelocity();
+			const bool leverOnA = a.IsBody() && a.state->invMass > 0.0f;
 
 			float totalLambda = 0.0f;   // Normal corrections of the touching points
 			float leverSqr = 0.0f;      // Squared distance from the rolling body's center to the contact
@@ -888,16 +869,16 @@ namespace Quanta
 				const Vector3& n = PointNormal(contact, i);
 
 				// The offsets are from the centers of mass. A static side's offset is a world point and isn't needed.
-				const Vector3 rA = a.state != nullptr ? point.offsetA : Vector3::Zero();
-				const Vector3 rB = b.state != nullptr ? point.offsetB : Vector3::Zero();
+				const Vector3 rA = a.IsBody() ? point.offsetA : Vector3::Zero();
+				const Vector3 rB = b.IsBody() ? point.offsetB : Vector3::Zero();
 
 				totalLambda += point.correctionLambda;
 				leverSqr = std::max(leverSqr, (leverOnA ? rA : rB).LengthSqr());
 				rollingNormal += point.correctionLambda * n;
 
 				// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
-				const Vector3 v = pointVelocity(a.vel, rA) - pointVelocity(b.vel, rB);
-				const float vnBefore = Vector3::Dot(pointVelocity(a.prevVel, rA) - pointVelocity(b.prevVel, rB), n);
+				const Vector3 v = a.PointVelocity(rA) - b.PointVelocity(rB);
+				const float vnBefore = Vector3::Dot(prevA.PointVelocity(rA) - prevB.PointVelocity(rB), n);
 
 				const float vn = Vector3::Dot(v, n);
 				const Vector3 vt = v - vn * n;
@@ -907,12 +888,12 @@ namespace Quanta
 				if (slideSpeed > 1e-6f)
 				{
 					const Vector3 t = vt / slideSpeed;
-					const float wt = inverseMass(a, rA, t) + inverseMass(b, rB, t);
+					const float wt = a.InverseMass(rA, t) + b.InverseMass(rB, t);
 
 					if (wt > 1e-12f)
 					{
 						const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda * invH, slideSpeed / wt);
-						applyImpulse(a, rA, b, rB, -frictionImpulse * t);
+						ConstraintSolvers::ApplyVelocityImpulse(a, rA, b, rB, -frictionImpulse * t);
 					}
 				}
 
@@ -922,21 +903,18 @@ namespace Quanta
 				if (std::abs(dvn) < 1e-9f)
 					continue;
 
-				const float wn = inverseMass(a, rA, n) + inverseMass(b, rB, n);
+				const float wn = a.InverseMass(rA, n) + b.InverseMass(rB, n);
 				if (wn < 1e-12f)
 					continue;
 
-				applyImpulse(a, rA, b, rB, (dvn / wn) * n);
+				ConstraintSolvers::ApplyVelocityImpulse(a, rA, b, rB, (dvn / wn) * n);
 			}
 
 			// Rolling resistance: slow the relative rolling, up to what the surfaces allow.
 			if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
 			{
-				const Vector3 wA = a.vel != nullptr ? a.vel->angularVel : Vector3::Zero();
-				const Vector3 wB = b.vel != nullptr ? b.vel->angularVel : Vector3::Zero();
-
 				// Rolling only: spin around the normal is left alone.
-				const Vector3 wRel = wA - wB;
+				const Vector3 wRel = a.AngularVelocity() - b.AngularVelocity();
 				const Vector3 nRoll = rollingNormal.Normalized();
 				const Vector3 rolling = wRel - Vector3::Dot(wRel, nRoll) * nRoll;
 
@@ -946,8 +924,8 @@ namespace Quanta
 					const Vector3 axis = rolling / rollingSpeed;
 
 					// How easily the two bodies turn around this axis.
-					const float kA = a.state != nullptr ? Vector3::Dot(axis, *a.invInertiaWorld * axis) : 0.0f;
-					const float kB = b.state != nullptr ? Vector3::Dot(axis, *b.invInertiaWorld * axis) : 0.0f;
+					const float kA = a.InverseMassAngular(axis);
+					const float kB = b.InverseMassAngular(axis);
 
 					if (kA + kB > 1e-12f)
 					{
@@ -956,8 +934,8 @@ namespace Quanta
 						const float allowed = contact.material.rollingResistance * (totalLambda * invH) * std::sqrt(leverSqr);
 						const Vector3 impulse = std::min(stop, allowed) * axis;
 
-						if (a.state != nullptr) a.vel->angularVel -= *a.invInertiaWorld * impulse;
-						if (b.state != nullptr) b.vel->angularVel += *b.invInertiaWorld * impulse;
+						a.ApplyAngularImpulse(-impulse);
+						b.ApplyAngularImpulse(impulse);
 					}
 				}
 			}
@@ -966,7 +944,16 @@ namespace Quanta
 
 	void Quanta::XPBDSolver::SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
+
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
+
+		// A motor that acts in the velocity pass: a velocity drive, or a damped position drive.
+		auto motorActs = [](const JointMotor& motor)
+			{
+				return motor.mode == JointMotor::Mode::Velocity || (motor.mode == JointMotor::Mode::Position && motor.damping > 0.0f);
+			};
 
 		// DistanceJoint - Rigid to rigid or world: damped along the joint while it holds (not while a rope hangs slack).
 		for (DistanceJoint_RigidRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_RigidRigid>().joints)
@@ -974,15 +961,15 @@ namespace Quanta
 			if (joint.settings.damping <= 0.0f)
 				continue;
 
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
-			const Math::Vector3 pA = a.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA) : joint.localAnchorA;
-			const Math::Vector3 pB = b.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB) : joint.localAnchorB;
+			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
+			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+			const Vector3 pA = a.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA) : joint.localAnchorA;
+			const Vector3 pB = b.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB) : joint.localAnchorB;
 
 			if (!joint.settings.IsHolding((pB - pA).Length()))
 				continue;
 
-			ConstraintSolvers::DampDistance(a.state, a.vel, pA, b.state, b.vel, pB, joint.settings.maxDistance, joint.settings.damping, h);
+			ConstraintSolvers::DampDistance(a, pA, b, pB, joint.settings.maxDistance, joint.settings.damping, h);
 		}
 
 		// DistanceJoint - Particle to rigid or world
@@ -994,14 +981,14 @@ namespace Quanta
 			Softbody& body = softbodyCollection.GetInternalSoftbody(joint.softbody);
 			const Particle& particle = body.particles[joint.particle];
 
-			const RigidAccess b = GetRigid(joint.body);
-			const Math::Vector3 pB = b.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchor) : joint.localAnchor;
+			const VelocityBody b = GetRigid(joint.body).Velocity();
+			const Vector3 pB = b.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchor) : joint.localAnchor;
 
 			if (!joint.settings.IsHolding((pB - particle.pos).Length()))
 				continue;
 
 			ConstraintSolvers::DampParticleDistance(particle.pos, body.vel[joint.particle], particle.invMass,
-				b.state, b.vel, pB, nullptr, 0.0f, joint.settings.maxDistance, joint.settings.damping, h);
+				b, pB, nullptr, 0.0f, joint.settings.maxDistance, joint.settings.damping, h);
 		}
 
 		// DistanceJoint - Particle to particle
@@ -1019,22 +1006,21 @@ namespace Quanta
 				continue;
 
 			ConstraintSolvers::DampParticleDistance(pA.pos, bodyA.vel[joint.particleA], pA.invMass,
-				nullptr, nullptr, pB.pos, &bodyB.vel[joint.particleB], pB.invMass, joint.settings.maxDistance, joint.settings.damping, h);
+				VelocityBody{}, pB.pos, &bodyB.vel[joint.particleB], pB.invMass, joint.settings.maxDistance, joint.settings.damping, h);
 		}
-	
+
 		// FixedJoint
 		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
 		{
 			if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
 				continue;
 
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
+			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
+			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+			const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+			const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
 
-			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
-			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
-
-			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, joint.angularDamping, h);
+			ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, joint.angularDamping, h);
 		}
 
 		// BallJoint
@@ -1043,66 +1029,68 @@ namespace Quanta
 			if (joint.linearDamping <= 0.0f)
 				continue;
 
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
-			const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
-			const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
+			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
+			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+			const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+			const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
 
-			ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, 0.0f, h);
+			ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, 0.0f, h);
 		}
-	
+
 		// HingeJoint
 		for (HingeJoint& joint : activeJointSet.GetTypeSet<HingeJoint>().joints)
 		{
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
+			if (!motorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+				continue;
 
-			const Math::Quaternion qA = a.state != nullptr ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-			const Math::Vector3 axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
+			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+
+			const Math::Quaternion qA = a.IsBody() ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+			const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 
 			if (joint.motor.mode == JointMotor::Mode::Velocity)
-				ConstraintSolvers::DriveAngularVelocity(a.state, a.vel, b.state, b.vel, axis, joint.motor.target, joint.motor.maxForce * h);
+				ConstraintSolvers::DriveAngularVelocity(a, b, axis, joint.motor.target, joint.motor.maxForce * h);
 
 			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-				ConstraintSolvers::DampAngularAlongAxis(a.state, a.vel, b.state, b.vel, axis, joint.motor.damping, h);
+				ConstraintSolvers::DampAngularAlongAxis(a, b, axis, joint.motor.damping, h);
 
 			if (joint.linearDamping > 0.0f)
 			{
-				const Math::Vector3 rA = a.state != nullptr ? a.state->rotation.Rotate(joint.localAnchorA.position) : Math::Vector3::Zero();
-				const Math::Vector3 rB = b.state != nullptr ? b.state->rotation.Rotate(joint.localAnchorB.position) : Math::Vector3::Zero();
-				ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, joint.linearDamping, 0.0f, h);
+				const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+				const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
+				ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, 0.0f, h);
 			}
 
 			if (joint.angularDamping > 0.0f)
-				ConstraintSolvers::DampAngularPerpendicular(a.state, a.vel, b.state, b.vel, axis, joint.angularDamping, h);
+				ConstraintSolvers::DampAngularPerpendicular(a, b, axis, joint.angularDamping, h);
 		}
 
 		// SliderJoint
 		for (SliderJoint& joint : activeJointSet.GetTypeSet<SliderJoint>().joints)
 		{
-			const RigidAccess a = GetRigid(joint.bodyA);
-			const RigidAccess b = GetRigid(joint.bodyB);
+			if (!motorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+				continue;
 
-			const Math::Vector3 pA = a.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA.position) : joint.localAnchorA.position;
-			const Math::Vector3 pB = b.state != nullptr ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB.position) : joint.localAnchorB.position;
-			const Math::Quaternion qA = a.state != nullptr ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-			const Math::Vector3 axis = qA.Rotate(Math::Vector3(1.0f, 0.0f, 0.0f));
+			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
+			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+
+			const Vector3 pA = a.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA.position) : joint.localAnchorA.position;
+			const Vector3 pB = b.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB.position) : joint.localAnchorB.position;
+			const Math::Quaternion qA = a.IsBody() ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+			const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 
 			if (joint.motor.mode == JointMotor::Mode::Velocity)
-				ConstraintSolvers::DriveLinearVelocity(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.motor.target, joint.motor.maxForce * h);
+				ConstraintSolvers::DriveLinearVelocity(a, pA, b, pB, axis, joint.motor.target, joint.motor.maxForce * h);
 
 			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-				ConstraintSolvers::DampLinearAlongAxis(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.motor.damping, h);
+				ConstraintSolvers::DampLinearAlongAxis(a, pA, b, pB, axis, joint.motor.damping, h);
 
 			if (joint.linearDamping > 0.0f)
-				ConstraintSolvers::DampLinearPerpendicular(a.state, a.vel, pA, b.state, b.vel, pB, axis, joint.linearDamping, h);
+				ConstraintSolvers::DampLinearPerpendicular(a, pA, b, pB, axis, joint.linearDamping, h);
 
 			if (joint.angularDamping > 0.0f)
-			{
-				const Math::Vector3 rA = a.state != nullptr ? pA - a.state->position : Math::Vector3::Zero();
-				const Math::Vector3 rB = b.state != nullptr ? pB - b.state->position : Math::Vector3::Zero();
-				ConstraintSolvers::DampJoint(a.state, a.vel, rA, b.state, b.vel, rB, 0.0f, joint.angularDamping, h);
-			}
+				ConstraintSolvers::DampJoint(a, a.Offset(pA), b, b.Offset(pB), 0.0f, joint.angularDamping, h);
 		}
 	}
 }

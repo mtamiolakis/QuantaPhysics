@@ -223,26 +223,73 @@ namespace Quanta::ConstraintSolvers
 		return std::abs(lambda);
 	}
 
-	// Velocity of a body at a world point.
-	inline Math::Vector3 PointVelocity(const RigidbodyState& state, const RigidbodyVelocity& velocity, const Math::Vector3& point)
-	{
-		return velocity.linearVel + Math::Vector3::Cross(velocity.angularVel, point - state.position);
-	}
+	// ----- Velocity pass -----
 
-	// Changes the velocities of both bodies by an impulse 'p' at the contact point: +p on A, -p on B.
-	inline void ApplyVelocityImpulse(RigidbodyState* stateA, RigidbodyVelocity* velA, const Math::Vector3& rA, RigidbodyState* stateB, RigidbodyVelocity* velB, const Math::Vector3& rB, const Math::Vector3& p)
+	// A rigidbody in the velocity pass, with its world inverse inertia cached for the substep. state == nullptr for the world or a static collider.
+	struct VelocityBody
 	{
-		if (stateA != nullptr)
+		const RigidbodyState* state = nullptr;
+		RigidbodyVelocity* vel = nullptr;
+		const Math::Matrix3x3* invInertia = nullptr;
+
+		bool IsBody() const { return state != nullptr; }
+
+		// Offset from the center of mass to a world point.
+		Math::Vector3 Offset(const Math::Vector3& worldPoint) const
 		{
-			velA->linearVel += stateA->invMass * p;
-			velA->angularVel += ConstraintSolvers::ApplyInverseInertia(*stateA, Math::Vector3::Cross(rA, p));
+			return state != nullptr ? worldPoint - state->position : Math::Vector3::Zero();
 		}
 
-		if (stateB != nullptr)
+		// Velocity of the point at offset r.
+		Math::Vector3 PointVelocity(const Math::Vector3& r) const
 		{
-			velB->linearVel -= stateB->invMass * p;
-			velB->angularVel -= ConstraintSolvers::ApplyInverseInertia(*stateB, Math::Vector3::Cross(rB, p));
+			return state != nullptr ? vel->linearVel + Math::Vector3::Cross(vel->angularVel, r) : Math::Vector3::Zero();
 		}
+
+		Math::Vector3 AngularVelocity() const
+		{
+			return state != nullptr ? vel->angularVel : Math::Vector3::Zero();
+		}
+
+		// How easily the point at offset r moves along n.
+		float InverseMass(const Math::Vector3& r, const Math::Vector3& n) const
+		{
+			if (state == nullptr)
+				return 0.0f;
+
+			const Math::Vector3 rn = Math::Vector3::Cross(r, n);
+			return state->invMass + Math::Vector3::Dot(rn, *invInertia * rn);
+		}
+
+		// How easily the body turns about n.
+		float InverseMassAngular(const Math::Vector3& n) const
+		{
+			return state != nullptr ? Math::Vector3::Dot(n, *invInertia * n) : 0.0f;
+		}
+
+		// Adds the impulse p at offset r.
+		void ApplyImpulse(const Math::Vector3& r, const Math::Vector3& p) const
+		{
+			if (state == nullptr)
+				return;
+
+			vel->linearVel += state->invMass * p;
+			vel->angularVel += *invInertia * Math::Vector3::Cross(r, p);
+		}
+
+		// Adds the angular impulse p.
+		void ApplyAngularImpulse(const Math::Vector3& p) const
+		{
+			if (state != nullptr)
+				vel->angularVel += *invInertia * p;
+		}
+	};
+
+	// +p on A at rA, -p on B at rB.
+	inline void ApplyVelocityImpulse(const VelocityBody& a, const Math::Vector3& rA, const VelocityBody& b, const Math::Vector3& rB, const Math::Vector3& p)
+	{
+		a.ApplyImpulse(rA, p);
+		b.ApplyImpulse(rB, -p);
 	}
 
 	// ------------------ Particle - Particle constraints ---------------
@@ -638,66 +685,62 @@ namespace Quanta::ConstraintSolvers
 	// ----- Joint Damping -----
 
 	// Joint damping (XPBD rigid body paper, velocity level): removes part of the relative velocity across the joint.
-	// a or b may be nullptr (the world). rA, rB: world-space offsets from each center of mass to the anchor.
-	inline void DampJoint(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& rA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& rB, float linearDamping, float angularDamping, float h)
+	// rA, rB: world-space offsets from each center of mass to the anchor.
+	inline void DampJoint(const VelocityBody& a, const Math::Vector3& rA, const VelocityBody& b, const Math::Vector3& rB, float linearDamping, float angularDamping, float h)
 	{
 		using Math::Vector3;
 
 		// ---- Linear: the anchors' relative velocity ----
 		if (linearDamping > 0.0f)
 		{
-			const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, a->position + rA) : Vector3::Zero();
-			const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, b->position + rB) : Vector3::Zero();
-			const Vector3 dv = (vB - vA) * std::min(linearDamping * h, 1.0f);
+			const Vector3 dv = (b.PointVelocity(rB) - a.PointVelocity(rA)) * std::min(linearDamping * h, 1.0f);
 
 			const float length = dv.Length();
 			if (length > 1e-9f)
 			{
 				const Vector3 n = dv / length;
-				const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, n) : 0.0f);
+				const float w = a.InverseMass(rA, n) + b.InverseMass(rB, n);
 
-				// ApplyVelocityImpulse gives A +p and B -p: along dv, A's anchor speeds toward B's and B's toward A's.
+				// A gets +p and B -p: along dv, A's anchor speeds toward B's and B's toward A's.
 				if (w > 1e-12f)
-					ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (length / w) * n);
+					ApplyVelocityImpulse(a, rA, b, rB, (length / w) * n);
 			}
 		}
 
 		// ---- Angular: the relative angular velocity ----
 		if (angularDamping > 0.0f)
 		{
-			const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
-			const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
-			const Vector3 dw = (wB - wA) * std::min(angularDamping * h, 1.0f);
+			const Vector3 dw = (b.AngularVelocity() - a.AngularVelocity()) * std::min(angularDamping * h, 1.0f);
 
 			const float length = dw.Length();
 			if (length > 1e-9f)
 			{
 				const Vector3 n = dw / length;
-				const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, n) : 0.0f);
+				const float w = a.InverseMassAngular(n) + b.InverseMassAngular(n);
 				if (w > 1e-12f)
 				{
 					// The same convention: A turns toward B's angular velocity, B toward A's.
 					const Vector3 p = (length / w) * n;
-					if (a != nullptr) velA->angularVel += ApplyInverseInertia(*a, p);
-					if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
+					a.ApplyAngularImpulse(p);
+					b.ApplyAngularImpulse(-p);
 				}
 			}
 		}
 	}
 
-	// Damps a distance joint between two rigid anchors (a or b may be nullptr: the world).
+	// Damps a distance joint between two rigid anchors at world points pA, pB.
 	// Only the direction along the joint is damped, so the bodies still swing freely.
 	// A zero-length joint (a pin) constrains every direction, so there the whole relative velocity is damped.
-	inline void DampDistance(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, float length, float damping, float h)
+	inline void DampDistance(const VelocityBody& a, const Math::Vector3& pA, const VelocityBody& b, const Math::Vector3& pB, float length, float damping, float h)
 	{
 		using Math::Vector3;
 
-		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
-		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
+		const Vector3 rA = a.Offset(pA);
+		const Vector3 rB = b.Offset(pB);
 
 		if (length <= 0.0f)
 		{
-			DampJoint(a, velA, rA, b, velB, rB, damping, 0.0f, h);
+			DampJoint(a, rA, b, rB, damping, 0.0f, h);
 			return;
 		}
 
@@ -707,31 +750,28 @@ namespace Quanta::ConstraintSolvers
 			return;
 
 		const Vector3 n = d / distance;
+		const float dv = Vector3::Dot(b.PointVelocity(rB) - a.PointVelocity(rA), n) * std::min(damping * h, 1.0f);
 
-		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
-		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
-		const float dv = Vector3::Dot(vB - vA, n) * std::min(damping * h, 1.0f);
-
-		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, n) : 0.0f);
+		const float w = a.InverseMass(rA, n) + b.InverseMass(rB, n);
 		if (w < 1e-12f)
 			return;
 
-		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (dv / w) * n);
+		ApplyVelocityImpulse(a, rA, b, rB, (dv / w) * n);
 	}
 
-	// Damps a distance joint from a particle (side A) to a rigidbody, the world (b and particleVelB both nullptr) or another particle.
-	inline void DampParticleDistance(const Math::Vector3& pA, Math::Vector3& velA, float invMassA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, Math::Vector3* particleVelB, float invMassB,float length, float damping, float h)
+	// Damps a distance joint from a particle (side A) to a rigidbody, the world (b not a body and particleVelB nullptr) or another particle.
+	inline void DampParticleDistance(const Math::Vector3& pA, Math::Vector3& velA, float invMassA, const VelocityBody& b, const Math::Vector3& pB, Math::Vector3* particleVelB, float invMassB, float length, float damping, float h)
 	{
 		using Math::Vector3;
 
 		const float factor = std::min(damping * h, 1.0f);
-		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
-		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : (particleVelB != nullptr ? *particleVelB : Vector3::Zero());
+		const Vector3 rB = b.Offset(pB);
+		const Vector3 vB = b.IsBody() ? b.PointVelocity(rB) : (particleVelB != nullptr ? *particleVelB : Vector3::Zero());
 
 		// Removes 'dv' of relative velocity along 'n'.
 		auto damp = [&](const Vector3& n, float dv)
 			{
-				const float wB = b != nullptr ? GeneralizedInverseMass(*b, rB, n) : (particleVelB != nullptr ? invMassB : 0.0f);
+				const float wB = b.IsBody() ? b.InverseMass(rB, n) : (particleVelB != nullptr ? invMassB : 0.0f);
 				const float w = invMassA + wB;
 				if (w < 1e-12f)
 					return;
@@ -739,8 +779,8 @@ namespace Quanta::ConstraintSolvers
 				const Vector3 p = (dv / w) * n;
 				velA += invMassA * p;
 
-				if (b != nullptr)
-					ApplyVelocityImpulse(nullptr, nullptr, Vector3::Zero(), b, velB, rB, p);
+				if (b.IsBody())
+					b.ApplyImpulse(rB, -p);
 				else if (particleVelB != nullptr)
 					*particleVelB -= invMassB * p;
 			};
@@ -765,14 +805,11 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Damps the relative angular velocity except about 'axis'.
-	inline void DampAngularPerpendicular(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float damping, float h)
+	inline void DampAngularPerpendicular(const VelocityBody& a, const VelocityBody& b, const Math::Vector3& axis, float damping, float h)
 	{
 		using Math::Vector3;
 
-		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
-		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
-
-		Vector3 dw = wB - wA;
+		Vector3 dw = b.AngularVelocity() - a.AngularVelocity();
 		dw = (dw - Vector3::Dot(dw, axis) * axis) * std::min(damping * h, 1.0f);
 
 		const float length = dw.Length();
@@ -780,47 +817,42 @@ namespace Quanta::ConstraintSolvers
 			return;
 
 		const Vector3 n = dw / length;
-		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, n) : 0.0f);
+		const float w = a.InverseMassAngular(n) + b.InverseMassAngular(n);
 		if (w < 1e-12f)
 			return;
 
 		const Vector3 p = (length / w) * n;
-		if (a != nullptr) velA->angularVel += ApplyInverseInertia(*a, p);
-		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
+		a.ApplyAngularImpulse(p);
+		b.ApplyAngularImpulse(-p);
 	}
 
 	// Damps the relative angular velocity about 'axis' only (a hinge's free rotation).
-	inline void DampAngularAlongAxis(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float damping, float h)
+	inline void DampAngularAlongAxis(const VelocityBody& a, const VelocityBody& b, const Math::Vector3& axis, float damping, float h)
 	{
 		using Math::Vector3;
 
-		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
-		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
-
-		const float dw = Vector3::Dot(wB - wA, axis) * std::min(damping * h, 1.0f);
+		const float dw = Vector3::Dot(b.AngularVelocity() - a.AngularVelocity(), axis) * std::min(damping * h, 1.0f);
 		if (std::abs(dw) < 1e-9f)
 			return;
 
-		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, axis) : 0.0f);
+		const float w = a.InverseMassAngular(axis) + b.InverseMassAngular(axis);
 		if (w < 1e-12f)
 			return;
 
 		const Vector3 p = (dw / w) * axis;
-		if (a != nullptr) velA->angularVel += ApplyInverseInertia(*a, p);
-		if (b != nullptr) velB->angularVel -= ApplyInverseInertia(*b, p);
+		a.ApplyAngularImpulse(p);
+		b.ApplyAngularImpulse(-p);
 	}
 
 	// Damps the anchors' relative velocity except along 'axis' (the motion a slider allows).
-	inline void DampLinearPerpendicular(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
+	inline void DampLinearPerpendicular(const VelocityBody& a, const Math::Vector3& pA, const VelocityBody& b, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
 	{
 		using Math::Vector3;
 
-		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
-		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
-		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
-		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
+		const Vector3 rA = a.Offset(pA);
+		const Vector3 rB = b.Offset(pB);
 
-		Vector3 dv = vB - vA;
+		Vector3 dv = b.PointVelocity(rB) - a.PointVelocity(rA);
 		dv = (dv - Vector3::Dot(dv, axis) * axis) * std::min(damping * h, 1.0f);
 
 		const float length = dv.Length();
@@ -828,73 +860,67 @@ namespace Quanta::ConstraintSolvers
 			return;
 
 		const Vector3 n = dv / length;
-		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, n) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, n) : 0.0f);
+		const float w = a.InverseMass(rA, n) + b.InverseMass(rB, n);
 		if (w < 1e-12f)
 			return;
 
-		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (length / w) * n);
+		ApplyVelocityImpulse(a, rA, b, rB, (length / w) * n);
 	}
 
 	// Damps the anchors' relative velocity along 'axis' (the motion a slider allows).
-	inline void DampLinearAlongAxis(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
+	inline void DampLinearAlongAxis(const VelocityBody& a, const Math::Vector3& pA, const VelocityBody& b, const Math::Vector3& pB, const Math::Vector3& axis, float damping, float h)
 	{
 		using Math::Vector3;
 
-		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
-		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
-		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
-		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
+		const Vector3 rA = a.Offset(pA);
+		const Vector3 rB = b.Offset(pB);
 
-		const float dv = Vector3::Dot(vB - vA, axis) * std::min(damping * h, 1.0f);
+		const float dv = Vector3::Dot(b.PointVelocity(rB) - a.PointVelocity(rA), axis) * std::min(damping * h, 1.0f);
 		if (std::abs(dv) < 1e-9f)
 			return;
 
-		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, axis) : 0.0f);
+		const float w = a.InverseMass(rA, axis) + b.InverseMass(rB, axis);
 		if (w < 1e-12f)
 			return;
 
-		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, (dv / w) * axis);
+		ApplyVelocityImpulse(a, rA, b, rB, (dv / w) * axis);
 	}
 
 	// ----- Joint Motors -----
 
 	// Drives the relative angular velocity about 'axis' (B relative to A) toward 'target', with an impulse of at most 'maxImpulse'.
-	inline void DriveAngularVelocity(RigidbodyState* a, RigidbodyVelocity* velA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& axis, float target, float maxImpulse)
+	inline void DriveAngularVelocity(const VelocityBody& a, const VelocityBody& b, const Math::Vector3& axis, float target, float maxImpulse)
 	{
 		using Math::Vector3;
 
-		const Vector3 wA = a != nullptr ? velA->angularVel : Vector3::Zero();
-		const Vector3 wB = b != nullptr ? velB->angularVel : Vector3::Zero();
-		const float current = Vector3::Dot(wB - wA, axis);
+		const float current = Vector3::Dot(b.AngularVelocity() - a.AngularVelocity(), axis);
 
-		const float w = (a != nullptr ? GeneralizedInverseMassAngular(*a, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMassAngular(*b, axis) : 0.0f);
+		const float w = a.InverseMassAngular(axis) + b.InverseMassAngular(axis);
 		if (w < 1e-12f)
 			return;
 
 		const float impulse = std::clamp((target - current) / w, -maxImpulse, maxImpulse);
 		const Vector3 p = impulse * axis;
 
-		if (b != nullptr) velB->angularVel += ApplyInverseInertia(*b, p);
-		if (a != nullptr) velA->angularVel -= ApplyInverseInertia(*a, p);
+		b.ApplyAngularImpulse(p);
+		a.ApplyAngularImpulse(-p);
 	}
 
 	// Drives the relative velocity of B's anchor along 'axis' (relative to A's) toward 'target', with an impulse of at most 'maxImpulse'.
-	inline void DriveLinearVelocity(RigidbodyState* a, RigidbodyVelocity* velA, const Math::Vector3& pA, RigidbodyState* b, RigidbodyVelocity* velB, const Math::Vector3& pB, const Math::Vector3& axis, float target, float maxImpulse)
+	inline void DriveLinearVelocity(const VelocityBody& a, const Math::Vector3& pA, const VelocityBody& b, const Math::Vector3& pB, const Math::Vector3& axis, float target, float maxImpulse)
 	{
 		using Math::Vector3;
 
-		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
-		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
-		const Vector3 vA = a != nullptr ? PointVelocity(*a, *velA, pA) : Vector3::Zero();
-		const Vector3 vB = b != nullptr ? PointVelocity(*b, *velB, pB) : Vector3::Zero();
-		const float current = Vector3::Dot(vB - vA, axis);
+		const Vector3 rA = a.Offset(pA);
+		const Vector3 rB = b.Offset(pB);
+		const float current = Vector3::Dot(b.PointVelocity(rB) - a.PointVelocity(rA), axis);
 
-		const float w = (a != nullptr ? GeneralizedInverseMass(*a, rA, axis) : 0.0f) + (b != nullptr ? GeneralizedInverseMass(*b, rB, axis) : 0.0f);
+		const float w = a.InverseMass(rA, axis) + b.InverseMass(rB, axis);
 		if (w < 1e-12f)
 			return;
 
-		// ApplyVelocityImpulse gives A +p and B -p, which changes (vB - vA) along the axis by -w per unit of p.
+		// A gets +p and B -p, which changes (vB - vA) along the axis by -w per unit of p.
 		const float impulse = std::clamp(-(target - current) / w, -maxImpulse, maxImpulse);
-		ApplyVelocityImpulse(a, velA, rA, b, velB, rB, impulse * axis);
+		ApplyVelocityImpulse(a, rA, b, rB, impulse * axis);
 	}
 }
