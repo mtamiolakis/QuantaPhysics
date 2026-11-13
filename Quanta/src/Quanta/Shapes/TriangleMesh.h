@@ -52,6 +52,8 @@ namespace Quanta
 
 		uint32_t TriangleCount() const { return (uint32_t)(indices.size() / 3); }
 
+		bool HasTriangle(uint32_t t) const { return true; } // Just for uniformity with other non-convex shapes that may have holes.
+
 		void GetTriangle(uint32_t t, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const
 		{
 			a = vertices[indices[3 * t]];

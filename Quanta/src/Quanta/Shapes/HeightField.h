@@ -102,6 +102,8 @@ namespace Quanta
 			return Sample(index % countX, index / countX);
 		}
 
+		bool HasTriangle(uint32_t t) const { return !IsHole(t >> 1); } // false for holes.
+
 		void GetTriangle(uint32_t t, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const
 		{
 			uint32_t i0, i1, i2;
