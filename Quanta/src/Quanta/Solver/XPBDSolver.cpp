@@ -34,7 +34,7 @@ namespace Quanta
 	// How far a body turned since a contact was detected.
 	static Math::Vector3 TurnSince(const RigidbodyState& body, const Math::Quaternion& atDetection)
 	{
-		const Math::Quaternion dq = body.rotation * atDetection.Inverse();
+		const Math::Quaternion dq = body.rotation * atDetection.Conjugate();
 		const float scale = dq.w >= 0.0f ? 2.0f : -2.0f;
 		return Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
 	}
@@ -673,7 +673,7 @@ namespace Quanta
 			{
 				// Slip: B's anchor moves under A's, so the next substep measures only its own slide.
 				const Vector3 newB = pB + gapTangent;
-				point.anchorB = bodyB != nullptr ? bodyB->rotation.Inverse().Rotate(newB - bodyB->position) : newB;
+				point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
 			}
 		}
 	}
@@ -708,20 +708,11 @@ namespace Quanta
 				const Math::Pose& prev = active.prevPose[rbi];
 				RigidbodyVelocity& velocity = active.vel[rbi];
 
-				// Linear velocity: how far the center of mass moved during this substep.
+				// Linear velocity
 				velocity.linearVel = invH * (state.position - prev.position);
 
-				//// Angular velocity: from the rotation that takes the previous orientation to the current one.
-				//const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
-
-				//// dq and -dq are the same rotation; pick the one that describes the shorter turn.
-				//const float scale = (dq.w >= 0.0f) ? 2.0f * invH : -2.0f * invH;
-				//velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
-
-				// Angular velocity: the inverse of Integrate's step, which turns by normalise((w*h/2, 1)).
-				// So dq.xyz / dq.w is exactly w*h/2: dividing by w recovers w without losing speed.
-				// (dq and -dq are the same rotation, and the division gives the same result for both.)
-				const Math::Quaternion dq = state.rotation * prev.rotation.Inverse();
+				// Angular velocity
+				const Math::Quaternion dq = state.rotation * prev.rotation.Conjugate();
 				const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
 				const float scale = 2.0f * invH / dw;
 				velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);

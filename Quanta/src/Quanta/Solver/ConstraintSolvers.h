@@ -18,7 +18,7 @@ namespace Quanta::ConstraintSolvers
 	inline Math::Vector3 ApplyInverseInertia(const RigidbodyState& body, const Math::Vector3& v)
 	{
 		// The inverse inertia is diagonal in the mass frame: rotate in, scale, rotate back.
-		const Math::Vector3 local = body.rotation.Inverse().Rotate(v);
+		const Math::Vector3 local = body.rotation.Conjugate().Rotate(v);
 		return body.rotation.Rotate(local * body.invInertia);
 	}
 
