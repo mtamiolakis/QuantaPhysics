@@ -6,6 +6,8 @@
 #include <Rendering/RenderList.h>
 #include <Quanta.h>
 
+#include <unordered_map>
+
 #include <raymath.h>
 #include <imgui.h>
 
@@ -18,6 +20,47 @@ namespace QuantaRenderer::Demos
 		bool stepOnce = false;	// Step a single fixed update while paused
 		Quanta::PhysicsWorld physicsWorld;
 
+		// GPU meshes of the triangle mesh shapes drawn so far, by shape handle. Freed with the demo.
+		mutable std::unordered_map<int, Mesh> colliderMeshes;
+
+		// A triangle mesh shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
+		const Mesh& GetColliderMesh(Quanta::ShapeHandle shapeHandle) const
+		{
+			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
+			if (found != colliderMeshes.end())
+				return found->second;
+
+			const Quanta::TriangleMesh& shape = physicsWorld.shapes.Get<Quanta::TriangleMesh>(shapeHandle);
+			const int triangleCount = (int)shape.TriangleCount();
+
+			Mesh mesh = {};
+			mesh.triangleCount = triangleCount;
+			mesh.vertexCount = 3 * triangleCount;
+
+			// raylib frees these with its own allocator when the mesh is unloaded.
+			mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+			mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+			for (int t = 0; t < triangleCount; t++)
+			{
+				Quanta::Math::Vector3 corners[3];
+				shape.GetTriangle((uint32_t)t, corners[0], corners[1], corners[2]);
+				const Quanta::Math::Vector3& normal = shape.normals[t];
+
+				for (int k = 0; k < 3; k++)
+				{
+					float* v = mesh.vertices + 9 * t + 3 * k;
+					float* n = mesh.normals + 9 * t + 3 * k;
+
+					v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+					n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+				}
+			}
+
+			UploadMesh(&mesh, false);
+			return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
+		}
+
 	public:
 		PhysicsDemo(const Quanta::PhysicsWorldMemoryAllocationOptions& worldAllocOptions, const Quanta::PhysicsWorldOptions& worldOptions)
 			: Demo(), simulate(false), physicsWorld(worldAllocOptions, worldOptions)
@@ -28,6 +71,9 @@ namespace QuantaRenderer::Demos
 
 		virtual ~PhysicsDemo()
 		{
+			for (auto& [shape, mesh] : colliderMeshes)
+				UnloadMesh(mesh);
+
 			Application::context.physicsWorld = nullptr;
 			Application::context.hasSelection = false;
 			Application::context.selectedCollider = {};
@@ -189,6 +235,15 @@ namespace QuantaRenderer::Demos
 				item.radius = shape.radius;
 				item.halfHeight = shape.halfHeight;
 				list.shapes.push_back(item);
+				break;
+			}
+			case Quanta::ShapeType::TriangleMesh:
+			{
+				// Built and uploaded the first time it's drawn, then reused.
+				const Mesh& mesh = GetColliderMesh(collider.shape);
+				list.meshes.push_back({ &mesh, PoseToMatrix(pose, Quanta::Math::Vector3(1.0f, 1.0f, 1.0f)), color });
+				// TODO: If we later remove and re-add triangle shapes on a demo, we must make sure to clear the mesh from the map,
+				// otherwise, the old mesh will be drawn for the new handles.
 				break;
 			}
 			}
