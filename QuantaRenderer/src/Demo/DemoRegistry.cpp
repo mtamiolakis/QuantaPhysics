@@ -12,8 +12,10 @@
 #include <Demo/Rigidbodies/RigidJoints.h>
 #include <Demo/Rigidbodies/RagdollTumbler.h>
 #include <Demo/Rigidbodies/RigidbodyPile.h>
+#include <Demo/Rigidbodies/TerrainMesh.h>
 #include <Demo/Softbodies/SoftbodyBowl.h>
 #include <Demo/Softbodies/SoftbodyTumbler.h>
+#include <Demo/Softbodies/SoftbodyMeshRamp.h>
 
 
 // Softbodies
@@ -30,22 +32,27 @@ namespace QuantaRenderer::Demos
 	// Demos
 	const DemoInfo kDemos[] =
 	{
+		{ "Rigidbodies", "Dominoes", &Create<Dominoes> },
+		{ "Rigidbodies", "RigidJoints", &Create<RigidJoints> },
+		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
+		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
+		{ "Rigidbodies", "Terrain Mesh", &Create<TerrainMesh> },
+		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
+		{ "Rigidbodies", "DzhanibekovEffect", &Create<DzhanibekovEffect>,},
+		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
+		{ "Rigidbodies", "Friction", &Create<Ramps> },
+		{ "Rigidbodies", "Stacking", &Create<Stacking> },
+
+		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
+		{ "Softbodies", "Mesh Ramp", &Create<SoftbodyMeshRamp> },
+
+		{ "Queries", "Overlaps", &Create<Overlaps> },
+		{ "Queries", "Raycasts", &Create<Raycasts> },
+
 		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Benchmark", "Rigidbody Pile", &Create<RigidbodyPile> },
 		{ "Benchmark", "Softbody Bowl", &Create<SoftbodyBowl> },
 		{ "Benchmark", "Softbody Tumbler", &Create<SoftbodyTumbler> },
-		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
-		{ "Queries", "Overlaps", &Create<Overlaps> },
-		{ "Queries", "Raycasts", &Create<Raycasts> },
-		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
-		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
-		{ "Rigidbodies", "DzhanibekovEffect", &Create<DzhanibekovEffect>,},
-		{ "Rigidbodies", "RigidJoints", &Create<RigidJoints> },
-		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
-		{ "Rigidbodies", "Friction", &Create<Ramps> },
-		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
-		{ "Rigidbodies", "Stacking", &Create<Stacking> },
-		{ "Rigidbodies", "Dominoes", &Create<Dominoes> },
 	};
 
 	const DemoInfo* GetDemos(int& count)
