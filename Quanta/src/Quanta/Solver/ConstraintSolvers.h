@@ -460,73 +460,80 @@ namespace Quanta::ConstraintSolvers
 		// A disabled side doesn't limit.
 		auto bound = [](const JointLimit& limit, float unlimited) { return limit.enabled ? limit.limit : unlimited; };
 
-		// ---- Swing ----
 		const bool swingLimited = joint.swingYMin.enabled || joint.swingYMax.enabled || joint.swingZMin.enabled || joint.swingZMax.enabled;
-		if (swingLimited)
+		const bool twistLimited = joint.twistMin.enabled || joint.twistMax.enabled;
+
+		if (swingLimited || twistLimited)
 		{
+			// Measured once for both limits. Measured again only if the swing correction turned the bodies.
 			Quaternion qA, qB; float twistAngle; Vector3 swing;
 			decompose(qA, qB, twistAngle, swing);
 
-			const JointLimit& sideY = swing.y >= 0.0f ? joint.swingYMax : joint.swingYMin;
-			const JointLimit& sideZ = swing.z >= 0.0f ? joint.swingZMax : joint.swingZMin;
-
-			float clampedY = swing.y;
-			float clampedZ = swing.z;
-
-			if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
+			// ---- Swing ----
+			if (swingLimited)
 			{
-				clampedY = std::clamp(swing.y, bound(joint.swingYMin, -kPi), bound(joint.swingYMax, kPi));
-				clampedZ = std::clamp(swing.z, bound(joint.swingZMin, -kPi), bound(joint.swingZMax, kPi));
-			}
-			else
-			{
-				// An ellipse through the bounds of this quadrant; outside it, pull back to its edge along the swing direction.
-				const float ellipseY = std::max(std::abs(bound(sideY, kPi)), 1e-4f);
-				const float ellipseZ = std::max(std::abs(bound(sideZ, kPi)), 1e-4f);
-				const float f = (swing.y / ellipseY) * (swing.y / ellipseY) + (swing.z / ellipseZ) * (swing.z / ellipseZ);
-				if (f > 1.0f)
+				const JointLimit& sideY = swing.y >= 0.0f ? joint.swingYMax : joint.swingYMin;
+				const JointLimit& sideZ = swing.z >= 0.0f ? joint.swingZMax : joint.swingZMin;
+
+				float clampedY = swing.y;
+				float clampedZ = swing.z;
+
+				if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
 				{
-					const float scale = 1.0f / std::sqrt(f);
-					clampedY = swing.y * scale;
-					clampedZ = swing.z * scale;
+					clampedY = std::clamp(swing.y, bound(joint.swingYMin, -kPi), bound(joint.swingYMax, kPi));
+					clampedZ = std::clamp(swing.z, bound(joint.swingZMin, -kPi), bound(joint.swingZMax, kPi));
+				}
+				else
+				{
+					// An ellipse through the bounds of this quadrant; outside it, pull back to its edge along the swing direction.
+					const float ellipseY = std::max(std::abs(bound(sideY, kPi)), 1e-4f);
+					const float ellipseZ = std::max(std::abs(bound(sideZ, kPi)), 1e-4f);
+					const float f = (swing.y / ellipseY) * (swing.y / ellipseY) + (swing.z / ellipseZ) * (swing.z / ellipseZ);
+					if (f > 1.0f)
+					{
+						const float scale = 1.0f / std::sqrt(f);
+						clampedY = swing.y * scale;
+						clampedZ = swing.z * scale;
+					}
+				}
+
+				const Vector3 excess(0.0f, swing.y - clampedY, swing.z - clampedZ);
+				if (excess.LengthSqr() > 1e-12f)
+				{
+					// B is swung past the limit by 'excess' (in A's frame): A is that far ahead the other way.
+					const float compliance = std::abs(excess.y) >= std::abs(excess.z) ? sideY.compliance : sideZ.compliance;
+					const float lambda = ApplyAngularCorrection(a, b, -1.0f * qA.Rotate(excess), compliance, invDtSqr);
+
+					// The bodies turned: the twist needs the new frames.
+					if (lambda > 0.0f && twistLimited)
+						decompose(qA, qB, twistAngle, swing);
 				}
 			}
 
-			const Vector3 excess(0.0f, swing.y - clampedY, swing.z - clampedZ);
-			if (excess.LengthSqr() > 1e-12f)
+			// ---- Twist ----
+			if (twistLimited)
 			{
-				// B is swung past the limit by 'excess' (in A's frame): A is that far ahead the other way.
-				const float compliance = std::abs(excess.y) >= std::abs(excess.z) ? sideY.compliance : sideZ.compliance;
-				ApplyAngularCorrection(a, b, -1.0f * qA.Rotate(excess), compliance, invDtSqr);
-			}
-		}
+				float excess = 0.0f;
+				float compliance = 0.0f;
+				if (joint.twistMax.enabled && twistAngle > joint.twistMax.limit)
+				{
+					excess = twistAngle - joint.twistMax.limit;
+					compliance = joint.twistMax.compliance;
+				}
+				else if (joint.twistMin.enabled && twistAngle < joint.twistMin.limit)
+				{
+					excess = twistAngle - joint.twistMin.limit;
+					compliance = joint.twistMin.compliance;
+				}
 
-		// ---- Twist ----
-		if (joint.twistMin.enabled || joint.twistMax.enabled)
-		{
-			Quaternion qA, qB; float twistAngle; Vector3 swing;
-			decompose(qA, qB, twistAngle, swing);
-
-			float excess = 0.0f;
-			float compliance = 0.0f;
-			if (joint.twistMax.enabled && twistAngle > joint.twistMax.limit)
-			{
-				excess = twistAngle - joint.twistMax.limit;
-				compliance = joint.twistMax.compliance;
-			}
-			else if (joint.twistMin.enabled && twistAngle < joint.twistMin.limit)
-			{
-				excess = twistAngle - joint.twistMin.limit;
-				compliance = joint.twistMin.compliance;
-			}
-
-			if (excess != 0.0f)
-			{
-				// About the average of both frames' x axes (the paper's choice: it stays valid while they're swung apart).
-				Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f)) + qB.Rotate(Vector3(1.0f, 0.0f, 0.0f));
-				const float length = axis.Length();
-				if (length > 1e-6f)
-					ApplyAngularCorrection(a, b, (-excess / length) * axis, compliance, invDtSqr);
+				if (excess != 0.0f)
+				{
+					// About the average of both frames' x axes (the paper's choice: it stays valid while they're swung apart).
+					Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f)) + qB.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+					const float length = axis.Length();
+					if (length > 1e-6f)
+						ApplyAngularCorrection(a, b, (-excess / length) * axis, compliance, invDtSqr);
+				}
 			}
 		}
 
