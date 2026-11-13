@@ -70,7 +70,7 @@ namespace Quanta::ConstraintSolvers
 	struct CorrectionArm
 	{
 		float w = 0.0f;
-		Math::Vector3 turn = Math::Vector3::Zero();   // I^-1 (r x n), or I^-1 n for an angular correction
+		Math::Vector3 turn = Math::Vector3::Zero();  // I^-1 (r x n), or I^-1 n for an angular correction
 	};
 
 	// The arm of the point at offset 'r' along 'n'. Zero for the world (nullptr).
@@ -101,8 +101,7 @@ namespace Quanta::ConstraintSolvers
 		TurnBy(body, lambda * arm.turn);
 	}
 
-	// Removes the error 'c' along the unit direction 'n' between A's point and B's: A moves against n, B along it.
-	// a or b may be nullptr (the world). Returns the absolute value of lambda.
+	// Removes the error 'c' along the unit direction 'n' between A's point and B's. Returns the abs(lambda).
 	inline float CorrectAlong(RigidbodyState* a, const CorrectionArm& armA, RigidbodyState* b, const CorrectionArm& armB,
 		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
 	{
@@ -115,6 +114,23 @@ namespace Quanta::ConstraintSolvers
 
 		if (a != nullptr) ApplyArm(*a, armA, n, lambda);
 		if (b != nullptr) ApplyArm(*b, armB, n, -lambda);
+
+		return std::abs(lambda);
+	}
+
+	// Removes the error 'c' along the unit direction 'n' between the body's point and a particle. Returns the abs(lambda).
+	inline float CorrectAlong(RigidbodyState& body, const CorrectionArm& arm, Particle& particle,
+		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	{
+		// A particle has no rotation: its generalized inverse mass is just its inverse mass.
+		const float w = arm.w + particle.invMass + compliance * invDtSqr;
+		if (w < 1e-12f)
+			return 0.0f;                       // both are immovable
+
+		const float lambda = std::max(-c / w, -maxLambda);
+
+		ApplyArm(body, arm, n, lambda);
+		particle.pos += (-particle.invMass * lambda) * n;
 
 		return std::abs(lambda);
 	}
@@ -160,19 +176,7 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
-		const CorrectionArm arm = LinearArm(&body, p1 - body.position, n);
-
-		// A particle has no rotation: its generalized inverse mass is just its inverse mass.
-		const float w = arm.w + particle.invMass + compliance * invDtSqr;
-		if (w < 1e-12f)
-			return 0.0f;                       // both are immovable
-
-		const float lambda = std::max(-c / w, -maxLambda);
-
-		ApplyArm(body, arm, n, lambda);
-		particle.pos += (-particle.invMass * lambda) * n;
-
-		return std::abs(lambda);
+		return CorrectAlong(body, LinearArm(&body, p1 - body.position, n), particle, n, c, compliance, invDtSqr, maxLambda);
 	}
 
 	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
