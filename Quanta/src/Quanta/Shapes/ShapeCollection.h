@@ -9,6 +9,7 @@
 #include <Quanta/Shapes/BoxDescription.h>
 #include <Quanta/Shapes/CapsuleDescription.h>
 #include <Quanta/Shapes/TriangleMeshDescription.h>
+#include <Quanta/Shapes/HeightFieldDescription.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
@@ -18,6 +19,7 @@
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
 #include <Quanta/Shapes/TriangleMesh.h>
+#include <Quanta/Shapes/HeightField.h>
 #include <Quanta/Shapes/SoftbodyParticlesShape.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShape.h>
 
@@ -55,7 +57,7 @@ namespace Quanta
 		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order");
 	};
 
-	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
+	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
 
 	class ShapeCollection
 	{
@@ -115,6 +117,12 @@ namespace Quanta
 			return ShapeHandle(TriangleMesh::Type, index);
 		}
 
+		ShapeHandle Add(const HeightFieldDescription& desc)
+		{
+			const int index = GetTypeSet<HeightField>().Add(desc);
+			return ShapeHandle(HeightField::Type, index);
+		}
+
 		ShapeHandle Add(const SoftbodyParticlesShapeDescription& desc)
 		{
 			const int index = GetTypeSet<SoftbodyParticlesShape>().Add(desc);
@@ -151,6 +159,9 @@ namespace Quanta
 				// Non-Convex
 				case ShapeType::TriangleMesh:
 					GetTypeSet<TriangleMesh>().Remove(shapeIndex);
+					break;
+				case ShapeType::HeightField:
+					GetTypeSet<HeightField>().Remove(shapeIndex);
 					break;
 
 				// Dynamic
@@ -203,8 +214,12 @@ namespace Quanta
 				return GetTypeSet<Box>().shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::Capsule:
 				return GetTypeSet<Capsule>().shapes[shapeIndex].ComputeBounds(worldPose);
+
 			case ShapeType::TriangleMesh:
 				return GetTypeSet<TriangleMesh>().shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::HeightField:
+				return GetTypeSet<HeightField>().shapes[shapeIndex].ComputeBounds(worldPose);
+			
 			case ShapeType::SoftbodyParticles:
 				return GetTypeSet<SoftbodyParticlesShape>().shapes[shapeIndex].GetBounds();
 			case ShapeType::SoftbodyTriangles:
