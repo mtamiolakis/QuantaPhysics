@@ -596,6 +596,7 @@ namespace Quanta
 			}
 
 			const Vector3 n = d / length;                   // From B towards A
+			contact.normal = n;
 			const float w = a.invMass + b.invMass;
 			if (w < 1e-12f)
 				continue;
@@ -794,21 +795,19 @@ namespace Quanta
 			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
 			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
 
-			const Particle& a = bodyA.particles[contact.particleA];
-			const Particle& b = bodyB.particles[contact.particleB];
-
-			const Vector3 d = a.pos - b.pos;
-			const float length = d.Length();
-			const float w = a.invMass + b.invMass;
-			if (length < 1e-9f || w < 1e-12f)
+			const float wA = bodyA.particles[contact.particleA].invMass;
+			const float wB = bodyB.particles[contact.particleB].invMass;
+			const float w = wA + wB;
+			if (w < 1e-12f)
 				continue;
 
-			const Vector3 n = d / length;   // From B towards A
+			// The direction the position pass pushed along.
+			const Vector3& n = contact.normal;
 			const float vn = Vector3::Dot(bodyA.vel[contact.particleA] - bodyB.vel[contact.particleB], n);
 			const float lambda = -vn / w;
 
-			bodyA.vel[contact.particleA] += (lambda * a.invMass) * n;
-			bodyB.vel[contact.particleB] -= (lambda * b.invMass) * n;
+			bodyA.vel[contact.particleA] += (lambda * wA) * n;
+			bodyB.vel[contact.particleB] -= (lambda * wB) * n;
 		}
 	}
 
