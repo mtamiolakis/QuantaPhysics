@@ -269,7 +269,7 @@ namespace Quanta
 		RigidbodySet& set = rigidbodyCollection.bodySets[memLoc.GetSetIndex()];
 		const uint32_t i = memLoc.GetIndex();
 
-		return { &set.currState[i], &set.vel[i], &set.prevVel[i], &set.prevPose[i] };
+		return { &set.currState[i], &set.vel[i], &set.prevVel[i], &set.prevPose[i], &set.invInertiaWorld[i] };
 	}
 
 	Quanta::XPBDSolver::RigidAccess Quanta::XPBDSolver::GetRigid(OwnerHandle owner)
@@ -688,6 +688,9 @@ namespace Quanta
 			{
 				const RigidbodyState& state = active.currState[rbi];
 
+				// Final rotation of this substep. Computed here once per body & used in the velocity pass for every contact and joint of this body.
+				active.invInertiaWorld[rbi] = ConstraintSolvers::WorldInverseInertia(state);
+
 				// Kinematic bodies keep the velocity they were given.
 				if (state.invMass == 0)
 					continue;
@@ -821,23 +824,62 @@ namespace Quanta
 
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
+		const float invH = 1.0f / h;
+
+		// A body's velocity at offset r from its center of mass. Zero for a static side.
+		auto pointVelocity = [](const RigidbodyVelocity* v, const Vector3& r)
+			{
+				return v != nullptr ? v->linearVel + Vector3::Cross(v->angularVel, r) : Vector3::Zero();
+			};
+
+		// How easily the point at offset r moves along n.
+		auto inverseMass = [](const RigidAccess& body, const Vector3& r, const Vector3& n)
+			{
+				if (body.state == nullptr)
+					return 0.0f;
+
+				const Vector3 rn = Vector3::Cross(r, n);
+				return body.state->invMass + Vector3::Dot(rn, *body.invInertiaWorld * rn);
+			};
+
+		// +p on A, -p on B, at their offsets.
+		auto applyImpulse = [](const RigidAccess& a, const Vector3& rA, const RigidAccess& b, const Vector3& rB, const Vector3& p)
+			{
+				if (a.state != nullptr)
+				{
+					a.vel->linearVel += a.state->invMass * p;
+					a.vel->angularVel += *a.invInertiaWorld * Vector3::Cross(rA, p);
+				}
+
+				if (b.state != nullptr)
+				{
+					b.vel->linearVel -= b.state->invMass * p;
+					b.vel->angularVel -= *b.invInertiaWorld * Vector3::Cross(rB, p);
+				}
+			};
 
 		for (T& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints)
 		{
-			// The bodies (nullptr for a static collider).
-			const RigidAccess accessA = GetRigid(contact.ownerA);
-			const RigidAccess accessB = GetRigid(contact.ownerB);
-			RigidbodyState* stateA = accessA.state; RigidbodyVelocity* velA = accessA.vel; RigidbodyVelocity* prevVelA = accessA.prevVel;
-			RigidbodyState* stateB = accessB.state; RigidbodyVelocity* velB = accessB.vel; RigidbodyVelocity* prevVelB = accessB.prevVel;
+			// Contacts that didn't push this substep do nothing here: skip them before looking up the bodies.
+			bool touched = false;
+			for (int i = 0; i < contact.pointCount; i++)
+				touched |= contact.points[i].correctionLambda > 0.0f;
 
+			if (!touched)
+				continue;
+
+			// The bodies (all nullptr for a static collider).
+			const RigidAccess a = GetRigid(contact.ownerA);
+			const RigidAccess b = GetRigid(contact.ownerB);
+			const bool leverOnA = a.state != nullptr && a.state->invMass > 0.0f;
 
 			float totalLambda = 0.0f;   // Normal corrections of the touching points
-			float lever = 0.0f;         // Distance from the rolling body's center to the contact
+			float leverSqr = 0.0f;      // Squared distance from the rolling body's center to the contact
 			Vector3 rollingNormal = Vector3::Zero();
 
 			for (int i = 0; i < contact.pointCount; i++)
 			{
-				RigidRigidContactPoint& point = contact.points[i];
+				const RigidRigidContactPoint& point = contact.points[i];
 
 				// Only contacts that touched in this substep.
 				if (point.correctionLambda <= 0.0f)
@@ -845,67 +887,53 @@ namespace Quanta
 
 				const Vector3& n = PointNormal(contact, i);
 
-				const Vector3 pA = stateA != nullptr ? stateA->position + point.offsetA : point.offsetA;
-				const Vector3 pB = stateB != nullptr ? stateB->position + point.offsetB : point.offsetB;
-
-				const Vector3 rA = stateA != nullptr ? pA - stateA->position : Vector3::Zero();
-				const Vector3 rB = stateB != nullptr ? pB - stateB->position : Vector3::Zero();
+				// The offsets are from the centers of mass. A static side's offset is a world point and isn't needed.
+				const Vector3 rA = a.state != nullptr ? point.offsetA : Vector3::Zero();
+				const Vector3 rB = b.state != nullptr ? point.offsetB : Vector3::Zero();
 
 				totalLambda += point.correctionLambda;
-				lever = std::max(lever, stateA != nullptr && stateA->invMass > 0.0f ? rA.Length() : rB.Length());
+				leverSqr = std::max(leverSqr, (leverOnA ? rA : rB).LengthSqr());
 				rollingNormal += point.correctionLambda * n;
 
-				// Relative velocity at the contact. Positive normal part: approaching.
-				const Vector3 vRelA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *velA, pA) : Vector3::Zero();
-				const Vector3 vRelB = stateB != nullptr ? ConstraintSolvers::PointVelocity(*stateB, *velB, pB) : Vector3::Zero();
-				const Vector3 v = vRelA - vRelB;
-
-				// The relative normal velocity the bodies arrived with, at the contact point.
-				const Vector3 vPreA = stateA != nullptr ? ConstraintSolvers::PointVelocity(*stateA, *prevVelA, pA) : Vector3::Zero();
-				const Vector3 vPreB = stateB != nullptr ? ConstraintSolvers::PointVelocity(*stateB, *prevVelB, pB) : Vector3::Zero();
-				const float vnBefore = Vector3::Dot(vPreA - vPreB, n);
+				// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
+				const Vector3 v = pointVelocity(a.vel, rA) - pointVelocity(b.vel, rB);
+				const float vnBefore = Vector3::Dot(pointVelocity(a.prevVel, rA) - pointVelocity(b.prevVel, rB), n);
 
 				const float vn = Vector3::Dot(v, n);
 				const Vector3 vt = v - vn * n;
 
-				// The velocity change to apply: restitution along the normal, friction along the surface.
-				const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
-				Vector3 dv = (-vn + std::min(-e * vnBefore, 0.0f)) * n;
-
+				// Friction along the surface, up to what the normal push allows.
 				const float slideSpeed = vt.Length();
 				if (slideSpeed > 1e-6f)
 				{
 					const Vector3 t = vt / slideSpeed;
-					const float wtA = stateA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateA, rA, t) : 0.0f;
-					const float wtB = stateB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateB, rB, t) : 0.0f;
+					const float wt = inverseMass(a, rA, t) + inverseMass(b, rB, t);
 
-					if (wtA + wtB > 1e-12f)
+					if (wt > 1e-12f)
 					{
-						const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda / h, slideSpeed / (wtA + wtB));
-						ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, -frictionImpulse * t);
+						const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda * invH, slideSpeed / wt);
+						applyImpulse(a, rA, b, rB, -frictionImpulse * t);
 					}
 				}
 
-				// Turn the velocity change into an impulse, split by how easily each body moves at the point in that direction.
-				const float dvLength = dv.Length();
-				if (dvLength < 1e-9f)
+				// Along the normal: cancel the approach, plus restitution. The change is along n, so it uses n's inverse mass.
+				const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
+				const float dvn = -vn + std::min(-e * vnBefore, 0.0f);
+				if (std::abs(dvn) < 1e-9f)
 					continue;
 
-				const Vector3 direction = dv / dvLength;
-				const float wA = stateA != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateA, rA, direction) : 0.0f;
-				const float wB = stateB != nullptr ? ConstraintSolvers::GeneralizedInverseMass(*stateB, rB, direction) : 0.0f;
-
-				if (wA + wB < 1e-12f)
+				const float wn = inverseMass(a, rA, n) + inverseMass(b, rB, n);
+				if (wn < 1e-12f)
 					continue;
 
-				ConstraintSolvers::ApplyVelocityImpulse(stateA, velA, rA, stateB, velB, rB, (dvLength / (wA + wB)) * direction);
+				applyImpulse(a, rA, b, rB, (dvn / wn) * n);
 			}
 
-			// Rolling resistance: slow the relative rolling, up to what the surfaces allow
+			// Rolling resistance: slow the relative rolling, up to what the surfaces allow.
 			if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
 			{
-				const Vector3 wA = velA != nullptr ? velA->angularVel : Vector3::Zero();
-				const Vector3 wB = velB != nullptr ? velB->angularVel : Vector3::Zero();
+				const Vector3 wA = a.vel != nullptr ? a.vel->angularVel : Vector3::Zero();
+				const Vector3 wB = b.vel != nullptr ? b.vel->angularVel : Vector3::Zero();
 
 				// Rolling only: spin around the normal is left alone.
 				const Vector3 wRel = wA - wB;
@@ -918,18 +946,18 @@ namespace Quanta
 					const Vector3 axis = rolling / rollingSpeed;
 
 					// How easily the two bodies turn around this axis.
-					const float kA = stateA != nullptr ? Vector3::Dot(axis, ConstraintSolvers::ApplyInverseInertia(*stateA, axis)) : 0.0f;
-					const float kB = stateB != nullptr ? Vector3::Dot(axis, ConstraintSolvers::ApplyInverseInertia(*stateB, axis)) : 0.0f;
+					const float kA = a.state != nullptr ? Vector3::Dot(axis, *a.invInertiaWorld * axis) : 0.0f;
+					const float kB = b.state != nullptr ? Vector3::Dot(axis, *b.invInertiaWorld * axis) : 0.0f;
 
 					if (kA + kB > 1e-12f)
 					{
 						// The angular impulse that would stop the rolling, and the most the contact allows.
 						const float stop = rollingSpeed / (kA + kB);
-						const float allowed = contact.material.rollingResistance * (totalLambda / h) * lever;
+						const float allowed = contact.material.rollingResistance * (totalLambda * invH) * std::sqrt(leverSqr);
 						const Vector3 impulse = std::min(stop, allowed) * axis;
 
-						if (stateA != nullptr) velA->angularVel -= ConstraintSolvers::ApplyInverseInertia(*stateA, impulse);
-						if (stateB != nullptr) velB->angularVel += ConstraintSolvers::ApplyInverseInertia(*stateB, impulse);
+						if (a.state != nullptr) a.vel->angularVel -= *a.invInertiaWorld * impulse;
+						if (b.state != nullptr) b.vel->angularVel += *b.invInertiaWorld * impulse;
 					}
 				}
 			}
