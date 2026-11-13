@@ -131,28 +131,8 @@ namespace Quanta
 					Vector3 a, b, c;
 					GetTriangle(t, a, b, c);
 
-					const Vector3 e1 = b - a;
-					const Vector3 e2 = c - a;
-
-					const Vector3 p = Vector3::Cross(direction, e2);
-					const float det = Vector3::Dot(e1, p);
-					if (det < 1e-12f)
-						return;   // From behind, or along the triangle's plane
-
-					const float invDet = 1.0f / det;
-					const Vector3 s = origin - a;
-
-					const float u = Vector3::Dot(s, p) * invDet;
-					if (u < 0.0f || u > 1.0f)
-						return;
-
-					const Vector3 q = Vector3::Cross(s, e1);
-					const float v = Vector3::Dot(direction, q) * invDet;
-					if (v < 0.0f || u + v > 1.0f)
-						return;
-
-					const float distance = Vector3::Dot(e2, q) * invDet;
-					if (distance < 0.0f || distance > maxT)
+					float distance, u, v;
+					if (!Math::RaycastTriangleFront(origin, direction, a, b, c, maxT, distance, u, v))
 						return;
 
 					// Nearer hits only from here on.
@@ -163,7 +143,7 @@ namespace Quanta
 					outHit.worldPosition = r.origin + distance * r.direction;
 					outHit.worldNormal = worldPose.DirectionLocalToWorld(normals[t]);
 					outHit.index = (int)t;
-					outHit.barycentric = Vector3(1.0f - u - v, u, v);   // Weights of the corners at the hit point
+					outHit.barycentric = Vector3(1.0f - u - v, u, v); // Weights of the corners at the hit point
 				});
 
 			return found;
