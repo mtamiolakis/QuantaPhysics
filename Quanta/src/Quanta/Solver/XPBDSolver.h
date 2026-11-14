@@ -107,10 +107,8 @@ namespace Quanta
 		void SolveSoftContactVelocities();
 
 		// The rigid joints and contacts, colour by colour: the serial bucket first, then the colours in order.
-		void SolveColouredPositions(const ConstraintGraph& graph, float invHSqr);
-		void SolveColouredVelocities(const ConstraintGraph& graph, float h, float restingSpeed);
-		void SolveColourPositions(const ConstraintGraph& graph, int colour, float invHSqr);
-		void SolveColourVelocities(const ConstraintGraph& graph, int colour, float h, float restingSpeed);
+		void SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& threadPool, float invHSqr);
+		void SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed);
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
@@ -127,13 +125,13 @@ namespace Quanta
 		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 		
 		// Solve constraints (contacts, joints, etc)
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph);
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
 		
 		// Update velocity after position solve
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
 		
 		// Solve velocities, for damping, motors, etc
-		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph);
+		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
 	};
 
 }

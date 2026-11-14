@@ -9,6 +9,7 @@
 #include <vector>
 #include <cstdint>
 #include <algorithm>
+#include <type_traits>
 
 #if defined(_MSC_VER)
 #include <intrin.h>
@@ -41,6 +42,9 @@ namespace Quanta
 			f(Tag<RigidRigidContactConstraint>{}); f(Tag<RigidRigidNonConvexContactConstraint>{});
 		}
 
+		template <typename T>
+		static constexpr bool IsContact = std::is_same_v<T, RigidRigidContactConstraint> || std::is_same_v<T, RigidRigidNonConvexContactConstraint>;
+
 		// A constraint with resolved body indices
 		struct Item
 		{
@@ -68,6 +72,26 @@ namespace Quanta
 				size_t size = 0;
 				std::apply([&](const auto&... lists) { ((size += lists.indices.size()), ...); }, items);
 				return size;
+			}
+
+			// Calls f(Tag<T>, first, last) for the items[start, end) of this colour, counted across the types in order.
+			template <typename F>
+			void ForRange(const uint32_t start, const uint32_t end, F && f) const
+			{
+				uint32_t offset = 0;
+				std::apply([&](const auto&... lists) { (VisitRange(lists, offset, start, end, f), ...); }, items);
+			}
+
+			template <typename T, typename F>
+			static void VisitRange(const Items<T>& items, uint32_t& offset, const uint32_t start, const uint32_t end, F& f)
+			{
+				const uint32_t size = (uint32_t)items.indices.size();
+				const uint32_t from = std::max(start, offset);
+				const uint32_t to = std::min(end, offset + size);
+				if (from < to)
+					f(Tag<T>{}, items.indices.data() + (from - offset), items.indices.data() + (to - offset));
+
+				offset += size;
 			}
 
 			void Clear() { std::apply([](auto&... lists) { (lists.indices.clear(), ...); }, items); }

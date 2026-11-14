@@ -30,6 +30,9 @@
 
 #include <Quanta/Solver/ConstraintGraph.h>
 
+#include <Quanta/Platform.h>
+#include <Quanta/Collections/ThreadPool.h>
+
 namespace Quanta
 {
 	// How far a body turned since a contact was detected.
@@ -44,6 +47,133 @@ namespace Quanta
 	static bool MotorActs(const JointMotor& motor)
 	{
 		return motor.mode == JointMotor::Mode::Velocity || (motor.mode == JointMotor::Mode::Position && motor.damping > 0.0f);
+	}
+
+	namespace
+	{
+		constexpr int kMaxColourWorkers = 64;
+		constexpr uint32_t kMinBlockItems = 16;
+		constexpr uint32_t kMinWorkerItems = 32;   // Per worker, in the largest colour.
+
+		// A counter every worker hits, on its own cache line.
+		struct alignas(64) SyncCounter
+		{
+			std::atomic<uint32_t> value{ 0 };
+		};
+
+		struct ColourStage
+		{
+			int colour = 0;
+			uint32_t itemCount = 0;
+			uint32_t blockSize = 0;
+			uint32_t blockCount = 0;
+		};
+
+		template <typename SolveRange>
+		struct ColourRun
+		{
+			SolveRange* solve = nullptr;
+			int stageCount = 0;
+			ColourStage stages[ConstraintGraph::kColourCount];
+			SyncCounter claimed[ConstraintGraph::kColourCount];
+			SyncCounter finished[ConstraintGraph::kColourCount];
+			alignas(64) std::atomic<bool> serialDone{ false };
+
+			// Every worker walks the colours in order. 
+			// Claims blocks of a colour until none are left, then waits until all are done.
+			static void Work(void* context)
+			{
+				ColourRun& run = *static_cast<ColourRun*>(context);
+
+				while (!run.serialDone.load(std::memory_order_acquire))
+					QT_CPU_PAUSE();
+
+				for (int s = 0; s < run.stageCount; s++)
+				{
+					const ColourStage& stage = run.stages[s];
+
+					for (;;)
+					{
+						const uint32_t block = run.claimed[s].value.fetch_add(1, std::memory_order_relaxed);
+						if (block >= stage.blockCount)
+							break;
+
+						const uint32_t start = block * stage.blockSize;
+						(*run.solve)(stage.colour, start, std::min(start + stage.blockSize, stage.itemCount));
+
+						// Release: the next colour reads the bodies this block moved.
+						run.finished[s].value.fetch_add(1, std::memory_order_release);
+					}
+
+					while (run.finished[s].value.load(std::memory_order_acquire) < stage.blockCount)
+						QT_CPU_PAUSE();
+				}
+			}
+		};
+
+		// solve(colour, start, end) solves the items [start, end) of a colour.
+		template <typename SolveRange>
+		void SolveColours(const ConstraintGraph& graph, Collections::ThreadPool& pool, const uint32_t minWorkerItems, SolveRange&& solve)
+		{
+			using Run = ColourRun<std::remove_reference_t<SolveRange>>;
+
+			Run run;
+			run.solve = &solve;
+
+			uint32_t largest = 0;
+			for (int c = 0; c < ConstraintGraph::kColourCount; c++)
+			{
+				const uint32_t count = (uint32_t)graph.colours[c].Size();
+				if (count == 0)
+					continue;
+
+				run.stages[run.stageCount++] = { c, count, 0, 0 };
+				largest = std::max(largest, count);
+			}
+
+			const uint32_t serialCount = (uint32_t)graph.colours[ConstraintGraph::kSerial].Size();
+
+			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColourWorkers);
+			const int workerCount = std::clamp((int)(largest / minWorkerItems), 1, maxWorkers);
+
+			if (workerCount == 1)
+			{
+				if (serialCount > 0)
+					solve(ConstraintGraph::kSerial, 0u, serialCount);
+				for (int s = 0; s < run.stageCount; s++)
+					solve(run.stages[s].colour, 0u, run.stages[s].itemCount);
+				return;
+			}
+
+			// About kBlocksPerWorker blocks per worker per colour, so a fast worker can take over a slow one's share.
+			const uint32_t targetBlocks = (uint32_t)(Utilities::kBlocksPerWorker * workerCount);
+			for (int s = 0; s < run.stageCount; s++)
+			{
+				ColourStage& stage = run.stages[s];
+				stage.blockSize = std::max(kMinBlockItems, (stage.itemCount + targetBlocks - 1) / targetBlocks);
+				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
+			}
+
+			Collections::Task tasks[kMaxColourWorkers];
+			for (int i = 1; i < workerCount; i++)
+			{
+				tasks[i].function = &Run::Work;
+				tasks[i].context = &run;
+				pool.Enqueue(&tasks[i]);
+			}
+
+			// The items that fit no colour, on the caller, while the workers wake.
+			if (serialCount > 0)
+				solve(ConstraintGraph::kSerial, 0u, serialCount);
+
+			run.serialDone.store(true, std::memory_order_release);
+
+			// The caller is a worker too.
+			Run::Work(&run);
+
+			for (int i = 1; i < workerCount; i++)
+				pool.Wait(&tasks[i]);
+		}
 	}
 
 	XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints)
@@ -176,12 +306,12 @@ namespace Quanta
 			});
 	}
 
-	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph)
+	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
 	{
 		const float invHSqr = 1.0f / (h * h);
 
 		// Rigid joints and rigid contacts, by colour.
-		SolveColouredPositions(graph, invHSqr);
+		SolveColouredPositions(graph, threadPool, invHSqr);
 
 		// TODO: Add softbodies to the graph
 		SolveParticleJoints(worldOptions, h);
@@ -659,35 +789,34 @@ namespace Quanta
 	// --- Constraint Position Solve ---
 
 	// Solving by color
-	void XPBDSolver::SolveColouredPositions(const ConstraintGraph& graph, float invHSqr)
+	constexpr uint32_t kMinPositionWorkerItems = 32;    // Per worker, in the largest colour.
+	void XPBDSolver::SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& pool, float invHSqr)
 	{
-		SolveColourPositions(graph, ConstraintGraph::kSerial, invHSqr);
-		for (int c = 0; c < ConstraintGraph::kColourCount; c++)
-			SolveColourPositions(graph, c, invHSqr);
-	}
+		QT_PROFILE_SCOPE("Coloured Positions");
 
-	void XPBDSolver::SolveColourPositions(const ConstraintGraph& graph, int colourIndex, float invHSqr)
-	{
-		const ConstraintGraph::Colour& colour = graph.colours[colourIndex];
-		RigidbodySet& bodies = rigidbodyCollection.GetActiveSet();
+		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
 		JointSet& jointSet = jointCollection.GetActiveSet();
 		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
 
-		// Joints, then contacts: the order the passes had before colouring.
-		ConstraintGraph::ForEachJointType([&](auto tag)
+		SolveColours(graph, pool, kMinPositionWorkerItems,[&](int colour, uint32_t start, uint32_t end)
 			{
-				using T = typename decltype(tag)::Type;
-				std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
-				for (const ConstraintGraph::Item& item : colour.template Get<T>())
-					this->SolveJointPosition(joints[item.index], GetRigid(bodies, item.bodyA), GetRigid(bodies, item.bodyB), invHSqr);
-			});
+				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
+					{
+						using T = typename decltype(tag)::Type;
 
-		ConstraintGraph::ForEachContactType([&](auto tag)
-			{
-				using T = typename decltype(tag)::Type;
-				std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
-				for (const ConstraintGraph::Item& item : colour.template Get<T>())
-					this->SolveContactPosition(contacts[item.index], GetRigid(bodies, item.bodyA), GetRigid(bodies, item.bodyB), invHSqr);
+						if constexpr (ConstraintGraph::IsContact<T>)
+						{
+							std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveContactPosition(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invHSqr);
+						}
+						else
+						{
+							std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveJointPosition(joints[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invHSqr);
+						}
+					});
 			});
 	}
 
@@ -772,47 +901,46 @@ namespace Quanta
 	// --- Constraint Velocity Solve ---
 	
 	// Solve all velocities
-	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph)
+	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
 	{
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
 
-		SolveColouredVelocities(graph, h, restingSpeed);
+		SolveColouredVelocities(graph, threadPool, h, restingSpeed);
 		SolveParticleJointVelocities(worldOptions, h);
 		SolveSoftContactVelocities();
 	}
 
 	// Solving by color
-	void XPBDSolver::SolveColouredVelocities(const ConstraintGraph& graph, float h, float restingSpeed)
+	constexpr uint32_t kMinVelocityWorkerItems = 128;   // Velocity items are cheap: barriers cost more than the work at low counts
+	void XPBDSolver::SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed)
 	{
-		SolveColourVelocities(graph, ConstraintGraph::kSerial, h, restingSpeed);
-		for (int c = 0; c < ConstraintGraph::kColourCount; c++)
-			SolveColourVelocities(graph, c, h, restingSpeed);
-	}
+		QT_PROFILE_SCOPE("Coloured Velocities");
 
-	void XPBDSolver::SolveColourVelocities(const ConstraintGraph& graph, int colourIndex, float h, float restingSpeed)
-	{
-		const ConstraintGraph::Colour& colour = graph.colours[colourIndex];
 		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
 		JointSet& jointSet = jointCollection.GetActiveSet();
 		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
-
 		const float invH = 1.0f / h;
 
-		ConstraintGraph::ForEachJointType([&](auto tag)
+		SolveColours(graph, pool, kMinVelocityWorkerItems, [&](int colour, uint32_t start, uint32_t end)
 			{
-				using T = typename decltype(tag)::Type;
-				std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
-				for (const ConstraintGraph::Item& item : colour.template Get<T>())
-					this->SolveJointVelocity(joints[item.index], GetRigid(bodies, item.bodyA), GetRigid(bodies, item.bodyB), h);
-			});
+				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
+					{
+						using T = typename decltype(tag)::Type;
 
-		ConstraintGraph::ForEachContactType([&](auto tag)
-			{
-				using T = typename decltype(tag)::Type;
-				std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
-				for (const ConstraintGraph::Item& item : colour.template Get<T>())
-					this->SolveContactVelocity(contacts[item.index], GetRigid(bodies, item.bodyA), GetRigid(bodies, item.bodyB), invH, restingSpeed);
+						if constexpr (ConstraintGraph::IsContact<T>)
+						{
+							std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveContactVelocity(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invH, restingSpeed);
+						}
+						else
+						{
+							std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveJointVelocity(joints[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), h);
+						}
+					});
 			});
 	}
 
