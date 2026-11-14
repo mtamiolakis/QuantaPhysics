@@ -43,6 +43,10 @@ namespace QuantaRenderer::UI
 			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
 			ImGui::TextDisabled("Sleeping bodies: %d", world->GetSleepingBodyCount());
 		}
+		ImGui::TextDisabled("Constraint Sets: %d", world->constraintGraph.stats.colours);
+		ImGui::TextDisabled("Largest Constraint Set: %d", world->constraintGraph.stats.largestColour);
+		ImGui::TextDisabled("Serial Constraint Set Size: %d", world->constraintGraph.stats.serialItems);
+
 
 		ImGui::SeparatorText("Time step");
 

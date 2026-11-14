@@ -56,6 +56,11 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		contactCache.FlushRigid(contactConstraints);
 	}
 
+	{
+		QT_PROFILE_SCOPE("Build Colours");
+		constraintGraph.Build(rigidbodies, contactConstraints, joints);
+	}
+
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
 	float h = dt / subSteps;
@@ -67,10 +72,10 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Constraints");
+			QT_PROFILE_SCOPE("Solve Softbody Constraints");
 
 			// Solve constraints
-			solver.SolveConstraints(options, h, threadPool);
+			solver.SolveSoftbodyConstraints(options, h, threadPool);
 		}
 
 		// Update only the positions of the colliders from the broadphase
@@ -102,8 +107,12 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Contacts");
-			solver.SolveContacts(options, h);
+			QT_PROFILE_SCOPE("Solve Constraints");
+			// Bodies woken this substep brought joints and contacts the colours don't know.
+			if (constraintGraph.IsStale(rigidbodies, contactConstraints, joints))
+				constraintGraph.Build(rigidbodies, contactConstraints, joints);
+
+			solver.SolveConstraints(options, h, constraintGraph);
 		}
 
 		{
@@ -113,7 +122,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		{
 			QT_PROFILE_SCOPE("Solve Velocities");
-			solver.SolveVelocities(options, h);
+			solver.SolveVelocities(options, h, constraintGraph);
 		}
 	}
 

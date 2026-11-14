@@ -2,6 +2,7 @@
 
 #include <QUANTA_API.h>
 
+#include <Quanta/Solver/ConstraintGraph.h>
 #include <Quanta/Solver/XPBDSolver.h>
 #include <Quanta/PhysicsWorldOptions.h>
 
@@ -156,7 +157,8 @@ namespace Quanta
 		CollisionFilter collisionFilter;
 		TriggerSystem triggers;
 
-		// Integration & Solving
+		// Solving
+		ConstraintGraph constraintGraph; // Constraint coloring
 		XPBDSolver solver;
 
 		// Sleeping
