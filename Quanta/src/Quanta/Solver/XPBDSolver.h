@@ -49,6 +49,8 @@ namespace Quanta
 		ContactConstraintCollection& contactConstraintCollection;
 		JointCollection& jointCollection;
 
+		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
+
 		// Softbody Methods
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h);
