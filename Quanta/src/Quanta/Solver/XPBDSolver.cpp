@@ -197,7 +197,8 @@ namespace Quanta
 
 		{
 			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
-			const float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+			const float maxVelSqr = worldOptions.maxLinearVelocity * worldOptions.maxLinearVelocity;
+			const float maxAngVelSqr = worldOptions.maxAngularVelocity * worldOptions.maxAngularVelocity;
 			const float halfH = 0.5f * h;
 
 			for (int rbi = 0; rbi < active.Size(); rbi++)
@@ -215,7 +216,7 @@ namespace Quanta
 					const float velSqr = velocity.linearVel.LengthSqr();
 					if (maxVelSqr < velSqr)
 					{
-						velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
+						velocity.linearVel = worldOptions.maxLinearVelocity / sqrt(velSqr) * velocity.linearVel;
 					}
 
 					if (worldOptions.useGyroscopicTerm)
@@ -237,6 +238,13 @@ namespace Quanta
 					// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
 					velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
 					velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
+
+					// Angular velocity clamping, after the gyroscopic term, which can only redistribute the spin.
+					const float angVelSqr = velocity.angularVel.LengthSqr();
+					if (maxAngVelSqr < angVelSqr)
+					{
+						velocity.angularVel = worldOptions.maxAngularVelocity / sqrt(angVelSqr) * velocity.angularVel;
+					}
 				}
 
 				// Store current pose and velocity
@@ -261,7 +269,7 @@ namespace Quanta
 
 	void XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
-		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+		float maxVelSqr = worldOptions.maxParticleVelocity * worldOptions.maxParticleVelocity;
 
 		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
 
@@ -276,7 +284,7 @@ namespace Quanta
 			const float velSqr = body.vel[p].LengthSqr();
 			if (maxVelSqr < velSqr)
 			{
-				body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
+				body.vel[p] = worldOptions.maxParticleVelocity / sqrt(velSqr) * body.vel[p];
 			}
 
 			// Apply velocity damping
