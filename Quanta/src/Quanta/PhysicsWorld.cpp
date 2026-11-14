@@ -112,7 +112,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			if (constraintGraph.IsStale(rigidbodies, contactConstraints, joints))
 				constraintGraph.Build(rigidbodies, contactConstraints, joints);
 
-			solver.SolveConstraints(options, h, constraintGraph);
+			solver.SolveConstraints(options, h, constraintGraph, threadPool);
 		}
 
 		{
@@ -122,7 +122,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		{
 			QT_PROFILE_SCOPE("Solve Velocities");
-			solver.SolveVelocities(options, h, constraintGraph);
+			solver.SolveVelocities(options, h, constraintGraph, threadPool);
 		}
 	}
 
