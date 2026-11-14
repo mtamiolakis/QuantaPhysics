@@ -59,27 +59,92 @@ namespace Quanta
 
 		// ----- Activity -----
 
-		// Counts the steps in a row a body has been slower than its threshold, and marks it a candidate once it's long enough.
-		static void UpdateActivity(BodyActivity& activity, const float speedSqr)
+		// Ends the still window: the body moved too far from its reference, which restarts from where it is now.
+		static void Restart(BodyActivity& activity)
 		{
-			if (speedSqr > activity.sleepVelocityThreshold)
+			activity.stillTime = 0.0f;
+			activity.sleepCandidate = false;
+		}
+
+		// Adds this step to the still window, and marks the body a candidate once it has been still long enough.
+		static void StayStill(BodyActivity& activity, const float dt)
+		{
+			activity.stillTime += dt;
+			activity.sleepCandidate = activity.stillTime >= activity.sleepTime;
+		}
+
+		// A rigidbody: how far its centre of mass moved since the reference, plus how far its rotation moved a point at its radius of gyration.
+		static void UpdateActivity(BodyActivity& activity, const RigidbodyState& state, const RigidbodyVelocity& velocity, const float dt)
+		{
+			const float allowed = activity.sleepVelocityThreshold * activity.sleepTime;
+
+			// Kinematic: no mass to measure a radius by, and no solver jitter in the velocity it was given.
+			if (state.invMass == 0.0f)
 			{
-				activity.timestepsUnderThreshold = 0;
-				activity.sleepCandidate = false;
+				if (velocity.linearVel.LengthSqr() + velocity.angularVel.LengthSqr() > activity.sleepVelocityThreshold * activity.sleepVelocityThreshold)
+					Restart(activity);
+				else
+					StayStill(activity, dt);
 				return;
 			}
 
-			if (activity.timestepsUnderThreshold < 255)
-				activity.timestepsUnderThreshold++;
+			if (!activity.hasReference)
+			{
+				activity.referencePosition = state.position;
+				activity.referenceRotation = state.rotation;
+				activity.hasReference = true;
+				Restart(activity);
+				return;
+			}
 
-			activity.sleepCandidate = activity.timestepsUnderThreshold >= activity.sleepTimestepsThreshold;
+			// The largest principal moment over the mass: a point that far from the centre moves angle * radius.
+			const float minInvInertia = std::min(state.invInertia.x, std::min(state.invInertia.y, state.invInertia.z));
+			const float radiusSqr = minInvInertia > 0.0f ? state.invMass / minInvInertia : 0.0f;
+
+			const Math::Quaternion turn = state.rotation * activity.referenceRotation.Conjugate();
+			const float halfSinSqr = turn.x * turn.x + turn.y * turn.y + turn.z * turn.z;   // sin(angle / 2)^2, angle ~ 2 sin(angle / 2)
+
+			const float moved = (state.position - activity.referencePosition).Length() + 2.0f * std::sqrt(halfSinSqr * radiusSqr);
+			if (moved > allowed)
+			{
+				activity.referencePosition = state.position;
+				activity.referenceRotation = state.rotation;
+				Restart(activity);
+				return;
+			}
+
+			StayStill(activity, dt);
 		}
 
-		// A woken body has to stay still for the whole threshold again before it can sleep.
+		// A softbody: the farthest any particle moved from its reference. References are taken again whenever one moves too far.
+		static void UpdateActivity(BodyActivity& activity, Softbody& body, const float dt)
+		{
+			const float allowed = activity.sleepVelocityThreshold * activity.sleepTime;
+			const size_t count = body.particles.size();
+
+			bool moved = !activity.hasReference || body.sleepReference.size() != count;
+			for (size_t p = 0; p < count && !moved; p++)
+				moved = (body.particles[p].pos - body.sleepReference[p]).LengthSqr() > allowed * allowed;
+
+			if (moved)
+			{
+				body.sleepReference.resize(count);
+				for (size_t p = 0; p < count; p++)
+					body.sleepReference[p] = body.particles[p].pos;
+
+				activity.hasReference = true;
+				Restart(activity);
+				return;
+			}
+
+			StayStill(activity, dt);
+		}
+
+		// A woken body has to stay still for the whole sleep time again, from where it is when it wakes.
 		static void ResetActivity(BodyActivity& activity)
 		{
-			activity.timestepsUnderThreshold = 0;
-			activity.sleepCandidate = false;
+			activity.hasReference = false;
+			Restart(activity);
 		}
 
 		// ----- Nodes -----
@@ -521,30 +586,21 @@ namespace Quanta
 			setIdPool.Get();   // Set 0 is the active set
 		}
 
-		// End of a step: counts how long each awake body has been still. A softbody is as fast as its fastest particle.
-		void UpdateSleepCandidates(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, Collections::ThreadPool& threadPool)
+		// End of a step: how long each awake body has stayed close to where it went still.
+		void UpdateSleepCandidates(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, const float dt, Collections::ThreadPool& threadPool)
 		{
 			RigidbodySet& rigidSet = rigidbodies.GetActiveSet();
 			Utilities::ParallelFor(threadPool, (int)rigidSet.Size(), 512, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
-					{
-						const RigidbodyVelocity& v = rigidSet.vel[i];
-						UpdateActivity(rigidSet.activity[i], v.linearVel.LengthSqr() + v.angularVel.LengthSqr());
-					}
+						UpdateActivity(rigidSet.activity[i], rigidSet.currState[i], rigidSet.vel[i], dt);
 				});
 
 			SoftbodySet& softSet = softbodies.GetActiveSet();
 			Utilities::ParallelFor(threadPool, (int)softSet.Size(), 1, [&](int start, int end, int worker, int)
 				{
 					for (int i = start; i < end; i++)
-					{
-						float maxSpeedSqr = 0.0f;
-						for (const Math::Vector3& v : softSet.bodies[i].vel)
-							maxSpeedSqr = std::max(maxSpeedSqr, v.LengthSqr());
-
-						UpdateActivity(softSet.activity[i], maxSpeedSqr);
-					}
+						UpdateActivity(softSet.activity[i], softSet.bodies[i], dt);
 				});
 		}
 

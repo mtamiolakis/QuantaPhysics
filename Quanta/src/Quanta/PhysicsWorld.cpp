@@ -156,7 +156,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		{
 			QT_PROFILE_SCOPE("Update Sleep Candidates");
-			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, threadPool);
+			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, dt, threadPool);
 		}
 
 		{
