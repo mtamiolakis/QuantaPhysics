@@ -38,8 +38,8 @@ namespace Quanta
 
 		float gravityScale = 1.0f;	// Gravity multiplier.
 
-		float sleepVelocityThreshold = 0.15f;	// 0.15 m/s					- The velocity under which a body can sleep.
-		uint8_t sleepTimestepsThreshold = 25;	// 25 * 0.02 s/step = 0.5s	- How many timesteps a body should be under the sleep velocity threshold in order to sleep.
+		float sleepVelocityThreshold = 0.1f;	// m/s: slower than this on average over sleepTime (measured by how far it moves), the body may sleep.
+		float sleepTime = 0.5f;					// s: how long it must stay that slow.
 
 		RigidbodyDescription()
 		{}

@@ -48,7 +48,7 @@ namespace Quanta {
 
 			bodies.push_back(Softbody(desc, pose));
 			indexToHandle.push_back(handle);
-			activity.push_back(BodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
+			activity.push_back(BodyActivity(desc.sleepVelocityThreshold, desc.sleepTime));
 
 			return index;
 		}
