@@ -178,6 +178,11 @@ namespace Quanta
 			return GetSoftbodyCount() + GetRigidbodyCount();
 		}
 
+		const PhysicsWorldMemoryAllocationOptions& GetMemoryOptions() const
+		{
+			return allocationOptions;
+		}
+
 		// ------ Softbodies -------
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 		{
