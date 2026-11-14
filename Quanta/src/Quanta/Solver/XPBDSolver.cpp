@@ -310,6 +310,9 @@ namespace Quanta
 	{
 		const float invHSqr = 1.0f / (h * h);
 
+		// Set before the workers start, read-only while they solve.
+		reversePoints = !reversePoints;
+
 		// Rigid joints and rigid contacts, by colour.
 		SolveColouredPositions(graph, threadPool, invHSqr);
 
@@ -669,59 +672,104 @@ namespace Quanta
 		}
 	}
 
-	// Static friction: holds each anchored point in place against its partner. 
-	// When the relative slide is too much, anchor moves and kinetic friction takes over.
-	// Static friction: holds each anchored point in place against its partner.
-	// When the relative slide is too much, the anchor moves and kinetic friction takes over.
+	// Patch friction (Per contact manifold, applied at the middle of the contact points).
 	template<typename T>
 	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
 		using Math::Vector3;
 
+		// The anchors of the touching points now, and their centres.
+		Vector3 anchorsA[4], anchorsB[4];
+		Vector3 centreA = Vector3::Zero(), centreB = Vector3::Zero(), normal = Vector3::Zero();
+		float lambdaSum = 0.0f;
+		int count = 0;
+
 		for (int i = 0; i < contact.pointCount; i++)
 		{
-			RigidRigidContactPoint& point = contact.points[i];
-
+			const RigidRigidContactPoint& point = contact.points[i];
 			if (point.correctionLambda <= 0.0f)
 				continue;
 
-			// The two anchors now. They were together when anchored: the gap between them is how far A slid over B since.
-			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
-			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
+			anchorsA[i] = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
+			anchorsB[i] = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
+			centreA += anchorsA[i];
+			centreB += anchorsB[i];
+			normal += PointNormal(contact, i);
+			lambdaSum += point.correctionLambda;
+			count++;
+		}
 
-			const Vector3 n = PointNormal(contact, i);
+		if (count == 0)
+			return;
 
-			// Along the surface only.
-			const Vector3 gap = pA - pB;
-			const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
+		centreA = (1.0f / count) * centreA;
+		centreB = (1.0f / count) * centreB;
+		const Vector3 n = normal.Normalized();
 
-			const float gapLength = gapTangent.Length();
-			if (gapLength < 1e-7f)
-				continue;
+		// Along the surface only: how far A slid over B since anchoring.
+		const Vector3 gap = centreA - centreB;
+		const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
+		const float gapLength = gapTangent.Length();
 
+		const float maxLambda = contact.material.staticFriction * lambdaSum;
+		bool stuck = true;
+
+		if (gapLength >= 1e-7f)
+		{
 			// The correction it takes to close the gap, compared to what the normal push allows.
 			const Vector3 t = gapTangent / gapLength;
-			const Vector3 rA = bodyA != nullptr ? pA - bodyA->position : Vector3::Zero();
-			const Vector3 rB = bodyB != nullptr ? pB - bodyB->position : Vector3::Zero();
+			const Vector3 rA = bodyA != nullptr ? centreA - bodyA->position : Vector3::Zero();
+			const Vector3 rB = bodyB != nullptr ? centreB - bodyB->position : Vector3::Zero();
 			const ConstraintSolvers::CorrectionArm armA = ConstraintSolvers::LinearArm(bodyA, rA, t);
 			const ConstraintSolvers::CorrectionArm armB = ConstraintSolvers::LinearArm(bodyB, rB, t);
 
 			const float w = armA.w + armB.w;
 			if (w < 1e-12f)
-				continue;
+				return;
 
-			const float lambdaTangent = gapLength / w;
-
-			if (lambdaTangent < contact.material.staticFriction * point.correctionLambda)
+			if (gapLength / w < maxLambda)
 			{
-				// Stick: pull the anchors back together, with the arms already computed.
+				// Stick: pull the centres back together, with the arms already computed.
 				ConstraintSolvers::CorrectAlong(bodyA, armA, bodyB, armB, t, gapLength, 0.0f, invHSqr);
 			}
 			else
 			{
-				// Slip: B's anchor moves under A's, so the next substep measures only its own slide.
-				const Vector3 newB = pB + gapTangent;
-				point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
+				// Slip: every touching point's B anchor moves under A's, so the next substep measures only its own slide.
+				for (int i = 0; i < contact.pointCount; i++)
+				{
+					RigidRigidContactPoint& point = contact.points[i];
+					if (point.correctionLambda <= 0.0f)
+						continue;
+
+					const Vector3 newB = anchorsB[i] + gapTangent;
+					point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
+				}
+
+				stuck = false;
+			}
+		}
+
+		// Twist: how far A's anchors turned about the normal around their centre, relative to B's.
+		// Held up to the same budget, at the patch's radius.
+		if (stuck && count > 1)
+		{
+			float cross = 0.0f, radiusSqr = 0.0f;
+			for (int i = 0; i < contact.pointCount; i++)
+			{
+				if (contact.points[i].correctionLambda <= 0.0f)
+					continue;
+
+				const Vector3 dA = anchorsA[i] - centreA;
+				const Vector3 dB = anchorsB[i] - centreB;
+				cross += Vector3::Dot(n, Vector3::Cross(dB, dA));
+				radiusSqr += dB.LengthSqr();
+			}
+
+			if (radiusSqr > 1e-9f)
+			{
+				const float angle = cross / radiusSqr;
+				const float radius = std::sqrt(radiusSqr / count);
+				ConstraintSolvers::ApplyAngularCorrection(bodyA, bodyB, angle * n, 0.0f, invHSqr, maxLambda * radius);
 			}
 		}
 	}
@@ -832,9 +880,10 @@ namespace Quanta
 		const Vector3 turnA = bodyA != nullptr ? TurnSince(*bodyA, contact.rotationA) : Vector3::Zero();
 		const Vector3 turnB = bodyB != nullptr ? TurnSince(*bodyB, contact.rotationB) : Vector3::Zero();
 
-		// Solve contacts
-		for (int i = 0; i < contact.pointCount; i++)
+		// Solve contacts, in alternating order: with one pass, the point solved last tilts the body its way.
+		for (int k = 0; k < contact.pointCount; k++)
 		{
+			const int i = reversePoints ? contact.pointCount - 1 - k : k;
 			RigidRigidContactPoint& point = contact.points[i];
 
 			// The contact moves with the centers of mass, at the offsets it was detected at.
