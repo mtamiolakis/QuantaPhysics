@@ -37,11 +37,6 @@ namespace Quanta
 
 		bool IsKinematic() const;
 
-		bool IsSleeping() const;
-
-		// Wakes up this body, if asleep, at the next time step.
-		void WakeUp() const;
-
 		void SetIsKinematic(bool enabled) const;
 
 		float GetMass() const;
@@ -128,6 +123,26 @@ namespace Quanta
 		float GetGravityScale() const;
 
 		void SetGravityScale(float gravityScale) const;
+
+		// ---- Sleeping ----
+		
+		// Returns true if this body is under the required threshold to sleep.
+		bool IsSleepCandidate() const;
+
+		bool IsSleeping() const;
+
+		// Wakes up this body, if asleep, at the next time step.
+		void WakeUp() const;
+
+		float GetSleepVelocityThreshold() const;
+
+		void SetSleepVelocityThreshold(float threshold) const;
+
+		// Gets the time this body must be under the threshold in order to become a sleep candidate.
+		float GetSleepTime() const;
+
+		// Sets the time this body must be under the threshold in order to become a sleep candidate.
+		float SetSleepTime(float sleepTime) const;
 
 		/// <summary>
 		/// Gets the velocity of a point.
