@@ -94,25 +94,24 @@ namespace Quanta
 			std::vector<ColliderInfo> colliders; // Per leaf
 		};
 
-		// A pair found this step, before it joins the persistent lists.
-		struct FoundPair
+		// Found pairs of one ParallelFor block.
+		struct BlockPairs
 		{
-			ColliderPair pair;
-			bool rigid;
+			std::vector<ColliderPair> rigid;
+			std::vector<ColliderPair> soft;
 		};
 
 		ProxyTree trees[2]; // Active, static
 
 		std::vector<ColliderPair> rigidPairs;
 		std::vector<ColliderPair> softPairs;
-		std::unordered_set<ColliderPair, ColliderPair::Hash> pairSet;	// Both lists, for finding new pairs only once
 
 		std::vector<BroadPhaseProxyIndex> colliderProxies;	// Per collider handle; tree kNoTree when it has none.
 		std::vector<ColliderHandle> removedColliders;		// Since the last GeneratePairs, the colliders we should remove cached pairs of.
 
 		// Scratch, kept to reuse its memory.
 		std::vector<int> movedLeaves[2];
-		std::vector<std::vector<FoundPair>> foundPerBlock;
+		std::vector<BlockPairs> foundPerBlock;
 		std::vector<uint8_t> keep;
 		std::vector<uint8_t> removedMark;
 
@@ -197,7 +196,7 @@ namespace Quanta
 			return trees[proxy.GetTreeIndex()].tree.GetLeafBounds(proxy.GetLeafIndex());
 		}
 
-		// Does the pair persist?
+		// Does the pair carry over? Pairs with a moved proxy end here; FindNewPairs finds them again if they still overlap.
 		bool PairHolds(const ColliderPair& pair, const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter) const
 		{
 			const int a = pair.First();
@@ -215,10 +214,13 @@ namespace Quanta
 			if (proxyA.GetTreeIndex() == kStaticIndex && proxyB.GetTreeIndex() == kStaticIndex)
 				return false;
 
-			if (!GetStoredBounds(proxyA).Overlaps(GetStoredBounds(proxyB)))
+			const ColliderInfo& infoA = GetInfo(proxyA);
+			const ColliderInfo& infoB = GetInfo(proxyB);
+			if (infoA.GetShouldIgnoreCachedPairs() || infoB.GetShouldIgnoreCachedPairs())
 				return false;
 
-			return ShouldPair(GetInfo(proxyA), GetInfo(proxyB), collisionMatrix, collisionFilter);
+			// Neither moved, so their stored bounds still overlap.
+			return ShouldPair(infoA, infoB, collisionMatrix, collisionFilter);
 		}
 
 		void RemoveEndedPairs(std::vector<ColliderPair>& pairs, const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter, Collections::ThreadPool& threadPool)
@@ -237,8 +239,6 @@ namespace Quanta
 			{
 				if (keep[i])
 					pairs[kept++] = pairs[i];
-				else
-					pairSet.erase(pairs[i]);
 			}
 
 			pairs.resize(kept);
@@ -253,23 +253,22 @@ namespace Quanta
 			const int totalCount = activeCount + (int)movedLeaves[kStaticIndex].size();
 
 			foundPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
-			for (std::vector<FoundPair>& found : foundPerBlock)
-				found.clear();
+			for (BlockPairs& found : foundPerBlock)
+			{
+				found.rigid.clear();
+				found.soft.clear();
+			}
 
+			// Every pair with a moved proxy is reported once: by the lower of two moved active leaves,
+			// by the moved one of a moved and an unmoved, and by the static one of a moved static and an active.
 			Utilities::ParallelFor(threadPool, totalCount, 16, [&](int start, int end, int, int block)
 				{
-					std::vector<FoundPair>& found = foundPerBlock[block];
+					BlockPairs& found = foundPerBlock[block];
 
 					auto report = [&](const ColliderInfo& colA, const ColliderInfo& colB)
 						{
-							if (!ShouldPair(colA, colB, collisionMatrix, collisionFilter))
-								return;
-
-							const ColliderPair pair(colA.collider, colB.collider);
-							if (pairSet.count(pair) != 0)
-								return;
-
-							found.push_back({ pair, IsRigid(colA) && IsRigid(colB) });
+							if (ShouldPair(colA, colB, collisionMatrix, collisionFilter))
+								(IsRigid(colA) && IsRigid(colB) ? found.rigid : found.soft).push_back(ColliderPair(colA.collider, colB.collider));
 						};
 
 					for (int i = start; i < end; i++)
@@ -311,13 +310,11 @@ namespace Quanta
 				});
 
 			// In block order: the same pairs come out in the same order on every run.
-			for (const std::vector<FoundPair>& found : foundPerBlock)
+			// TODO: Copy the blocks in parallel (offsets from a prefix sum) if we detect the merge in the profiler.
+			for (const BlockPairs& found : foundPerBlock)
 			{
-				for (const FoundPair& f : found)
-				{
-					if (pairSet.insert(f.pair).second)
-						(f.rigid ? rigidPairs : softPairs).push_back(f.pair);
-				}
+				rigidPairs.insert(rigidPairs.end(), found.rigid.begin(), found.rigid.end());
+				softPairs.insert(softPairs.end(), found.soft.begin(), found.soft.end());
 			}
 		}
 
@@ -438,8 +435,8 @@ namespace Quanta
 			{
 				QT_PROFILE_SCOPE("Rebuild Trees");
 
-				active.tree.RebuildMoved();
-				statics.tree.RebuildMoved();
+				active.tree.RebuildMoved(threadPool);
+				statics.tree.RebuildMoved(threadPool);
 			}
 
 			{
@@ -586,7 +583,6 @@ namespace Quanta
 		{
 			rigidPairs.clear();
 			softPairs.clear();
-			pairSet.clear();
 			colliderProxies.clear();
 			removedColliders.clear();
 
