@@ -4,6 +4,8 @@
 #include <Quanta/Collections/BinaryBVH/NodeChild.h>
 #include <Quanta/Collections/BinaryBVH/Leaf.h>
 #include <Quanta/Simd/Bounds4.h>
+#include <Quanta/Collections/ThreadPool.h>
+#include <Quanta/Utilities/ParallelFor.h>
 
 #include <vector>
 #include <cstdint>
@@ -32,12 +34,21 @@ namespace Quanta::Collections
     /// </summary>
     class BinnedBuilder
     {
+    private:
+        struct Task
+        {
+            int node;
+            int begin;
+            int end;
+        };
+
     public:
         static constexpr int kMaxBinCount = 16;
+        static constexpr int kParallelItems = 4096;  // smaller builds stay on one thread
+        static constexpr int kJobItems = 512;        // fixed, so the tree doesn't depend on the worker count
 
         BuildHeuristic heuristic = BuildHeuristic::BinnedSAH;
 
-        // TODO: Build large subtrees as parallel tasks if we detect large spikes from builds in the profiler.
         /// <summary>
         /// Builds a tree over the items into the given node slots. The first slot becomes the top node,
         /// whose metadata is left to the caller. Children always get later slots than their parents.
@@ -59,55 +70,73 @@ namespace Quanta::Collections
             {
                 const Task task = tasks.back();
                 tasks.pop_back();
-
-                const Split split = FindSplit(items, task.begin, task.end);
-                const int begins[2] = { task.begin, split.middle };
-                const int ends[2] = { split.middle, task.end };
-                int childTasks[2] = { -1, -1 };
-
-                for (int i = 0; i < 2; i++)
-                {
-                    NodeChild& child = nodes[task.node].GetChild(i);
-
-                    if (ends[i] - begins[i] == 1)
-                    {
-                        // A single subtree goes straight into the slot.
-                        child = items[begins[i]];
-
-                        if (child.IsLeaf())
-                            leaves[child.GetLeafIndex()] = Leaf(task.node, i);
-                        else
-                            metadata[child.GetNodeIndex()].SetParent(task.node, i);
-                    }
-                    else
-                    {
-                        const int slot = slots[nextSlot++];
-
-                        child.SetBounds(split.bounds[i]);
-                        child.SetNodeIndex(slot);
-                        child.leafCount = split.leafCounts[i];
-
-                        metadata[slot] = NodeMetadata(task.node, i); // Clears the moved flag.
-                        childTasks[i] = slot;
-                    }
-                }
-
-                // B first, so A is built next (depth first).
-                if (childTasks[1] >= 0) tasks.push_back({ childTasks[1], begins[1], ends[1] });
-                if (childTasks[0] >= 0) tasks.push_back({ childTasks[0], begins[0], ends[0] });
+                SplitTask(task, items, slots, nextSlot, nodes, metadata, leaves, tasks);
             }
 
             assert(nextSlot == count - 1);
         }
 
-    private:
-        struct Task
+        /// <summary>
+        /// Same as Build, for large builds: the top splits on the caller, then the subtrees below them in parallel on the pool.
+        /// </summary>
+        void BuildParallel(std::vector<NodeChild>& items, const std::vector<int>& slots,
+                           std::vector<Node>& nodes, std::vector<NodeMetadata>& metadata, std::vector<Leaf>& leaves, ThreadPool& pool)
         {
-            int node;
-            int begin;
-            int end;
-        };
+            const int count = (int)items.size();
+            if (pool.GetWorkerCount() == 1 || count < kParallelItems)
+            {
+                Build(items, slots, nodes, metadata, leaves);
+                return;
+            }
 
+            binIndices.resize(count);
+            tasks.clear();
+            subtrees.clear();
+            tasks.push_back({ slots[0], 0, count });
+            int nextSlot = 1;
+
+            // The top splits, on this thread.
+            while (!tasks.empty())
+            {
+                const Task task = tasks.back();
+                tasks.pop_back();
+
+                if (task.end - task.begin <= kJobItems)
+                    subtrees.push_back(task);
+                else
+                    SplitTask(task, items, slots, nextSlot, nodes, metadata, leaves, tasks);
+            }
+
+            // A subtree of n items fills n - 2 more slots, all after the top's: children still come after their parents.
+            subtreeSlots.resize(subtrees.size());
+            for (size_t i = 0; i < subtrees.size(); i++)
+            {
+                subtreeSlots[i] = nextSlot;
+                nextSlot += subtrees[i].end - subtrees[i].begin - 2;
+            }
+            assert(nextSlot == count - 1);
+
+            // Subtrees own disjoint items, slots and binIndices: they can share everything but their task stacks.
+            workerTasks.resize(pool.GetWorkerCount());
+            Utilities::ParallelFor(pool, (int)subtrees.size(), 1, [&](int start, int end, int workerIndex, int)
+                {
+                    std::vector<Task>& stack = workerTasks[workerIndex];
+                    for (int s = start; s < end; s++)
+                    {
+                        int slot = subtreeSlots[s];
+                        stack.clear();
+                        stack.push_back(subtrees[s]);
+                        while (!stack.empty())
+                        {
+                            const Task task = stack.back();
+                            stack.pop_back();
+                            SplitTask(task, items, slots, slot, nodes, metadata, leaves, stack);
+                        }
+                    }
+                });
+        }
+
+    private:
         // Items [begin, middle) go to child A and [middle, end) to child B.
         struct Split
         {
@@ -117,7 +146,51 @@ namespace Quanta::Collections
         };
 
         std::vector<Task> tasks;
+        std::vector<Task> subtrees;                 // the parallel jobs
+        std::vector<int> subtreeSlots;              // each job's first extra slot
+        std::vector<std::vector<Task>> workerTasks; // per worker
         std::vector<uint8_t> binIndices;
+
+        // Splits a task's items between its node's two children. A child with more than one item takes slots[nextSlot++] and goes on 'out'.
+        void SplitTask(const Task& task, std::vector<NodeChild>& items, const std::vector<int>& slots, int& nextSlot,
+                       std::vector<Node>& nodes, std::vector<NodeMetadata>& metadata, std::vector<Leaf>& leaves, std::vector<Task>& out)
+        {
+            const Split split = FindSplit(items, task.begin, task.end);
+            const int begins[2] = { task.begin, split.middle };
+            const int ends[2] = { split.middle, task.end };
+            int childTasks[2] = { -1, -1 };
+
+            for (int i = 0; i < 2; i++)
+            {
+                NodeChild& child = nodes[task.node].GetChild(i);
+
+                if (ends[i] - begins[i] == 1)
+                {
+                    // A single subtree goes straight into the slot.
+                    child = items[begins[i]];
+
+                    if (child.IsLeaf())
+                        leaves[child.GetLeafIndex()] = Leaf(task.node, i);
+                    else
+                        metadata[child.GetNodeIndex()].SetParent(task.node, i);
+                }
+                else
+                {
+                    const int slot = slots[nextSlot++];
+
+                    child.SetBounds(split.bounds[i]);
+                    child.SetNodeIndex(slot);
+                    child.leafCount = split.leafCounts[i];
+
+                    metadata[slot] = NodeMetadata(task.node, i); // Clears the moved flag.
+                    childTasks[i] = slot;
+                }
+            }
+
+            // B first, so A is built next (depth first).
+            if (childTasks[1] >= 0) out.push_back({ childTasks[1], begins[1], ends[1] });
+            if (childTasks[0] >= 0) out.push_back({ childTasks[0], begins[0], ends[0] });
+        }
 
         Split FindSplit(std::vector<NodeChild>& items, int begin, int end)
         {

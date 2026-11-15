@@ -44,6 +44,7 @@ namespace Quanta::Collections
         BinnedBuilder builder;
         std::vector<NodeChild> buildItems;
         std::vector<int> buildSlots;
+        std::vector<uint8_t> slotMarks;
 
         Node& GetRoot()
         {
@@ -700,20 +701,49 @@ namespace Quanta::Collections
         /// </summary>
         void RebuildMoved()
         {
-            if (!nodesMetadata[0].IsMoved())
+            bool onlyLeaves;
+            if (!GatherMoved(onlyLeaves))
                 return;
+
+            builder.Build(buildItems, buildSlots, nodes, nodesMetadata, leaves);
+
+            // Kept subtrees may now have lower indices than their parents.
+            ordered = onlyLeaves;
+        }
+
+        /// <summary>
+        /// Same as RebuildMoved, with large rebuilds building their subtrees on the pool.
+        /// </summary>
+        void RebuildMoved(ThreadPool& pool)
+        {
+            bool onlyLeaves;
+            if (!GatherMoved(onlyLeaves))
+                return;
+
+            builder.BuildParallel(buildItems, buildSlots, nodes, nodesMetadata, leaves, pool);
+
+            // Kept subtrees may now have lower indices than their parents.
+            ordered = onlyLeaves;
+        }
+
+    private:
+        // Gathers the slots and items of a moved rebuild. False when there is nothing to build.
+        bool GatherMoved(bool& onlyLeaves)
+        {
+            if (!nodesMetadata[0].IsMoved())
+                return false;
 
             if (LeafCount() <= 2)
             {
                 // The root's slots are the leaves: nothing to rebuild.
                 nodesMetadata[0].Clear();
-                return;
+                return false;
             }
 
             // Moved nodes give their slots back; their other children become the items to build over.
             buildItems.clear();
             buildSlots.clear();
-            bool onlyLeaves = true;
+            onlyLeaves = true;
 
             TraversalStack stack;
             stack.Push(0);
@@ -738,16 +768,22 @@ namespace Quanta::Collections
                 }
             }
 
-            // Sorted slots keep parents before their children and the root at 0.
-            std::sort(buildSlots.begin(), buildSlots.end());
+            // Slots in index order keep parents before their children and the root at 0: marked, then gathered, instead of sorted.
+            slotMarks.assign(nodes.size(), 0);
+            for (const int slot : buildSlots)
+                slotMarks[slot] = 1;
+            buildSlots.clear();
+            for (int i = 0; i < (int)slotMarks.size(); i++)
+            {
+                if (slotMarks[i])
+                    buildSlots.push_back(i);
+            }
+
             nodesMetadata[0].Clear();
-
-            builder.Build(buildItems, buildSlots, nodes, nodesMetadata, leaves);
-
-            // Kept subtrees may now have lower indices than their parents.
-            ordered = onlyLeaves;
+            return true;
         }
 
+    public:
         /// <summary>
         /// The split heuristic of Build, Rebuild and RebuildMoved.
         /// </summary>
