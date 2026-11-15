@@ -353,6 +353,14 @@ namespace Quanta
 			// Wake the island of the joint's bodies.
 			MarkToWake(joints.GetFirstOwner(handle));
 
+			// Before the removal: its own EnableJointCollisions then finds nothing left to undo.
+			OwnerHandle ownerA, ownerB;
+			if (collisionFilter.EnableJointCollisions(handle, &ownerA, &ownerB))
+			{
+				MarkForPairSearch(ownerA);
+				MarkForPairSearch(ownerB);
+			}
+
 			// Remove the actual joint and from to the internal lookup data of the bodies.
 			joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
 		}
@@ -443,9 +451,34 @@ namespace Quanta
 			return ColliderRef(handle, this);
 		}
 
+		// The filter allows more for these: they look for pairs again next step.
+		void MarkForPairSearch(const ColliderHandle collider)
+		{
+			broadPhase.SetIgnoreCachedPairs(colliders.colliders[collider].broadPhaseProxy);
+		}
+
+		void MarkForPairSearch(const OwnerHandle owner)
+		{
+			if (owner.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(RigidbodyHandle(owner.GetOwnerHandle())))
+					MarkForPairSearch(collider);
+			}
+			else if (owner.GetOwnerType() == OwnerType::Softbody)
+			{
+				for (const ColliderHandle collider : softbodies.GetAttachedColliders(SoftbodyHandle(owner.GetOwnerHandle())))
+					MarkForPairSearch(collider);
+			}
+		}
+
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
 		{
-			collisionFilter.SetIgnored(a, b, ignore);
+			// Ignored pairs end on their own in the broad phase; allowed ones must be searched for again.
+			if (collisionFilter.SetIgnored(a, b, ignore))
+			{
+				MarkForPairSearch(a);
+				MarkForPairSearch(b);
+			}
 
 			const Collider& colA = colliders.colliders[a];
 			const Collider& colB = colliders.colliders[b];
