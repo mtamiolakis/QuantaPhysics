@@ -46,7 +46,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	{
 		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
+		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
 	}
 
 	{

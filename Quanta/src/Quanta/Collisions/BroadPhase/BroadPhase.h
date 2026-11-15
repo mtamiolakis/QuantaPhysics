@@ -9,7 +9,13 @@
 #include <Quanta/Collisions/CollisionMatrix.h>
 #include <Quanta/Collisions/CollisionFilter.h>
 
+#include <Quanta/Collections/ThreadPool.h>
+#include <Quanta/Utilities/ParallelFor.h>
+
+#include <Quanta/Profiler/Profiler.h>
+
 #include <vector>
+#include <unordered_set>
 
 namespace Quanta
 {
@@ -21,23 +27,27 @@ namespace Quanta
 		bool moved = false;
 	};
 
+	// Pairs persist from step to step: only proxies whose stored bounds changed look for new ones,
+	// and a pair ends when the stored bounds stop overlapping, a filter rejects it, or both proxies are static.
 	class BroadPhase
 	{
 	private:
 		static constexpr int kActiveIndex = 0;
 		static constexpr int kStaticIndex = 1;
+		static constexpr int kNoTree = 3;	// A collider without a proxy.
 
 		struct ColliderInfo
 		{
 			ColliderHandle collider;
 			OwnerHandle owner;
-			uint8_t flags = 0; // Collision layer, trigger.
+			uint8_t flags = 0; // Collision layer, trigger, moved (ignore cached pairs).
 
 			ColliderInfo(ColliderHandle col, OwnerHandle owner, int layer, bool isTrigger)
 				: collider(col), owner(owner), flags(0)
 			{
 				SetLayer(layer);
 				SetIsTrigger(isTrigger);
+				SetIgnoreCachedPairs(true);
 			}
 
 			uint8_t GetLayer() const
@@ -63,6 +73,19 @@ namespace Quanta
 				else
 					flags &= ~0b00100000;
 			}
+
+			bool GetShouldIgnoreCachedPairs() const
+			{
+				return (bool)(flags & 0b01000000);
+			}
+
+			void SetIgnoreCachedPairs(bool ignore)
+			{
+				if (ignore)
+					flags |= 0b01000000;
+				else
+					flags &= ~0b01000000;
+			}
 		};
 
 		struct ProxyTree
@@ -71,21 +94,74 @@ namespace Quanta
 			std::vector<ColliderInfo> colliders; // Per leaf
 		};
 
+		// A pair found this step, before it joins the persistent lists.
+		struct FoundPair
+		{
+			ColliderPair pair;
+			bool rigid;
+		};
+
 		ProxyTree trees[2]; // Active, static
 
-		std::vector<ColliderPair> rigidPairs;			// Only Rigid-Rigid
-		std::vector<ColliderPair> softPairs;			// Rigid-Soft & Soft-Soft
+		std::vector<ColliderPair> rigidPairs;
+		std::vector<ColliderPair> softPairs;
+		std::unordered_set<ColliderPair, ColliderPair::Hash> pairSet;	// Both lists, for finding new pairs only once
 
-		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement)
+		std::vector<BroadPhaseProxyIndex> colliderProxies;	// Per collider handle; tree kNoTree when it has none.
+		std::vector<ColliderHandle> removedColliders;		// Since the last GeneratePairs, the colliders we should remove cached pairs of.
+
+		// Scratch, kept to reuse its memory.
+		std::vector<int> movedLeaves[2];
+		std::vector<std::vector<FoundPair>> foundPerBlock;
+		std::vector<uint8_t> keep;
+		std::vector<uint8_t> removedMark;
+
+		static BroadPhaseProxyIndex NoProxy()
+		{
+			return BroadPhaseProxyIndex(kNoTree, 0);
+		}
+
+		void SetColliderProxy(ColliderHandle collider, BroadPhaseProxyIndex proxy)
+		{
+			if ((int)collider >= (int)colliderProxies.size())
+				colliderProxies.resize((int)collider + 1, NoProxy());
+
+			colliderProxies[collider] = proxy;
+		}
+
+		BroadPhaseProxyIndex AddProxy(const int treeIndex, const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement, bool ignoreCachedPairs)
 		{
 			ProxyTree& proxyTree = trees[treeIndex];
 
 			const int leaf = proxyTree.tree.Add(bounds, refinement);
 			assert(leaf == (int)proxyTree.colliders.size());
-			proxyTree.colliders.push_back(ColliderInfo(collider, owner, layer, isTrigger));
 
+			ColliderInfo info(collider, owner, layer, isTrigger);
+			info.SetIgnoreCachedPairs(ignoreCachedPairs);
+			proxyTree.colliders.push_back(info);
 
-			return BroadPhaseProxyIndex(treeIndex, leaf);
+			const BroadPhaseProxyIndex proxy(treeIndex, leaf);
+			SetColliderProxy(collider, proxy);
+			return proxy;
+		}
+
+		// Removes a leaf. The last leaf of its tree takes its index. The collider keeps its pairs.
+		BroadPhaseMovedProxy RemoveLeaf(const BroadPhaseProxyIndex index)
+		{
+			ProxyTree& proxyTree = trees[index.GetTreeIndex()];
+			const int leaf = index.GetLeafIndex();
+			const int movedFrom = proxyTree.tree.RemoveAtSwapBack(leaf);
+
+			BroadPhaseMovedProxy result;
+			if (movedFrom >= 0)
+			{
+				proxyTree.colliders[leaf] = proxyTree.colliders[movedFrom];
+				result = { proxyTree.colliders[leaf].collider, index, true };
+				SetColliderProxy(result.collider, index);
+			}
+
+			proxyTree.colliders.pop_back();
+			return result;
 		}
 
 		static bool IsRigid(const ColliderInfo& collider)
@@ -93,16 +169,168 @@ namespace Quanta
 			return collider.owner.GetOwnerType() == OwnerType::Rigidbody || collider.owner.GetOwnerType() == OwnerType::None;
 		}
 
+		static bool ShouldPair(const ColliderInfo& colA, const ColliderInfo& colB, const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter)
+		{
+			// Self collision
+			if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
+				return false;
+
+			// Triggers follow other path for checks
+			if (colA.GetIsTrigger() || colB.GetIsTrigger())
+				return false;
+
+			// Check collision matrix
+			if (!collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
+				return false;
+
+			// Check specific collision pairs
+			return collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner);
+		}
+
+		const ColliderInfo& GetInfo(const BroadPhaseProxyIndex proxy) const
+		{
+			return trees[proxy.GetTreeIndex()].colliders[proxy.GetLeafIndex()];
+		}
+
+		Simd::Bounds4 GetStoredBounds(const BroadPhaseProxyIndex proxy) const
+		{
+			return trees[proxy.GetTreeIndex()].tree.GetLeafBounds(proxy.GetLeafIndex());
+		}
+
+		// Does the pair persist?
+		bool PairHolds(const ColliderPair& pair, const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter) const
+		{
+			const int a = pair.First();
+			const int b = pair.Second();
+
+			if (removedMark[a] || removedMark[b])
+				return false;
+
+			const BroadPhaseProxyIndex proxyA = colliderProxies[a];
+			const BroadPhaseProxyIndex proxyB = colliderProxies[b];
+
+			if (proxyA.GetTreeIndex() == kNoTree || proxyB.GetTreeIndex() == kNoTree)
+				return false;
+
+			if (proxyA.GetTreeIndex() == kStaticIndex && proxyB.GetTreeIndex() == kStaticIndex)
+				return false;
+
+			if (!GetStoredBounds(proxyA).Overlaps(GetStoredBounds(proxyB)))
+				return false;
+
+			return ShouldPair(GetInfo(proxyA), GetInfo(proxyB), collisionMatrix, collisionFilter);
+		}
+
+		void RemoveEndedPairs(std::vector<ColliderPair>& pairs, const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter, Collections::ThreadPool& threadPool)
+		{
+			const int count = (int)pairs.size();
+			keep.resize(count);
+
+			Utilities::ParallelFor(threadPool, count, 256, [&](int start, int end, int, int)
+				{
+					for (int i = start; i < end; i++)
+						keep[i] = PairHolds(pairs[i], collisionMatrix, collisionFilter) ? 1 : 0;
+				});
+
+			int kept = 0;
+			for (int i = 0; i < count; i++)
+			{
+				if (keep[i])
+					pairs[kept++] = pairs[i];
+				else
+					pairSet.erase(pairs[i]);
+			}
+
+			pairs.resize(kept);
+		}
+
+		void FindNewPairs(const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter, Collections::ThreadPool& threadPool)
+		{
+			const ProxyTree& active = trees[kActiveIndex];
+			const ProxyTree& statics = trees[kStaticIndex];
+
+			const int activeCount = (int)movedLeaves[kActiveIndex].size();
+			const int totalCount = activeCount + (int)movedLeaves[kStaticIndex].size();
+
+			foundPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
+			for (std::vector<FoundPair>& found : foundPerBlock)
+				found.clear();
+
+			Utilities::ParallelFor(threadPool, totalCount, 16, [&](int start, int end, int, int block)
+				{
+					std::vector<FoundPair>& found = foundPerBlock[block];
+
+					auto report = [&](const ColliderInfo& colA, const ColliderInfo& colB)
+						{
+							if (!ShouldPair(colA, colB, collisionMatrix, collisionFilter))
+								return;
+
+							const ColliderPair pair(colA.collider, colB.collider);
+							if (pairSet.count(pair) != 0)
+								return;
+
+							found.push_back({ pair, IsRigid(colA) && IsRigid(colB) });
+						};
+
+					for (int i = start; i < end; i++)
+					{
+						if (i < activeCount)
+						{
+							const int leaf = movedLeaves[kActiveIndex][i];
+							const ColliderInfo& info = active.colliders[leaf];
+							const Simd::Bounds4 bounds = active.tree.GetLeafBounds(leaf);
+
+							active.tree.Query(bounds, [&](int other)
+								{
+									if (other == leaf || (active.colliders[other].GetShouldIgnoreCachedPairs() && other < leaf))
+										return true;
+
+									report(info, active.colliders[other]);
+									return true;
+								});
+
+							statics.tree.Query(bounds, [&](int other)
+								{
+									if (!statics.colliders[other].GetShouldIgnoreCachedPairs())
+										report(info, statics.colliders[other]);
+									return true;
+								});
+						}
+						else
+						{
+							const int leaf = movedLeaves[kStaticIndex][i - activeCount];
+							const ColliderInfo& info = statics.colliders[leaf];
+
+							active.tree.Query(statics.tree.GetLeafBounds(leaf), [&](int other)
+								{
+									report(info, active.colliders[other]);
+									return true;
+								});
+						}
+					}
+				});
+
+			// In block order: the same pairs come out in the same order on every run.
+			for (const std::vector<FoundPair>& found : foundPerBlock)
+			{
+				for (const FoundPair& f : found)
+				{
+					if (pairSet.insert(f.pair).second)
+						(f.rigid ? rigidPairs : softPairs).push_back(f.pair);
+				}
+			}
+		}
+
 	public:
 		// TODO: Build the static tree in one go (Build) instead of adding one by one if we detect long scene load times.
 		BroadPhaseProxyIndex AddActiveProxy(const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kActiveIndex, bounds, collider, owner, layer, isTrigger, refinement);
+			return AddProxy(kActiveIndex, bounds, collider, owner, layer, isTrigger, refinement, true);
 		}
 
 		BroadPhaseProxyIndex AddStaticProxy(const Math::Bounds& bounds, const ColliderHandle collider, OwnerHandle owner, int layer, bool isTrigger, Collections::RefinementOptions refinement = Collections::RefinementOptions::BottomUp)
 		{
-			return AddProxy(kStaticIndex, bounds, collider, owner, layer, isTrigger, refinement);
+			return AddProxy(kStaticIndex, bounds, collider, owner, layer, isTrigger, refinement, true);
 		}
 
 		// Moves a proxy from active tree to static. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
@@ -116,8 +344,10 @@ namespace Quanta
 			const ColliderInfo collInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
 			const Math::Bounds bounds = GetBounds(index);
 
-			outMovedProxy = RemoveProxy(index);
-			return AddStaticProxy(bounds, collInfo.collider, collInfo.owner, collInfo.GetLayer(), collInfo.GetIsTrigger(), refinement);
+			outMovedProxy = RemoveLeaf(index);
+
+			// Its pairs with static proxies end. Its pairs with active ones exist already, unless its bounds changed since the last GeneratePairs.
+			return AddProxy(kStaticIndex, bounds, collInfo.collider, collInfo.owner, collInfo.GetLayer(), collInfo.GetIsTrigger(), refinement, collInfo.GetShouldIgnoreCachedPairs());
 		}
 
 		// Moves a proxy from static tree to active. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
@@ -131,25 +361,20 @@ namespace Quanta
 			const ColliderInfo colInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
 			const Math::Bounds bounds = GetBounds(index);
 
-			outMovedProxy = RemoveProxy(index);
-			return AddActiveProxy(bounds, colInfo.collider, colInfo.owner, colInfo.GetLayer(), colInfo.GetIsTrigger(), refinement);
+			outMovedProxy = RemoveLeaf(index);
+
+			// Its pairs with static proxies ended while it slept, so they're found again.
+			return AddProxy(kActiveIndex, bounds, colInfo.collider, colInfo.owner, colInfo.GetLayer(), colInfo.GetIsTrigger(), refinement, true);
 		}
 
-		// Removes a proxy. The last proxy of its tree takes its index.
+		// Removes a proxy (ends persisting pairs of this proxy too). The last proxy of its tree takes its index.
 		BroadPhaseMovedProxy RemoveProxy(const BroadPhaseProxyIndex index)
 		{
-			ProxyTree& proxyTree = trees[index.GetTreeIndex()];
-			const int leaf = index.GetLeafIndex();
-			const int movedFrom = proxyTree.tree.RemoveAtSwapBack(leaf);
+			const ColliderHandle collider = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()].collider;
 
-			BroadPhaseMovedProxy result;
-			if (movedFrom >= 0)
-			{
-				proxyTree.colliders[leaf] = proxyTree.colliders[movedFrom];
-				result = { proxyTree.colliders[leaf].collider, index, true };
-			}
-
-			proxyTree.colliders.pop_back();
+			const BroadPhaseMovedProxy result = RemoveLeaf(index);
+			colliderProxies[collider] = NoProxy();
+			removedColliders.push_back(collider);
 			return result;
 		}
 
@@ -174,6 +399,7 @@ namespace Quanta
 			Bounds4 enlarged = tight;
 			enlarged.Expand(margin);
 			proxyTree.tree.MoveLeaf(leaf, enlarged);
+			proxyTree.colliders[leaf].SetIgnoreCachedPairs(true);
 		}
 
 		// Updates the info of the collider in the given proxy index.
@@ -183,6 +409,7 @@ namespace Quanta
 			colInfo.owner = owner;
 			colInfo.SetLayer(layer);
 			colInfo.SetIsTrigger(isTrigger);
+			colInfo.SetIgnoreCachedPairs(true);
 		}
 
 		// The stored (enlarged) bounds of a proxy.
@@ -200,45 +427,57 @@ namespace Quanta
 			return b;
 		}
 
-		// Generate all pairs:
+		// Updates the pairs:
 		// rigidPairs -> Rigid-Rigid
 		// softPairs  -> Rigid-Soft & Soft-Soft
-		void GeneratePairs(const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter)
+		void GeneratePairs(const CollisionMatrix& collisionMatrix, const CollisionFilter& collisionFilter, Collections::ThreadPool& threadPool)
 		{
 			ProxyTree& active = trees[kActiveIndex];
 			ProxyTree& statics = trees[kStaticIndex];
 
-			active.tree.RebuildMoved();
-			statics.tree.RebuildMoved();
+			{
+				QT_PROFILE_SCOPE("Rebuild Trees");
 
-			rigidPairs.clear();
-			softPairs.clear();
+				active.tree.RebuildMoved();
+				statics.tree.RebuildMoved();
+			}
 
-			// Filters a pair, then sorts it by type: rigid-rigid contacts are made once per step, the others every substep.
-			auto addPair = [&](const ColliderInfo& colA, const ColliderInfo& colB)
+			{
+				QT_PROFILE_SCOPE("Remove Ended Pairs");
+
+				// End the pairs that no longer hold.
+				removedMark.assign(colliderProxies.size(), 0);
+				for (const ColliderHandle collider : removedColliders)
+					removedMark[collider] = 1;
+
+				RemoveEndedPairs(rigidPairs, collisionMatrix, collisionFilter, threadPool);
+				RemoveEndedPairs(softPairs, collisionMatrix, collisionFilter, threadPool);
+				removedColliders.clear();
+			}
+
+			{
+				QT_PROFILE_SCOPE("Find Pairs");
+
+				// Find the new pairs of the moved proxies.
+				for (int t = 0; t < 2; t++)
 				{
-					// Self collision
-					if (colA.owner.GetRawValue() == colB.owner.GetRawValue())
-						return;
+					movedLeaves[t].clear();
+					const std::vector<ColliderInfo>& infos = trees[t].colliders;
+					for (int leaf = 0; leaf < (int)infos.size(); leaf++)
+					{
+						if (infos[leaf].GetShouldIgnoreCachedPairs())
+							movedLeaves[t].push_back(leaf);
+					}
+				}
 
-					// Triggers follow other path for checks
-					if (colA.GetIsTrigger() || colB.GetIsTrigger())
-						return;
+				FindNewPairs(collisionMatrix, collisionFilter, threadPool);
+			}
 
-					// Check collision matrix
-					if (!collisionMatrix.ShouldCollide(colA.GetLayer(), colB.GetLayer()))
-						return;
-
-					// Check specific collision pairs
-					if (!collisionFilter.ShouldCollide(colA.collider, colA.owner, colB.collider, colB.owner))
-						return;
-
-					std::vector<ColliderPair>& pairs = IsRigid(colA) && IsRigid(colB) ? rigidPairs : softPairs;
-					pairs.push_back(ColliderPair(colA.collider, colB.collider));
-				};
-
-			active.tree.FindSelfOverlaps([&](int a, int b) { addPair(active.colliders[a], active.colliders[b]); });
-			active.tree.FindOverlaps(statics.tree, [&](int a, int s) { addPair(active.colliders[a], statics.colliders[s]); });
+			for (int t = 0; t < 2; t++)
+			{
+				for (const int leaf : movedLeaves[t])
+					trees[t].colliders[leaf].SetIgnoreCachedPairs(false);
+			}
 		}
 
 		const std::vector<ColliderPair>& GetRigidPairs() const
@@ -347,6 +586,9 @@ namespace Quanta
 		{
 			rigidPairs.clear();
 			softPairs.clear();
+			pairSet.clear();
+			colliderProxies.clear();
+			removedColliders.clear();
 
 			for (ProxyTree& proxyTree : trees)
 			{
