@@ -7,10 +7,10 @@ namespace QuantaRenderer::Demos
 	namespace
 	{
 		// The box size used for pyramids.
-		const Quanta::Math::Vector3 kPyramidBoxSize(1.5f, 1.0f, 1.0f);
+		const Quanta::Math::Vector3 kPyramidBoxSize(1.0f, 0.5f, 1.0f);
 
 		// The width&length of the floor box
-		constexpr float kFloorSize = 30.0f;
+		constexpr float kFloorSize = 100.0f;
 	}
 
 	Pyramid::Pyramid()
@@ -25,9 +25,9 @@ namespace QuantaRenderer::Demos
 		physicsWorld.options.solverSubsteps = 12;
 
 		// Floor
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
 
-		SpawnPyramid(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 10);
+		SpawnPyramid(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 50);
 	}
 
 	void Pyramid::Submit(RenderList& list)
