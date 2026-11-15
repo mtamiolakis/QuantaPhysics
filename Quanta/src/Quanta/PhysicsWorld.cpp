@@ -68,7 +68,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		{
 			QT_PROFILE_SCOPE("Integrate");
-			solver.Integrate(options, h);
+			solver.Integrate(options, h, threadPool);
 		}
 
 		{
@@ -117,7 +117,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 
 		{
 			QT_PROFILE_SCOPE("Velocity Update");
-			solver.UpdateVelocities(options, h);
+			solver.UpdateVelocities(options, h, threadPool);
 		}
 
 		{

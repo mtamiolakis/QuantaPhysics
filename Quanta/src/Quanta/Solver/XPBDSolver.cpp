@@ -154,13 +154,7 @@ namespace Quanta
 				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
 			}
 
-			Collections::Task tasks[kMaxColourWorkers];
-			for (int i = 1; i < workerCount; i++)
-			{
-				tasks[i].function = &Run::Work;
-				tasks[i].context = &run;
-				pool.Enqueue(&tasks[i]);
-			}
+			pool.Launch([](void* context, int) { Run::Work(context); }, &run, workerCount - 1);
 
 			// The items that fit no colour, on the caller, while the workers wake.
 			if (serialCount > 0)
@@ -170,9 +164,7 @@ namespace Quanta
 
 			// The caller is a worker too.
 			Run::Work(&run);
-
-			for (int i = 1; i < workerCount; i++)
-				pool.Wait(&tasks[i]);
+			pool.Join();
 		}
 	}
 
@@ -183,16 +175,22 @@ namespace Quanta
 	XPBDSolver::~XPBDSolver()
 	{}
 
-	void XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
+	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
+	constexpr int kMinBodyBlock = 64;
+
+	void XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Predict Softbodies.
 		// Only non-sleeping bodies will move
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
-			for (int sbi = 0; sbi < active.Size(); sbi++)
-			{
-				Predict(active.bodies[sbi], worldOptions, h);
-			}
+			Utilities::ParallelFor(threadPool, active.Size(), 1, [&](int start, int end, int, int)
+				{
+					for (int sbi = start; sbi < end; sbi++)
+					{
+						Predict(active.bodies[sbi], worldOptions, h);
+					}
+				});
 		}
 
 		{
@@ -201,69 +199,72 @@ namespace Quanta
 			const float maxAngVelSqr = worldOptions.maxAngularVelocity * worldOptions.maxAngularVelocity;
 			const float halfH = 0.5f * h;
 
-			for (int rbi = 0; rbi < active.Size(); rbi++)
-			{
-				RigidbodyState& state = active.currState[rbi];
-				RigidbodyVelocity& velocity = active.vel[rbi];
-
-				// Gravity only acts on dynamic bodies.
-				// Kinematic bodies (infinite mass) just follow the velocity they were given.
-				if (state.invMass != 0)
+			Utilities::ParallelFor(threadPool, active.Size(), kMinBodyBlock, [&](int start, int end, int, int)
 				{
-					velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
-
-					// Apply velocity clamping
-					const float velSqr = velocity.linearVel.LengthSqr();
-					if (maxVelSqr < velSqr)
+					for (int rbi = start; rbi < end; rbi++)
 					{
-						velocity.linearVel = worldOptions.maxLinearVelocity / sqrt(velSqr) * velocity.linearVel;
+						RigidbodyState& state = active.currState[rbi];
+						RigidbodyVelocity& velocity = active.vel[rbi];
+
+						// Gravity only acts on dynamic bodies.
+						// Kinematic bodies (infinite mass) just follow the velocity they were given.
+						if (state.invMass != 0)
+						{
+							velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
+
+							// Apply velocity clamping
+							const float velSqr = velocity.linearVel.LengthSqr();
+							if (maxVelSqr < velSqr)
+							{
+								velocity.linearVel = worldOptions.maxLinearVelocity / sqrt(velSqr) * velocity.linearVel;
+							}
+
+							if (worldOptions.useGyroscopicTerm)
+							{
+								// Implicit gyroscopic term (Catto, GDC 2015): one Newton step on
+								// I(w' - w) + h * w' x (I w') = 0, solved in the mass frame where I is diagonal.
+								const Math::Vector3 w = state.rotation.Conjugate().Rotate(velocity.angularVel);
+								const Math::Matrix3x3 I = Math::Matrix3x3::Diagonal(Math::Vector3(
+									1.0f / state.invInertia.x, 1.0f / state.invInertia.y, 1.0f / state.invInertia.z));
+								const Math::Vector3 Iw = I * w;
+
+								const Math::Vector3 f = h * Math::Vector3::Cross(w, Iw);
+								const Math::Matrix3x3 J = I + (Math::Matrix3x3::Skew(w) * I - Math::Matrix3x3::Skew(Iw)) * h;
+
+								velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
+							}
+
+							// Apply velocity damping
+							// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+							velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
+							velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
+
+							// Angular velocity clamping, after the gyroscopic term, which can only redistribute the spin.
+							const float angVelSqr = velocity.angularVel.LengthSqr();
+							if (maxAngVelSqr < angVelSqr)
+							{
+								velocity.angularVel = worldOptions.maxAngularVelocity / sqrt(angVelSqr) * velocity.angularVel;
+							}
+						}
+
+						// Store current pose and velocity
+						active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
+						active.prevVel[rbi] = velocity;
+
+						// Integrate position
+						state.position += h * velocity.linearVel;
+
+						// Integrate rotation: q += h/2 * (angularVel, 0) * q
+						const Math::Quaternion q = state.rotation;
+						const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
+
+						state.rotation = Math::Quaternion(
+							q.x + halfH * dq.x,
+							q.y + halfH * dq.y,
+							q.z + halfH * dq.z,
+							q.w + halfH * dq.w).Normalized();
 					}
-
-					if (worldOptions.useGyroscopicTerm)
-					{
-						// Implicit gyroscopic term (Catto, GDC 2015): one Newton step on
-						// I(w' - w) + h * w' x (I w') = 0, solved in the mass frame where I is diagonal.
-						const Math::Vector3 w = state.rotation.Conjugate().Rotate(velocity.angularVel);
-						const Math::Matrix3x3 I = Math::Matrix3x3::Diagonal(Math::Vector3(
-							1.0f / state.invInertia.x, 1.0f / state.invInertia.y, 1.0f / state.invInertia.z));
-						const Math::Vector3 Iw = I * w;
-
-						const Math::Vector3 f = h * Math::Vector3::Cross(w, Iw);
-						const Math::Matrix3x3 J = I + (Math::Matrix3x3::Skew(w) * I - Math::Matrix3x3::Skew(Iw)) * h;
-
-						velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
-					}
-
-					// Apply velocity damping
-					// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
-					velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
-					velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
-
-					// Angular velocity clamping, after the gyroscopic term, which can only redistribute the spin.
-					const float angVelSqr = velocity.angularVel.LengthSqr();
-					if (maxAngVelSqr < angVelSqr)
-					{
-						velocity.angularVel = worldOptions.maxAngularVelocity / sqrt(angVelSqr) * velocity.angularVel;
-					}
-				}
-
-				// Store current pose and velocity
-				active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
-				active.prevVel[rbi] = velocity;
-
-				// Integrate position
-				state.position += h * velocity.linearVel;
-
-				// Integrate rotation: q += h/2 * (angularVel, 0) * q
-				const Math::Quaternion q = state.rotation;
-				const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
-
-				state.rotation = Math::Quaternion(
-					q.x + halfH * dq.x,
-					q.y + halfH * dq.y,
-					q.z + halfH * dq.z,
-					q.w + halfH * dq.w).Normalized();
-			}
+				});
 		}
 	}
 
@@ -782,15 +783,18 @@ namespace Quanta
 		}
 	}
 
-	void XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Softbodies.
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
-			for (int sbi = 0; sbi < active.Size(); sbi++)
-			{
-				UpdateVelocities(active.bodies[sbi], worldOptions, h);
-			}
+			Utilities::ParallelFor(threadPool, active.Size(), 1, [&](int start, int end, int, int)
+				{
+					for (int sbi = start; sbi < end; sbi++)
+					{
+						UpdateVelocities(active.bodies[sbi], worldOptions, h);
+					}
+				});
 		}
 
 		// Rigidbodies.
@@ -798,29 +802,32 @@ namespace Quanta
 			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
 			const float invH = 1.0f / h;
 
-			for (int rbi = 0; rbi < active.Size(); rbi++)
-			{
-				const RigidbodyState& state = active.currState[rbi];
+			Utilities::ParallelFor(threadPool, active.Size(), kMinBodyBlock, [&](int start, int end, int, int)
+				{
+					for (int rbi = start; rbi < end; rbi++)
+					{
+						const RigidbodyState& state = active.currState[rbi];
 
-				// Final rotation of this substep. Computed here once per body & used in the velocity pass for every contact and joint of this body.
-				active.invInertiaWorld[rbi] = ConstraintSolvers::WorldInverseInertia(state);
+						// Final rotation of this substep. Computed here once per body & used in the velocity pass for every contact and joint of this body.
+						active.invInertiaWorld[rbi] = ConstraintSolvers::WorldInverseInertia(state);
 
-				// Kinematic bodies keep the velocity they were given.
-				if (state.invMass == 0)
-					continue;
+						// Kinematic bodies keep the velocity they were given.
+						if (state.invMass == 0)
+							continue;
 
-				const Math::Pose& prev = active.prevPose[rbi];
-				RigidbodyVelocity& velocity = active.vel[rbi];
+						const Math::Pose& prev = active.prevPose[rbi];
+						RigidbodyVelocity& velocity = active.vel[rbi];
 
-				// Linear velocity
-				velocity.linearVel = invH * (state.position - prev.position);
+						// Linear velocity
+						velocity.linearVel = invH * (state.position - prev.position);
 
-				// Angular velocity
-				const Math::Quaternion dq = state.rotation * prev.rotation.Conjugate();
-				const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
-				const float scale = 2.0f * invH / dw;
-				velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
-			}
+						// Angular velocity
+						const Math::Quaternion dq = state.rotation * prev.rotation.Conjugate();
+						const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
+						const float scale = 2.0f * invH / dw;
+						velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+					}
+				});
 		}
 	}
 
