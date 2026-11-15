@@ -6,6 +6,7 @@
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Math/Math.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
 
 namespace Quanta
 {
@@ -23,6 +24,8 @@ namespace Quanta
 	struct Capsule;
 
 	struct JointHandle;
+
+	struct BodyActivity;
 
 	class PhysicsWorld;
 
@@ -174,7 +177,7 @@ namespace Quanta
 		float GetSleepTime() const;
 
 		// Sets the time this body's particles must be under the threshold in order to become a sleep candidate.
-		float SetSleepTime(float sleepTime) const;
+		void SetSleepTime(float sleepTime) const;
 
 		// Used to get the internal particle array (current positions and inverse masses).
 		// Particles here may be reordered to increase performance.

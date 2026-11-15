@@ -134,14 +134,6 @@ namespace Quanta
 		physicsWorld->MarkToWake(handle);
 	}
 
-	void SoftbodyRef::WakeUp() const
-	{
-		if (!IsValid())
-			return;
-
-		physicsWorld->MarkToWake(handle);
-	}
-
 	float SoftbodyRef::GetSleepVelocityThreshold() const
 	{
 		if (!IsValid())
@@ -168,7 +160,7 @@ namespace Quanta
 		return GetInternalActivity().sleepTime;
 	}
 
-	float SoftbodyRef::SetSleepTime(float sleepTime) const
+	void SoftbodyRef::SetSleepTime(float sleepTime) const
 	{
 		if (!IsValid())
 			return;

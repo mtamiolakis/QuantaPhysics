@@ -5,6 +5,8 @@
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Handles/JointHandle.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
+
 namespace Quanta
 {
 	RigidbodyRef::RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld)
@@ -452,7 +454,7 @@ namespace Quanta
 		return physicsWorld->rigidbodies.GetInternalActivity(handle).sleepTime;
 	}
 
-	float RigidbodyRef::SetSleepTime(float sleepTime) const
+	void RigidbodyRef::SetSleepTime(float sleepTime) const
 	{
 		if (!IsValid())
 			return;
