@@ -375,28 +375,40 @@ namespace Quanta
 			return result;
 		}
 
-		// Keeps a proxy's stored bounds around 'bounds', grown by 'margin'. The tree only changes when the collider
-		// leaves its stored bounds, or they are much larger than needed.
-		void UpdateProxy(const BroadPhaseProxyIndex index, const Math::Bounds& bounds, const float margin)
+		// Gets if the enlarged bounds of a proxy still fit the exact bounds of it.
+		bool NeedsMove(const BroadPhaseProxyIndex index, const Math::Bounds& bounds, const float margin, Simd::Bounds4& outEnlarged) const
 		{
 			using namespace Simd;
 
-			ProxyTree& proxyTree = trees[index.GetTreeIndex()];
-			const int leaf = index.GetLeafIndex();
-
 			const Bounds4 tight = Bounds4::FromBounds(bounds);
-			const Bounds4 stored = proxyTree.tree.GetLeafBounds(leaf);
+			const Bounds4 stored = trees[index.GetTreeIndex()].tree.GetLeafBounds(index.GetLeafIndex());
 
 			Bounds4 largest = tight;
 			largest.Expand(4.0f * margin);
 
 			if (stored.Contains(tight) && largest.Contains(stored))
-				return;
+				return false;
 
-			Bounds4 enlarged = tight;
-			enlarged.Expand(margin);
-			proxyTree.tree.MoveLeaf(leaf, enlarged);
-			proxyTree.colliders[leaf].SetIgnoreCachedPairs(true);
+			outEnlarged = tight;
+			outEnlarged.Expand(margin);
+			return true;
+		}
+
+		// Updates the tree with the new enlarged bounds of a proxy.
+		void MoveProxy(const BroadPhaseProxyIndex index, const Simd::Bounds4& enlarged)
+		{
+			ProxyTree& proxyTree = trees[index.GetTreeIndex()];
+			proxyTree.tree.MoveLeaf(index.GetLeafIndex(), enlarged);
+			proxyTree.colliders[index.GetLeafIndex()].SetIgnoreCachedPairs(true);
+		}
+
+		// Keeps a proxy's stored bounds around 'bounds', grown by 'margin'. The tree only changes when the collider
+		// leaves its stored bounds, or they are much larger than needed.
+		void UpdateProxy(const BroadPhaseProxyIndex index, const Math::Bounds& bounds, const float margin)
+		{
+			Simd::Bounds4 enlarged;
+			if (NeedsMove(index, bounds, margin, enlarged))
+				MoveProxy(index, enlarged);
 		}
 
 		// The proxy looks for pairs again next step, without moving: for when the filter allows more for it.
