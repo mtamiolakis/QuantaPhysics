@@ -14,6 +14,7 @@ namespace Quanta
 	class PhysicsWorld;
 	struct ColliderHandle;
 	struct JointHandle;
+	struct BodyActivity;
 
 	class QUANTA_API RigidbodyRef
 	{
@@ -142,7 +143,7 @@ namespace Quanta
 		float GetSleepTime() const;
 
 		// Sets the time this body must be under the threshold in order to become a sleep candidate.
-		float SetSleepTime(float sleepTime) const;
+		void SetSleepTime(float sleepTime) const;
 
 		/// <summary>
 		/// Gets the velocity of a point.
