@@ -9,6 +9,9 @@
 #include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 #include <Quanta/Collisions/Contacts/ContactEvents.h>
 
+#include <Quanta/Collections/ThreadPool.h>
+#include <Quanta/Utilities/ParallelFor.h>
+
 #include <stdint.h>
 #include <vector>
 #include <tuple>
@@ -95,6 +98,7 @@ namespace Quanta
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
 		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
 
+		std::vector<ContactEvents> eventsPerBlock; // Added by multiple threads.
 		ContactEvents contactEvents;
 		ContactCacheStats stats;
 
@@ -200,36 +204,55 @@ namespace Quanta
 		}
 	
 		template <typename T>
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
 		{
 			ContactConstraintTypeSet<T>& rigid = contactCollection.GetActiveSet().GetTypeSet<T>();
 
-			for (size_t i = 0; i < rigid.constraints.size(); i++)
+			eventsPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
+			for (ContactEvents& events : eventsPerBlock)
 			{
-				const ContactConstraintHandle handle = rigid.indexToHandle[i];
-				uint8_t& flag = constraintToPairFlags[handle];
+				events.begin.clear();
+				events.end.clear();
+			}
 
-				bool touching = false;
-				T& constraint = rigid.constraints[i];
-				for (int j = 0; j < constraint.pointCount; j++)
+			// Each contact writes only its own flags and points.
+			Utilities::ParallelFor(threadPool, (int)rigid.constraints.size(), 256, [&](int start, int end, int, int block)
 				{
-					uint8_t& pointFlags = constraint.points[j].flags;
-					touching |= (pointFlags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0;
-					pointFlags &= (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
-				}
+					ContactEvents& events = eventsPerBlock[block];
 
+					for (int i = start; i < end; i++)
+					{
+						const ContactConstraintHandle handle = rigid.indexToHandle[i];
+						uint8_t& flag = constraintToPairFlags[handle];
 
-				const bool wasTouching = (flag & WasTouching) != 0;
+						bool touching = false;
+						T& constraint = rigid.constraints[i];
+						for (int j = 0; j < constraint.pointCount; j++)
+						{
+							uint8_t& pointFlags = constraint.points[j].flags;
+							touching |= (pointFlags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0;
+							pointFlags &= (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
+						}
 
-				if (touching && !wasTouching)
-					contactEvents.begin.push_back(constraintToPair[handle]);
-				else if (!touching && wasTouching)
-					contactEvents.end.push_back(constraintToPair[handle]);
+						const bool wasTouching = (flag & WasTouching) != 0;
 
-				if (touching)
-					flag |= WasTouching;
-				else
-					flag &= ~WasTouching;
+						if (touching && !wasTouching)
+							events.begin.push_back(constraintToPair[handle]);
+						else if (!touching && wasTouching)
+							events.end.push_back(constraintToPair[handle]);
+
+						if (touching)
+							flag |= WasTouching;
+						else
+							flag &= ~WasTouching;
+					}
+				});
+
+			// In block order so that we have events come out with the same order every time.
+			for (const ContactEvents& events : eventsPerBlock)
+			{
+				contactEvents.begin.insert(contactEvents.begin.end(), events.begin.begin(), events.begin.end());
+				contactEvents.end.insert(contactEvents.end.end(), events.end.begin(), events.end.end());
 			}
 		}
 
@@ -327,10 +350,10 @@ namespace Quanta
 			pendingEnd.clear();
 		}
 
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
 		{
-			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection);
-			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection);
+			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, threadPool);
+			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, threadPool);
 		}
 
 		const ContactEvents& GetContactEvents() const

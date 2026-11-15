@@ -129,7 +129,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Contact events, from what touched during the substeps.
 	{
 		QT_PROFILE_SCOPE("Contact Events");
-		contactCache.GenerateContactEvents(contactConstraints);
+		contactCache.GenerateContactEvents(contactConstraints, threadPool);
 	}
 
 	// Update colliders (bounds & world positions)
