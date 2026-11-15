@@ -121,7 +121,7 @@ namespace Quanta
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints);
 		~XPBDSolver();
 
-		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
+		void Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 		
 		// Solve internal softbody constraints (distance, volume, etc)
 		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
@@ -130,7 +130,7 @@ namespace Quanta
 		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
 		
 		// Update velocity after position solve
-		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
+		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 		
 		// Solve velocities, for damping, motors, etc
 		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);

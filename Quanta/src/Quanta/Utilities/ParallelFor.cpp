@@ -20,17 +20,10 @@ namespace Quanta::Utilities
 			void* context = nullptr;
 		};
 
-		struct ParallelForTask
+		// One worker's share: claims blocks until none are left.
+		void RunBlocks(void* context, int workerIndex)
 		{
-			Quanta::Collections::Task task;
-			ParallelForShared* shared = nullptr;
-			int workerIndex = 0;
-		};
-
-		void RunBlocks(void* taskContext)
-		{
-			ParallelForTask* task = static_cast<ParallelForTask*>(taskContext);
-			ParallelForShared& shared = *task->shared;
+			ParallelForShared& shared = *static_cast<ParallelForShared*>(context);
 
 			for (;;)
 			{
@@ -42,7 +35,7 @@ namespace Quanta::Utilities
 
 				const int start = block * shared.blockSize;
 				const int end = std::min(start + shared.blockSize, shared.itemCount);
-				shared.function(start, end, task->workerIndex, block, shared.context);
+				shared.function(start, end, workerIndex, block, shared.context);
 			}
 		}
 	}
@@ -75,31 +68,8 @@ namespace Quanta::Utilities
 		shared.function = function;
 		shared.context = context;
 
-		const int taskCount = std::min(workerCount, blockCount);
-		ParallelForTask tasks[kMaxWorkers];
-		for (int i = 0; i < taskCount; i++)
-		{
-			tasks[i].task.function = &RunBlocks;
-			tasks[i].task.context = &tasks[i];
-			tasks[i].shared = &shared;
-			tasks[i].workerIndex = i;
-		}
-
-		for (int i = 1; i < taskCount; i++)
-		{
-			pool.Enqueue(&tasks[i].task);
-		}
-
-		// The caller is worker 0.
-		{
-			// On the timeline: the caller works too, before it waits for the others.
-			QT_PROFILE_ZONE("Work");
-			RunBlocks(&tasks[0]);
-		}
-
-		for (int i = 1; i < taskCount; i++)
-		{
-			pool.Wait(&tasks[i].task);
-		}
+		// Launch indices are unique among the running shares, so they serve as worker indices.
+		pool.Launch(&RunBlocks, &shared, std::min(workerCount, blockCount));
+		pool.Join();
 	}
 }
