@@ -399,6 +399,12 @@ namespace Quanta
 			proxyTree.colliders[leaf].SetIgnoreCachedPairs(true);
 		}
 
+		// The proxy looks for pairs again next step, without moving: for when the filter allows more for it.
+		void SetIgnoreCachedPairs(const BroadPhaseProxyIndex index)
+		{
+			trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()].SetIgnoreCachedPairs(true);
+		}
+
 		// Updates the info of the collider in the given proxy index.
 		void UpdateColliderInfo(const BroadPhaseProxyIndex index, const OwnerHandle owner, const int layer, bool isTrigger)
 		{
