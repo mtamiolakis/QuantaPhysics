@@ -16,28 +16,28 @@ namespace QuantaRenderer::Demos
 		constexpr float kPi = 3.14159265358979323846f;
 
 		// ---- The drum: its axis along z, through its centre ----
-		const qm::Vector3 kDrumCenter(0.0f, 5.0f, 0.0f);
-		constexpr float kDrumRadius = 3.0f;          // inside
-		constexpr float kDrumDepth = 3.0f;           // inside, along the axis
-		constexpr float kWallThickness = 0.2f;
+		const qm::Vector3 kDrumCenter(0.0f, 10.0f, 0.0f);
+		constexpr float kDrumRadius = 5.0f;          // inside
+		constexpr float kDrumDepth = 6.0f;           // inside, along the axis
+		constexpr float kWallThickness = 0.3f;
 		constexpr int kWallSegments = 24;
 		constexpr float kDrumMass = 1000.0f;         // kg: heavy next to the ragdolls, so they don't swing it about
 
 		// Lifters: ribs on the inside wall that carry the ragdolls up.
 		constexpr int kLifterCount = 3;
-		const qm::Vector3 kLifterSize(0.15f, 0.5f, kDrumDepth);   // x across, y inward from the wall
+		const qm::Vector3 kLifterSize(0.4f, 0.6f, kDrumDepth);   // x across, y inward from the wall
 
 		// ---- The ragdolls: spawned lying along x in two rows along the axis, in the upper half of the drum ----
 		// The spots stay within 2.4 m of the axis, inside the lifters' tips (2.5 m) and clear of the end plates,
 		// so the only thing that can be in a spot is another ragdoll.
-		constexpr int kMaxRagdolls = 150;
-		constexpr int kMaxBatch = 10;                 // the spots: 5 levels x 2 rows
+		constexpr int kMaxRagdolls = 1500;
+		constexpr int kMaxBatch = 26;                 // the spots: 13 levels x 2 rows
 		constexpr int kInitialRagdolls = 70;
 		constexpr float kSpawnInterval = 0.5f;        // s of simulation between tries, so each batch falls clear of the spots
 		constexpr float kRagdollMass = 70.0f;
 		constexpr float kRagdollCenterHeight = 0.9f;  // standing, its middle above its feet
 		constexpr float kRowZ = 0.65f;                // the two rows either side of the drum's middle
-		constexpr float kTopLevel = 2.0f;             // above the drum's centre; the levels go down from here
+		constexpr float kTopLevel = 4.0f;             // above the drum's centre; the levels go down from here
 		constexpr float kLevelSpacing = 0.5f;
 		const qm::Vector3 kSpotSize(1.9f, 0.4f, 0.7f); // a lying ragdoll's bounds: length, thickness, width
 
@@ -61,10 +61,10 @@ namespace QuantaRenderer::Demos
 	RagdollTumbler::RagdollTumbler()
 		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
-		Application::context.cameraView.position = { 0.0f, 5.0f, 13.0f };
-		Application::context.cameraView.target = { 0.0f, 4.0f, 0.0f };
+		Application::context.cameraView.position = { 0.0f, 15.0f, 20.0f };
+		Application::context.cameraView.target = { 0.0f, 8.0f, 0.0f };
 
-		physicsWorld.options.solverSubsteps = 16;   // ragdolls in a pile need a few substeps to stay stable
+		physicsWorld.options.solverSubsteps = 12;   // ragdolls in a pile need a few substeps to stay stable
 
 		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize);
 
@@ -270,7 +270,7 @@ namespace QuantaRenderer::Demos
 
 		ImGui::BeginDisabled(!motorOn);
 		motorChanged |= ImGui::SliderFloat("Speed", &drumSpeed, -4.0f, 4.0f, "%.2f rad/s");
-		motorChanged |= ImGui::SliderFloat("Max torque", &motorMaxTorque, 100.0f, 200000.0f, "%.0f N m", ImGuiSliderFlags_Logarithmic);
+		motorChanged |= ImGui::SliderFloat("Max torque", &motorMaxTorque, 100.0f, 2000000.0f, "%.0f N m", ImGuiSliderFlags_Logarithmic);
 		ImGui::SetItemTooltip("A weak motor stalls when the ragdolls' weight is lifted.");
 		ImGui::EndDisabled();
 
