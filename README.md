@@ -7,11 +7,11 @@ RoadMap:
 - [x] Softbodies
 - [x] Rigidbodies
 - Joints:
-  -  Link Joint
-    - [x] Softbody - Softbody
-    - [x] Softbody - Rigidbody
-    - [x] Softbody - World Anchor
-    - [x] Rigidbody - World Anchor
+  -  [x] Link Joint
+  - [x] Softbody - Softbody
+  - [x] Softbody - Rigidbody
+  - [x] Softbody - World Anchor
+  - [x] Rigidbody - World Anchor
 - Collsions:
   -  [x] Broad Phase
   -  [x] Narrow Phase
