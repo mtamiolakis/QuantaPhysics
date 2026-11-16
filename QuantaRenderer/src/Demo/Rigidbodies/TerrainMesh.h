@@ -16,9 +16,9 @@ namespace QuantaRenderer::Demos
 		~TerrainMesh();
 
 		void Submit(RenderList& list) override;
-		void DrawHelpGUI() override;
-		void DrawDebug() override;
-		void DrawGUI() override;
+		void DrawDescription() override;
+		void DrawDemoDebug() override;
+		void DrawDemoGUI() override;
 
 	private:
 		Model terrainModel = {};

@@ -5,7 +5,11 @@
 #include <Application/Application.h>
 #include <Rendering/RenderList.h>
 #include <Quanta.h>
+#include <Quanta/Softbodies/Softbody.h>
 
+#include <algorithm>
+#include <chrono>
+#include <limits>
 #include <unordered_map>
 
 #include <raymath.h>
@@ -15,10 +19,206 @@ namespace QuantaRenderer::Demos
 {
 	class PhysicsDemo : public Demo
 	{
+	public:
+		PhysicsDemo(const Quanta::PhysicsWorldMemoryAllocationOptions& worldAllocOptions, const Quanta::PhysicsWorldOptions& worldOptions)
+			: Demo(), simulate(false), physicsWorld(worldAllocOptions, worldOptions)
+		{
+			// Setup Application context.
+			Application::context.physicsWorld = &physicsWorld;
+		}
+
+		virtual ~PhysicsDemo()
+		{
+			for (auto& [shape, mesh] : colliderMeshes)
+				UnloadMesh(mesh);
+
+			Application::context.physicsWorld = nullptr;
+			Application::context.hasSelection = false;
+			Application::context.selectedCollider = {};
+		}
+
+		void FixedUpdate() final
+		{
+			if (!simulate && !stepOnce)
+				return;
+
+			const float dt = Application::context.fixedDt;
+
+			if (grabbing)
+				MoveGrabAnchor();
+
+			PreStep(dt);
+
+			const auto start = std::chrono::steady_clock::now();
+			physicsWorld.TimeStep(dt);
+			lastStepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+			stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * (lastStepMilliseconds - stepMilliseconds) : lastStepMilliseconds;
+
+			PostStep(dt);
+			stepOnce = false;
+		}
+
+		void SetSimulating(bool simulating) override
+		{
+			simulate = simulating;
+		}
+
+		bool OnInputEvent(const InputEvent& event) final
+		{
+			// The demo first, so it can take a click or a key before the base.
+			if (OnDemoInput(event))
+				return true;
+
+			if (event.button == MOUSE_BUTTON_LEFT && event.type == InputEventType::MouseButtonPressed)
+			{
+				// Ctrl + click selects the collider under the mouse; clicking empty space clears the selection.
+				if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL))
+				{
+					Quanta::ColliderHandle hitObject;
+					if (RayCast(GetScreenToWorldRay(event.position, Application::context.camera.Get()), hitObject))
+					{
+						Application::context.selectedCollider = hitObject;
+						Application::context.hasSelection = true;
+						return true;
+					}
+
+					Application::context.hasSelection = false;
+					return false;
+				}
+
+				// A plain click grabs. Handling the press captures the button, so its release comes back here.
+				return BeginGrab(event.position);
+			}
+
+			if (event.button == MOUSE_BUTTON_LEFT && event.type == InputEventType::MouseButtonReleased && grabbing)
+			{
+				EndGrab();
+				return true;
+			}
+
+			// Exit selected collider
+			if (event.key == KEY_ESCAPE && event.type == InputEventType::KeyPressed && Application::context.hasSelection)
+			{
+				Application::context.hasSelection = false;
+				return true;
+			}
+
+			// Pause/Play
+			if (event.key == KEY_P && event.type == InputEventType::KeyPressed)
+			{
+				simulate = !simulate;
+				return true;
+			}
+
+			return false;
+		}
+
+		void DrawDebug() final
+		{
+			DrawDemoDebug();
+			DrawGrab();
+		}
+
+		void DrawGUI() final
+		{
+			DrawDescription();
+
+			ImGui::SeparatorText("Mouse");
+			ImGui::Text("LMB - Grab a body\nCtrl+LMB - Select a collider\nEsc - Clear the selection");
+			ImGui::Spacing();
+
+			Application::context.camera.DrawHelpGUI();
+
+			ImGui::SeparatorText("Simulation");
+			ImGui::BeginDisabled(simulate);
+			if (ImGui::Button("Step", ImVec2(150, 20)))
+				stepOnce = true;
+			ImGui::EndDisabled();
+
+			ImGui::Spacing();
+
+			if (ImGui::Button(simulate ? "Pause [P]" : "Simulate [P]", ImVec2(150, 20)))
+				simulate = !simulate;
+
+			ImGui::SeparatorText("Grabbing");
+			ImGui::BeginDisabled(grabbing);
+			ImGui::SliderFloat("Grab compliance", &grabCompliance, 0.0001f, 0.1f, "%.4f", ImGuiSliderFlags_Logarithmic);
+			ImGui::SetItemTooltip("Low: the body follows the mouse closely. High: a softer, springy pull. Applies to the next grab.");
+			ImGui::EndDisabled();
+
+			DrawDemoGUI();
+		}
+
 	protected:
 		bool simulate = true;
 		bool stepOnce = false;	// Step a single fixed update while paused
 		Quanta::PhysicsWorld physicsWorld;
+
+		// ---- Hooks: empty by default, so overrides have nothing to call ----
+
+		// Before and after the world steps, e.g. spawning or moving kinematic bodies.
+		virtual void PreStep(float dt) {}
+		virtual void PostStep(float dt) {}
+
+		// Before the base's selection, grabbing and keys. Return true to take the event.
+		virtual bool OnDemoInput(const InputEvent& event) { return false; }
+
+		// Overlays inside BeginMode3D, drawn before the grab line.
+		virtual void DrawDemoDebug() {}
+
+		// The top of the panel, above the mouse and camera help.
+		virtual void DrawDescription() {}
+
+		// The demo's own panels, below the simulation and grabbing controls.
+		virtual void DrawDemoGUI() {}
+
+		// ---- Step timing ----
+
+		// The physics step alone (not PreStep or PostStep), smoothed over the last ~20 steps. Holds its value while paused.
+		float StepMilliseconds() const { return stepMilliseconds; }
+
+		// The last physics step alone, unsmoothed.
+		float LastStepMilliseconds() const { return lastStepMilliseconds; }
+
+		void ResetStepTiming()
+		{
+			stepMilliseconds = 0.0f;
+			lastStepMilliseconds = 0.0f;
+		}
+
+		// ---- Grabbing: a plain left drag pulls the body under the mouse, with a distance joint to a world point ----
+
+		// Whether this rigidbody is the one being pulled.
+		bool IsGrabbed(Quanta::RigidbodyHandle body) const { return grabbing && grabbedRigidbody == body; }
+
+		// Whether a particle of this softbody is the one being pulled.
+		bool IsGrabbed(Quanta::SoftbodyHandle body) const { return grabbing && grabbedSoftbody == body; }
+
+		// Lets go. Removing the held body also ends the grab, on the next step.
+		void EndGrab()
+		{
+			if (!grabbing)
+				return;
+
+			if (GrabStillHeld())
+				physicsWorld.Remove(grabJoint);
+
+			ForgetGrab();
+		}
+
+		// ---- Picking and drawing helpers ----
+
+		// Raycasts to the scene with physics, triggers included: anything visible can be picked.
+		// Returns true on a hit, with the collider it hit.
+		bool RayCast(Ray r, Quanta::ColliderHandle& handle)
+		{
+			Quanta::RaycastResult hit;
+			if (!physicsWorld.Raycast(ToEngineRay(r), Quanta::LayerMask::All(), true, hit))
+				return false;
+
+			handle = hit.collider;
+			return true;
+		}
 
 		// GPU meshes of the triangle mesh shapes drawn so far, by shape handle. Freed with the demo.
 		mutable std::unordered_map<int, Mesh> colliderMeshes;
@@ -82,137 +282,6 @@ namespace QuantaRenderer::Demos
 			colliderMeshes.erase(found);
 		}
 
-	public:
-		PhysicsDemo(const Quanta::PhysicsWorldMemoryAllocationOptions& worldAllocOptions, const Quanta::PhysicsWorldOptions& worldOptions)
-			: Demo(), simulate(false), physicsWorld(worldAllocOptions, worldOptions)
-		{
-			// Setup Application context.
-			Application::context.physicsWorld = &physicsWorld;
-		}
-
-		virtual ~PhysicsDemo()
-		{
-			for (auto& [shape, mesh] : colliderMeshes)
-				UnloadMesh(mesh);
-
-			Application::context.physicsWorld = nullptr;
-			Application::context.hasSelection = false;
-			Application::context.selectedCollider = {};
-		}
-		
-		virtual void FixedUpdate() override
-		{
-			if (simulate || stepOnce)
-			{
-				Step(Application::context.fixedDt);
-				stepOnce = false;
-			}
-		}
-
-		virtual void SetSimulating(bool simulating) override
-		{
-			simulate = simulating;
-		}
-
-		virtual void Step(const float dt)
-		{
-			physicsWorld.TimeStep(dt);
-		}
-
-		virtual void DrawHelpGUI()
-		{
-			// Draw camera controls
-			Application::context.camera.DrawHelpGUI();
-		}
-		
-		virtual void DrawGUI() override
-		{
-			DrawHelpGUI();
-
-			ImGui::SeparatorText("Simulation");
-			ImGui::BeginDisabled(simulate);
-			if (ImGui::Button("Step", ImVec2(150, 20)))
-				stepOnce = true;
-			ImGui::EndDisabled();
-
-			ImGui::Spacing();
-
-			if (simulate)
-			{
-				if (ImGui::Button("Pause [P]", ImVec2(150, 20)))
-				{
-					simulate = false;
-				}
-			}
-			else
-			{
-				if (ImGui::Button("Simulate [P]", ImVec2(150, 20)))
-				{
-					simulate = true;
-				}
-			}
-		}
-
-		virtual bool OnInputEvent(const InputEvent& event) override
-		{
-			// Raycast towards the scene.
-			// If a collider is hit we mark the event handled
-			// and set the collider in the ApplicationContext.
-			if (event.type == InputEventType::MouseButtonPressed && event.button == MOUSE_BUTTON_LEFT)
-			{
-				Quanta::ColliderHandle hitObject;
-
-				if (RayCast(GetScreenToWorldRay(event.position, Application::context.camera.Get()), hitObject))
-				{
-					Application::context.selectedCollider = hitObject;
-					Application::context.hasSelection = true;
-
-					return true;
-				}
-
-				// Clicking empty space clears the selection, but leaves the click to anything else that wants it.
-				Application::context.hasSelection = false;
-			}
-
-			// Exit selected collider
-			if (event.key == KEY_ESCAPE && event.type == InputEventType::KeyPressed && Application::context.hasSelection)
-			{
-				Application::context.hasSelection = false;
-				return true;
-			}
-
-			// Do Pause/Play
-			if (event.key == KEY_P)
-			{
-				if (event.type == InputEventType::KeyPressed)
-				{
-					simulate = !simulate;
-					return true;
-				}
-			}
-
-			return false;
-		}
-
-		// Raycasts to the scene with physics.
-		// Returns true on collision and the collider it hit.
-		bool RayCast(Ray r, Quanta::ColliderHandle& handle)
-		{
-			// raylib's ray (from the mouse) to the engine's: unlimited length, direction normalised by the constructor.
-			const Quanta::Math::Ray ray(
-				Quanta::Math::Vector3(r.position.x, r.position.y, r.position.z),
-				Quanta::Math::Vector3(r.direction.x, r.direction.y, r.direction.z));
-
-			// Every layer, triggers included: anything visible can be picked.
-			Quanta::RaycastResult hit;
-			if (!physicsWorld.Raycast(ray, Quanta::LayerMask::All(), true, hit))
-				return false;
-
-			handle = hit.collider;
-			return true;
-		}
-
-	protected:
 		// Model matrix of a shape at the pose, with its size as scale.
 		static Matrix PoseToMatrix(const Quanta::Math::Pose& pose, const Quanta::Math::Vector3& scale)
 		{
@@ -236,7 +305,7 @@ namespace QuantaRenderer::Demos
 			case Quanta::ShapeType::Box:
 			{
 				const Quanta::Box& shape = physicsWorld.shapes.Get<Quanta::Box>(collider.shape);
-				
+
 				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, 2.0f * shape.halfExtents), color });
 				break;
 			}
@@ -283,6 +352,172 @@ namespace QuantaRenderer::Demos
 		void SubmitLabel(RenderList& list, Quanta::Math::Vector3 position, std::string text, Color color) const
 		{
 			list.labels.push_back(LabelItem{ *reinterpret_cast<Vector3*>(&position), text, color });
+		}
+
+	private:
+		float stepMilliseconds = 0.0f;
+		float lastStepMilliseconds = 0.0f;
+
+		float grabCompliance = 0.01f;              // 0: rigid; higher: a softer, springy pull
+		bool grabbing = false;
+		Quanta::JointHandle grabJoint = -1;
+		float grabDistance = 0.0f;                 // From the camera, kept while grabbing
+		Quanta::Math::Vector3 grabTarget = {};     // The joint's world end, under the mouse
+
+		Quanta::RigidbodyHandle grabbedRigidbody = -1;
+		Quanta::Math::Vector3 grabAnchor = {};     // Relative to the rigidbody's origin
+		Quanta::SoftbodyHandle grabbedSoftbody = -1;
+		int grabbedParticle = -1;
+
+		static Quanta::Math::Ray ToEngineRay(const Ray& r)
+		{
+			// Unlimited length, direction normalised by the constructor.
+			return Quanta::Math::Ray(
+				Quanta::Math::Vector3(r.position.x, r.position.y, r.position.z),
+				Quanta::Math::Vector3(r.direction.x, r.direction.y, r.direction.z));
+		}
+
+		// Joins the dynamic rigidbody or the free particle under the mouse to a world point there. False on nothing to grab.
+		bool BeginGrab(Vector2 screen)
+		{
+			using namespace Quanta;
+
+			const Ray mouseRay = GetScreenToWorldRay(screen, Application::context.camera.Get());
+
+			RaycastResult hit;
+			if (!physicsWorld.Raycast(ToEngineRay(mouseRay), LayerMask::All(), false, hit))
+				return false;
+
+			const Math::Vector3 point = hit.worldPosition;
+
+			if (hit.owner.GetOwnerType() == OwnerType::Rigidbody)
+			{
+				// Kinematic bodies don't respond to joints.
+				const RigidbodyHandle body = hit.owner.GetOwnerHandle();
+				const RigidbodyRef bodyRef = physicsWorld.GetReference(body);
+				if (bodyRef.IsKinematic())
+					return false;
+
+				grabAnchor = bodyRef.GetPose().WorldToLocal(point);
+
+				DistanceJointDescription desc(body, grabAnchor, point, 0.0f);
+				desc.compliance = grabCompliance;
+				grabJoint = physicsWorld.Add(desc);
+				grabbedRigidbody = body;
+			}
+			else if (hit.owner.GetOwnerType() == OwnerType::Softbody)
+			{
+				const SoftbodyHandle body = hit.owner.GetOwnerHandle();
+				const int particle = NearestFreeParticle(body, point);
+				if (particle < 0)
+					return false;
+
+				DistanceJointDescription desc(body, particle, point, 0.0f);
+				desc.compliance = grabCompliance;
+				grabJoint = physicsWorld.Add(desc);
+				grabbedSoftbody = body;
+				grabbedParticle = particle;
+			}
+			else
+			{
+				return false;   // a static collider
+			}
+
+			grabDistance = hit.distance;
+			grabTarget = point;
+			grabbing = true;
+			return true;
+		}
+
+		// The particle nearest to 'point' that isn't pinned (inverse mass 0), or -1.
+		int NearestFreeParticle(Quanta::SoftbodyHandle body, const Quanta::Math::Vector3& point)
+		{
+			const Quanta::SoftbodyRef bodyRef = physicsWorld.GetReference(body);
+			const Quanta::Particle* particles = bodyRef.GetInternalParticles();
+
+			int nearest = -1;
+			float nearestDistanceSqr = std::numeric_limits<float>::max();
+			for (int i = 0; i < bodyRef.ParticleCount(); i++)
+			{
+				if (particles[i].invMass == 0.0f)
+					continue;
+
+				const float distanceSqr = (particles[i].pos - point).LengthSqr();
+				if (distanceSqr < nearestDistanceSqr)
+				{
+					nearestDistanceSqr = distanceSqr;
+					nearest = i;
+				}
+			}
+
+			return nearest;
+		}
+
+		// False once the demo removed the held body: removing a body removes its joints, our handle with them.
+		bool GrabStillHeld() const
+		{
+			const std::vector<Quanta::JointHandle>* joints = nullptr;
+
+			if (grabbedRigidbody.IsValid())
+			{
+				if (!physicsWorld.rigidbodies.RigidbodyExists(grabbedRigidbody))
+					return false;
+				joints = &physicsWorld.rigidbodies.GetAttachedJoints(grabbedRigidbody);
+			}
+			else
+			{
+				if (!physicsWorld.softbodies.SoftbodyExists(grabbedSoftbody))
+					return false;
+				joints = &physicsWorld.softbodies.GetAttachedJoints(grabbedSoftbody);
+			}
+
+			return std::find(joints->begin(), joints->end(), grabJoint) != joints->end();
+		}
+
+		void ForgetGrab()
+		{
+			grabbing = false;
+			grabJoint = -1;
+			grabbedRigidbody = -1;
+			grabbedSoftbody = -1;
+			grabbedParticle = -1;
+		}
+
+		// Moves the joint's world end to the point under the mouse, at the distance it was grabbed at.
+		void MoveGrabAnchor()
+		{
+			if (!GrabStillHeld())
+			{
+				ForgetGrab();
+				return;
+			}
+
+			const Ray ray = GetScreenToWorldRay(GetMousePosition(), Application::context.camera.Get());
+			grabTarget = Quanta::Math::Vector3(
+				ray.position.x + grabDistance * ray.direction.x,
+				ray.position.y + grabDistance * ray.direction.y,
+				ray.position.z + grabDistance * ray.direction.z);
+
+			// The constructor puts the world in end B.
+			physicsWorld.GetJointReference<Quanta::DistanceJointRef>(grabJoint).SetAnchorB(grabTarget);
+		}
+
+		Quanta::Math::Vector3 GrabbedPoint()
+		{
+			if (grabbedRigidbody.IsValid())
+				return physicsWorld.GetReference(grabbedRigidbody).GetPose().LocalToWorld(grabAnchor);
+
+			return physicsWorld.GetReference(grabbedSoftbody).GetInternalParticles()[grabbedParticle].pos;
+		}
+
+		void DrawGrab()
+		{
+			if (!grabbing || !GrabStillHeld())
+				return;
+
+			const Quanta::Math::Vector3 held = GrabbedPoint();
+			DrawLine3D({ held.x, held.y, held.z }, { grabTarget.x, grabTarget.y, grabTarget.z }, GREEN);
+			DrawSphere({ grabTarget.x, grabTarget.y, grabTarget.z }, 0.04f, GREEN);
 		}
 	};
 

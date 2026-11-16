@@ -97,7 +97,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void CollisionFiltering::DrawHelpGUI()
+	void CollisionFiltering::DrawDescription()
 	{
 		// Draw Description text of the scene.
 		ImGui::SeparatorText("Description");
@@ -109,8 +109,6 @@ namespace QuantaRenderer::Demos
 		ImGui::Text("Orange		-> Layer 3");
 		ImGui::Text("Each layer collides only with itself and Layer 0");
 		ImGui::Spacing();
-
-		PhysicsDemo::DrawHelpGUI();
 	}
 
 	void CollisionFiltering::SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, Quanta::Math::Pose& spawnPose, int layer)
