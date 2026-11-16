@@ -11,6 +11,7 @@
 #include <Quanta/Shapes/TriangleMeshDescription.h>
 #include <Quanta/Shapes/HeightFieldDescription.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
+#include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
 // Shapes
@@ -21,6 +22,7 @@
 #include <Quanta/Shapes/TriangleMesh.h>
 #include <Quanta/Shapes/HeightField.h>
 #include <Quanta/Shapes/SoftbodyParticlesShape.h>
+#include <Quanta/Shapes/SoftbodySegmentsShape.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShape.h>
 
 #include <Quanta/Shapes/ShapeType.h>
@@ -57,7 +59,7 @@ namespace Quanta
 		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order");
 	};
 
-	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodyTrianglesShape>;
+	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodySegmentsShape, SoftbodyTrianglesShape>;
 
 	class ShapeCollection
 	{
@@ -84,8 +86,7 @@ namespace Quanta
 
 	public:
 		ShapeCollection()
-		{
-		}
+		{}
 
 		static constexpr ShapeCategory GetCategory(ShapeType type) { return kCategories[(size_t)type]; }
 
@@ -130,6 +131,13 @@ namespace Quanta
 			return ShapeHandle(SoftbodyParticlesShape::Type, index);
 		}
 
+		ShapeHandle Add(const SoftbodySegmentsShapeDescription& desc)
+		{
+			const int index = GetTypeSet<SoftbodySegmentsShape>().Add(desc);
+
+			return ShapeHandle(SoftbodySegmentsShape::Type, index);
+		}
+
 		ShapeHandle Add(const SoftbodyTrianglesShapeDescription& desc)
 		{
 			const int index = GetTypeSet<SoftbodyTrianglesShape>().Add(desc);
@@ -167,6 +175,9 @@ namespace Quanta
 				// Dynamic
 				case ShapeType::SoftbodyParticles:
 					GetTypeSet<SoftbodyParticlesShape>().Remove(shapeIndex);
+					break;
+				case ShapeType::SoftbodySegments:
+					GetTypeSet<SoftbodySegmentsShape>().Remove(shapeIndex);
 					break;
 				case ShapeType::SoftbodyTriangles:
 					GetTypeSet<SoftbodyTrianglesShape>().Remove(shapeIndex);
@@ -222,6 +233,8 @@ namespace Quanta
 			
 			case ShapeType::SoftbodyParticles:
 				return GetTypeSet<SoftbodyParticlesShape>().shapes[shapeIndex].GetBounds();
+			case ShapeType::SoftbodySegments:
+				return GetTypeSet<SoftbodySegmentsShape>().shapes[shapeIndex].GetBounds();
 			case ShapeType::SoftbodyTriangles:
 				return GetTypeSet<SoftbodyTrianglesShape>().shapes[shapeIndex].GetBounds();
 			default: assert(false); break;
@@ -299,6 +312,7 @@ namespace Quanta
 		static bool IsDynamic(const ShapeType type)
 		{
 			return type == ShapeType::SoftbodyParticles ||
+				   type == ShapeType::SoftbodySegments ||
 				   type == ShapeType::SoftbodyTriangles;
 		}
 
@@ -311,6 +325,9 @@ namespace Quanta
 			{
 			case ShapeType::SoftbodyParticles:
 				f(GetTypeSet<SoftbodyParticlesShape>().shapes[handle.GetIndex()]);
+				break;
+			case ShapeType::SoftbodySegments:
+				f(GetTypeSet<SoftbodySegmentsShape>().shapes[handle.GetIndex()]);
 				break;
 			case ShapeType::SoftbodyTriangles:
 				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);
@@ -328,6 +345,9 @@ namespace Quanta
 			{
 			case ShapeType::SoftbodyParticles:
 				f(GetTypeSet<SoftbodyParticlesShape>().shapes[handle.GetIndex()]);
+				break;
+			case ShapeType::SoftbodySegments:
+				f(GetTypeSet<SoftbodySegmentsShape>().shapes[handle.GetIndex()]);
 				break;
 			case ShapeType::SoftbodyTriangles:
 				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);

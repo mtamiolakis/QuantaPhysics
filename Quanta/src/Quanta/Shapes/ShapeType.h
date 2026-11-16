@@ -18,6 +18,7 @@ namespace Quanta
 
 		// Softbodies
 		SoftbodyParticles,
+		SoftbodySegments,
 		SoftbodyTriangles,
 
 		Count,

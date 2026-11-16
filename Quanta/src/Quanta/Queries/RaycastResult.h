@@ -50,5 +50,10 @@ namespace Quanta
 		{
 			return barycentric;
 		}
+
+		Math::Vector3 GetSegmentBarycentricCoords()
+		{
+			return barycentric;
+		}
 	};
 }

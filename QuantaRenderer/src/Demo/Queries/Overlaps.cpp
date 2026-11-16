@@ -109,6 +109,7 @@ namespace QuantaRenderer::Demos
 			case Quanta::ShapeType::Box:     return "Box";
 			case Quanta::ShapeType::Capsule: return "Capsule";
 			case Quanta::ShapeType::SoftbodyParticles: return "Softbody particles";
+			case Quanta::ShapeType::SoftbodySegments: return "Softbody segments";
 			case Quanta::ShapeType::SoftbodyTriangles: return "Softbody triangles";
 			default:                         return "?";
 			}
