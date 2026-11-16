@@ -31,110 +31,104 @@ namespace Quanta::Collections
 		}
 	}
 
-	void ThreadPool::Enqueue(Task* task)
+	void ThreadPool::Launch(JobFunction function, void* context, int count)
 	{
-		task->done.store(false, std::memory_order_relaxed);
+		// Close the last launch first: a worker still holding its claim then fails its CAS, instead of claiming against the new fields.
+		claim.store(((uint64_t)generation << 32) | 0xFFFFFFFFull, std::memory_order_seq_cst);
 
-		bool queued = false;
+		jobFunction.store(function, std::memory_order_relaxed);
+		jobContext.store(context, std::memory_order_relaxed);
+		jobCount.store((uint32_t)count, std::memory_order_relaxed);
+		remaining.store(count, std::memory_order_relaxed);
+
+		generation++;
+		claim.store((uint64_t)generation << 32, std::memory_order_seq_cst);
+
+		// Seq_cst with the sleeper's count: either it sees the new launch before it sleeps, or this sees it sleeping.
+		if (sleepers.load(std::memory_order_seq_cst) > 0)
 		{
-			std::lock_guard lock(mutex);
-			if (count < kQueueCapacity)
-			{
-				queue[(head + count) % kQueueCapacity] = task;
-				count++;
-				queued = true;
-			}
-		}
-
-		if (!queued)
-		{
-			Run(task);  // full: run it here instead of failing
-			return;
-		}
-
-		pending.fetch_add(1, std::memory_order_release);
-		wake.notify_one();
-	}
-
-	void ThreadPool::Wait(Task* task)
-	{
-		while (!task->done.load(std::memory_order_acquire))
-		{
-			if (Task* other = TryPop())
-			{
-				Run(other);
-			}
-			else
-			{
-				QT_CPU_PAUSE();
-			}
+			{ std::lock_guard lock(mutex); }
+			wake.notify_all();
 		}
 	}
 
-	Task* ThreadPool::TryPop()
+	void ThreadPool::Join()
 	{
-		if (pending.load(std::memory_order_acquire) == 0)
-		{
-			return nullptr;
-		}
+		ClaimJobs(generation);
 
-		std::lock_guard lock(mutex);
-		if (count == 0)
+		while (remaining.load(std::memory_order_acquire) > 0)
 		{
-			return nullptr;
+			QT_CPU_PAUSE();
 		}
-
-		Task* task = queue[head];
-		head = (head + 1) % kQueueCapacity;
-		count--;
-		pending.fetch_sub(1, std::memory_order_relaxed);
-		return task;
 	}
 
-	void ThreadPool::Run(Task* task)
+	void ThreadPool::ClaimJobs(uint32_t gen)
 	{
+		uint64_t value = claim.load(std::memory_order_acquire);
+		for (;;)
 		{
-			// On the timeline: this thread is working. Closed before the task is marked done.
-			QT_PROFILE_ZONE("Work");
-			task->function(task->context);
+			if (GenerationOf(value) != gen)
+			{
+				return;
+			}
+
+			const JobFunction function = jobFunction.load(std::memory_order_relaxed);
+			void* context = jobContext.load(std::memory_order_relaxed);
+			const uint32_t count = jobCount.load(std::memory_order_relaxed);
+			const uint32_t index = (uint32_t)value;
+			if (index >= count)
+			{
+				return;
+			}
+
+			// Succeeds only while the claim is still the one read above: then the fields are this launch's.
+			if (claim.compare_exchange_weak(value, value + 1, std::memory_order_acq_rel, std::memory_order_acquire))
+			{
+				{
+					// On the timeline: this thread is working.
+					QT_PROFILE_ZONE("Work");
+					function(context, (int)index);
+				}
+				remaining.fetch_sub(1, std::memory_order_release);
+				value = claim.load(std::memory_order_acquire);
+			}
 		}
-		task->done.store(true, std::memory_order_release);
 	}
 
 	void ThreadPool::WorkerMain()
 	{
+		uint32_t seen = GenerationOf(claim.load(std::memory_order_acquire));
+
 		for (;;)
 		{
-			if (Task* task = TryPop())
-			{
-				Run(task);
-				continue;
-			}
-
-			// Spin a while: during a step the next task usually comes within microseconds.
-			bool found = false;
+			// Spin a while: during a step the next launch usually comes within microseconds.
+			bool launched = false;
 			for (int i = 0; i < kSpinCount; i++)
 			{
-				if (pending.load(std::memory_order_relaxed) > 0)
+				if (GenerationOf(claim.load(std::memory_order_relaxed)) != seen)
 				{
-					found = true;
+					launched = true;
 					break;
 				}
 				QT_CPU_PAUSE();
 			}
 
-			if (found)
+			if (!launched)
 			{
-				continue;
+				// Nothing came: sleep until a launch or shutdown.
+				std::unique_lock lock(mutex);
+				sleepers.fetch_add(1, std::memory_order_seq_cst);
+				wake.wait(lock, [&] { return stop || GenerationOf(claim.load(std::memory_order_seq_cst)) != seen; });
+				sleepers.fetch_sub(1, std::memory_order_relaxed);
+
+				if (stop)
+				{
+					return;
+				}
 			}
 
-			// Nothing came: sleep until Enqueue or shutdown.
-			std::unique_lock lock(mutex);
-			wake.wait(lock, [this] { return stop || count > 0; });
-			if (stop && count == 0)
-			{
-				return;
-			}
+			seen = GenerationOf(claim.load(std::memory_order_acquire));
+			ClaimJobs(seen);
 		}
 	}
 }

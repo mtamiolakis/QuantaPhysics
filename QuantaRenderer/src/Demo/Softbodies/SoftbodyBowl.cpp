@@ -50,7 +50,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kVolumeCompliance = 0.00000001f;
 
 		// ---- Spawning: a 2 x 2 grid of spots above the bowl's opening ----
-		constexpr int kMaxSoftbodies = 50;
+		constexpr int kMaxSoftbodies = 60;
 		constexpr int kSpotCount = 4;
 		constexpr float kSpotOffset = 0.9f;          // from the bowl's axis, along x and z
 		constexpr float kSpawnHeight = 4.5f;         // above the walls' tops (2.8 m)

@@ -46,7 +46,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	// Find broad phase pairs
 	{
 		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter);
+		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
 	}
 
 	{
@@ -56,6 +56,11 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		contactCache.FlushRigid(contactConstraints);
 	}
 
+	{
+		QT_PROFILE_SCOPE("Build Colours");
+		constraintGraph.Build(rigidbodies, contactConstraints, joints);
+	}
+
 	// Solver loop
 	int subSteps = std::max(options.solverSubsteps, 1);
 	float h = dt / subSteps;
@@ -63,14 +68,14 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		{
 			QT_PROFILE_SCOPE("Integrate");
-			solver.Integrate(options, h);
+			solver.Integrate(options, h, threadPool);
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Constraints");
+			QT_PROFILE_SCOPE("Solve Softbody Constraints");
 
 			// Solve constraints
-			solver.SolveConstraints(options, h, threadPool);
+			solver.SolveSoftbodyConstraints(options, h, threadPool);
 		}
 
 		// Update only the positions of the colliders from the broadphase
@@ -85,13 +90,13 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 			// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
 			// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
 			// which is far cheaper than building once per step and growing every query by how far the particles may move.
-			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.speculativeDistance, threadPool);
+			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.softSpeculativeDistance, threadPool);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
 			// Build contact lists
-			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, h, threadPool);
+			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, h, threadPool);
 			contactCache.FlushSoft(contactConstraints);
 		}
 
@@ -102,33 +107,37 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Contacts");
-			solver.SolveContacts(options, h);
+			QT_PROFILE_SCOPE("Solve Constraints");
+			// Bodies woken this substep brought joints and contacts the colours don't know.
+			if (constraintGraph.IsStale(rigidbodies, contactConstraints, joints))
+				constraintGraph.Build(rigidbodies, contactConstraints, joints);
+
+			solver.SolveConstraints(options, h, constraintGraph, threadPool);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Velocity Update");
-			solver.UpdateVelocities(options, h);
+			solver.UpdateVelocities(options, h, threadPool);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Solve Velocities");
-			solver.SolveVelocities(options, h);
+			solver.SolveVelocities(options, h, constraintGraph, threadPool);
 		}
 	}
 
 	// Contact events, from what touched during the substeps.
 	{
 		QT_PROFILE_SCOPE("Contact Events");
-		contactCache.GenerateContactEvents(contactConstraints);
+		contactCache.GenerateContactEvents(contactConstraints, threadPool);
 	}
 
 	// Update colliders (bounds & world positions)
 	{
 		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateActiveRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt);
+		colliders.UpdateActiveRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
 
-		colliders.UpdateActiveSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
+		colliders.UpdateActiveSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.softSpeculativeDistance, dt, threadPool);
 	}
 
 	// Detect trigger events
@@ -147,7 +156,7 @@ void Quanta::PhysicsWorld::TimeStep(float dt)
 	{
 		{
 			QT_PROFILE_SCOPE("Update Sleep Candidates");
-			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, threadPool);
+			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, dt, threadPool);
 		}
 
 		{

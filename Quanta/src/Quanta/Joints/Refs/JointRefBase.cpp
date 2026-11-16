@@ -63,9 +63,18 @@ namespace Quanta
 			return;
 
 		// Always clear first: ignoring twice would count the joint twice in the filter.
-		physicsWorld->collisionFilter.EnableJointCollisions(handle);
+		OwnerHandle ownerA, ownerB;
+		const bool reenabled = physicsWorld->collisionFilter.EnableJointCollisions(handle, &ownerA, &ownerB);
 
 		if (ignore)
+		{
 			physicsWorld->collisionFilter.DisableJointCollisions(handle, bodyA, bodyB);
+		}
+		else if (reenabled)
+		{
+			// The bodies may collide again: their colliders look for pairs again.
+			physicsWorld->MarkForPairSearch(ownerA);
+			physicsWorld->MarkForPairSearch(ownerB);
+		}
 	}
 }

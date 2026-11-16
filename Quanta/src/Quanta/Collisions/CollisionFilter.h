@@ -18,13 +18,17 @@ namespace Quanta
 	public:
 		// ------ Ignored collider pairs ------
 
-		void SetIgnored(ColliderHandle a, ColliderHandle b, bool ignore)
+		// Returns true when a and b may collide again.
+		bool SetIgnored(ColliderHandle a, ColliderHandle b, bool ignore)
 		{
 			const uint64_t key = PairKey((uint32_t)(int)a, (uint32_t)(int)b);
 			if (ignore)
+			{
 				ignoredColliders.insert(key);
-			else
-				ignoredColliders.erase(key);
+				return false;
+			}
+
+			return ignoredColliders.erase(key) != 0;
 		}
 
 		bool IsIgnored(ColliderHandle a, ColliderHandle b) const
@@ -53,23 +57,29 @@ namespace Quanta
 			if (a == b)
 				return;   // one body: its colliders never collide with each other anyway
 
-			const uint64_t key = PairKey(a.GetRawValue(), b.GetRawValue());
-			disabledOwners[key]++;
-			jointOwners[(int)joint] = key;
+			disabledOwners[PairKey(a.GetRawValue(), b.GetRawValue())]++;
+			jointOwners[(int)joint] = { a, b };
 		}
 
-		void EnableJointCollisions(JointHandle joint)
+		// Returns true when the joint's bodies may collide again, and gives them in a and b.
+		bool EnableJointCollisions(JointHandle joint, OwnerHandle* a = nullptr, OwnerHandle* b = nullptr)
 		{
 			const auto it = jointOwners.find((int)joint);
 			if (it == jointOwners.end())
-				return;   // the joint allowed collision: nothing to undo
+				return false;   // the joint allowed collision: nothing to undo
+
+			const OwnerPair owners = it->second;
+			jointOwners.erase(it);
 
 			// Other joints between the same bodies may still disable it.
-			const auto owners = disabledOwners.find(it->second);
-			if (owners != disabledOwners.end() && --owners->second == 0)
-				disabledOwners.erase(owners);
+			const auto disabled = disabledOwners.find(PairKey(owners.a.GetRawValue(), owners.b.GetRawValue()));
+			if (disabled == disabledOwners.end() || --disabled->second != 0)
+				return false;
 
-			jointOwners.erase(it);
+			disabledOwners.erase(disabled);
+			if (a) *a = owners.a;
+			if (b) *b = owners.b;
+			return true;
 		}
 
 		bool AreOwnersDisabled(OwnerHandle a, OwnerHandle b) const
@@ -92,6 +102,12 @@ namespace Quanta
 		}
 
 	private:
+		struct OwnerPair
+		{
+			OwnerHandle a;
+			OwnerHandle b;
+		};
+
 		// Order-independent: (a, b) and (b, a) give the same key.
 		static uint64_t PairKey(uint32_t a, uint32_t b)
 		{
@@ -102,6 +118,6 @@ namespace Quanta
 
 		std::unordered_set<uint64_t> ignoredColliders;
 		std::unordered_map<uint64_t, int> disabledOwners;   // owner pair -> how many joints disable it
-		std::unordered_map<int, uint64_t> jointOwners;      // joint -> the owner pair it disabled
+		std::unordered_map<int, OwnerPair> jointOwners;     // joint -> the owners it disabled
 	};
 }

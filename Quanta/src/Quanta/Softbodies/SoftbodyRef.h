@@ -6,6 +6,7 @@
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/Math/Math.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
 
 namespace Quanta
 {
@@ -23,6 +24,8 @@ namespace Quanta
 	struct Capsule;
 
 	struct JointHandle;
+
+	struct BodyActivity;
 
 	class PhysicsWorld;
 
@@ -129,6 +132,8 @@ namespace Quanta
 
 		Softbody& GetInternalBody() const;
 
+		BodyActivity& GetInternalActivity() const;
+
 	public:
 		SoftbodyRef();
 
@@ -137,11 +142,6 @@ namespace Quanta
 		bool IsValid() const;
 
 		const SoftbodyHandle& GetHandle() const;
-
-		bool IsSleeping() const;
-
-		// Wakes up this body, if asleep, at the next time step.
-		void WakeUp() const;
 
 		float GetDamping() const;
 
@@ -158,6 +158,26 @@ namespace Quanta
 		int DistanceConstraintCount() const;
 
 		int VolumeConstraintCount() const;
+
+		// --- Sleeping ---
+
+		// Returns true if this body is under the required threshold to sleep.
+		bool IsSleepCandidate() const;
+
+		bool IsSleeping() const;
+
+		// Wakes up this body, if asleep, at the next time step.
+		void WakeUp() const;
+
+		float GetSleepVelocityThreshold() const;
+
+		void SetSleepVelocityThreshold(float threshold) const;
+
+		// Gets the time this body's particles must be under the threshold in order to become a sleep candidate.
+		float GetSleepTime() const;
+
+		// Sets the time this body's particles must be under the threshold in order to become a sleep candidate.
+		void SetSleepTime(float sleepTime) const;
 
 		// Used to get the internal particle array (current positions and inverse masses).
 		// Particles here may be reordered to increase performance.

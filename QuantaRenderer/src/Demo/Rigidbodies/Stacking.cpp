@@ -22,12 +22,12 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
-		physicsWorld.options.solverSubsteps = 12;
+		physicsWorld.options.solverSubsteps = 4;
 
 		// Floor
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
 
-		SpawnTower(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 10);
+		SpawnTower(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 20);
 	}
 
 	void Stacking::Submit(RenderList& list)
@@ -47,7 +47,7 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		// A small gap, so each box starts just above the one below and settles onto it.
-		const float gapY = 0.005f * kTowerBoxSize.y;
+		const float gapY = 0.001f * kTowerBoxSize.y;
 		const float stepY = kTowerBoxSize.y + gapY;
 
 		for (int i = 0; i < towerHeight; i++)

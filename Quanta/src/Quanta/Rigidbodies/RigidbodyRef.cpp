@@ -5,6 +5,8 @@
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Handles/JointHandle.h>
 
+#include <Quanta/ActivityManager/BodyActivity.h>
+
 namespace Quanta
 {
 	RigidbodyRef::RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld)
@@ -37,22 +39,6 @@ namespace Quanta
 			return false;
 
 		return physicsWorld->rigidbodies.GetInternalBodyState(handle).invMass == 0;
-	}
-
-	bool RigidbodyRef::IsSleeping() const
-	{
-		if (!IsValid())
-			return false;
-
-		return physicsWorld->IsSleeping(handle);
-	}
-
-	void RigidbodyRef::WakeUp() const
-	{
-		if (!IsValid())
-			return;
-
-		physicsWorld->MarkToWake(handle);
 	}
 
 	void RigidbodyRef::SetIsKinematic(bool enabled) const
@@ -412,6 +398,68 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale = gravityScale;
+
+		WakeUp();
+	}
+
+	// --- Sleeping ---
+
+	bool RigidbodyRef::IsSleepCandidate() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleepCandidate(handle);
+	}
+
+	bool RigidbodyRef::IsSleeping() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleeping(handle);
+	}
+
+	void RigidbodyRef::WakeUp() const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	float RigidbodyRef::GetSleepVelocityThreshold() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return physicsWorld->rigidbodies.GetInternalActivity(handle).sleepVelocityThreshold;
+	}
+
+	void RigidbodyRef::SetSleepVelocityThreshold(float threshold) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalActivity(handle).sleepVelocityThreshold = threshold;
+
+		WakeUp();
+	}
+
+	float RigidbodyRef::GetSleepTime() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return physicsWorld->rigidbodies.GetInternalActivity(handle).sleepTime;
+	}
+
+	void RigidbodyRef::SetSleepTime(float sleepTime) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalActivity(handle).sleepTime = sleepTime;
 
 		WakeUp();
 	}

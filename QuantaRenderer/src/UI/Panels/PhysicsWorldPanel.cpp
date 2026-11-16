@@ -43,6 +43,10 @@ namespace QuantaRenderer::UI
 			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
 			ImGui::TextDisabled("Sleeping bodies: %d", world->GetSleepingBodyCount());
 		}
+		ImGui::TextDisabled("Constraint Sets: %d", world->constraintGraph.stats.colours);
+		ImGui::TextDisabled("Largest Constraint Set: %d", world->constraintGraph.stats.largestColour);
+		ImGui::TextDisabled("Serial Constraint Set Size: %d", world->constraintGraph.stats.serialItems);
+		ImGui::TextDisabled("Worker Threads: %d", world->GetMemoryOptions().workerCount);
 
 		ImGui::SeparatorText("Time step");
 
@@ -70,8 +74,12 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Limits");
 
-		ImGui::DragFloat("Max velocity", &options.maxVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
-		ImGui::SetItemTooltip("Speeds above this are clamped, for bodies and particles.");
+		ImGui::DragFloat("Max velocity", &options.maxLinearVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Rigidbody velocities above this are clamped.");
+		ImGui::DragFloat("Max angular velocity", &options.maxAngularVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Rigidbody angular velocities above this are clamped.");
+		ImGui::DragFloat("Max particle velocity", &options.maxParticleVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Softbody particle velocities above this are clamped.");
 
 		ImGui::SeparatorText("Sleeping");
 		ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
@@ -80,11 +88,17 @@ namespace QuantaRenderer::UI
 
 
 		if (ImGui::DragFloat("Broad phase margin", &options.broadPhaseMargin, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+		{
 			options.speculativeDistance = std::min(options.broadPhaseMargin, options.speculativeDistance);
+			options.softSpeculativeDistance = std::min(options.broadPhaseMargin, options.softSpeculativeDistance);
+		}
 		ImGui::SetItemTooltip("Grows every collider's bounds: pairs are found a little before they touch.");
 
 		ImGui::DragFloat("Speculative distance", &options.speculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Contacts are made this far before shapes touch. Larger: steadier stacks, more contacts.");
+
+		ImGui::DragFloat("Soft speculative distance", &options.softSpeculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Softbody contacts are made this far before shapes touch.");
 
 		if (ImGui::TreeNode("Layer collision matrix"))
 		{

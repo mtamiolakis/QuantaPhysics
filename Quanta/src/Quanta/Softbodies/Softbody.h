@@ -136,6 +136,7 @@ namespace Quanta
 		std::vector<Quanta::Math::Vector3> prevPos; // Curr position
 		std::vector<Particle> particles; // Predicted position with invMass
 		std::vector<Quanta::Math::Vector3> vel; // Velocity
+		std::vector<Quanta::Math::Vector3> sleepReference; // Where each particle was when the body went still (sleep check)
 		std::vector<uint32_t> particleMaterialIndex; // The physics material for each particle.
 
 		// Distance Constraints

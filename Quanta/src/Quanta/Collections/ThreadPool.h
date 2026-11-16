@@ -2,25 +2,20 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <mutex>
 #include <thread>
 #include <vector>
 
 namespace Quanta::Collections
 {
-	using TaskFunction = void (*)(void* context);
-
-	// The caller owns the task's memory (usually on its stack) and must Wait on it before it goes out of scope.
-	struct Task
-	{
-		TaskFunction function = nullptr;
-		void* context = nullptr;
-		std::atomic<bool> done{ false };
-	};
-
+	// Runs one launch at a time: Launch publishes count indices, and the workers (and the caller, in Join) claim them with a CAS.
+	// No lock while the workers are awake. Launches don't nest, and come from one thread at a time.
 	class ThreadPool
 	{
 	public:
+		using JobFunction = void (*)(void* context, int index);
+
 		// workerCount includes the calling thread: workerCount - 1 threads are created.
 		explicit ThreadPool(int workerCount);
 		~ThreadPool();
@@ -30,28 +25,33 @@ namespace Quanta::Collections
 
 		int GetWorkerCount() const { return workerCount; }
 
-		void Enqueue(Task* task);
+		// Starts function(context, i) for every i in [0, count), and returns at once: the caller can do other work, then Join.
+		void Launch(JobFunction function, void* context, int count);
 
-		// Runs other queued tasks while waiting, so the caller never sits idle.
-		void Wait(Task* task);
+		// Claims the indices nobody took yet, then waits until all of them are done.
+		void Join();
 
 	private:
-		static constexpr int kQueueCapacity = 256;
-		static constexpr int kSpinCount = 4000;  // pauses before a worker sleeps; keeps it hot between substeps
+		static constexpr int kSpinCount = 4000;  // pauses before a worker sleeps (about 50 us): keeps it hot between the launches of a step
 
 		int workerCount;
 		std::vector<std::thread> threads;
 
-		std::mutex mutex;
-		std::condition_variable wake;
-		Task* queue[kQueueCapacity];
-		int head = 0;
-		int count = 0;
-		bool stop = false;
-		std::atomic<int> pending{ 0 };  // lets workers check for work without taking the lock
+		alignas(64) std::atomic<uint64_t> claim{ 0 };	// generation << 32 | next index
+		alignas(64) std::atomic<int> remaining{ 0 };	// indices of the launch not done yet
+		alignas(64) std::atomic<JobFunction> jobFunction{ nullptr };
+		std::atomic<void*> jobContext{ nullptr };
+		std::atomic<uint32_t> jobCount{ 0 };
+		uint32_t generation = 0;						// the last launch; the caller's only
 
+		alignas(64) std::atomic<int> sleepers{ 0 };
+		std::mutex mutex;								// for sleeping and waking only
+		std::condition_variable wake;
+		bool stop = false;
+
+		static uint32_t GenerationOf(uint64_t value) { return (uint32_t)(value >> 32); }
+
+		void ClaimJobs(uint32_t generation);
 		void WorkerMain();
-		Task* TryPop();
-		static void Run(Task* task);
 	};
 }
