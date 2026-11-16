@@ -46,7 +46,7 @@ namespace QuantaRenderer::Demos
 
 		bool motorOn = true;
 		float drumSpeed = 1.2f;                   // rad/s
-		float motorMaxTorque = 100000.0f;          // N m
+		float motorMaxTorque = 2000000.0f;		  // N m
 
 		void SpawnDrum();
 

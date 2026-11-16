@@ -22,7 +22,7 @@ namespace QuantaRenderer::Demos
 
 		// ---- The arena: four static walls around a square ----
 		constexpr float kArenaSize = 24.0f;          // inside, wall to wall
-		constexpr float kWallHeight = 4.5f;
+		constexpr float kWallHeight = 8.0f;
 		constexpr float kWallThickness = 0.5f;
 
 		// ---- The pegs: a grid of static spheres the bodies fall through ----
@@ -31,7 +31,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kPegHeight = 5.0f;
 
 		// ---- The bodies: a lattice of layers above the pegs ----
-		constexpr int kMaxBodies = 20000;
+		constexpr int kMaxBodies = 40000;
 		constexpr int kLayerSide = 20;               // bodies per side of a layer
 		constexpr float kBodySpacing = 1.1f;
 		constexpr float kFirstLayerHeight = 9.0f;
