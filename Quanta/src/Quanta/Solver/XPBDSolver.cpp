@@ -328,6 +328,7 @@ namespace Quanta
 		// TODO: Add softbodies to the graph
 		SolveParticleJoints(worldOptions, h);
 		SolveRigidParticleContacts(worldOptions, invHSqr);
+		SolveRigidSegmentContacts(worldOptions, invHSqr);
 		SolveRigidTriangleContacts(worldOptions, invHSqr);
 		SolveParticleTriangleContacts(worldOptions, invHSqr);
 		SolveParticleParticleContacts(worldOptions, invHSqr);
@@ -497,6 +498,82 @@ namespace Quanta
 				ConstraintSolvers::CorrectAlong(*rigid, arm, particle, t, -undo, 0.0f, invHSqr);
 			else
 				particle.pos -= undo * t;
+		}
+	}
+
+	void XPBDSolver::SolveRigidSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		std::vector<RigidSegmentContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<RigidSegmentContactConstraint>().constraints;
+
+		for (RigidSegmentContactConstraint& contact : contacts)
+		{
+			Softbody& body = softbodyCollection.GetInternalSoftbody(contact.softbody);
+
+			// The rigid body, if the collider has one. A static collider's point is already in world space.
+			const RigidAccess rigidAccess = GetRigid(contact.rigidOwner);
+			RigidbodyState* rigid = rigidAccess.state;
+			const Math::Pose* rigidPrev = rigidAccess.prevPose;
+
+			Particle* p[2] = { &body.particles[contact.particles[0]], &body.particles[contact.particles[1]] };
+			const float b[2] = { 1.0f - contact.t, contact.t };
+
+			// How easily the point on the segment moves: each end by its weight squared.
+			const float wSegment = b[0] * b[0] * p[0]->invMass + b[1] * b[1] * p[1]->invMass;
+
+			// ---- Normal ----
+			const Vector3 onSegment = b[0] * p[0]->pos + b[1] * p[1]->pos;
+			const Vector3 onRigid = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+
+			const float depth = contact.segmentRadius - Vector3::Dot(onSegment - onRigid, contact.normal);
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const ConstraintSolvers::CorrectionArm arm = ConstraintSolvers::LinearArm(rigid, rigid != nullptr ? onRigid - rigid->position : Vector3::Zero(), contact.normal);
+			const float w = wSegment + arm.w;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = depth / w;
+			for (int k = 0; k < 2; k++)
+				p[k]->pos += (lambda * b[k] * p[k]->invMass) * contact.normal;
+
+			if (rigid != nullptr)
+				ConstraintSolvers::ApplyArm(*rigid, arm, contact.normal, -lambda);
+
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the slide of the segment point against the rigid point, since the start of the substep ----
+			const Vector3 segmentNow = b[0] * p[0]->pos + b[1] * p[1]->pos;
+			const Vector3 segmentBefore = b[0] * body.prevPos[contact.particles[0]] + b[1] * body.prevPos[contact.particles[1]];
+			const Vector3 rigidNow = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
+			const Vector3 rigidBefore = rigidPrev != nullptr ? rigidPrev->LocalToWorld(contact.localPointRigid) : contact.localPointRigid;
+
+			const Vector3 slide = (segmentNow - segmentBefore) - (rigidNow - rigidBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 tangent = tangentSlide / slideLength;
+			const ConstraintSolvers::CorrectionArm armT = ConstraintSolvers::LinearArm(rigid, rigid != nullptr ? rigidNow - rigid->position : Vector3::Zero(), tangent);
+			const float wT = wSegment + armT.w;
+			if (wT < 1e-12f)
+				continue;
+
+			// Stick while undoing it all takes no more than staticFriction * the push. Otherwise slide with kineticFriction * the push.
+			const float lambdaTangent = slideLength / wT;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
+
+			for (int k = 0; k < 2; k++)
+				p[k]->pos -= (limit * b[k] * p[k]->invMass) * tangent;
+
+			if (rigid != nullptr)
+				ConstraintSolvers::ApplyArm(*rigid, armT, tangent, limit);
 		}
 	}
 

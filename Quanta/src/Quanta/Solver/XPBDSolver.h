@@ -113,6 +113,7 @@ namespace Quanta
 		void SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed);
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		void SolveRigidSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);

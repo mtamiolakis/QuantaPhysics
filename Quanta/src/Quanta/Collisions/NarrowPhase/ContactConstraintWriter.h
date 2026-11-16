@@ -100,6 +100,25 @@ namespace Quanta
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
+		// Softbody Segment - Rigid
+		void WriteSegmentRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle0, uint32_t particle1, float t, float radius,
+			const Collider& rigid, const ContactPoint& hit)
+		{
+			RigidSegmentContactConstraint cc = {};
+			cc.rigidOwner = rigid.owner;
+			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.softbody = softbody;
+			cc.particles[0] = particle0;
+			cc.particles[1] = particle1;
+			cc.t = t;
+			cc.segmentRadius = radius;
+			cc.normal = hit.normal;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
 		// Softbody Triangle - Rigid
 		void WriteTriangleRigid(const PairContext& c, SoftbodyHandle softbody, const uint32_t particles[3], float thickness, const Collider& rigid, const TriangleContact& hit)
 		{

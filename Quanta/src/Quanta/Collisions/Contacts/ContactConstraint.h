@@ -12,8 +12,11 @@ namespace Quanta
 	{
 		RigidRigid,
 		RigidRigidNonConvex,
+
 		RigidParticle,
+		RigidSegment,
 		RigidTriangle,
+		
 		ParticleParticle,
 		ParticleTriangle
 	};
@@ -111,6 +114,29 @@ namespace Quanta
 		SoftbodyHandle softbody;
 		uint32_t particle; // Particle index
 		float particleRadius;
+
+		// Properties
+		Math::Vector3 normal;
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
+	};
+
+	// Rigid shape vs Softbody Segment
+	struct RigidSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::RigidSegment;
+
+		// Rigid
+		OwnerHandle rigidOwner;
+		Math::Vector3 localPointRigid;
+
+		// Soft
+		SoftbodyHandle softbody;
+		uint32_t particles[2];      // The segment's ends
+		float t;                    // Where along the segment: 0 at particles[0], 1 at particles[1]
+		float segmentRadius;        // The tube's radius
 
 		// Properties
 		Math::Vector3 normal;

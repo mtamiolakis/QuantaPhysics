@@ -53,6 +53,7 @@ namespace Quanta
 				ConstraintStream<RigidRigidContactConstraint>,
 				ConstraintStream<RigidRigidNonConvexContactConstraint>,
 				ConstraintStream<RigidParticleContactConstraint>,
+				ConstraintStream<RigidSegmentContactConstraint>,
 				ConstraintStream<RigidTriangleContactConstraint>,
 				ConstraintStream<ParticleParticleContactConstraint>,
 				ConstraintStream<ParticleTriangleContactConstraint>
@@ -338,6 +339,7 @@ namespace Quanta
 			// Just clear all the contacts from the constraint set and replace with the new.
 
 			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
+			FlushSoftType<RigidSegmentContactConstraint>(contactCollection);
 			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
 			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
 			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);

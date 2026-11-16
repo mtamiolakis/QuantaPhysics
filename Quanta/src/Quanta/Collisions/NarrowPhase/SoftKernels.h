@@ -11,6 +11,17 @@
 // Softbody Contacts
 namespace Quanta::SoftKernels
 {
+	// The rotation taking +Y (a capsule's axis) to the unit direction d.
+	inline Math::Quaternion RotationFromUp(const Math::Vector3& d)
+	{
+		// Half way between +Y and d: cross(+Y, d) = (d.z, 0, -d.x), w = 1 + dot(+Y, d).
+		const float w = 1.0f + d.y;
+		if (w < 1e-6f)
+			return Math::Quaternion(1.0f, 0.0f, 0.0f, 0.0f);   // d points down: half a turn about x
+
+		return Math::Quaternion(d.z, 0.0f, -d.x, w).Normalized();
+	}
+
 	template <typename ShapeA, typename ShapeB>
 	void CollidePointsPoints(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA, const ShapeB& shapeB, SoftbodyHandle handleB,
 		const NeighborData* selfNeighbors)
@@ -442,6 +453,65 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// Segments (as capsules) of a dynamic shape against a rigid or static collider.
+	template <typename SegmentsShape>
+	void CollideSegmentsRigid(const PairContext& ctx, const SegmentsShape& soft, SoftbodyHandle softHandle,
+		const Collider& rigid, const Math::Pose& rigidPose)
+	{
+		using Math::Vector3;
+
+		constexpr float kEnd = 1e-4f;   // Within this of an end (as a share of the segment): that particle's vertex contact
+
+		const float radius = soft.GetRadius();
+
+		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
+		bounds.min -= radius + ctx.margin;
+		bounds.max += radius + ctx.margin;
+
+		soft.QuerySegments(bounds, [&](uint32_t s)
+			{
+				uint32_t v0, v1;
+				soft.SegmentEnds(s, v0, v1);
+
+				const Vector3& p = soft.PointPosition(v0);
+				const Vector3& q = soft.PointPosition(v1);
+				const Vector3 axis = q - p;
+				const float length = axis.Length();
+				if (length < 1e-6f)
+					return true;   // Collapsed: its ends' vertex contacts cover it
+
+				Capsule capsule;
+				capsule.radius = radius;
+				capsule.halfHeight = 0.5f * length;
+				const Math::Pose capsulePose(0.5f * (p + q), RotationFromUp(axis / length));
+
+				ContactManifold manifold;
+				if (!CollideCapsule(ctx.narrowCtx.shapes, rigid.shape, rigidPose, capsule, capsulePose, ctx.margin, manifold))
+					return true;
+
+				const float invLengthSqr = 1.0f / (length * length);
+
+				for (int i = 0; i < manifold.pointCount; i++)
+				{
+					const ContactManifoldPoint& point = manifold.points[i];
+
+					// The test's point is midway between the surfaces: the rigid shape's own is half the depth further along the normal.
+					ContactPoint hit;
+					hit.point = point.point + (0.5f * point.depth) * manifold.normal;
+					hit.normal = manifold.normal;   // From the rigid shape towards the segment
+					hit.depth = point.depth;
+
+					const float t = std::clamp(Vector3::Dot(hit.point - p, axis) * invLengthSqr, 0.0f, 1.0f);
+					if (t < kEnd || t > 1.0f - kEnd)
+						continue;
+
+					ctx.writer.WriteSegmentRigid(ctx, softHandle, soft.PointParticle(v0), soft.PointParticle(v1), t, radius, rigid, hit);
+				}
+
+				return true;
+			});
+	}
+
 	// Soft-soft: picks the kernel from what the two shapes are made of.
 	template <typename ShapeA, typename ShapeB>
 	void CollideSoftSoft(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA,
@@ -487,6 +557,12 @@ namespace Quanta::SoftKernels
 			// isn't pushed in different directions by each of them. Then the triangles' insides.
 			CollidePointsRigid(ctx, soft, softHandle, rigid, rigidPose);
 			CollideTrianglesRigid(ctx, soft, softHandle, rigid, rigidPose);
+		}
+		else if constexpr (SoftShape::kHasSegments)
+		{
+			// The same for segments: the particles' vertex contacts, then the segments' insides.
+			CollidePointsRigid(ctx, soft, softHandle, rigid, rigidPose);
+			CollideSegmentsRigid(ctx, soft, softHandle, rigid, rigidPose);
 		}
 		else if constexpr (SoftShape::kHasPoints)
 		{
