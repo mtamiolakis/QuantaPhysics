@@ -113,13 +113,11 @@ namespace QuantaRenderer
 		case InputEventType::MouseWheel:
 			if (panning) // Ignore accidental scroll while panning
 				return true;
-			if (flying)
-				settings.moveSpeed = Clamp(settings.moveSpeed * powf(1.2f, event.wheel), 0.1f, 100.0f);
-			else
-			{
-				camera.position = Vector3Add(camera.position, Vector3Scale(Forward(), event.wheel * settings.scrollStep));
-				UpdateTarget();
-			}
+			if (!flying) // We should hold the rmb to scroll
+				return false;
+
+			camera.position = Vector3Add(camera.position, Vector3Scale(Forward(), event.wheel * settings.scrollStep));
+			UpdateTarget();
 			return true;
 
 		case InputEventType::KeyPressed:
