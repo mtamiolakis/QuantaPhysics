@@ -31,7 +31,16 @@ namespace Quanta
 	class ColliderCollection
 	{
 	private:
+		struct ProxyMove
+		{
+			BroadPhaseProxyIndex proxy;
+			Simd::Bounds4 bounds;
+		};
+
 		Collections::IdPool idPool;
+
+		// Temporary thread data.
+		std::vector<std::vector<ProxyMove>> movesPerBlock; // Stores from each thread, which proxies need moving (updating of their enlarged bounds).
 
 		// Updates the given collider of a rigidbody.
 		void UpdateRigidbodyCollider(ColliderHandle handle, const RigidbodyCollection& rigidbodies)
@@ -195,58 +204,68 @@ namespace Quanta
 		}
 
 		// Updates the bounds/position of all rigid colliders belonging to active rigidbodies.
-		void UpdateActiveRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
+		void UpdateActiveRigidbodyColliders(const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt, Collections::ThreadPool& threadPool)
 		{
-			// Iterate over each active object's collider and update their bounds.
-
 			const RigidbodySet& activeSet = rigidbodies.GetActiveSet();
 
-			for (int i = 0; i < activeSet.indexToHandle.size(); i++)
-			{
-				const std::vector<ColliderHandle>& bodyColliderHandles = activeSet.attachedColliders[i];
-				const RigidbodyState& state = activeSet.currState[i];
-				const RigidbodyVelocity& velocity = activeSet.vel[i];
-				const CollisionDetectionMode collisionMode = activeSet.collisionDetectionMode[i];
-				const Math::Vector3 displacement = dt * velocity.linearVel; // How far the body will move during the next step.
-				
-				// Iterate over colliders
-				for (int j = 0; j < bodyColliderHandles.size(); j++)
+			movesPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
+			for (std::vector<ProxyMove>& moves : movesPerBlock)
+				moves.clear();
+
+			// Poses and bounds in parallel: each collider writes only its own pose, and the tree is only read.
+			Utilities::ParallelFor(threadPool, (int)activeSet.indexToHandle.size(), 64, [&](int start, int end, int, int block)
 				{
-					const ColliderHandle handle = bodyColliderHandles[j];
+					std::vector<ProxyMove>& moves = movesPerBlock[block];
 
-					const Collider& collider = colliders[handle];
-
-					// Update world pose
-					const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-
-					const Math::Pose world(
-						state.position + state.rotation.Rotate(local.position),
-						state.rotation * local.rotation);
-
-					worldPose[handle] = world;
-
-					// Compute Bounds
-					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
-					bounds.min -= speculativeDistance;
-					bounds.max += speculativeDistance;
-
-
-					// Expand bounds more based on current velocity
-					if (collisionMode == CollisionDetectionMode::Speculative)
+					for (int i = start; i < end; i++)
 					{
-						// Cover where the collider will be at the end of the step: grow only on the side it moves towards.
-						bounds.min.x += std::min(displacement.x, 0.0f);
-						bounds.min.y += std::min(displacement.y, 0.0f);
-						bounds.min.z += std::min(displacement.z, 0.0f);
+						const std::vector<ColliderHandle>& bodyColliderHandles = activeSet.attachedColliders[i];
+						const RigidbodyState& state = activeSet.currState[i];
+						const RigidbodyVelocity& velocity = activeSet.vel[i];
+						const CollisionDetectionMode collisionMode = activeSet.collisionDetectionMode[i];
+						const Math::Vector3 displacement = dt * velocity.linearVel; // How far the body will move during the next step.
 
-						bounds.max.x += std::max(displacement.x, 0.0f);
-						bounds.max.y += std::max(displacement.y, 0.0f);
-						bounds.max.z += std::max(displacement.z, 0.0f);
+						for (const ColliderHandle handle : bodyColliderHandles)
+						{
+							const Collider& collider = colliders[handle];
+
+							// World pose
+							const Math::Pose& local = collider.localPose;   // Relative to the mass frame
+							const Math::Pose world(
+								state.position + state.rotation.Rotate(local.position),
+								state.rotation * local.rotation);
+
+							worldPose[handle] = world;
+
+							// Bounds
+							Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+							bounds.min -= speculativeDistance;
+							bounds.max += speculativeDistance;
+
+							if (collisionMode == CollisionDetectionMode::Speculative)
+							{
+								// Cover where the collider will be at the end of the step: grow only on the side it moves towards.
+								bounds.min.x += std::min(displacement.x, 0.0f);
+								bounds.min.y += std::min(displacement.y, 0.0f);
+								bounds.min.z += std::min(displacement.z, 0.0f);
+
+								bounds.max.x += std::max(displacement.x, 0.0f);
+								bounds.max.y += std::max(displacement.y, 0.0f);
+								bounds.max.z += std::max(displacement.z, 0.0f);
+							}
+
+							Simd::Bounds4 enlarged;
+							if (broadPhase.NeedsMove(collider.broadPhaseProxy, bounds, broadPhaseMargin, enlarged))
+								moves.push_back({ collider.broadPhaseProxy, enlarged });
+						}
 					}
+				});
 
-					// Update proxy
-					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
-				}
+			// TODO: Move leaves in parallel (per-subtree locks or a deferred refit) if we detect this loop in the profiler.
+			for (const std::vector<ProxyMove>& moves : movesPerBlock)
+			{
+				for (const ProxyMove& move : moves)
+					broadPhase.MoveProxy(move.proxy, move.bounds);
 			}
 		}
 

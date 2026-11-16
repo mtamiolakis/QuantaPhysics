@@ -28,6 +28,10 @@
 #include <Quanta/Collections/ThreadPool.h>
 #include <Quanta/Utilities/ParallelFor.h>
 
+#include <Quanta/Solver/ConstraintGraph.h>
+
+#include <Quanta/Platform.h>
+#include <Quanta/Collections/ThreadPool.h>
 
 namespace Quanta
 {
@@ -39,92 +43,234 @@ namespace Quanta
 		return Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
 	}
 
-	Quanta::XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints)
+	// A motor that acts in the velocity pass: a velocity drive, or a damped position drive.
+	static bool MotorActs(const JointMotor& motor)
+	{
+		return motor.mode == JointMotor::Mode::Velocity || (motor.mode == JointMotor::Mode::Position && motor.damping > 0.0f);
+	}
+
+	namespace
+	{
+		constexpr int kMaxColourWorkers = 64;
+		constexpr uint32_t kMinBlockItems = 16;
+		constexpr uint32_t kMinWorkerItems = 32;   // Per worker, in the largest colour.
+
+		// A counter every worker hits, on its own cache line.
+		struct alignas(64) SyncCounter
+		{
+			std::atomic<uint32_t> value{ 0 };
+		};
+
+		struct ColourStage
+		{
+			int colour = 0;
+			uint32_t itemCount = 0;
+			uint32_t blockSize = 0;
+			uint32_t blockCount = 0;
+		};
+
+		template <typename SolveRange>
+		struct ColourRun
+		{
+			SolveRange* solve = nullptr;
+			int stageCount = 0;
+			ColourStage stages[ConstraintGraph::kColourCount];
+			SyncCounter claimed[ConstraintGraph::kColourCount];
+			SyncCounter finished[ConstraintGraph::kColourCount];
+			alignas(64) std::atomic<bool> serialDone{ false };
+
+			// Every worker walks the colours in order. 
+			// Claims blocks of a colour until none are left, then waits until all are done.
+			static void Work(void* context)
+			{
+				ColourRun& run = *static_cast<ColourRun*>(context);
+
+				while (!run.serialDone.load(std::memory_order_acquire))
+					QT_CPU_PAUSE();
+
+				for (int s = 0; s < run.stageCount; s++)
+				{
+					const ColourStage& stage = run.stages[s];
+
+					for (;;)
+					{
+						const uint32_t block = run.claimed[s].value.fetch_add(1, std::memory_order_relaxed);
+						if (block >= stage.blockCount)
+							break;
+
+						const uint32_t start = block * stage.blockSize;
+						(*run.solve)(stage.colour, start, std::min(start + stage.blockSize, stage.itemCount));
+
+						// Release: the next colour reads the bodies this block moved.
+						run.finished[s].value.fetch_add(1, std::memory_order_release);
+					}
+
+					while (run.finished[s].value.load(std::memory_order_acquire) < stage.blockCount)
+						QT_CPU_PAUSE();
+				}
+			}
+		};
+
+		// solve(colour, start, end) solves the items [start, end) of a colour.
+		template <typename SolveRange>
+		void SolveColours(const ConstraintGraph& graph, Collections::ThreadPool& pool, const uint32_t minWorkerItems, SolveRange&& solve)
+		{
+			using Run = ColourRun<std::remove_reference_t<SolveRange>>;
+
+			Run run;
+			run.solve = &solve;
+
+			uint32_t largest = 0;
+			for (int c = 0; c < ConstraintGraph::kColourCount; c++)
+			{
+				const uint32_t count = (uint32_t)graph.colours[c].Size();
+				if (count == 0)
+					continue;
+
+				run.stages[run.stageCount++] = { c, count, 0, 0 };
+				largest = std::max(largest, count);
+			}
+
+			const uint32_t serialCount = (uint32_t)graph.colours[ConstraintGraph::kSerial].Size();
+
+			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColourWorkers);
+			const int workerCount = std::clamp((int)(largest / minWorkerItems), 1, maxWorkers);
+
+			if (workerCount == 1)
+			{
+				if (serialCount > 0)
+					solve(ConstraintGraph::kSerial, 0u, serialCount);
+				for (int s = 0; s < run.stageCount; s++)
+					solve(run.stages[s].colour, 0u, run.stages[s].itemCount);
+				return;
+			}
+
+			// About kBlocksPerWorker blocks per worker per colour, so a fast worker can take over a slow one's share.
+			const uint32_t targetBlocks = (uint32_t)(Utilities::kBlocksPerWorker * workerCount);
+			for (int s = 0; s < run.stageCount; s++)
+			{
+				ColourStage& stage = run.stages[s];
+				stage.blockSize = std::max(kMinBlockItems, (stage.itemCount + targetBlocks - 1) / targetBlocks);
+				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
+			}
+
+			pool.Launch([](void* context, int) { Run::Work(context); }, &run, workerCount - 1);
+
+			// The items that fit no colour, on the caller, while the workers wake.
+			if (serialCount > 0)
+				solve(ConstraintGraph::kSerial, 0u, serialCount);
+
+			run.serialDone.store(true, std::memory_order_release);
+
+			// The caller is a worker too.
+			Run::Work(&run);
+			pool.Join();
+		}
+	}
+
+	XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints)
 		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), contactConstraintCollection(contactConstraints)
 	{}
 
-	Quanta::XPBDSolver::~XPBDSolver()
+	XPBDSolver::~XPBDSolver()
 	{}
 
-	void Quanta::XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h)
+	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
+	constexpr int kMinBodyBlock = 64;
+
+	void XPBDSolver::Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Predict Softbodies.
 		// Only non-sleeping bodies will move
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
-			for (int sbi = 0; sbi < active.Size(); sbi++)
-			{
-				Predict(active.bodies[sbi], worldOptions, h);
-			}
+			Utilities::ParallelFor(threadPool, active.Size(), 1, [&](int start, int end, int, int)
+				{
+					for (int sbi = start; sbi < end; sbi++)
+					{
+						Predict(active.bodies[sbi], worldOptions, h);
+					}
+				});
 		}
 
 		{
 			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
-			const float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+			const float maxVelSqr = worldOptions.maxLinearVelocity * worldOptions.maxLinearVelocity;
+			const float maxAngVelSqr = worldOptions.maxAngularVelocity * worldOptions.maxAngularVelocity;
 			const float halfH = 0.5f * h;
 
-			for (int rbi = 0; rbi < active.Size(); rbi++)
-			{
-				RigidbodyState& state = active.currState[rbi];
-				RigidbodyVelocity& velocity = active.vel[rbi];
-
-				// Gravity only acts on dynamic bodies.
-				// Kinematic bodies (infinite mass) just follow the velocity they were given.
-				if (state.invMass != 0)
+			Utilities::ParallelFor(threadPool, active.Size(), kMinBodyBlock, [&](int start, int end, int, int)
 				{
-					velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
-
-					// Apply velocity clamping
-					const float velSqr = velocity.linearVel.LengthSqr();
-					if (maxVelSqr < velSqr)
+					for (int rbi = start; rbi < end; rbi++)
 					{
-						velocity.linearVel = worldOptions.maxVelocity / sqrt(velSqr) * velocity.linearVel;
+						RigidbodyState& state = active.currState[rbi];
+						RigidbodyVelocity& velocity = active.vel[rbi];
+
+						// Gravity only acts on dynamic bodies.
+						// Kinematic bodies (infinite mass) just follow the velocity they were given.
+						if (state.invMass != 0)
+						{
+							velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
+
+							// Apply velocity clamping
+							const float velSqr = velocity.linearVel.LengthSqr();
+							if (maxVelSqr < velSqr)
+							{
+								velocity.linearVel = worldOptions.maxLinearVelocity / sqrt(velSqr) * velocity.linearVel;
+							}
+
+							if (worldOptions.useGyroscopicTerm)
+							{
+								// Implicit gyroscopic term (Catto, GDC 2015): one Newton step on
+								// I(w' - w) + h * w' x (I w') = 0, solved in the mass frame where I is diagonal.
+								const Math::Vector3 w = state.rotation.Conjugate().Rotate(velocity.angularVel);
+								const Math::Matrix3x3 I = Math::Matrix3x3::Diagonal(Math::Vector3(
+									1.0f / state.invInertia.x, 1.0f / state.invInertia.y, 1.0f / state.invInertia.z));
+								const Math::Vector3 Iw = I * w;
+
+								const Math::Vector3 f = h * Math::Vector3::Cross(w, Iw);
+								const Math::Matrix3x3 J = I + (Math::Matrix3x3::Skew(w) * I - Math::Matrix3x3::Skew(Iw)) * h;
+
+								velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
+							}
+
+							// Apply velocity damping
+							// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
+							velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
+							velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
+
+							// Angular velocity clamping, after the gyroscopic term, which can only redistribute the spin.
+							const float angVelSqr = velocity.angularVel.LengthSqr();
+							if (maxAngVelSqr < angVelSqr)
+							{
+								velocity.angularVel = worldOptions.maxAngularVelocity / sqrt(angVelSqr) * velocity.angularVel;
+							}
+						}
+
+						// Store current pose and velocity
+						active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
+						active.prevVel[rbi] = velocity;
+
+						// Integrate position
+						state.position += h * velocity.linearVel;
+
+						// Integrate rotation: q += h/2 * (angularVel, 0) * q
+						const Math::Quaternion q = state.rotation;
+						const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
+
+						state.rotation = Math::Quaternion(
+							q.x + halfH * dq.x,
+							q.y + halfH * dq.y,
+							q.z + halfH * dq.z,
+							q.w + halfH * dq.w).Normalized();
 					}
-
-					if (worldOptions.useGyroscopicTerm)
-					{
-						// Implicit gyroscopic term (Catto, GDC 2015): one Newton step on
-						// I(w' - w) + h * w' x (I w') = 0, solved in the mass frame where I is diagonal.
-						const Math::Vector3 w = state.rotation.Conjugate().Rotate(velocity.angularVel);
-						const Math::Matrix3x3 I = Math::Matrix3x3::Diagonal(Math::Vector3(
-							1.0f / state.invInertia.x, 1.0f / state.invInertia.y, 1.0f / state.invInertia.z));
-						const Math::Vector3 Iw = I * w;
-
-						const Math::Vector3 f = h * Math::Vector3::Cross(w, Iw);
-						const Math::Matrix3x3 J = I + (Math::Matrix3x3::Skew(w) * I - Math::Matrix3x3::Skew(Iw)) * h;
-
-						velocity.angularVel = state.rotation.Rotate(w - J.Inversed() * f);
-					}
-
-					// Apply velocity damping
-					// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
-					velocity.linearVel = (1.0f / (1.0f + h * state.linearDamping)) * velocity.linearVel;
-					velocity.angularVel = (1.0f / (1.0f + h * state.angularDamping)) * velocity.angularVel;
-				}
-
-				// Store current pose and velocity
-				active.prevPose[rbi] = Math::Pose(state.position, state.rotation);
-				active.prevVel[rbi] = velocity;
-
-				// Integrate position
-				state.position += h * velocity.linearVel;
-
-				// Integrate rotation: q += h/2 * (angularVel, 0) * q
-				const Math::Quaternion q = state.rotation;
-				const Math::Quaternion dq = Math::Quaternion(velocity.angularVel.x, velocity.angularVel.y, velocity.angularVel.z, 0.0f) * q;
-
-				state.rotation = Math::Quaternion(
-					q.x + halfH * dq.x,
-					q.y + halfH * dq.y,
-					q.z + halfH * dq.z,
-					q.w + halfH * dq.w).Normalized();
-			}
+				});
 		}
 	}
 
-	void Quanta::XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h)
 	{
-		float maxVelSqr = worldOptions.maxVelocity * worldOptions.maxVelocity;
+		float maxVelSqr = worldOptions.maxParticleVelocity * worldOptions.maxParticleVelocity;
 
 		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
 
@@ -139,7 +285,7 @@ namespace Quanta
 			const float velSqr = body.vel[p].LengthSqr();
 			if (maxVelSqr < velSqr)
 			{
-				body.vel[p] = worldOptions.maxVelocity / sqrt(velSqr) * body.vel[p];
+				body.vel[p] = worldOptions.maxParticleVelocity / sqrt(velSqr) * body.vel[p];
 			}
 
 			// Apply velocity damping
@@ -154,7 +300,7 @@ namespace Quanta
 	}
 
 
-	void Quanta::XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Solve internal softbody constraints
 		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
@@ -167,12 +313,27 @@ namespace Quanta
 					SolveSoftbodyConstraints(worldOptions, activeSoftbodySet.bodies[i], invHSqr);
 				}
 			});
-
-		// Solve Joints
-		SolveJoints(worldOptions, h);
 	}
 
-	void Quanta::XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr)
+	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	{
+		const float invHSqr = 1.0f / (h * h);
+
+		// Set before the workers start, read-only while they solve.
+		reversePoints = !reversePoints;
+
+		// Rigid joints and rigid contacts, by colour.
+		SolveColouredPositions(graph, threadPool, invHSqr);
+
+		// TODO: Add softbodies to the graph
+		SolveParticleJoints(worldOptions, h);
+		SolveRigidParticleContacts(worldOptions, invHSqr);
+		SolveRigidTriangleContacts(worldOptions, invHSqr);
+		SolveParticleTriangleContacts(worldOptions, invHSqr);
+		SolveParticleParticleContacts(worldOptions, invHSqr);
+	}
+
+	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr)
 	{
 
 		// Solve Distance Constraints
@@ -186,7 +347,7 @@ namespace Quanta
 				SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
 	}
 
-	void Quanta::XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
+	void XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
 		DistanceConstraint* dc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
@@ -196,7 +357,7 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
+	void XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
 	{
 		VolumeConstraint* vc = nullptr;
 		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
@@ -206,18 +367,12 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveJoints(const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::SolveParticleJoints(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		float invHSqr = 1.0f / (h * h);
 
 		// Solve Joints
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
-
-		// DistanceJoint - Rigid to rigid or world
-		for (DistanceJoint_RigidRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_RigidRigid>().joints)
-		{
-			ConstraintSolvers::SolveDistanceJoint(GetRigid(joint.bodyA).state, joint.localAnchorA, GetRigid(joint.bodyB).state, joint.localAnchorB, joint.settings, invHSqr);
-		}
 
 		// DistanceJoint - Particle to rigid or world
 		for (DistanceJoint_ParticleRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleRigid>().joints)
@@ -233,34 +388,10 @@ namespace Quanta
 			Particle& pB = softbodyCollection.GetInternalSoftbody(joint.softbodyB).particles[joint.particleB];
 			ConstraintSolvers::SolveDistanceJoint(pA, pB, joint.settings, invHSqr);
 		}
-
-		// FixedJoint
-		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
-		{
-			ConstraintSolvers::SolveFixedJoint(GetRigid(joint.bodyA).state, joint.localAnchorA, GetRigid(joint.bodyB).state, joint.localAnchorB, joint.compliance, invHSqr);
-		}
-
-		// BallJoint
-		for (BallJoint& joint : activeJointSet.GetTypeSet<BallJoint>().joints)
-		{
-			ConstraintSolvers::SolveBallJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
-		}
-
-		// HingeJoint
-		for (HingeJoint& joint : activeJointSet.GetTypeSet<HingeJoint>().joints)
-		{
-			ConstraintSolvers::SolveHingeJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
-		}
-
-		// SliderJoint
-		for (SliderJoint& joint : activeJointSet.GetTypeSet<SliderJoint>().joints)
-		{
-			ConstraintSolvers::SolveSliderJoint(GetRigid(joint.bodyA).state, GetRigid(joint.bodyB).state, joint, invHSqr);
-		}
 	}
 
 
-	Quanta::XPBDSolver::RigidAccess Quanta::XPBDSolver::GetRigid(RigidbodyHandle body)
+	XPBDSolver::RigidAccess XPBDSolver::GetRigid(RigidbodyHandle body)
 	{
 		if (!body.IsValid())
 			return {};
@@ -272,102 +403,30 @@ namespace Quanta
 		return { &set.currState[i], &set.vel[i], &set.prevVel[i], &set.prevPose[i], &set.invInertiaWorld[i] };
 	}
 
-	Quanta::XPBDSolver::RigidAccess Quanta::XPBDSolver::GetRigid(OwnerHandle owner)
+	XPBDSolver::RigidAccess XPBDSolver::GetRigid(OwnerHandle owner)
 	{
 		return owner.GetOwnerType() == OwnerType::Rigidbody ? GetRigid(RigidbodyHandle(owner.GetOwnerHandle())) : RigidAccess{};
 	}
 
-	Quanta::ConstraintSolvers::VelocityBody Quanta::XPBDSolver::RigidAccess::Velocity() const
+	XPBDSolver::RigidAccess XPBDSolver::GetRigid(RigidbodySet& active, int32_t index)
+	{
+		if (index < 0)
+			return {};
+
+		return { &active.currState[index], &active.vel[index], &active.prevVel[index], &active.prevPose[index], &active.invInertiaWorld[index] };
+	}
+
+	ConstraintSolvers::VelocityBody XPBDSolver::RigidAccess::Velocity() const
 	{
 		return { state, vel, invInertiaWorld };
 	}
 
-	Quanta::ConstraintSolvers::VelocityBody Quanta::XPBDSolver::RigidAccess::PrevVelocity() const
+	ConstraintSolvers::VelocityBody XPBDSolver::RigidAccess::PrevVelocity() const
 	{
 		return { state, prevVel, invInertiaWorld };
 	}
 
-	void Quanta::XPBDSolver::SolveContacts(const PhysicsWorldOptions& worldOptions, float h)
-	{
-		float invHSqr = 1.0f / (h * h);
-
-		SolveRigidRigidContacts(worldOptions, invHSqr);
-
-		SolveRigidParticleContacts(worldOptions, invHSqr);
-
-		SolveRigidTriangleContacts(worldOptions, invHSqr);
-
-		SolveParticleTriangleContacts(worldOptions, invHSqr);
-
-		SolveParticleParticleContacts(worldOptions, invHSqr);
-	}
-
-	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-	{
-		SolveRigidRigidContacts<RigidRigidContactConstraint>(worldOptions, invHSqr);
-		SolveRigidRigidContacts<RigidRigidNonConvexContactConstraint>(worldOptions, invHSqr);
-	}
-
-	template<typename T>
-	void Quanta::XPBDSolver::SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
-	{
-		using Math::Vector3;
-
-		std::vector<T>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints;
-
-		for (T& contact : contacts)
-		{
-			// A static collider has no body: its points are already in world space.
-			const RigidAccess accessA = GetRigid(contact.ownerA);
-			const RigidAccess accessB = GetRigid(contact.ownerB);
-			RigidbodyState* bodyA = accessA.state;  const Math::Pose* prevA = accessA.prevPose;
-			RigidbodyState* bodyB = accessB.state;  const Math::Pose* prevB = accessB.prevPose;
-			const Vector3 turnA = bodyA != nullptr ? TurnSince(*bodyA, contact.rotationA) : Vector3::Zero();
-			const Vector3 turnB = bodyB != nullptr ? TurnSince(*bodyB, contact.rotationB) : Vector3::Zero();
-
-			// Solve contacts
-			for (int i = 0; i < contact.pointCount; i++)
-			{
-				RigidRigidContactPoint& point = contact.points[i];
-
-				// The contact moves with the centers of mass, at the offsets it was detected at.
-				const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
-				const Vector3 pB = bodyB != nullptr ? bodyB->position + point.offsetB : point.offsetB;
-
-				// The depth also follows the turning, to first order.
-				const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
-				const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
-
-				const Vector3 n = PointNormal(contact, i);
-
-				// How far they overlap along the normal. A contact only pushes, never pulls.
-				const float depth = Vector3::Dot(turnedA - turnedB, n);
-				if (depth < 1e-6f)
-				{
-					point.correctionLambda = 0.0f;
-					continue;
-				}
-
-				// A moves against the normal, B along it, split by their generalized inverse masses.
-				// The offsets are from the centers of mass; a static side doesn't move, so its arm is zero.
-				const Vector3 rA = bodyA != nullptr ? point.offsetA : Vector3::Zero();
-				const Vector3 rB = bodyB != nullptr ? point.offsetB : Vector3::Zero();
-
-				point.correctionLambda = ConstraintSolvers::CorrectAlong(
-					bodyA, ConstraintSolvers::LinearArm(bodyA, rA, n),
-					bodyB, ConstraintSolvers::LinearArm(bodyB, rB, n),
-					n, depth, 0.0f, invHSqr);
-
-				// Mark the contact as solved, if we applied correction
-				if (point.correctionLambda > 0.0f)
-					point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
-			}
-
-			ApplyStaticFriction(contact, bodyA, bodyB, invHSqr);
-		}
-	}
-
-	void Quanta::XPBDSolver::SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	void XPBDSolver::SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		using Math::Vector3;
 
@@ -441,7 +500,7 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	void XPBDSolver::SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		using Math::Vector3;
 
@@ -517,7 +576,7 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	void XPBDSolver::SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		using Math::Vector3;
 
@@ -573,7 +632,7 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	void XPBDSolver::SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
 	{
 		using Math::Vector3;
 
@@ -622,72 +681,120 @@ namespace Quanta
 		}
 	}
 
-	// Static friction: holds each anchored point in place against its partner. 
-	// When the relative slide is too much, anchor moves and kinetic friction takes over.
-	// Static friction: holds each anchored point in place against its partner.
-	// When the relative slide is too much, the anchor moves and kinetic friction takes over.
+	// Patch friction (Per contact manifold, applied at the middle of the contact points).
 	template<typename T>
 	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
 	{
 		using Math::Vector3;
 
+		// The anchors of the touching points now, and their centres.
+		Vector3 anchorsA[4], anchorsB[4];
+		Vector3 centreA = Vector3::Zero(), centreB = Vector3::Zero(), normal = Vector3::Zero();
+		float lambdaSum = 0.0f;
+		int count = 0;
+
 		for (int i = 0; i < contact.pointCount; i++)
 		{
-			RigidRigidContactPoint& point = contact.points[i];
-
+			const RigidRigidContactPoint& point = contact.points[i];
 			if (point.correctionLambda <= 0.0f)
 				continue;
 
-			// The two anchors now. They were together when anchored: the gap between them is how far A slid over B since.
-			const Vector3 pA = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
-			const Vector3 pB = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
+			anchorsA[i] = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
+			anchorsB[i] = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
+			centreA += anchorsA[i];
+			centreB += anchorsB[i];
+			normal += PointNormal(contact, i);
+			lambdaSum += point.correctionLambda;
+			count++;
+		}
 
-			const Vector3 n = PointNormal(contact, i);
+		if (count == 0)
+			return;
 
-			// Along the surface only.
-			const Vector3 gap = pA - pB;
-			const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
+		centreA = (1.0f / count) * centreA;
+		centreB = (1.0f / count) * centreB;
+		const Vector3 n = normal.Normalized();
 
-			const float gapLength = gapTangent.Length();
-			if (gapLength < 1e-7f)
-				continue;
+		// Along the surface only: how far A slid over B since anchoring.
+		const Vector3 gap = centreA - centreB;
+		const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
+		const float gapLength = gapTangent.Length();
 
+		const float maxLambda = contact.material.staticFriction * lambdaSum;
+		bool stuck = true;
+
+		if (gapLength >= 1e-7f)
+		{
 			// The correction it takes to close the gap, compared to what the normal push allows.
 			const Vector3 t = gapTangent / gapLength;
-			const Vector3 rA = bodyA != nullptr ? pA - bodyA->position : Vector3::Zero();
-			const Vector3 rB = bodyB != nullptr ? pB - bodyB->position : Vector3::Zero();
+			const Vector3 rA = bodyA != nullptr ? centreA - bodyA->position : Vector3::Zero();
+			const Vector3 rB = bodyB != nullptr ? centreB - bodyB->position : Vector3::Zero();
 			const ConstraintSolvers::CorrectionArm armA = ConstraintSolvers::LinearArm(bodyA, rA, t);
 			const ConstraintSolvers::CorrectionArm armB = ConstraintSolvers::LinearArm(bodyB, rB, t);
 
 			const float w = armA.w + armB.w;
 			if (w < 1e-12f)
-				continue;
+				return;
 
-			const float lambdaTangent = gapLength / w;
-
-			if (lambdaTangent < contact.material.staticFriction * point.correctionLambda)
+			if (gapLength / w < maxLambda)
 			{
-				// Stick: pull the anchors back together, with the arms already computed.
+				// Stick: pull the centres back together, with the arms already computed.
 				ConstraintSolvers::CorrectAlong(bodyA, armA, bodyB, armB, t, gapLength, 0.0f, invHSqr);
 			}
 			else
 			{
-				// Slip: B's anchor moves under A's, so the next substep measures only its own slide.
-				const Vector3 newB = pB + gapTangent;
-				point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
+				// Slip: every touching point's B anchor moves under A's, so the next substep measures only its own slide.
+				for (int i = 0; i < contact.pointCount; i++)
+				{
+					RigidRigidContactPoint& point = contact.points[i];
+					if (point.correctionLambda <= 0.0f)
+						continue;
+
+					const Vector3 newB = anchorsB[i] + gapTangent;
+					point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
+				}
+
+				stuck = false;
+			}
+		}
+
+		// Twist: how far A's anchors turned about the normal around their centre, relative to B's.
+		// Held up to the same budget, at the patch's radius.
+		if (stuck && count > 1)
+		{
+			float cross = 0.0f, radiusSqr = 0.0f;
+			for (int i = 0; i < contact.pointCount; i++)
+			{
+				if (contact.points[i].correctionLambda <= 0.0f)
+					continue;
+
+				const Vector3 dA = anchorsA[i] - centreA;
+				const Vector3 dB = anchorsB[i] - centreB;
+				cross += Vector3::Dot(n, Vector3::Cross(dB, dA));
+				radiusSqr += dB.LengthSqr();
+			}
+
+			if (radiusSqr > 1e-9f)
+			{
+				const float angle = cross / radiusSqr;
+				const float radius = std::sqrt(radiusSqr / count);
+				ConstraintSolvers::ApplyAngularCorrection(bodyA, bodyB, angle * n, 0.0f, invHSqr, maxLambda * radius);
 			}
 		}
 	}
 
-	void Quanta::XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Softbodies.
 		{
 			SoftbodySet& active = softbodyCollection.GetActiveSet();
-			for (int sbi = 0; sbi < active.Size(); sbi++)
-			{
-				UpdateVelocities(active.bodies[sbi], worldOptions, h);
-			}
+			Utilities::ParallelFor(threadPool, active.Size(), 1, [&](int start, int end, int, int)
+				{
+					for (int sbi = start; sbi < end; sbi++)
+					{
+						UpdateVelocities(active.bodies[sbi], worldOptions, h);
+					}
+				});
 		}
 
 		// Rigidbodies.
@@ -695,33 +802,36 @@ namespace Quanta
 			RigidbodySet& active = rigidbodyCollection.GetActiveSet();
 			const float invH = 1.0f / h;
 
-			for (int rbi = 0; rbi < active.Size(); rbi++)
-			{
-				const RigidbodyState& state = active.currState[rbi];
+			Utilities::ParallelFor(threadPool, active.Size(), kMinBodyBlock, [&](int start, int end, int, int)
+				{
+					for (int rbi = start; rbi < end; rbi++)
+					{
+						const RigidbodyState& state = active.currState[rbi];
 
-				// Final rotation of this substep. Computed here once per body & used in the velocity pass for every contact and joint of this body.
-				active.invInertiaWorld[rbi] = ConstraintSolvers::WorldInverseInertia(state);
+						// Final rotation of this substep. Computed here once per body & used in the velocity pass for every contact and joint of this body.
+						active.invInertiaWorld[rbi] = ConstraintSolvers::WorldInverseInertia(state);
 
-				// Kinematic bodies keep the velocity they were given.
-				if (state.invMass == 0)
-					continue;
+						// Kinematic bodies keep the velocity they were given.
+						if (state.invMass == 0)
+							continue;
 
-				const Math::Pose& prev = active.prevPose[rbi];
-				RigidbodyVelocity& velocity = active.vel[rbi];
+						const Math::Pose& prev = active.prevPose[rbi];
+						RigidbodyVelocity& velocity = active.vel[rbi];
 
-				// Linear velocity
-				velocity.linearVel = invH * (state.position - prev.position);
+						// Linear velocity
+						velocity.linearVel = invH * (state.position - prev.position);
 
-				// Angular velocity
-				const Math::Quaternion dq = state.rotation * prev.rotation.Conjugate();
-				const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
-				const float scale = 2.0f * invH / dw;
-				velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
-			}
+						// Angular velocity
+						const Math::Quaternion dq = state.rotation * prev.rotation.Conjugate();
+						const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
+						const float scale = 2.0f * invH / dw;
+						velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+					}
+				});
 		}
 	}
 
-	void Quanta::XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
+	void XPBDSolver::UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h)
 	{
 		const float invH = 1.0f / h;
 		const float damping = std::max(0.0f, 1.0f - body.particleDamping * h);
@@ -739,16 +849,163 @@ namespace Quanta
 		//body.largestParticleVelocity = std::sqrt(largestSqr);
 	}
 
-	void Quanta::XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	// --- Constraint Position Solve ---
+
+	// Solving by color
+	constexpr uint32_t kMinPositionWorkerItems = 32;    // Per worker, in the largest colour.
+	void XPBDSolver::SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& pool, float invHSqr)
 	{
-		// Solve contact velocities
-		SolveRigidContactVelocities(worldOptions, h);
+		QT_PROFILE_SCOPE("Coloured Positions");
 
-		// Solve velocities for restitution and damping of joints.
-		SolveJointVelocities(worldOptions, h);
+		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
+		JointSet& jointSet = jointCollection.GetActiveSet();
+		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
+
+		SolveColours(graph, pool, kMinPositionWorkerItems,[&](int colour, uint32_t start, uint32_t end)
+			{
+				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
+					{
+						using T = typename decltype(tag)::Type;
+
+						if constexpr (ConstraintGraph::IsContact<T>)
+						{
+							std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveContactPosition(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invHSqr);
+						}
+						else
+						{
+							std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveJointPosition(joints[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invHSqr);
+						}
+					});
+			});
+	}
 
 
+	template<typename T>
+	void XPBDSolver::SolveContactPosition(T& contact, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		using namespace Quanta::Math;
+
+		// A static collider has no body: its points are already in world space.
+		RigidbodyState* bodyA = a.state;  const Math::Pose* prevA = a.prevPose;
+		RigidbodyState* bodyB = b.state;  const Math::Pose* prevB = b.prevPose;
+		const Vector3 turnA = bodyA != nullptr ? TurnSince(*bodyA, contact.rotationA) : Vector3::Zero();
+		const Vector3 turnB = bodyB != nullptr ? TurnSince(*bodyB, contact.rotationB) : Vector3::Zero();
+
+		// Solve contacts, in alternating order: with one pass, the point solved last tilts the body its way.
+		for (int k = 0; k < contact.pointCount; k++)
+		{
+			const int i = reversePoints ? contact.pointCount - 1 - k : k;
+			RigidRigidContactPoint& point = contact.points[i];
+
+			// The contact moves with the centers of mass, at the offsets it was detected at.
+			const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
+			const Vector3 pB = bodyB != nullptr ? bodyB->position + point.offsetB : point.offsetB;
+
+			// The depth also follows the turning, to first order.
+			const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
+			const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
+
+			const Vector3 n = PointNormal(contact, i);
+
+			// How far they overlap along the normal. A contact only pushes, never pulls.
+			const float depth = Vector3::Dot(turnedA - turnedB, n);
+			if (depth < 1e-6f)
+			{
+				point.correctionLambda = 0.0f;
+				continue;
+			}
+
+			// A moves against the normal, B along it, split by their generalized inverse masses.
+			// The offsets are from the centers of mass; a static side doesn't move, so its arm is zero.
+			const Vector3 rA = bodyA != nullptr ? point.offsetA : Vector3::Zero();
+			const Vector3 rB = bodyB != nullptr ? point.offsetB : Vector3::Zero();
+
+			point.correctionLambda = ConstraintSolvers::CorrectAlong(
+				bodyA, ConstraintSolvers::LinearArm(bodyA, rA, n),
+				bodyB, ConstraintSolvers::LinearArm(bodyB, rB, n),
+				n, depth, 0.0f, invHSqr);
+
+			// Mark the contact as solved, if we applied correction
+			if (point.correctionLambda > 0.0f)
+				point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
+		}
+
+		ApplyStaticFriction(contact, bodyA, bodyB, invHSqr);
+	}
+
+	void XPBDSolver::SolveJointPosition(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		ConstraintSolvers::SolveDistanceJoint(a.state, joint.localAnchorA, b.state, joint.localAnchorB, joint.settings, invHSqr);
+	}
+
+	void XPBDSolver::SolveJointPosition(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		ConstraintSolvers::SolveFixedJoint(a.state, joint.localAnchorA, b.state, joint.localAnchorB, joint.compliance, invHSqr);
+	}
+
+	void XPBDSolver::SolveJointPosition(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		ConstraintSolvers::SolveBallJoint(a.state, b.state, joint, invHSqr);
+	}
+
+	void XPBDSolver::SolveJointPosition(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		ConstraintSolvers::SolveHingeJoint(a.state, b.state, joint, invHSqr);
+	}
+
+	void XPBDSolver::SolveJointPosition(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr)
+	{
+		ConstraintSolvers::SolveSliderJoint(a.state, b.state, joint, invHSqr);
+	}
+
+	// --- Constraint Velocity Solve ---
+	
+	// Solve all velocities
+	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	{
+		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
+		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
+
+		SolveColouredVelocities(graph, threadPool, h, restingSpeed);
+		SolveParticleJointVelocities(worldOptions, h);
 		SolveSoftContactVelocities();
+	}
+
+	// Solving by color
+	constexpr uint32_t kMinVelocityWorkerItems = 128;   // Velocity items are cheap: barriers cost more than the work at low counts
+	void XPBDSolver::SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed)
+	{
+		QT_PROFILE_SCOPE("Coloured Velocities");
+
+		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
+		JointSet& jointSet = jointCollection.GetActiveSet();
+		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
+		const float invH = 1.0f / h;
+
+		SolveColours(graph, pool, kMinVelocityWorkerItems, [&](int colour, uint32_t start, uint32_t end)
+			{
+				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
+					{
+						using T = typename decltype(tag)::Type;
+
+						if constexpr (ConstraintGraph::IsContact<T>)
+						{
+							std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveContactVelocity(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invH, restingSpeed);
+						}
+						else
+						{
+							std::vector<T>& joints = jointSet.GetTypeSet<T>().joints;
+							for (const ConstraintGraph::Item* item = first; item != last; item++)
+								this->SolveJointVelocity(joints[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), h);
+						}
+					});
+			});
 	}
 
 	void XPBDSolver::SolveSoftContactVelocities()
@@ -811,156 +1068,119 @@ namespace Quanta
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
-	{
-		SolveRigidContactVelocities<RigidRigidContactConstraint>(worldOptions, h);
-		SolveRigidContactVelocities<RigidRigidNonConvexContactConstraint>(worldOptions, h);
-	}
 
 	template<typename T>
-	void Quanta::XPBDSolver::SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::SolveContactVelocity(T& contact, const RigidAccess& a, const RigidAccess& b, float invH, float restingSpeed)
 	{
 		using Math::Vector3;
 		using ConstraintSolvers::VelocityBody;
 
-		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
-		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
-		const float invH = 1.0f / h;
+		// Contacts that didn't push this substep do nothing here: skip them before looking up the bodies.
+		bool touched = false;
+		for (int i = 0; i < contact.pointCount; i++)
+			touched |= contact.points[i].correctionLambda > 0.0f;
 
-		for (T& contact : contactConstraintCollection.GetActiveSet().GetTypeSet<T>().constraints)
+		if (!touched)
+			return;
+
+		// The bodies (not bodies for a static collider).
+		const VelocityBody va = a.Velocity(), prevA = a.PrevVelocity();
+		const VelocityBody vb = b.Velocity(), prevB = b.PrevVelocity();
+		const bool leverOnA = va.IsBody() && va.state->invMass > 0.0f;
+
+		float totalLambda = 0.0f;   // Normal corrections of the touching points
+		float leverSqr = 0.0f;      // Squared distance from the rolling body's center to the contact
+		Vector3 rollingNormal = Vector3::Zero();
+
+		for (int i = 0; i < contact.pointCount; i++)
 		{
-			// Contacts that didn't push this substep do nothing here: skip them before looking up the bodies.
-			bool touched = false;
-			for (int i = 0; i < contact.pointCount; i++)
-				touched |= contact.points[i].correctionLambda > 0.0f;
+			const RigidRigidContactPoint& point = contact.points[i];
 
-			if (!touched)
+			// Only contacts that touched in this substep.
+			if (point.correctionLambda <= 0.0f)
 				continue;
 
-			// The bodies (not bodies for a static collider).
-			const RigidAccess accessA = GetRigid(contact.ownerA);
-			const RigidAccess accessB = GetRigid(contact.ownerB);
-			const VelocityBody a = accessA.Velocity(), prevA = accessA.PrevVelocity();
-			const VelocityBody b = accessB.Velocity(), prevB = accessB.PrevVelocity();
-			const bool leverOnA = a.IsBody() && a.state->invMass > 0.0f;
+			const Vector3& n = PointNormal(contact, i);
 
-			float totalLambda = 0.0f;   // Normal corrections of the touching points
-			float leverSqr = 0.0f;      // Squared distance from the rolling body's center to the contact
-			Vector3 rollingNormal = Vector3::Zero();
+			// The offsets are from the centers of mass. A static side's offset is a world point and isn't needed.
+			const Vector3 rA = va.IsBody() ? point.offsetA : Vector3::Zero();
+			const Vector3 rB = vb.IsBody() ? point.offsetB : Vector3::Zero();
 
-			for (int i = 0; i < contact.pointCount; i++)
+			totalLambda += point.correctionLambda;
+			leverSqr = std::max(leverSqr, (leverOnA ? rA : rB).LengthSqr());
+			rollingNormal += point.correctionLambda * n;
+
+			// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
+			const Vector3 v = va.PointVelocity(rA) - vb.PointVelocity(rB);
+			const float vnBefore = Vector3::Dot(prevA.PointVelocity(rA) - prevB.PointVelocity(rB), n);
+
+			const float vn = Vector3::Dot(v, n);
+			const Vector3 vt = v - vn * n;
+
+			// Friction along the surface, up to what the normal push allows.
+			const float slideSpeed = vt.Length();
+			if (slideSpeed > 1e-6f)
 			{
-				const RigidRigidContactPoint& point = contact.points[i];
+				const Vector3 t = vt / slideSpeed;
+				const float wt = va.InverseMass(rA, t) + vb.InverseMass(rB, t);
 
-				// Only contacts that touched in this substep.
-				if (point.correctionLambda <= 0.0f)
-					continue;
-
-				const Vector3& n = PointNormal(contact, i);
-
-				// The offsets are from the centers of mass. A static side's offset is a world point and isn't needed.
-				const Vector3 rA = a.IsBody() ? point.offsetA : Vector3::Zero();
-				const Vector3 rB = b.IsBody() ? point.offsetB : Vector3::Zero();
-
-				totalLambda += point.correctionLambda;
-				leverSqr = std::max(leverSqr, (leverOnA ? rA : rB).LengthSqr());
-				rollingNormal += point.correctionLambda * n;
-
-				// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
-				const Vector3 v = a.PointVelocity(rA) - b.PointVelocity(rB);
-				const float vnBefore = Vector3::Dot(prevA.PointVelocity(rA) - prevB.PointVelocity(rB), n);
-
-				const float vn = Vector3::Dot(v, n);
-				const Vector3 vt = v - vn * n;
-
-				// Friction along the surface, up to what the normal push allows.
-				const float slideSpeed = vt.Length();
-				if (slideSpeed > 1e-6f)
+				if (wt > 1e-12f)
 				{
-					const Vector3 t = vt / slideSpeed;
-					const float wt = a.InverseMass(rA, t) + b.InverseMass(rB, t);
-
-					if (wt > 1e-12f)
-					{
-						const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda * invH, slideSpeed / wt);
-						ConstraintSolvers::ApplyVelocityImpulse(a, rA, b, rB, -frictionImpulse * t);
-					}
+					const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda * invH, slideSpeed / wt);
+					ConstraintSolvers::ApplyVelocityImpulse(va, rA, vb, rB, -frictionImpulse * t);
 				}
-
-				// Along the normal: cancel the approach, plus restitution. The change is along n, so it uses n's inverse mass.
-				const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
-				const float dvn = -vn + std::min(-e * vnBefore, 0.0f);
-				if (std::abs(dvn) < 1e-9f)
-					continue;
-
-				const float wn = a.InverseMass(rA, n) + b.InverseMass(rB, n);
-				if (wn < 1e-12f)
-					continue;
-
-				ConstraintSolvers::ApplyVelocityImpulse(a, rA, b, rB, (dvn / wn) * n);
 			}
 
-			// Rolling resistance: slow the relative rolling, up to what the surfaces allow.
-			if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
+			// Along the normal: cancel the approach, plus restitution. The change is along n, so it uses n's inverse mass.
+			const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
+			const float dvn = -vn + std::min(-e * vnBefore, 0.0f);
+			if (std::abs(dvn) < 1e-9f)
+				continue;
+
+			const float wn = va.InverseMass(rA, n) + vb.InverseMass(rB, n);
+			if (wn < 1e-12f)
+				continue;
+
+			ConstraintSolvers::ApplyVelocityImpulse(va, rA, vb, rB, (dvn / wn) * n);
+		}
+
+		// Rolling resistance: slow the relative rolling, up to what the surfaces allow.
+		if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
+		{
+			// Rolling only: spin around the normal is left alone.
+			const Vector3 wRel = va.AngularVelocity() - vb.AngularVelocity();
+			const Vector3 nRoll = rollingNormal.Normalized();
+			const Vector3 rolling = wRel - Vector3::Dot(wRel, nRoll) * nRoll;
+
+			const float rollingSpeed = rolling.Length();
+			if (rollingSpeed > 1e-6f)
 			{
-				// Rolling only: spin around the normal is left alone.
-				const Vector3 wRel = a.AngularVelocity() - b.AngularVelocity();
-				const Vector3 nRoll = rollingNormal.Normalized();
-				const Vector3 rolling = wRel - Vector3::Dot(wRel, nRoll) * nRoll;
+				const Vector3 axis = rolling / rollingSpeed;
 
-				const float rollingSpeed = rolling.Length();
-				if (rollingSpeed > 1e-6f)
+				// How easily the two bodies turn around this axis.
+				const float kA = va.InverseMassAngular(axis);
+				const float kB = vb.InverseMassAngular(axis);
+
+				if (kA + kB > 1e-12f)
 				{
-					const Vector3 axis = rolling / rollingSpeed;
+					// The angular impulse that would stop the rolling, and the most the contact allows.
+					const float stop = rollingSpeed / (kA + kB);
+					const float allowed = contact.material.rollingResistance * (totalLambda * invH) * std::sqrt(leverSqr);
+					const Vector3 impulse = std::min(stop, allowed) * axis;
 
-					// How easily the two bodies turn around this axis.
-					const float kA = a.InverseMassAngular(axis);
-					const float kB = b.InverseMassAngular(axis);
-
-					if (kA + kB > 1e-12f)
-					{
-						// The angular impulse that would stop the rolling, and the most the contact allows.
-						const float stop = rollingSpeed / (kA + kB);
-						const float allowed = contact.material.rollingResistance * (totalLambda * invH) * std::sqrt(leverSqr);
-						const Vector3 impulse = std::min(stop, allowed) * axis;
-
-						a.ApplyAngularImpulse(-impulse);
-						b.ApplyAngularImpulse(impulse);
-					}
+					va.ApplyAngularImpulse(-impulse);
+					vb.ApplyAngularImpulse(impulse);
 				}
 			}
 		}
 	}
 
-	void Quanta::XPBDSolver::SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h)
+	void XPBDSolver::SolveParticleJointVelocities(const PhysicsWorldOptions& worldOptions, float h)
 	{
 		using Math::Vector3;
 		using ConstraintSolvers::VelocityBody;
 
 		JointSet& activeJointSet = jointCollection.GetActiveSet();
-
-		// A motor that acts in the velocity pass: a velocity drive, or a damped position drive.
-		auto motorActs = [](const JointMotor& motor)
-			{
-				return motor.mode == JointMotor::Mode::Velocity || (motor.mode == JointMotor::Mode::Position && motor.damping > 0.0f);
-			};
-
-		// DistanceJoint - Rigid to rigid or world: damped along the joint while it holds (not while a rope hangs slack).
-		for (DistanceJoint_RigidRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_RigidRigid>().joints)
-		{
-			if (joint.settings.damping <= 0.0f)
-				continue;
-
-			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
-			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
-			const Vector3 pA = a.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA) : joint.localAnchorA;
-			const Vector3 pB = b.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB) : joint.localAnchorB;
-
-			if (!joint.settings.IsHolding((pB - pA).Length()))
-				continue;
-
-			ConstraintSolvers::DampDistance(a, pA, b, pB, joint.settings.maxDistance, joint.settings.damping, h);
-		}
 
 		// DistanceJoint - Particle to rigid or world
 		for (DistanceJoint_ParticleRigid& joint : activeJointSet.GetTypeSet<DistanceJoint_ParticleRigid>().joints)
@@ -998,89 +1218,116 @@ namespace Quanta
 			ConstraintSolvers::DampParticleDistance(pA.pos, bodyA.vel[joint.particleA], pA.invMass,
 				VelocityBody{}, pB.pos, &bodyB.vel[joint.particleB], pB.invMass, joint.settings.maxDistance, joint.settings.damping, h);
 		}
+	}
 
-		// FixedJoint
-		for (FixedJoint& joint : activeJointSet.GetTypeSet<FixedJoint>().joints)
+	void XPBDSolver::SolveJointVelocity(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float h)
+	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
+
+		if (joint.settings.damping <= 0.0f)
+			return;
+
+		const VelocityBody va = a.Velocity();
+		const VelocityBody vb = b.Velocity();
+		const Vector3 pA = va.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*va.state, joint.localAnchorA) : joint.localAnchorA;
+		const Vector3 pB = vb.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*vb.state, joint.localAnchorB) : joint.localAnchorB;
+
+		if (!joint.settings.IsHolding((pB - pA).Length()))
+			return;
+
+		ConstraintSolvers::DampDistance(va, pA, vb, pB, joint.settings.maxDistance, joint.settings.damping, h);
+	}
+
+	void XPBDSolver::SolveJointVelocity(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float h)
+	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
+
+		if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+			return;
+
+		const VelocityBody va = a.Velocity();
+		const VelocityBody vb = b.Velocity();
+		const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+		const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
+
+		ConstraintSolvers::DampJoint(va, rA, vb, rB, joint.linearDamping, joint.angularDamping, h);
+	}
+
+	void XPBDSolver::SolveJointVelocity(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float h)
+	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
+
+		if (joint.linearDamping <= 0.0f)
+			return;
+
+		const VelocityBody va = a.Velocity();
+		const VelocityBody vb = b.Velocity();
+		const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+		const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
+
+		ConstraintSolvers::DampJoint(va, rA, vb, rB, joint.linearDamping, 0.0f, h);
+	}
+
+	void XPBDSolver::SolveJointVelocity(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float h)
+	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
+
+		if (!MotorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+			return;
+
+		const VelocityBody va = a.Velocity();
+		const VelocityBody vb = b.Velocity();
+
+		const Math::Quaternion qA = va.IsBody() ? va.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+
+		if (joint.motor.mode == JointMotor::Mode::Velocity)
+			ConstraintSolvers::DriveAngularVelocity(va, vb, axis, joint.motor.target, joint.motor.maxForce * h);
+
+		else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
+			ConstraintSolvers::DampAngularAlongAxis(va, vb, axis, joint.motor.damping, h);
+
+		if (joint.linearDamping > 0.0f)
 		{
-			if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
-				continue;
-
-			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
-			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
-			const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
-			const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
-
-			ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, joint.angularDamping, h);
+			const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
+			const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
+			ConstraintSolvers::DampJoint(va, rA, vb, rB, joint.linearDamping, 0.0f, h);
 		}
 
-		// BallJoint
-		for (BallJoint& joint : activeJointSet.GetTypeSet<BallJoint>().joints)
-		{
-			if (joint.linearDamping <= 0.0f)
-				continue;
+		if (joint.angularDamping > 0.0f)
+			ConstraintSolvers::DampAngularPerpendicular(va, vb, axis, joint.angularDamping, h);
+	}
 
-			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
-			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
-			const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
-			const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
+	void XPBDSolver::SolveJointVelocity(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float h)
+	{
+		using Math::Vector3;
+		using ConstraintSolvers::VelocityBody;
 
-			ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, 0.0f, h);
-		}
+		if (!MotorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+			return;
 
-		// HingeJoint
-		for (HingeJoint& joint : activeJointSet.GetTypeSet<HingeJoint>().joints)
-		{
-			if (!motorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
-				continue;
+		const VelocityBody va = a.Velocity();
+		const VelocityBody vb = b.Velocity();
 
-			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
-			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
+		const Vector3 pA = va.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*va.state, joint.localAnchorA.position) : joint.localAnchorA.position;
+		const Vector3 pB = vb.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*vb.state, joint.localAnchorB.position) : joint.localAnchorB.position;
+		const Math::Quaternion qA = va.IsBody() ? va.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
+		const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 
-			const Math::Quaternion qA = a.IsBody() ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-			const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+		if (joint.motor.mode == JointMotor::Mode::Velocity)
+			ConstraintSolvers::DriveLinearVelocity(va, pA, vb, pB, axis, joint.motor.target, joint.motor.maxForce * h);
 
-			if (joint.motor.mode == JointMotor::Mode::Velocity)
-				ConstraintSolvers::DriveAngularVelocity(a, b, axis, joint.motor.target, joint.motor.maxForce * h);
+		else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
+			ConstraintSolvers::DampLinearAlongAxis(va, pA, vb, pB, axis, joint.motor.damping, h);
 
-			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-				ConstraintSolvers::DampAngularAlongAxis(a, b, axis, joint.motor.damping, h);
+		if (joint.linearDamping > 0.0f)
+			ConstraintSolvers::DampLinearPerpendicular(va, pA, vb, pB, axis, joint.linearDamping, h);
 
-			if (joint.linearDamping > 0.0f)
-			{
-				const Vector3 rA = a.IsBody() ? a.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
-				const Vector3 rB = b.IsBody() ? b.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
-				ConstraintSolvers::DampJoint(a, rA, b, rB, joint.linearDamping, 0.0f, h);
-			}
-
-			if (joint.angularDamping > 0.0f)
-				ConstraintSolvers::DampAngularPerpendicular(a, b, axis, joint.angularDamping, h);
-		}
-
-		// SliderJoint
-		for (SliderJoint& joint : activeJointSet.GetTypeSet<SliderJoint>().joints)
-		{
-			if (!motorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
-				continue;
-
-			const VelocityBody a = GetRigid(joint.bodyA).Velocity();
-			const VelocityBody b = GetRigid(joint.bodyB).Velocity();
-
-			const Vector3 pA = a.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*a.state, joint.localAnchorA.position) : joint.localAnchorA.position;
-			const Vector3 pB = b.IsBody() ? ConstraintSolvers::LocalToWorldPoint(*b.state, joint.localAnchorB.position) : joint.localAnchorB.position;
-			const Math::Quaternion qA = a.IsBody() ? a.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
-			const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
-
-			if (joint.motor.mode == JointMotor::Mode::Velocity)
-				ConstraintSolvers::DriveLinearVelocity(a, pA, b, pB, axis, joint.motor.target, joint.motor.maxForce * h);
-
-			else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-				ConstraintSolvers::DampLinearAlongAxis(a, pA, b, pB, axis, joint.motor.damping, h);
-
-			if (joint.linearDamping > 0.0f)
-				ConstraintSolvers::DampLinearPerpendicular(a, pA, b, pB, axis, joint.linearDamping, h);
-
-			if (joint.angularDamping > 0.0f)
-				ConstraintSolvers::DampJoint(a, a.Offset(pA), b, b.Offset(pB), 0.0f, joint.angularDamping, h);
-		}
+		if (joint.angularDamping > 0.0f)
+			ConstraintSolvers::DampJoint(va, va.Offset(pA), vb, vb.Offset(pB), 0.0f, joint.angularDamping, h);
 	}
 }

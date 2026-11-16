@@ -13,7 +13,7 @@ namespace QuantaRenderer::UI
 {
 	namespace
 	{
-		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "Softbody Particles", "Softbody Triangles" };
+		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "TriangleMesh", "HeightField", "Softbody Particles", "Softbody Triangles" };
 
 		// Names in CombineMode's order.
 		const char* const kCombineModeNames[] = { "Average", "Geometric mean", "Minimum", "Multiply", "Maximum" };

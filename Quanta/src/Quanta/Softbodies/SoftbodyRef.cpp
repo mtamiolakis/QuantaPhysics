@@ -36,6 +36,11 @@ namespace Quanta
 		return physicsWorld->softbodies.GetInternalSoftbody(handle);
 	}
 
+	BodyActivity& SoftbodyRef::GetInternalActivity() const
+	{
+		return physicsWorld->softbodies.GetInternalActivity(handle);
+	}
+
 	const SoftbodyHandle& Quanta::SoftbodyRef::GetHandle() const
 	{
 		return handle;
@@ -44,22 +49,6 @@ namespace Quanta
 	bool SoftbodyRef::IsValid() const
 	{
 		return physicsWorld!= nullptr && physicsWorld->softbodies.SoftbodyExists(handle);
-	}
-
-	bool SoftbodyRef::IsSleeping() const
-	{
-		if (!IsValid())
-			return false;
-
-		return physicsWorld->IsSleeping(handle);
-	}
-
-	void SoftbodyRef::WakeUp() const
-	{
-		if (!IsValid())
-			return;
-
-		physicsWorld->MarkToWake(handle);
 	}
 
 	float SoftbodyRef::GetDamping() const
@@ -118,6 +107,69 @@ namespace Quanta
 	{
 		return GetInternalBody().VolumeConstraintCount();
 	}
+
+	// --- Sleeping ---
+
+	bool SoftbodyRef::IsSleepCandidate() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleepCandidate(handle);
+	}
+
+	bool SoftbodyRef::IsSleeping() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->IsSleeping(handle);
+	}
+
+	void SoftbodyRef::WakeUp() const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	float SoftbodyRef::GetSleepVelocityThreshold() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalActivity().sleepVelocityThreshold;
+	}
+
+	void SoftbodyRef::SetSleepVelocityThreshold(float threshold) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalActivity().sleepVelocityThreshold = threshold;
+
+		WakeUp();
+	}
+
+	float SoftbodyRef::GetSleepTime() const
+	{
+		if (!IsValid())
+			return 0.0f;
+
+		return GetInternalActivity().sleepTime;
+	}
+
+	void SoftbodyRef::SetSleepTime(float sleepTime) const
+	{
+		if (!IsValid())
+			return;
+
+		GetInternalActivity().sleepTime = sleepTime;
+
+		WakeUp();
+	}
+
 
 	const Particle* SoftbodyRef::GetInternalParticles() const
 	{

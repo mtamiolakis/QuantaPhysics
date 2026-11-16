@@ -144,6 +144,9 @@ namespace QuantaRenderer
 		stepTimes.reserve(stepsPerScene);
 		contactSum = 0.0;
 		maxContacts = 0;
+		colourSum = colouredItemSum = serialItemSum = largestColourSum = 0.0;
+		maxColours = 0;
+		rigidbodyCount = softbodyCount = particleCount = jointCount = 0;
 		stageSums.clear();
 
 		substeps = world != nullptr ? world->options.solverSubsteps : 0;
@@ -174,6 +177,24 @@ namespace QuantaRenderer
 				const int contacts = world->GetContactCacheStats().contacts;
 				contactSum += contacts;
 				maxContacts = std::max(maxContacts, contacts);
+
+				// The colours of the step's last build.
+				const Quanta::ConstraintGraph::Stats& graph = world->constraintGraph.stats;
+				colourSum += graph.colours;
+				colouredItemSum += (double)graph.items;
+				serialItemSum += (double)graph.serialItems;
+				largestColourSum += (double)graph.largestColour;
+				maxColours = std::max(maxColours, graph.colours);
+
+				// Scenes may still change while measured (spawning), so keep the last step's counts.
+				rigidbodyCount = world->GetRigidbodyCount();
+				softbodyCount = world->GetSoftbodyCount();
+				jointCount = world->GetJointCount();
+
+				particleCount = 0;
+				for (const Quanta::SoftbodySet& set : world->softbodies.bodySets)
+					for (const Quanta::Softbody& body : set.bodies)
+						particleCount += (int)body.particles.size();
 			}
 
 #if defined(QT_PROFILE)
@@ -232,6 +253,17 @@ namespace QuantaRenderer
 			result.totalMs = sum;
 			result.averageContacts = contactSum / (double)n;
 			result.maxContacts = maxContacts;
+
+			result.rigidbodies = rigidbodyCount;
+			result.softbodies = softbodyCount;
+			result.particles = particleCount;
+			result.joints = jointCount;
+
+			result.averageColours = colourSum / (double)n;
+			result.averageColouredItems = colouredItemSum / (double)n;
+			result.averageSerialItems = serialItemSum / (double)n;
+			result.averageLargestColour = largestColourSum / (double)n;
+			result.maxColours = maxColours;
 
 			for (const auto& [name, total] : stageSums)
 				result.stages.emplace_back(name, total / (double)n);
@@ -311,6 +343,21 @@ namespace QuantaRenderer
 				r.averageMs, r.minMs, r.maxMs, r.medianMs, r.p95Ms, r.p99Ms, r.stdDevMs, r.totalMs, r.averageContacts, r.maxContacts);
 
 			out << Quoted(label) << ',' << Quoted(date) << ',' << BuildConfiguration() << ',' << Quoted(r.name) << row;
+		}
+
+		// What each scene holds, and how its rigid joints and contacts were coloured. Items: every coloured joint and contact, serial included.
+		out << "\nlabel,scene,rigidbodies,softbodies,particles,joints,"
+			"avg_colours,max_colours,avg_items,avg_serial_items,serial_share,avg_largest_colour\n";
+
+		for (const SceneResult& r : results)
+		{
+			const double serialShare = r.averageColouredItems > 0.0 ? r.averageSerialItems / r.averageColouredItems : 0.0;
+
+			snprintf(row, sizeof(row), ",%d,%d,%d,%d,%.2f,%d,%.1f,%.1f,%.4f,%.1f\n",
+				r.rigidbodies, r.softbodies, r.particles, r.joints,
+				r.averageColours, r.maxColours, r.averageColouredItems, r.averageSerialItems, serialShare, r.averageLargestColour);
+
+			out << Quoted(label) << ',' << Quoted(r.name) << row;
 		}
 
 		// Profile builds: where each scene's step time goes, slowest stage first.

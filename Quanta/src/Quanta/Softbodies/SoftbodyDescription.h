@@ -65,8 +65,8 @@ namespace Quanta {
 		float particleDamping = 0.05f;
 		float gravityScale = 1.0f;
 
-		float sleepVelocityThreshold = 0.2f;  // The velocity under which a body can sleep.
-		uint8_t sleepTimestepsThreshold = 20; // How many timesteps a body should be under the sleep velocity threshold in order to sleep.
+		float sleepVelocityThreshold = 0.1f;	// m/s: when no particle moves faster than this on average over sleepTime, the body may sleep.
+		float sleepTime = 0.5f;					// s: how long it must stay that slow.
 
 		SoftbodyDescription() {
 			this->particles = {};

@@ -121,7 +121,7 @@ namespace Quanta {
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
-			activity.push_back(BodyActivity{ desc.sleepVelocityThreshold * desc.sleepVelocityThreshold, desc.sleepTimestepsThreshold, 0u, false });
+			activity.push_back(BodyActivity(desc.sleepVelocityThreshold, desc.sleepTime));
 			invInertiaWorld.push_back(ConstraintSolvers::WorldInverseInertia(currState.back()));
 
 			collisionDetectionMode.push_back(desc.collisionDetectionMode);

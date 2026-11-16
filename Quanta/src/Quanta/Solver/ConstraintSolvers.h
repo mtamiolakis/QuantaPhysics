@@ -8,6 +8,11 @@
 
 namespace Quanta::ConstraintSolvers
 {
+	inline bool IsKinematic(const RigidbodyState& body)
+	{
+		return body.invMass <= 0.0f;
+	}
+
 	// Transforms a point given in the body's local mass frame to world space.
 	inline Math::Vector3 LocalToWorldPoint(const RigidbodyState& body, const Math::Vector3& p)
 	{
@@ -42,6 +47,9 @@ namespace Quanta::ConstraintSolvers
 	{
 		using Quanta::Math::Quaternion;
 
+		if (IsKinematic(body))
+			return;
+
 		const Quaternion q = body.rotation;
 		const Quaternion dq = Quaternion(rotation.x, rotation.y, rotation.z, 0.0f) * q;
 
@@ -55,6 +63,9 @@ namespace Quanta::ConstraintSolvers
 	// Moves and rotates one body by the positional impulse 'p' applied at offset 'r' from its center of mass.
 	inline void ApplyPositionalImpulse(RigidbodyState& body, const Math::Vector3& r, const Math::Vector3& p)
 	{
+		if (IsKinematic(body))
+			return;
+
 		body.position += body.invMass * p;
 		TurnBy(body, ApplyInverseInertia(body, Math::Vector3::Cross(r, p)));
 	}
@@ -97,6 +108,9 @@ namespace Quanta::ConstraintSolvers
 	// Moves the body by lambda along 'n' at its arm.
 	inline void ApplyArm(RigidbodyState& body, const CorrectionArm& arm, const Math::Vector3& n, float lambda)
 	{
+		if (IsKinematic(body))
+			return;
+
 		body.position += (body.invMass * lambda) * n;
 		TurnBy(body, lambda * arm.turn);
 	}
@@ -254,7 +268,7 @@ namespace Quanta::ConstraintSolvers
 		// Adds the impulse p at offset r.
 		void ApplyImpulse(const Math::Vector3& r, const Math::Vector3& p) const
 		{
-			if (state == nullptr)
+			if (state == nullptr || IsKinematic(*state))
 				return;
 
 			vel->linearVel += state->invMass * p;
@@ -264,8 +278,10 @@ namespace Quanta::ConstraintSolvers
 		// Adds the angular impulse p.
 		void ApplyAngularImpulse(const Math::Vector3& p) const
 		{
-			if (state != nullptr)
-				vel->angularVel += *invInertia * p;
+			if (state == nullptr || IsKinematic(*state))
+				return;
+				
+			vel->angularVel += *invInertia * p;
 		}
 	};
 

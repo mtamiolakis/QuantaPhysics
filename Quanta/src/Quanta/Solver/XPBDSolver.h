@@ -10,11 +10,20 @@ namespace Quanta
 	class JointCollection;
 	struct Softbody;
 	struct ConstraintSet;
+	struct RigidbodySet;
 	struct PhysicsWorldOptions;
 	struct RigidRigidContactConstraint;
 	struct RigidbodyState;
 	struct RigidbodyVelocity;
 	struct OwnerHandle;
+
+	class ConstraintGraph;
+	struct RigidRigidNonConvexContactConstraint;
+	struct DistanceJoint_RigidRigid;
+	struct FixedJoint;
+	struct BallJoint;
+	struct HingeJoint;
+	struct SliderJoint;
 
 	namespace Collections
 	{
@@ -39,6 +48,8 @@ namespace Quanta
 		RigidbodyCollection& rigidbodyCollection;
 		ContactConstraintCollection& contactConstraintCollection;
 		JointCollection& jointCollection;
+
+		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
 
 		// Softbody Methods
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
@@ -67,44 +78,62 @@ namespace Quanta
 		RigidAccess GetRigid(RigidbodyHandle body);
 		RigidAccess GetRigid(OwnerHandle owner);
 
+		// Gets the body of the active set by the index. -1 if none.
+		static RigidAccess GetRigid(RigidbodySet& active, int32_t index);
+
 		template <typename T> 
 		void ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
 
+		// Joints between a particle and a body or another particle. Rigid joints are solved per colour.
+		void SolveParticleJoints(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveParticleJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
+
 		// Joints
-		void SolveJoints(const PhysicsWorldOptions& worldOptions, float h);
+		void SolveJointPosition(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+		void SolveJointPosition(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+		void SolveJointPosition(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+		void SolveJointPosition(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+		void SolveJointPosition(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+
+		void SolveJointVelocity(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float h);
+		void SolveJointVelocity(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
+		void SolveJointVelocity(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
+		void SolveJointVelocity(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
+		void SolveJointVelocity(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
 
 		// Collisions
-		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		template <typename T>
+		void SolveContactPosition(T& contact, const RigidAccess& a, const RigidAccess& b, float invHSqr);
+		template <typename T>
+		void SolveContactVelocity(T& contact, const RigidAccess& a, const RigidAccess& b, float invH, float restingSpeed);
+		void SolveSoftContactVelocities();
 
-		template <typename T> 
-		void SolveRigidRigidContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		// The rigid joints and contacts, colour by colour: the serial bucket first, then the colours in order.
+		void SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& threadPool, float invHSqr);
+		void SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed);
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
-
 		void SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
-
 		void SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
-
 		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
-
-		// Solve Velocities
-		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
-		template <typename T> 
-		void SolveRigidContactVelocities(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
 
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints);
 		~XPBDSolver();
 
-
-		void Integrate(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
-		void SolveContacts(const PhysicsWorldOptions& worldOptions, float h);
-		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h);
-
-		void SolveSoftContactVelocities();
+		void Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
+		
+		// Solve internal softbody constraints (distance, volume, etc)
+		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
+		
+		// Solve constraints (contacts, joints, etc)
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
+		
+		// Update velocity after position solve
+		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
+		
+		// Solve velocities, for damping, motors, etc
+		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
 	};
 
 }
