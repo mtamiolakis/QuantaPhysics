@@ -13,7 +13,7 @@ namespace QuantaRenderer::UI
 {
 	namespace
 	{
-		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "TriangleMesh", "HeightField", "Softbody Particles", "Softbody Triangles" };
+		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "TriangleMesh", "HeightField", "Softbody Particles", "Softbody Segments", "Softbody Triangles"};
 
 		// Names in CombineMode's order.
 		const char* const kCombineModeNames[] = { "Average", "Geometric mean", "Minimum", "Multiply", "Maximum" };
@@ -746,6 +746,10 @@ namespace QuantaRenderer::UI
 		Row("Type", "%s", kShapeTypeNames[(int)colShapeHandle.GetShapeType()]);
 
 		if (collider.GetShape().GetShapeType() == ShapeType::SoftbodyParticles)
+		{
+			// TODO: Add more info.
+		}
+		else if (collider.GetShape().GetShapeType() == ShapeType::SoftbodySegments)
 		{
 			// TODO: Add more info.
 		}

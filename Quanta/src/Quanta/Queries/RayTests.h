@@ -45,6 +45,11 @@ namespace Quanta
 			const SoftbodyParticlesShape& shape = shapes.Get<SoftbodyParticlesShape>(handle);
 			return shape.Raycast(r, worldPose, outHit);
 		}
+		case ShapeType::SoftbodySegments:
+		{
+			const SoftbodySegmentsShape& shape = shapes.Get<SoftbodySegmentsShape>(handle);
+			return shape.Raycast(r, worldPose, outHit);
+		}
 		case ShapeType::SoftbodyTriangles:
 		{
 			const SoftbodyTrianglesShape& shape = shapes.Get<SoftbodyTrianglesShape>(handle);
