@@ -17,9 +17,9 @@ namespace QuantaRenderer::Demos
 		~SoftbodyMeshRamp();
 
 		void Submit(RenderList& list) override;
-		void DrawHelpGUI() override;
-		void DrawDebug() override;
-		void DrawGUI() override;
+		void DrawDescription() override;
+		void DrawDemoDebug() override;
+		void DrawDemoGUI() override;
 
 	private:
 		// A spawned torus and its own copy of the surface mesh, deformed every frame.

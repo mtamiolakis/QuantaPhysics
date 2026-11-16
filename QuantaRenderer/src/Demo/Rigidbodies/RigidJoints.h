@@ -10,18 +10,15 @@ namespace QuantaRenderer::Demos
 {
 	// Rigid joints: a row of exhibitions, one per joint type, each joining a dynamic body to a static kinematic holder.
 	// On the sides, a rope bridge with a box dropped on it, and a pile of ragdolls.
-	// Hold G over a body to drag it with the mouse (a distance joint to a kinematic cursor).
 	class RigidJoints : public PhysicsDemo
 	{
 	public:
 		RigidJoints();
 
-		void Update() override;
-		void Step(const float dt) override;
 		void Submit(RenderList& list) override;
-		void DrawDebug() override;
-		void DrawHelpGUI() override;
-		void DrawGUI() override;
+		void DrawDemoDebug() override;
+		void DrawDescription() override;
+		void DrawDemoGUI() override;
 
 	private:
 		// A body and the colour it's drawn with.
@@ -58,16 +55,6 @@ namespace QuantaRenderer::Demos
 		int droppedBoxes = 0;
 		int droppedRagdolls = 0;
 
-		// Dragging: a kinematic body without colliders follows the mouse, and a distance joint pulls the grabbed body to it.
-		Quanta::RigidbodyHandle cursor = -1;
-		Quanta::Math::Vector3 cursorTarget = {};
-		bool dragging = false;
-		Quanta::JointHandle dragJoint = -1;
-		Quanta::RigidbodyHandle dragBody = -1;
-		Quanta::Math::Vector3 dragAnchor = {};    // the grabbed point, relative to the body's origin
-		float dragDistance = 0.0f;                // from the camera, kept while dragging
-		float dragCompliance = 0.01f;             // 0: rigid; higher: a softer, springy pull
-
 		bool showJoints = true;
 
 		// ---- Scene building ----
@@ -102,10 +89,5 @@ namespace QuantaRenderer::Demos
 
 		// One more ragdoll, lying, dropped onto the pile.
 		void DropRagdoll(int index, float height);
-
-		// Dragging.
-		void BeginDrag();
-		void EndDrag();
-		Quanta::Math::Vector3 MouseTarget() const;
 	};
 }

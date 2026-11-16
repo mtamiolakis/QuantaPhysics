@@ -121,7 +121,7 @@ namespace QuantaRenderer::Demos
 			SubmitRigidbodyColliderShapes(list, sphere, ORANGE);
 	}
 
-	void TerrainMesh::DrawDebug()
+	void TerrainMesh::DrawDemoDebug()
 	{
 		if (!showActiveEdges)
 			return;
@@ -143,19 +143,15 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void TerrainMesh::DrawHelpGUI()
+	void TerrainMesh::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 
 		ImGui::TextWrapped("A static triangle mesh terrain. Spheres are dropped on it, roll down its slopes and settle in its valleys.");
-
-		PhysicsDemo::DrawHelpGUI();
 	}
 
-	void TerrainMesh::DrawGUI()
+	void TerrainMesh::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Spheres");
 
 		ImGui::SliderInt("Grid size", &gridSize, 1, 30);

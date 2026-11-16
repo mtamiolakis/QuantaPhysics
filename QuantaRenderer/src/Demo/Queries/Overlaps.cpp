@@ -434,7 +434,7 @@ namespace QuantaRenderer::Demos
 			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), color);
 	}
 
-	void Overlaps::DrawDebug()
+	void Overlaps::DrawDemoDebug()
 	{
 		if (ballLoaded)
 		{
@@ -450,10 +450,8 @@ namespace QuantaRenderer::Demos
 		DrawProbe(hits.empty() ? LIME : kHitColor);
 	}
 
-	void Overlaps::DrawGUI()
+	void Overlaps::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Probe");
 
 		int type = (int)probeType;

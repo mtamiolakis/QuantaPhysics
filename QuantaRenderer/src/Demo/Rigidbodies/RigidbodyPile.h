@@ -15,10 +15,10 @@ namespace QuantaRenderer::Demos
 	public:
 		RigidbodyPile();
 
-		void Step(const float dt) override;
+		void PostStep(float dt) override;
 		void Submit(RenderList& list) override;
-		void DrawHelpGUI() override;
-		void DrawGUI() override;
+		void DrawDescription() override;
+		void DrawDemoGUI() override;
 
 	private:
 		// Timings of a benchmark run: sums while it runs, averages once it's done.
@@ -49,8 +49,7 @@ namespace QuantaRenderer::Demos
 		int lastRunBodies = 0;
 		int lastRunPegs = 0;
 
-		// Smoothed, so they're readable.
-		float stepMilliseconds = 0.0f;
+		// Smoothed, so it's readable.
 		float broadPhaseMilliseconds = 0.0f;
 
 		bool drawBodies = true;
