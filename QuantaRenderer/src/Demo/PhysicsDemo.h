@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <limits>
 #include <unordered_map>
 
@@ -96,6 +97,14 @@ namespace QuantaRenderer::Demos
 				return true;
 			}
 
+			// The wheel pulls the held point towards the camera or pushes it away, by a share of the distance so it feels the same near and far.
+			// The camera only takes the wheel while the right button is held.
+			if (event.type == InputEventType::MouseWheel && grabbing)
+			{
+				grabDistance = std::max(kMinGrabDistance, grabDistance * std::pow(kGrabWheelFactor, event.wheel));
+				return true;
+			}
+
 			// Exit selected collider
 			if (event.key == KEY_ESCAPE && event.type == InputEventType::KeyPressed && Application::context.hasSelection)
 			{
@@ -124,7 +133,7 @@ namespace QuantaRenderer::Demos
 			DrawDescription();
 
 			ImGui::SeparatorText("Mouse");
-			ImGui::Text("LMB - Grab a body\nCtrl+LMB - Select a collider\nEsc - Clear the selection");
+			ImGui::Text("LMB - Grab a body\nWheel - Nearer/farther while grabbing\nCtrl+LMB - Select a collider\nEsc - Clear the selection");
 			ImGui::Spacing();
 
 			Application::context.camera.DrawHelpGUI();
@@ -355,6 +364,9 @@ namespace QuantaRenderer::Demos
 		}
 
 	private:
+		static constexpr float kGrabWheelFactor = 1.05f;   // Distance change per wheel notch
+		static constexpr float kMinGrabDistance = 0.2f;   // m from the camera
+
 		float stepMilliseconds = 0.0f;
 		float lastStepMilliseconds = 0.0f;
 
