@@ -333,6 +333,7 @@ namespace Quanta
 		SolveParticleTriangleContacts(worldOptions, invHSqr);
 		SolveParticleSegmentContacts(worldOptions, invHSqr);
 		SolveParticleParticleContacts(worldOptions, invHSqr);
+		SolveSegmentSegmentContacts(worldOptions, invHSqr);
 	}
 
 	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr)
@@ -815,6 +816,71 @@ namespace Quanta
 		}
 	}
 
+	void XPBDSolver::SolveSegmentSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		std::vector<SegmentSegmentContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<SegmentSegmentContactConstraint>().constraints;
+
+		for (SegmentSegmentContactConstraint& contact : contacts)
+		{
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+
+			Particle* pA[2] = { &bodyA.particles[contact.particlesA[0]], &bodyA.particles[contact.particlesA[1]] };
+			Particle* pB[2] = { &bodyB.particles[contact.particlesB[0]], &bodyB.particles[contact.particlesB[1]] };
+			const float a[2] = { 1.0f - contact.s, contact.s };
+			const float b[2] = { 1.0f - contact.t, contact.t };
+
+			// ---- Normal ----
+			const Vector3 onA = a[0] * pA[0]->pos + a[1] * pA[1]->pos;
+			const Vector3 onB = b[0] * pB[0]->pos + b[1] * pB[1]->pos;
+			const float depth = contact.distance - Vector3::Dot(onA - onB, contact.normal);
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			// How easily each point moves: each end by its weight squared.
+			const float w = a[0] * a[0] * pA[0]->invMass + a[1] * a[1] * pA[1]->invMass
+				+ b[0] * b[0] * pB[0]->invMass + b[1] * b[1] * pB[1]->invMass;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = depth / w;
+			for (int k = 0; k < 2; k++)
+			{
+				pA[k]->pos += (lambda * a[k] * pA[k]->invMass) * contact.normal;
+				pB[k]->pos -= (lambda * b[k] * pB[k]->invMass) * contact.normal;
+			}
+
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the relative slide of the two points since the start of the substep ----
+			const Vector3 onANow = a[0] * pA[0]->pos + a[1] * pA[1]->pos;
+			const Vector3 onBNow = b[0] * pB[0]->pos + b[1] * pB[1]->pos;
+			const Vector3 onABefore = a[0] * bodyA.prevPos[contact.particlesA[0]] + a[1] * bodyA.prevPos[contact.particlesA[1]];
+			const Vector3 onBBefore = b[0] * bodyB.prevPos[contact.particlesB[0]] + b[1] * bodyB.prevPos[contact.particlesB[1]];
+
+			const Vector3 slide = (onANow - onABefore) - (onBNow - onBBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 tangent = tangentSlide / slideLength;
+			const float lambdaTangent = slideLength / w;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
+
+			for (int k = 0; k < 2; k++)
+			{
+				pA[k]->pos -= (limit * a[k] * pA[k]->invMass) * tangent;
+				pB[k]->pos += (limit * b[k] * pB[k]->invMass) * tangent;
+			}
+		}
+	}
+
 	// Patch friction (Per contact manifold, applied at the middle of the contact points).
 	template<typename T>
 	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
@@ -1225,6 +1291,36 @@ namespace Quanta
 
 			bodyA.vel[contact.particleA] += (lambda * wA) * n;
 			bodyB.vel[contact.particleB] -= (lambda * wB) * n;
+		}
+	
+		for (const SegmentSegmentContactConstraint& contact : activeContactConstraintSet.GetTypeSet<SegmentSegmentContactConstraint>().constraints)
+		{
+			if (contact.correctionLambda <= 0.0f)
+				continue;
+
+			Softbody& bodyA = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& bodyB = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+
+			const uint32_t* iA = contact.particlesA;
+			const uint32_t* iB = contact.particlesB;
+			const float a[2] = { 1.0f - contact.s, contact.s };
+			const float b[2] = { 1.0f - contact.t, contact.t };
+			const float wA[2] = { bodyA.particles[iA[0]].invMass, bodyA.particles[iA[1]].invMass };
+			const float wB[2] = { bodyB.particles[iB[0]].invMass, bodyB.particles[iB[1]].invMass };
+
+			const float w = a[0] * a[0] * wA[0] + a[1] * a[1] * wA[1] + b[0] * b[0] * wB[0] + b[1] * b[1] * wB[1];
+			if (w < 1e-12f)
+				continue;
+
+			const Vector3 vA = a[0] * bodyA.vel[iA[0]] + a[1] * bodyA.vel[iA[1]];
+			const Vector3 vB = b[0] * bodyB.vel[iB[0]] + b[1] * bodyB.vel[iB[1]];
+			const float lambda = -Vector3::Dot(vA - vB, contact.normal) / w;
+
+			for (int k = 0; k < 2; k++)
+			{
+				bodyA.vel[iA[k]] += (lambda * a[k] * wA[k]) * contact.normal;
+				bodyB.vel[iB[k]] -= (lambda * b[k] * wB[k]) * contact.normal;
+			}
 		}
 	}
 

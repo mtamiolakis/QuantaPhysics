@@ -744,6 +744,111 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// Segments (as capsules) of a dynamic shape against segments (as capsules) of another dynamic shape.
+	template <typename SegmentsA, typename SegmentsB>
+	void CollideSegmentsSegments(const PairContext& ctx, const SegmentsA& shapeA, SoftbodyHandle handleA,
+		const SegmentsB& shapeB, SoftbodyHandle handleB)
+	{
+		using Math::Vector3;
+
+		constexpr float kEnd = 1e-4f;   // Within this of an end (as a share of the segment): that particle's contact
+
+		const float distance = shapeA.GetRadius() + shapeB.GetRadius();
+		const float reach = distance + ctx.margin;
+
+		// Only A's segments near B: where the two bounds meet.
+		Math::Bounds region = shapeB.GetBounds();
+		const Math::Bounds& own = shapeA.GetBounds();
+		region.min -= reach;
+		region.max += reach;
+		region.min = Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
+		region.max = Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
+
+		shapeA.QuerySegments(region, [&](uint32_t segmentA)
+			{
+				uint32_t a0, a1;
+				shapeA.SegmentEnds(segmentA, a0, a1);
+
+				const Vector3& pA0 = shapeA.PointPosition(a0);
+				const Vector3& pA1 = shapeA.PointPosition(a1);
+				const Vector3& pA0Previous = shapeA.PointPreviousPosition(a0);
+				const Vector3& pA1Previous = shapeA.PointPreviousPosition(a1);
+
+				// A's segment over the whole substep, grown by how far B's may have moved: one that went through it may now be on its far side.
+				Math::Bounds query(pA0, Vector3::Zero());
+				query.Encapsulate(pA1);
+				query.Encapsulate(pA0Previous);
+				query.Encapsulate(pA1Previous);
+
+				const float queryGrow = reach + shapeB.GetMaxDisplacement();
+				query.min -= queryGrow;
+				query.max += queryGrow;
+
+				const uint32_t particleA0 = shapeA.PointParticle(a0);
+				const uint32_t particleA1 = shapeA.PointParticle(a1);
+
+				shapeB.QuerySegments(query, [&](uint32_t segmentB)
+					{
+						uint32_t b0, b1;
+						shapeB.SegmentEnds(segmentB, b0, b1);
+
+						const Vector3& pB0 = shapeB.PointPosition(b0);
+						const Vector3& pB1 = shapeB.PointPosition(b1);
+
+						float s, t;
+						Vector3 onA, onB;
+						const float distanceSqr = Math::ClosestPointsOfLineSegments(pA0, pA1, pB0, pB1, s, t, onA, onB);
+
+						// At an end of either: the points' contacts.
+						if (s < kEnd || s > 1.0f - kEnd || t < kEnd || t > 1.0f - kEnd)
+							return true;
+
+						// Their offset now, and at the start of the substep at the same places along them.
+						const Vector3 d = onA - onB;
+						const Vector3 onAPrevious = pA0Previous + s * (pA1Previous - pA0Previous);
+						const Vector3& pB0Previous = shapeB.PointPreviousPosition(b0);
+						const Vector3 onBPrevious = pB0Previous + t * (shapeB.PointPreviousPosition(b1) - pB0Previous);
+						const Vector3 dPrevious = onAPrevious - onBPrevious;
+
+						Vector3 normal;
+						if (Vector3::Dot(d, dPrevious) < 0.0f)
+						{
+							// On the other side now. They went through each other only if their relative path came within reach,
+							// otherwise one went around the other.
+							const Vector3 e = d - dPrevious;
+							const float along = std::clamp(-Vector3::Dot(dPrevious, e) / std::max(e.LengthSqr(), 1e-12f), 0.0f, 1.0f);
+							if ((dPrevious + along * e).LengthSqr() > reach * reach)
+								return true;
+
+							const float previousLength = dPrevious.Length();
+							if (previousLength < 1e-9f)
+								return true;
+
+							normal = dPrevious / previousLength;   // Back to the sides they came from
+						}
+						else
+						{
+							if (distanceSqr > reach * reach)
+								return true;
+
+							const float length = std::sqrt(distanceSqr);
+							if (length < 1e-9f)
+								return true;   // The axes meet: no direction to push
+
+							normal = d / length;
+						}
+
+						ctx.writer.WriteSegmentSegment(ctx, handleA, particleA0, particleA1, s,
+							handleB, shapeB.PointParticle(b0), shapeB.PointParticle(b1), t, normal, distance);
+						return true;
+					});
+
+				return true;
+			});
+	}
+
+
+
 	// Soft-soft: picks the kernel from what the two shapes are made of.
 	template <typename ShapeA, typename ShapeB>
 	void CollideSoftSoft(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA,
@@ -778,10 +883,22 @@ namespace Quanta::SoftKernels
 				CollidePointsPoints(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
 		}
 	
-		if constexpr (ShapeA::kHasSegments && !ShapeB::kHasSegments)
-			CollidePointsSegments(ctx, shapeB, handleB, shapeA, handleA);
-		else if constexpr (ShapeB::kHasSegments && !ShapeA::kHasSegments)
-			CollidePointsSegments(ctx, shapeA, handleA, shapeB, handleB);
+		if (!selfNeighbors)
+		{
+			if constexpr (ShapeA::kHasSegments)
+				CollidePointsSegments(ctx, shapeB, handleB, shapeA, handleA);
+			if constexpr (ShapeB::kHasSegments)
+				CollidePointsSegments(ctx, shapeA, handleA, shapeB, handleB);
+
+			if constexpr (ShapeA::kHasSegments && ShapeB::kHasSegments)
+			{
+				// Walk the shorter one, query the longer one's tree.
+				if (shapeA.SegmentCount() <= shapeB.SegmentCount())
+					CollideSegmentsSegments(ctx, shapeA, handleA, shapeB, handleB);
+				else
+					CollideSegmentsSegments(ctx, shapeB, handleB, shapeA, handleA);
+			}
+		}
 	}
 
 	// Soft-rigid: picks the kernel from what the soft shape is made of.

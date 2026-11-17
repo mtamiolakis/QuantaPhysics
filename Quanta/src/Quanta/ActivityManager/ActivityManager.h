@@ -296,6 +296,9 @@ namespace Quanta
 			for (const ParticleParticleContactConstraint& contact : activeContactSet.GetTypeSet<ParticleParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
 
+			for (const SegmentSegmentContactConstraint& contact : activeContactSet.GetTypeSet<SegmentSegmentContactConstraint>().constraints)
+				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
+
 			// 3. Joints link their two bodies. The world end of a joint is no node.
 			JointSet& joints = context.joints.GetActiveSet();
 			LinkRigidJoints<DistanceJoint_RigidRigid>(context, joints);
@@ -672,6 +675,12 @@ namespace Quanta
 			}
 
 			for (const ParticleParticleContactConstraint& contact : activeContacts.GetTypeSet<ParticleParticleContactConstraint>().constraints)
+			{
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
+			}
+
+			for (const SegmentSegmentContactConstraint& contact : activeContacts.GetTypeSet<SegmentSegmentContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
