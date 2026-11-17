@@ -146,6 +146,7 @@ namespace Quanta
 			contactCache.ClearAddStreamsOfType<ParticleTriangleContactConstraint>();
 			contactCache.ClearAddStreamsOfType<ParticleSegmentContactConstraint>();
 			contactCache.ClearAddStreamsOfType<ParticleParticleContactConstraint>();
+			contactCache.ClearAddStreamsOfType<SegmentSegmentContactConstraint>();
 
 			const std::vector<ColliderPair>& pairs = broadPhase.GetSoftPairs();
 

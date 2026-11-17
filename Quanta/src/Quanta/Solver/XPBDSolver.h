@@ -118,6 +118,7 @@ namespace Quanta
 		void SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		void SolveSegmentSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 	public:
 		XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints);

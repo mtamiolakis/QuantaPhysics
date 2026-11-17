@@ -19,7 +19,9 @@ namespace Quanta
 		
 		ParticleParticle,
 		ParticleSegment,
-		ParticleTriangle
+		ParticleTriangle,
+
+		SegmentSegment
 	};
 
 	struct ContactSurfaceMaterialProperties
@@ -234,6 +236,30 @@ namespace Quanta
 		// Properties
 		Math::Vector3 normal; // Triangle towards particle
 		float distance; // radiusA + thicknessB
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
+	};
+
+	// Softbody Segment vs Softbody Segment
+	struct SegmentSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::SegmentSegment;
+
+		// Body A
+		SoftbodyHandle bodyA;
+		uint32_t particlesA[2];     // Segment A's ends
+		float s;                    // Where along segment A: 0 at particlesA[0], 1 at particlesA[1]
+
+		// Body B
+		SoftbodyHandle bodyB;
+		uint32_t particlesB[2];     // Segment B's ends
+		float t;                    // Where along segment B: 0 at particlesB[0], 1 at particlesB[1]
+
+		// Properties
+		Math::Vector3 normal;       // From B towards A
+		float distance;             // radiusA + radiusB
 		ContactSurfaceMaterialProperties material;
 
 		// Solver extras

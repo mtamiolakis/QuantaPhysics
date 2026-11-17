@@ -192,6 +192,27 @@ namespace Quanta
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
+		// Softbody Segment vs Softbody Segment
+		void WriteSegmentSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA0, uint32_t particleA1, float s,
+			SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1, float t, const Math::Vector3& normal, float distance)
+		{
+			SegmentSegmentContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.particlesA[0] = particleA0;
+			cc.particlesA[1] = particleA1;
+			cc.s = s;
+			cc.bodyB = bodyB;
+			cc.particlesB[0] = particleB0;
+			cc.particlesB[1] = particleB1;
+			cc.t = t;
+			cc.normal = normal;
+			cc.distance = distance;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
 	private:
 		ContactPairCache& cache;
 		ContactConstraintCollection& constraints;
