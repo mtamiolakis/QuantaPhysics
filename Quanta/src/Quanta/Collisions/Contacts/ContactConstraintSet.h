@@ -18,6 +18,7 @@ namespace Quanta
 			ContactConstraintTypeSet<RigidSegmentContactConstraint>,
 			ContactConstraintTypeSet<RigidTriangleContactConstraint>,
 			ContactConstraintTypeSet<ParticleParticleContactConstraint>,
+			ContactConstraintTypeSet<ParticleSegmentContactConstraint>,
 			ContactConstraintTypeSet<ParticleTriangleContactConstraint>
 		> typeSets;
 
@@ -69,6 +70,8 @@ namespace Quanta
 				return AddFrom(source.GetTypeSet<RigidTriangleContactConstraint>(), sourceIndex);
 			case (int)ContactConstraintType::ParticleParticle:
 				return AddFrom(source.GetTypeSet<ParticleParticleContactConstraint>(), sourceIndex);
+			case (int)ContactConstraintType::ParticleSegment:
+				return AddFrom(source.GetTypeSet<ParticleSegmentContactConstraint>(), sourceIndex);
 			case (int)ContactConstraintType::ParticleTriangle:
 				return AddFrom(source.GetTypeSet<ParticleTriangleContactConstraint>(), sourceIndex);
 			}
@@ -100,6 +103,8 @@ namespace Quanta
 				return RemoveAtSwapBack<RigidTriangleContactConstraint>(index, swappedConstraint);
 			case (int)ContactConstraintType::ParticleParticle:
 				return RemoveAtSwapBack<ParticleParticleContactConstraint>(index, swappedConstraint);
+			case (int)ContactConstraintType::ParticleSegment:
+				return RemoveAtSwapBack<ParticleSegmentContactConstraint>(index, swappedConstraint);
 			case (int)ContactConstraintType::ParticleTriangle:
 				return RemoveAtSwapBack<ParticleTriangleContactConstraint>(index, swappedConstraint);
 			}

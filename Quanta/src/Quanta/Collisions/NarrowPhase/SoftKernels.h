@@ -60,6 +60,106 @@ namespace Quanta::SoftKernels
 		}
 	}
 
+	// Points of one shape against the segments of another. Each segment looks for points around it, in the points' hash.
+	// Hits at a segment's ends are skipped: the points against the segments shape's own points make those.
+	template <typename PointsShape, typename SegmentsShape>
+	void CollidePointsSegments(const PairContext& ctx, const PointsShape& points, SoftbodyHandle pointsHandle,
+		const SegmentsShape& segs, SoftbodyHandle segsHandle)
+	{
+		using Math::Vector3;
+
+		constexpr float kEnd = 1e-4f;   // Within this of an end (as a share of the segment): that particle's contact
+
+		const float distance = points.GetRadius() + segs.GetRadius();
+		const float reach = distance + ctx.margin;
+
+		// Only segments near the other body: where the two bounds meet.
+		Math::Bounds region = points.GetBounds();
+		const Math::Bounds& own = segs.GetBounds();
+		region.min -= reach;
+		region.max += reach;
+		region.min = Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
+		region.max = Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
+
+		segs.QuerySegments(region, [&](uint32_t s)
+			{
+				uint32_t v0, v1;
+				segs.SegmentEnds(s, v0, v1);
+
+				const Vector3& a = segs.PointPosition(v0);
+				const Vector3& b = segs.PointPosition(v1);
+				const Vector3& aPrevious = segs.PointPreviousPosition(v0);
+				const Vector3& bPrevious = segs.PointPreviousPosition(v1);
+
+				const Vector3 axis = b - a;
+				const float lengthSqr = axis.LengthSqr();
+				if (lengthSqr < 1e-12f)
+					return true;   // Collapsed: its ends' contacts cover it
+
+				// The segment over the whole substep, grown by how far a point may have moved: a point that went
+				// through it may now be on its far side.
+				Math::Bounds query(a, Vector3::Zero());
+				query.Encapsulate(b);
+				query.Encapsulate(aPrevious);
+				query.Encapsulate(bPrevious);
+
+				const float queryGrow = reach + points.GetMaxDisplacement();
+				query.min -= queryGrow;
+				query.max += queryGrow;
+
+				const uint32_t particle0 = segs.PointParticle(v0);
+				const uint32_t particle1 = segs.PointParticle(v1);
+				const float invLengthSqr = 1.0f / lengthSqr;
+
+				points.QueryPoints(query, [&](uint32_t point)
+					{
+						const Vector3& p = points.PointPosition(point);
+
+						// Where along the segment it's closest. Beyond or at an end: the ends' point contacts.
+						const float t = Vector3::Dot(p - a, axis) * invLengthSqr;
+						if (t < kEnd || t > 1.0f - kEnd)
+							return;
+
+						// Its offset from the segment now, and at the start of the substep from the same place along it.
+						const Vector3 d = p - (a + t * axis);
+						const Vector3 dPrevious = points.PointPreviousPosition(point) - (aPrevious + t * (bPrevious - aPrevious));
+
+						Vector3 normal;
+						if (Vector3::Dot(d, dPrevious) < 0.0f)
+						{
+							// On the other side now. It went through the tube only if its path (relative to the segment) came within reach of it,
+							// otherwise it went around it.
+							const Vector3 e = d - dPrevious;
+							const float along = std::clamp(-Vector3::Dot(dPrevious, e) / std::max(e.LengthSqr(), 1e-12f), 0.0f, 1.0f);
+							if ((dPrevious + along * e).LengthSqr() > reach * reach)
+								return;
+
+							const float previousLength = dPrevious.Length();
+							if (previousLength < 1e-9f)
+								return;
+
+							normal = dPrevious / previousLength;   // Back to the side it came from
+						}
+						else
+						{
+							const float lengthSqrD = d.LengthSqr();
+							if (lengthSqrD > reach * reach)
+								return;
+
+							const float length = std::sqrt(lengthSqrD);
+							if (length < 1e-9f)
+								return;   // On the axis: no direction to push
+
+							normal = d / length;
+						}
+
+						ctx.writer.WriteParticleSegment(ctx, pointsHandle, points.PointParticle(point), segsHandle, particle0, particle1, t, normal, distance);
+					});
+
+				return true;
+			});
+	}
+
 	// Points of one shape against the triangles of another. Each triangle looks for points around it, in the points' hash.
 	// selfNeighbors: self collision (the same shape): a triangle's own corners, and particles next to them in the mesh, are skipped.
 	template <typename PointsShape, typename TrianglesShape>
@@ -677,6 +777,11 @@ namespace Quanta::SoftKernels
 			else
 				CollidePointsPoints(ctx, shapeB, handleB, shapeA, handleA, selfNeighbors);
 		}
+	
+		if constexpr (ShapeA::kHasSegments && !ShapeB::kHasSegments)
+			CollidePointsSegments(ctx, shapeB, handleB, shapeA, handleA);
+		else if constexpr (ShapeB::kHasSegments && !ShapeA::kHasSegments)
+			CollidePointsSegments(ctx, shapeA, handleA, shapeB, handleB);
 	}
 
 	// Soft-rigid: picks the kernel from what the soft shape is made of.

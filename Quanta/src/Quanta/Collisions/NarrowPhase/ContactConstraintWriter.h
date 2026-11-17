@@ -153,6 +153,25 @@ namespace Quanta
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
+		// Softbody Particle vs Softbody Segment
+		void WriteParticleSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1,
+			float t, const Math::Vector3& normal, float distance)
+		{
+			ParticleSegmentContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.particleA = particleA;
+			cc.bodyB = bodyB;
+			cc.particlesB[0] = particleB0;
+			cc.particlesB[1] = particleB1;
+			cc.t = t;
+			cc.normal = normal;
+			cc.distance = distance;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
 		// Softbody Particle vs Softbody Triangle
 		void WriteParticleTriangle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, const uint32_t particlesB[3],
 			const Math::Vector3& bar, const Math::Vector3& normal, float thickness)

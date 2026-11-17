@@ -331,6 +331,7 @@ namespace Quanta
 		SolveRigidSegmentContacts(worldOptions, invHSqr);
 		SolveRigidTriangleContacts(worldOptions, invHSqr);
 		SolveParticleTriangleContacts(worldOptions, invHSqr);
+		SolveParticleSegmentContacts(worldOptions, invHSqr);
 		SolveParticleParticleContacts(worldOptions, invHSqr);
 	}
 
@@ -706,6 +707,62 @@ namespace Quanta
 			p.pos -= (limit * p.invMass) * t;
 			for (int k = 0; k < 3; k++)
 				c[k]->pos += (limit * b[k] * c[k]->invMass) * t;
+		}
+	}
+
+	void XPBDSolver::SolveParticleSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
+	{
+		using Math::Vector3;
+
+		std::vector<ParticleSegmentContactConstraint>& contacts = contactConstraintCollection.GetActiveSet().GetTypeSet<ParticleSegmentContactConstraint>().constraints;
+
+		for (ParticleSegmentContactConstraint& contact : contacts)
+		{
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& segmentBody = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+
+			Particle& p = particleBody.particles[contact.particleA];
+			Particle* e[2] = { &segmentBody.particles[contact.particlesB[0]], &segmentBody.particles[contact.particlesB[1]] };
+			const float b[2] = { 1.0f - contact.t, contact.t };
+
+			// ---- Normal ----
+			const Vector3 onSegment = b[0] * e[0]->pos + b[1] * e[1]->pos;
+			const float depth = contact.distance - Vector3::Dot(p.pos - onSegment, contact.normal);
+			if (depth <= 0.0f)
+			{
+				contact.correctionLambda = 0.0f;
+				continue;
+			}
+
+			const float wSegment = b[0] * b[0] * e[0]->invMass + b[1] * b[1] * e[1]->invMass;
+			const float w = p.invMass + wSegment;
+			if (w < 1e-12f)
+				continue;
+
+			const float lambda = depth / w;
+			p.pos += (lambda * p.invMass) * contact.normal;
+			for (int k = 0; k < 2; k++)
+				e[k]->pos -= (lambda * b[k] * e[k]->invMass) * contact.normal;
+
+			contact.correctionLambda = lambda;
+
+			// ---- Friction: the particle's slide over the segment point since the start of the substep ----
+			const Vector3 segmentNow = b[0] * e[0]->pos + b[1] * e[1]->pos;
+			const Vector3 segmentBefore = b[0] * segmentBody.prevPos[contact.particlesB[0]] + b[1] * segmentBody.prevPos[contact.particlesB[1]];
+
+			const Vector3 slide = (p.pos - particleBody.prevPos[contact.particleA]) - (segmentNow - segmentBefore);
+			const Vector3 tangentSlide = slide - Vector3::Dot(slide, contact.normal) * contact.normal;
+			const float slideLength = tangentSlide.Length();
+			if (slideLength < 1e-7f)
+				continue;
+
+			const Vector3 tangent = tangentSlide / slideLength;
+			const float lambdaTangent = slideLength / w;
+			const float limit = lambdaTangent <= contact.material.staticFriction * lambda ? lambdaTangent : contact.material.kineticFriction * lambda;
+
+			p.pos -= (limit * p.invMass) * tangent;
+			for (int k = 0; k < 2; k++)
+				e[k]->pos += (limit * b[k] * e[k]->invMass) * tangent;
 		}
 	}
 
@@ -1119,6 +1176,32 @@ namespace Quanta
 			particleBody.vel[contact.particleA] += (lambda * wP) * contact.normal;
 			for (int k = 0; k < 3; k++)
 				triangleBody.vel[c[k]] -= (lambda * b[k] * wC[k]) * contact.normal;
+		}
+
+		for (const ParticleSegmentContactConstraint& contact : activeContactConstraintSet.GetTypeSet<ParticleSegmentContactConstraint>().constraints)
+		{
+			if (contact.correctionLambda <= 0.0f)
+				continue;
+
+			Softbody& particleBody = softbodyCollection.GetInternalSoftbody(contact.bodyA);
+			Softbody& segmentBody = softbodyCollection.GetInternalSoftbody(contact.bodyB);
+
+			const float b[2] = { 1.0f - contact.t, contact.t };
+			const uint32_t* e = contact.particlesB;
+
+			const float wP = particleBody.particles[contact.particleA].invMass;
+			const float wE[2] = { segmentBody.particles[e[0]].invMass, segmentBody.particles[e[1]].invMass };
+			const float w = wP + b[0] * b[0] * wE[0] + b[1] * b[1] * wE[1];
+			if (w < 1e-12f)
+				continue;
+
+			const Vector3 vSegment = b[0] * segmentBody.vel[e[0]] + b[1] * segmentBody.vel[e[1]];
+			const float vn = Vector3::Dot(particleBody.vel[contact.particleA] - vSegment, contact.normal);
+			const float lambda = -vn / w;
+
+			particleBody.vel[contact.particleA] += (lambda * wP) * contact.normal;
+			for (int k = 0; k < 2; k++)
+				segmentBody.vel[e[k]] -= (lambda * b[k] * wE[k]) * contact.normal;
 		}
 
 		for (const ParticleParticleContactConstraint& contact : activeContactConstraintSet.GetTypeSet<ParticleParticleContactConstraint>().constraints)

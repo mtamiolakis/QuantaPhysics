@@ -18,6 +18,7 @@ namespace Quanta
 		RigidTriangle,
 		
 		ParticleParticle,
+		ParticleSegment,
 		ParticleTriangle
 	};
 
@@ -191,6 +192,29 @@ namespace Quanta
 		// Solver extras
 		float correctionLambda;
 		Math::Vector3 normal;   // From B towards A, set by the position pass
+	};
+
+	// Softbody Particle vs Softbody Segment
+	struct ParticleSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::ParticleSegment;
+
+		// Body A
+		SoftbodyHandle bodyA;
+		uint32_t particleA;
+
+		// Body B
+		SoftbodyHandle bodyB;
+		uint32_t particlesB[2];     // The segment's ends
+		float t;                    // Where along the segment: 0 at particlesB[0], 1 at particlesB[1]
+
+		// Properties
+		Math::Vector3 normal;       // Segment towards particle
+		float distance;             // radiusA + radiusB
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
 	};
 
 	// Softbody Particle vs Softbody Triangle
