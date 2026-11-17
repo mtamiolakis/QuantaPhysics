@@ -453,6 +453,138 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// Segments (as capsules) of a dynamic shape against a static triangle mesh.
+	template <typename SegmentsShape, typename NonConvexShape>
+	void CollideSegmentsMesh(const PairContext& ctx, const SegmentsShape& soft, SoftbodyHandle softHandle,
+		const Collider& meshCollider, const Math::Pose& meshPose, const NonConvexShape& mesh)
+	{
+		using Math::Vector3;
+
+		static constexpr int kMaxHits = 4;
+		static constexpr float kSameDirection = 0.95f;   // Within about 18 degrees: one push
+		static constexpr float kEnd = 1e-4f;             // Within this of an end (as a share of the segment): that particle's vertex contact
+
+		const float radius = soft.GetRadius();
+		const float reach = radius + ctx.margin;
+
+		// Only segments near the mesh.
+		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(meshCollider.shape, meshPose);
+		bounds.min -= reach;
+		bounds.max += reach;
+
+		soft.QuerySegments(bounds, [&](uint32_t s)
+			{
+				uint32_t v0, v1;
+				soft.SegmentEnds(s, v0, v1);
+
+				// In the mesh's space: its triangles are used as stored.
+				const Vector3 p = meshPose.WorldToLocal(soft.PointPosition(v0));
+				const Vector3 q = meshPose.WorldToLocal(soft.PointPosition(v1));
+				const Vector3 axis = q - p;
+				const float length = axis.Length();
+				if (length < 1e-6f)
+					return true;   // Collapsed: its ends' vertex contacts cover it
+
+				Capsule capsule;
+				capsule.radius = radius;
+				capsule.halfHeight = 0.5f * length;
+				const Math::Pose capsulePose(0.5f * (p + q), RotationFromUp(axis / length));
+
+				Math::Bounds query(p, Vector3::Zero());
+				query.Encapsulate(q);
+				query.min -= reach;
+				query.max += reach;
+
+				struct Hit
+				{
+					Vector3 point;    // On the mesh's surface
+					Vector3 normal;   // From the mesh towards the segment
+					float depth;
+				};
+
+				Hit hits[kMaxHits];
+				int hitCount = 0;
+
+				mesh.QueryTriangles(query, [&](uint32_t t)
+					{
+						Vector3 a, b, c;
+						mesh.GetTriangle(t, a, b, c);
+						const Vector3 face = mesh.TriangleNormal(t);
+
+						ContactManifold manifold;
+						if (!TestMeshTriangle(a, b, c, face, capsule, capsulePose, ctx.margin, manifold))
+							return;
+
+						for (int i = 0; i < manifold.pointCount; i++)
+						{
+							const ContactManifoldPoint& point = manifold.points[i];
+
+							// The test's point is midway between the surfaces: the mesh's own is half the depth further along the normal.
+							Hit hit;
+							hit.point = point.point + (0.5f * point.depth) * manifold.normal;
+							hit.normal = manifold.normal;
+							hit.depth = point.depth;
+
+							// On an inactive edge or corner, push along the face: a smooth surface has no edges to catch on.
+							if (!mesh.IsFeatureActive(t, point.featureId))
+							{
+								hit.depth *= std::max(Vector3::Dot(hit.normal, face), 0.0f);
+								hit.normal = face;
+							}
+
+							// A hit pushing the same way as one already found: keep the deeper.
+							bool merged = false;
+							for (int h = 0; h < hitCount && !merged; h++)
+							{
+								if (Vector3::Dot(hits[h].normal, hit.normal) > kSameDirection)
+								{
+									if (hit.depth > hits[h].depth)
+										hits[h] = hit;
+									merged = true;
+								}
+							}
+							if (merged)
+								continue;
+
+							if (hitCount < kMaxHits)
+							{
+								hits[hitCount++] = hit;
+								continue;
+							}
+
+							// Full: it replaces the shallowest, if it's deeper.
+							int shallowest = 0;
+							for (int h = 1; h < hitCount; h++)
+								if (hits[h].depth < hits[shallowest].depth)
+									shallowest = h;
+							if (hit.depth > hits[shallowest].depth)
+								hits[shallowest] = hit;
+						}
+					});
+
+				const uint32_t particle0 = soft.PointParticle(v0);
+				const uint32_t particle1 = soft.PointParticle(v1);
+				const float invLengthSqr = 1.0f / (length * length);
+
+				for (int h = 0; h < hitCount; h++)
+				{
+					// Where along the segment it pushes.
+					const float t = std::clamp(Vector3::Dot(hits[h].point - p, axis) * invLengthSqr, 0.0f, 1.0f);
+					if (t < kEnd || t > 1.0f - kEnd)
+						continue;
+
+					ContactPoint contact;
+					contact.point = meshPose.LocalToWorld(hits[h].point);
+					contact.normal = meshPose.DirectionLocalToWorld(hits[h].normal);
+					contact.depth = hits[h].depth;
+
+					ctx.writer.WriteSegmentRigid(ctx, softHandle, particle0, particle1, t, radius, meshCollider, contact);
+				}
+
+				return true;
+			});
+	}
+
 	// Segments (as capsules) of a dynamic shape against a rigid or static collider.
 	template <typename SegmentsShape>
 	void CollideSegmentsRigid(const PairContext& ctx, const SegmentsShape& soft, SoftbodyHandle softHandle,
@@ -583,6 +715,11 @@ namespace Quanta::SoftKernels
 		{
 			CollidePointsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);		// Collide all particles against the triangles of the softbody.
 			CollideTrianglesMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);	// Collide convex details (edges) of the static mesh against the softbody triangles.
+		}
+		else if constexpr (SoftShape::kHasSegments)
+		{
+			CollidePointsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);		// The particles' vertex contacts.
+			CollideSegmentsMesh(ctx, soft, softHandle, meshCollider, meshPose, mesh);	// The segments' insides.
 		}
 		else if constexpr (SoftShape::kHasPoints)
 		{
