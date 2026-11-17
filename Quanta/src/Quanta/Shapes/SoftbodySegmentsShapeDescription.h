@@ -16,7 +16,7 @@ namespace Quanta
 		SoftbodyHandle body;
 		float contactRadius = -1.0f;        // The capsules' radius. -1.0f for automatic
 		bool selfCollision = false;
-		std::vector<uint32_t> segments;     // 2 particle indices each. If left empty consecutive particles (0-1, 1-2, ...) will be used.
+		std::vector<uint32_t> segments;     // 2 particle indices each, at least the diameter long (self collision only skips neighbouring segments). If left empty consecutive particles (0-1, 1-2, ...) will be used.
 
 		/// <summary>
 		/// A tube through the softbody's particles, in order.

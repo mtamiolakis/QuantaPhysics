@@ -11,6 +11,13 @@
 // Softbody Contacts
 namespace Quanta::SoftKernels
 {
+	// Skips nothing: between two bodies.
+	struct NoSkip
+	{
+		template <typename... Args>
+		bool operator()(Args&&...) const { return false; }
+	};
+
 	// The rotation taking +Y (a capsule's axis) to the unit direction d.
 	inline Math::Quaternion RotationFromUp(const Math::Vector3& d)
 	{
@@ -62,9 +69,10 @@ namespace Quanta::SoftKernels
 
 	// Points of one shape against the segments of another. Each segment looks for points around it, in the points' hash.
 	// Hits at a segment's ends are skipped: the points against the segments shape's own points make those.
-	template <typename PointsShape, typename SegmentsShape>
+	// skip(point, segment): true to leave that pair out (self collision: neighbours).
+	template <typename PointsShape, typename SegmentsShape, typename Skip = NoSkip>
 	void CollidePointsSegments(const PairContext& ctx, const PointsShape& points, SoftbodyHandle pointsHandle,
-		const SegmentsShape& segs, SoftbodyHandle segsHandle)
+		const SegmentsShape& segs, SoftbodyHandle segsHandle, const Skip& skip = Skip())
 	{
 		using Math::Vector3;
 
@@ -118,6 +126,8 @@ namespace Quanta::SoftKernels
 						// Where along the segment it's closest. Beyond or at an end: the ends' point contacts.
 						const float t = Vector3::Dot(p - a, axis) * invLengthSqr;
 						if (t < kEnd || t > 1.0f - kEnd)
+							return;
+						if (skip(point, s))
 							return;
 
 						// Its offset from the segment now, and at the start of the substep from the same place along it.
@@ -745,9 +755,10 @@ namespace Quanta::SoftKernels
 	}
 
 	// Segments (as capsules) of a dynamic shape against segments (as capsules) of another dynamic shape.
-	template <typename SegmentsA, typename SegmentsB>
+	// skip(segmentA, segmentB): true to leave that pair out (self collision: neighbours, and each pair once).
+	template <typename SegmentsA, typename SegmentsB, typename Skip = NoSkip>
 	void CollideSegmentsSegments(const PairContext& ctx, const SegmentsA& shapeA, SoftbodyHandle handleA,
-		const SegmentsB& shapeB, SoftbodyHandle handleB)
+		const SegmentsB& shapeB, SoftbodyHandle handleB, const Skip& skip = Skip())
 	{
 		using Math::Vector3;
 
@@ -789,6 +800,9 @@ namespace Quanta::SoftKernels
 
 				shapeB.QuerySegments(query, [&](uint32_t segmentB)
 					{
+						if (skip(segmentA, segmentB))
+							return true;
+
 						uint32_t b0, b1;
 						shapeB.SegmentEnds(segmentB, b0, b1);
 
@@ -847,7 +861,37 @@ namespace Quanta::SoftKernels
 			});
 	}
 
+	// A softbody's segments against itself. If the segments or particles are neighbors they are skipped.
+	template <typename SegmentsShape>
+	void CollideSegmentsSelf(const PairContext& ctx, const SegmentsShape& shape, SoftbodyHandle handle, const NeighborData& neighbors)
+	{
+		// Points against points: mesh neighbours skipped.
+		CollidePointsPoints(ctx, shape, handle, shape, handle, &neighbors);
 
+		// Points against the insides of segments: not a segment's own ends, nor the particles next to them.
+		CollidePointsSegments(ctx, shape, handle, shape, handle, [&](uint32_t point, uint32_t segment)
+			{
+				uint32_t v0, v1;
+				shape.SegmentEnds(segment, v0, v1);
+				if (point == v0 || point == v1)
+					return true;
+
+				const uint32_t particle = shape.PointParticle(point);
+				return neighbors.AreNeighbors(particle, shape.PointParticle(v0)) || neighbors.AreNeighbors(particle, shape.PointParticle(v1));
+			});
+
+		// Segments against segments: each pair once, and not two that share a particle.
+		CollideSegmentsSegments(ctx, shape, handle, shape, handle, [&](uint32_t segmentA, uint32_t segmentB)
+			{
+				if (segmentB <= segmentA)
+					return true;
+
+				uint32_t a0, a1, b0, b1;
+				shape.SegmentEnds(segmentA, a0, a1);
+				shape.SegmentEnds(segmentB, b0, b1);
+				return a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1;
+			});
+	}
 
 	// Soft-soft: picks the kernel from what the two shapes are made of.
 	template <typename ShapeA, typename ShapeB>
@@ -855,6 +899,16 @@ namespace Quanta::SoftKernels
 		const ShapeB& shapeB, SoftbodyHandle handleB, const NeighborData* selfNeighbors)
 	{
 		static_assert(ShapeA::kHasPoints && ShapeB::kHasPoints, "No soft-soft kernel for these shapes yet");
+
+		// A rope against itself: its own pass, which also skips neighbouring segments.
+		if constexpr (ShapeA::kHasSegments)
+		{
+			if (selfNeighbors)
+			{
+				CollideSegmentsSelf(ctx, shapeA, handleA, *selfNeighbors);
+				return;
+			}
+		}
 
 		if constexpr (ShapeA::kHasTriangles && ShapeB::kHasTriangles)
 		{
