@@ -298,7 +298,7 @@ namespace QuantaRenderer::Demos
 			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
 	}
 
-	void Raycasts::DrawDebug()
+	void Raycasts::DrawDemoDebug()
 	{
 		if (hasBall)
 			DrawBallWireframe();
@@ -328,10 +328,8 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void Raycasts::DrawGUI()
+	void Raycasts::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Body");
 
 		int type = (int)bodyType;

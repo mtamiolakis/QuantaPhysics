@@ -32,6 +32,7 @@
 #include <Quanta/Shapes/TriangleMesh.h>
 #include <Quanta/Shapes/HeightField.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
+#include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 
 // Materials

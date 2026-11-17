@@ -17,11 +17,11 @@ namespace QuantaRenderer::Demos
 
 		void Submit(RenderList& list) override;
 
-		void DrawHelpGUI() override;
+		void DrawDescription() override;
 
-		void DrawDebug() override;
+		void DrawDemoDebug() override;
 
-		void DrawGUI() override;
+		void DrawDemoGUI() override;
 
 	private:
 		Quanta::ColliderHandle floor;

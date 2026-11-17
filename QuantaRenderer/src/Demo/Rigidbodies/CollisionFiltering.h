@@ -14,7 +14,7 @@ namespace QuantaRenderer::Demos
 
 		void Submit(RenderList& list) override; 
 
-		void DrawHelpGUI() override;
+		void DrawDescription() override;
 
 	private:
 		Quanta::ColliderHandle floor;

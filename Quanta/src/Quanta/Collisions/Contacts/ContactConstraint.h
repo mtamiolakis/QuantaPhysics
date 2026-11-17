@@ -12,10 +12,16 @@ namespace Quanta
 	{
 		RigidRigid,
 		RigidRigidNonConvex,
+
 		RigidParticle,
+		RigidSegment,
 		RigidTriangle,
+		
 		ParticleParticle,
-		ParticleTriangle
+		ParticleSegment,
+		ParticleTriangle,
+
+		SegmentSegment
 	};
 
 	struct ContactSurfaceMaterialProperties
@@ -120,6 +126,29 @@ namespace Quanta
 		float correctionLambda;
 	};
 
+	// Rigid shape vs Softbody Segment
+	struct RigidSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::RigidSegment;
+
+		// Rigid
+		OwnerHandle rigidOwner;
+		Math::Vector3 localPointRigid;
+
+		// Soft
+		SoftbodyHandle softbody;
+		uint32_t particles[2];      // The segment's ends
+		float t;                    // Where along the segment: 0 at particles[0], 1 at particles[1]
+		float segmentRadius;        // The tube's radius
+
+		// Properties
+		Math::Vector3 normal;
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
+	};
+
 	// Rigid shape vs Softbody Triangle
 	struct RigidTriangleContactConstraint
 	{
@@ -167,6 +196,29 @@ namespace Quanta
 		Math::Vector3 normal;   // From B towards A, set by the position pass
 	};
 
+	// Softbody Particle vs Softbody Segment
+	struct ParticleSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::ParticleSegment;
+
+		// Body A
+		SoftbodyHandle bodyA;
+		uint32_t particleA;
+
+		// Body B
+		SoftbodyHandle bodyB;
+		uint32_t particlesB[2];     // The segment's ends
+		float t;                    // Where along the segment: 0 at particlesB[0], 1 at particlesB[1]
+
+		// Properties
+		Math::Vector3 normal;       // Segment towards particle
+		float distance;             // radiusA + radiusB
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
+	};
+
 	// Softbody Particle vs Softbody Triangle
 	struct ParticleTriangleContactConstraint
 	{
@@ -184,6 +236,30 @@ namespace Quanta
 		// Properties
 		Math::Vector3 normal; // Triangle towards particle
 		float distance; // radiusA + thicknessB
+		ContactSurfaceMaterialProperties material;
+
+		// Solver extras
+		float correctionLambda;
+	};
+
+	// Softbody Segment vs Softbody Segment
+	struct SegmentSegmentContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::SegmentSegment;
+
+		// Body A
+		SoftbodyHandle bodyA;
+		uint32_t particlesA[2];     // Segment A's ends
+		float s;                    // Where along segment A: 0 at particlesA[0], 1 at particlesA[1]
+
+		// Body B
+		SoftbodyHandle bodyB;
+		uint32_t particlesB[2];     // Segment B's ends
+		float t;                    // Where along segment B: 0 at particlesB[0], 1 at particlesB[1]
+
+		// Properties
+		Math::Vector3 normal;       // From B towards A
+		float distance;             // radiusA + radiusB
 		ContactSurfaceMaterialProperties material;
 
 		// Solver extras

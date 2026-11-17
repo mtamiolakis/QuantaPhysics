@@ -113,15 +113,6 @@ namespace QuantaRenderer::Demos
 
 		SpawnRagdollPile();
 
-		// The drag cursor: kinematic and without colliders, so it only moves where it's told and never touches anything.
-		RigidbodyDescription cursorDesc = {};
-		cursorDesc.SetMass(1.0f);
-		cursorDesc.SetCenterOfMass(Math::Vector3::Zero());
-		cursorDesc.SetInertiaTensor(Math::Vector3::One(), Math::Quaternion::Identity());
-		cursorDesc.SetKinematic(true);
-		cursor = physicsWorld.Add(cursorDesc, Math::Pose(Math::Vector3(0.0f, -10.0f, 0.0f), Math::Quaternion::Identity()));
-		cursorTarget = Math::Vector3(0.0f, -10.0f, 0.0f);
-
 		simulate = true;
 	}
 
@@ -399,90 +390,6 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	// ---- Dragging ----
-
-	qm::Vector3 RigidJoints::MouseTarget() const
-	{
-		// The point under the mouse at the grab distance from the camera.
-		const Ray ray = GetScreenToWorldRay(GetMousePosition(), Application::context.camera.Get());
-		return qm::Vector3(
-			ray.position.x + dragDistance * ray.direction.x,
-			ray.position.y + dragDistance * ray.direction.y,
-			ray.position.z + dragDistance * ray.direction.z);
-	}
-
-	void RigidJoints::BeginDrag()
-	{
-		using namespace Quanta;
-
-		const Ray mouseRay = GetScreenToWorldRay(GetMousePosition(), Application::context.camera.Get());
-		const Math::Ray ray(
-			Math::Vector3(mouseRay.position.x, mouseRay.position.y, mouseRay.position.z),
-			Math::Vector3(mouseRay.direction.x, mouseRay.direction.y, mouseRay.direction.z));
-
-		RaycastResult hit;
-		if (!physicsWorld.Raycast(ray, LayerMask::All(), false, hit))
-			return;
-
-		// Only dynamic rigidbodies: the floor is static, and kinematic bodies don't respond to joints.
-		if (hit.owner.GetOwnerType() != OwnerType::Rigidbody)
-			return;
-
-		const RigidbodyHandle body = hit.owner.GetOwnerHandle();
-		const RigidbodyRef bodyRef = physicsWorld.GetReference(body);
-		if (bodyRef.IsKinematic())
-			return;
-
-		dragBody = body;
-		dragAnchor = bodyRef.GetPose().WorldToLocal(hit.worldPosition);
-		dragDistance = hit.distance;
-
-		// The cursor starts exactly at the grabbed point, so the joint starts at rest.
-		cursorTarget = hit.worldPosition;
-		physicsWorld.GetReference(cursor).SetPosition(hit.worldPosition);
-
-		DistanceJointDescription desc(body, dragAnchor, cursor, Math::Vector3::Zero(), 0.0f);
-		desc.compliance = dragCompliance;
-		dragJoint = physicsWorld.Add(desc);
-
-		dragging = true;
-	}
-
-	void RigidJoints::EndDrag()
-	{
-		if (!dragging)
-			return;
-
-		physicsWorld.Remove(dragJoint);
-		dragging = false;
-	}
-
-	void RigidJoints::Update()
-	{
-		// Hold G to drag the body under the mouse; release to let go.
-		if (!ImGui::GetIO().WantCaptureKeyboard)
-		{
-			if (IsKeyPressed(KEY_G))
-				BeginDrag();
-			if (IsKeyReleased(KEY_G))
-				EndDrag();
-		}
-
-		if (dragging)
-			cursorTarget = MouseTarget();
-	}
-
-	void RigidJoints::Step(const float dt)
-	{
-		// Move the kinematic cursor by velocity, so the solver sees it travel through the substeps
-		// and the dragged body is pulled smoothly instead of jumping.
-		const Quanta::RigidbodyRef cursorRef = physicsWorld.GetReference(cursor);
-		cursorRef.SetLinearVelocity((cursorTarget - cursorRef.GetPosition()) * (1.0f / dt));
-		cursorRef.SetAngularVelocity(qm::Vector3::Zero());
-
-		PhysicsDemo::Step(dt);
-	}
-
 	// ---- Drawing ----
 
 	void RigidJoints::Submit(RenderList& list)
@@ -491,15 +398,14 @@ namespace QuantaRenderer::Demos
 
 		for (const Body& body : bodies)
 		{
-			const bool grabbed = dragging && body.handle == dragBody;
-			SubmitRigidbodyColliderShapes(list, body.handle, grabbed ? kGrabbedColor : body.color);
+			SubmitRigidbodyColliderShapes(list, body.handle, IsGrabbed(body.handle) ? kGrabbedColor : body.color);
 		}
 
 		for (const Label& label : labels)
 			SubmitLabel(list, label.position, label.text, WHITE);
 	}
 
-	void RigidJoints::DrawDebug()
+	void RigidJoints::DrawDemoDebug()
 	{
 		auto worldAnchor = [&](Quanta::RigidbodyHandle body, const qm::Vector3& anchor)
 			{
@@ -553,16 +459,9 @@ namespace QuantaRenderer::Demos
 					DrawCubeWires(ToRaylib(b), 0.15f, 0.15f, 0.15f, DARKGRAY);   // the world anchor
 			}
 		}
-
-		if (dragging)
-		{
-			const qm::Vector3 grabbed = worldAnchor(dragBody, dragAnchor);
-			DrawLine3D(ToRaylib(grabbed), ToRaylib(cursorTarget), GREEN);
-			DrawSphere(ToRaylib(cursorTarget), 0.06f, GREEN);
-		}
 	}
 
-	void RigidJoints::DrawHelpGUI()
+	void RigidJoints::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 		ImGui::TextWrapped("Middle: one exhibition per joint type, each joining a dynamic body to a static kinematic holder (grey). "
@@ -571,27 +470,11 @@ namespace QuantaRenderer::Demos
 		ImGui::TextWrapped("Left: a rope bridge of planks joined by slack distance joints, hanging between two kinematic concrete blocks, with a box dropped on it. "
 			"Right: a pile of ragdolls (ball joints at the neck, spine, shoulders and hips; hinges at the elbows, knees and ankles).");
 
-		ImGui::TextWrapped("Click a body to inspect and edit its joints (limits, motors) in the Inspector.");
-
-		ImGui::SeparatorText("Dragging");
-		ImGui::BulletText("Hold G over a body to drag it with the mouse");
-
-		PhysicsDemo::DrawHelpGUI();
+		ImGui::TextWrapped("Ctrl + click a body to inspect and edit its joints (limits, motors) in the Inspector.");
 	}
 
-	void RigidJoints::DrawGUI()
+	void RigidJoints::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
-		ImGui::SeparatorText("Dragging");
-
-		ImGui::BeginDisabled(dragging);
-		ImGui::SliderFloat("Drag compliance", &dragCompliance, 0.01f, 0.1f, "%.5f", ImGuiSliderFlags_Logarithmic);
-		ImGui::SetItemTooltip("0: the body follows the mouse rigidly. Higher: a softer, springy pull. Applies to the next grab.");
-		ImGui::EndDisabled();
-
-		ImGui::Text(dragging ? "Dragging body %d" : "Not dragging", (int)dragBody);
-
 		ImGui::SeparatorText("Spawning");
 
 		if (ImGui::Button("Drop a box on the bridge"))

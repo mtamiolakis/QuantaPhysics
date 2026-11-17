@@ -216,7 +216,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void SoftbodyMeshRamp::DrawDebug()
+	void SoftbodyMeshRamp::DrawDemoDebug()
 	{
 		if (showSimulationMesh)
 		{
@@ -253,19 +253,15 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void SoftbodyMeshRamp::DrawHelpGUI()
+	void SoftbodyMeshRamp::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 
 		ImGui::TextWrapped("Soft tori stood up like wheels on a U-shaped triangle mesh ramp: they roll down one side and up the other.");
-
-		PhysicsDemo::DrawHelpGUI();
 	}
 
-	void SoftbodyMeshRamp::DrawGUI()
+	void SoftbodyMeshRamp::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Tori");
 
 		ImGui::SliderFloat("Start x", &startX, -14.5f, 14.5f);

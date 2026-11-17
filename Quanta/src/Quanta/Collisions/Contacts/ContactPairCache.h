@@ -53,9 +53,12 @@ namespace Quanta
 				ConstraintStream<RigidRigidContactConstraint>,
 				ConstraintStream<RigidRigidNonConvexContactConstraint>,
 				ConstraintStream<RigidParticleContactConstraint>,
+				ConstraintStream<RigidSegmentContactConstraint>,
 				ConstraintStream<RigidTriangleContactConstraint>,
 				ConstraintStream<ParticleParticleContactConstraint>,
-				ConstraintStream<ParticleTriangleContactConstraint>
+				ConstraintStream<ParticleSegmentContactConstraint>,
+				ConstraintStream<ParticleTriangleContactConstraint>,
+				ConstraintStream<SegmentSegmentContactConstraint>
 					> streams;
 
 			int reusedContacts = 0;
@@ -338,9 +341,14 @@ namespace Quanta
 			// Just clear all the contacts from the constraint set and replace with the new.
 
 			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
+			FlushSoftType<RigidSegmentContactConstraint>(contactCollection);
 			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
+
 			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection);
 			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);
+
+			FlushSoftType<SegmentSegmentContactConstraint>(contactCollection);
 		}
 
 		void ClearContactEvents()
