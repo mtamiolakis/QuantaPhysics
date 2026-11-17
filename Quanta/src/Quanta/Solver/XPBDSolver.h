@@ -116,6 +116,7 @@ namespace Quanta
 		void SolveRigidSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveRigidTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleTriangleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
+		void SolveParticleSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveParticleParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 
 	public:

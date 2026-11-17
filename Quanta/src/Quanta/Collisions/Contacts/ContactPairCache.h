@@ -56,6 +56,7 @@ namespace Quanta
 				ConstraintStream<RigidSegmentContactConstraint>,
 				ConstraintStream<RigidTriangleContactConstraint>,
 				ConstraintStream<ParticleParticleContactConstraint>,
+				ConstraintStream<ParticleSegmentContactConstraint>,
 				ConstraintStream<ParticleTriangleContactConstraint>
 					> streams;
 
@@ -341,7 +342,9 @@ namespace Quanta
 			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
 			FlushSoftType<RigidSegmentContactConstraint>(contactCollection);
 			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
+
 			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection);
 			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);
 		}
 
