@@ -109,6 +109,21 @@ namespace Quanta
 		}
 	}
 
+	// Tests a shape against a capsule given by value: a segment of a dynamic shape. The normal points from the shape towards the capsule.
+	inline bool CollideCapsule(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose,
+		const Capsule& capsule, const Math::Pose& capsulePose, float margin, ContactManifold& out)
+	{
+		out.pointCount = 0;
+
+		switch (shape.GetShapeType())
+		{
+		case ShapeType::Sphere:  return Test(shapes.Get<Sphere>(shape), pose, capsule, capsulePose, margin, out);
+		case ShapeType::Box:     return Test(shapes.Get<Box>(shape), pose, capsule, capsulePose, margin, out);
+		case ShapeType::Capsule: return Test(shapes.Get<Capsule>(shape), pose, capsule, capsulePose, margin, out);
+		default: return false;
+		}
+	}
+
 	// Tests a shape vs triangle. Outputs the triangle contact manifold
 	inline bool Collide(const ShapeCollection& shapes, ShapeHandle shape, const Math::Pose& pose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c,
 		const Math::Vector3& outward, float thickness, float margin, TriangleContactManifold& out)

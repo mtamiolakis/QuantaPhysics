@@ -281,13 +281,22 @@ namespace Quanta
 			for (const RigidParticleContactConstraint& contact : activeContactSet.GetTypeSet<RigidParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
 
+			for (const RigidSegmentContactConstraint& contact : activeContactSet.GetTypeSet<RigidSegmentContactConstraint>().constraints)
+				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
+
 			for (const RigidTriangleContactConstraint& contact : activeContactSet.GetTypeSet<RigidTriangleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
 
 			for (const ParticleTriangleContactConstraint& contact : activeContactSet.GetTypeSet<ParticleTriangleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
 
+			for (const ParticleSegmentContactConstraint& contact : activeContactSet.GetTypeSet<ParticleSegmentContactConstraint>().constraints)
+				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
+
 			for (const ParticleParticleContactConstraint& contact : activeContactSet.GetTypeSet<ParticleParticleContactConstraint>().constraints)
+				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
+
+			for (const SegmentSegmentContactConstraint& contact : activeContactSet.GetTypeSet<SegmentSegmentContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.bodyA), SoftNode(context.softbodies, contact.bodyB));
 
 			// 3. Joints link their two bodies. The world end of a joint is no node.
@@ -641,6 +650,12 @@ namespace Quanta
 				MarkToWake(SetOf(context, contact.rigidOwner));
 			}
 
+			for (const RigidSegmentContactConstraint& contact : activeContacts.GetTypeSet<RigidSegmentContactConstraint>().constraints)
+			{
+				MarkToWake(SetOf(context, OwnerHandle(contact.softbody)));
+				MarkToWake(SetOf(context, contact.rigidOwner));
+			}
+
 			for (const RigidTriangleContactConstraint& contact : activeContacts.GetTypeSet<RigidTriangleContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.softbody)));
@@ -653,7 +668,19 @@ namespace Quanta
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
 			}
 
+			for (const ParticleSegmentContactConstraint& contact : activeContacts.GetTypeSet<ParticleSegmentContactConstraint>().constraints)
+			{
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
+			}
+
 			for (const ParticleParticleContactConstraint& contact : activeContacts.GetTypeSet<ParticleParticleContactConstraint>().constraints)
+			{
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
+				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
+			}
+
+			for (const SegmentSegmentContactConstraint& contact : activeContacts.GetTypeSet<SegmentSegmentContactConstraint>().constraints)
 			{
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyA)));
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));

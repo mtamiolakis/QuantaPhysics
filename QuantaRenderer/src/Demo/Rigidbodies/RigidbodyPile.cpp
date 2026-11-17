@@ -9,7 +9,6 @@
 #include <imgui.h>
 #include <raylib.h>
 
-#include <chrono>
 #include <random>
 
 namespace QuantaRenderer::Demos
@@ -113,7 +112,7 @@ namespace QuantaRenderer::Demos
 
 		run = {};
 		measuring = true;
-		stepMilliseconds = 0.0f;
+		ResetStepTiming();
 		broadPhaseMilliseconds = 0.0f;
 	}
 
@@ -188,16 +187,13 @@ namespace QuantaRenderer::Demos
 		measuring = false;
 	}
 
-	void RigidbodyPile::Step(const float dt)
+	void RigidbodyPile::PostStep(float dt)
 	{
-		const auto start = std::chrono::steady_clock::now();
-		PhysicsDemo::Step(dt);
-		const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		const double milliseconds = LastStepMilliseconds();
 
 		const double broadPhase = LastStepTime("Broad Phase");
 		const double updateColliders = LastStepTime("Update Colliders");
 
-		stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * ((float)milliseconds - stepMilliseconds) : (float)milliseconds;
 		broadPhaseMilliseconds = broadPhaseMilliseconds > 0.0f ? broadPhaseMilliseconds + 0.05f * ((float)broadPhase - broadPhaseMilliseconds) : (float)broadPhase;
 
 		if (!measuring)
@@ -243,7 +239,7 @@ namespace QuantaRenderer::Demos
 			SubmitRigidbodyColliderShapes(list, bodies[i], kBodyColors[i % 3]);
 	}
 
-	void RigidbodyPile::DrawHelpGUI()
+	void RigidbodyPile::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 		ImGui::TextWrapped("Boxes, spheres and capsules dropped through a grid of static pegs into a walled arena.");
@@ -251,14 +247,10 @@ namespace QuantaRenderer::Demos
 			"Spawn builds the same scene every time (fixed seed) and averages the timings over the next %d steps, "
 			"so runs before and after a change can be compared.", kRunSteps);
 		ImGui::TextWrapped("Per-phase times (broad phase, collider updates) need the Profile configuration.");
-
-		PhysicsDemo::DrawHelpGUI();
 	}
 
-	void RigidbodyPile::DrawGUI()
+	void RigidbodyPile::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Scene");
 
 		ImGui::SliderInt("Bodies", &bodyCount, 100, kMaxBodies);
@@ -282,7 +274,7 @@ namespace QuantaRenderer::Demos
 		const int statics = (int)pegs.size() + (int)walls.size() + 1;
 		ImGui::Text("%d bodies, %d static colliders, %d substeps", (int)bodies.size(), statics, physicsWorld.options.solverSubsteps);
 		ImGui::Text("Pairs: %d", (int)physicsWorld.broadPhase.GetRigidPairs().size());
-		ImGui::Text("Step: %.2f ms", stepMilliseconds);
+		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps.");
 
 		if (broadPhaseMilliseconds >= 0.0f)

@@ -20,11 +20,11 @@ namespace QuantaRenderer::Demos
 		SoftbodyTumbler();
 		~SoftbodyTumbler();
 
-		void Step(const float dt) override;
+		void PreStep(float dt) override;
 		void Submit(RenderList& list) override;
-		void DrawHelpGUI() override;
-		void DrawDebug() override;
-		void DrawGUI() override;
+		void DrawDescription() override;
+		void DrawDemoDebug() override;
+		void DrawDemoGUI() override;
 
 	private:
 		static constexpr int kTypeCount = 3;
@@ -74,9 +74,6 @@ namespace QuantaRenderer::Demos
 		float spawnTimer = 0.0f;                  // seconds of simulation until the next try
 
 		std::mt19937 random{ 12345 };             // seeded: the same choices every run
-
-		// The physics step time (ms), smoothed so it's readable.
-		float stepMilliseconds = 0.0f;
 
 		bool motorOn = true;
 		float drumSpeed = 1.0f;                   // rad/s

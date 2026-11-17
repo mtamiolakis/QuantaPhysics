@@ -109,6 +109,7 @@ namespace QuantaRenderer::Demos
 			case Quanta::ShapeType::Box:     return "Box";
 			case Quanta::ShapeType::Capsule: return "Capsule";
 			case Quanta::ShapeType::SoftbodyParticles: return "Softbody particles";
+			case Quanta::ShapeType::SoftbodySegments: return "Softbody segments";
 			case Quanta::ShapeType::SoftbodyTriangles: return "Softbody triangles";
 			default:                         return "?";
 			}
@@ -434,7 +435,7 @@ namespace QuantaRenderer::Demos
 			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), color);
 	}
 
-	void Overlaps::DrawDebug()
+	void Overlaps::DrawDemoDebug()
 	{
 		if (ballLoaded)
 		{
@@ -450,10 +451,8 @@ namespace QuantaRenderer::Demos
 		DrawProbe(hits.empty() ? LIME : kHitColor);
 	}
 
-	void Overlaps::DrawGUI()
+	void Overlaps::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Probe");
 
 		int type = (int)probeType;

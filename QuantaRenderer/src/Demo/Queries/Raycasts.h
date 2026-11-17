@@ -16,8 +16,8 @@ namespace QuantaRenderer::Demos
 
 		void Update() override;
 		void Submit(RenderList& list) override;
-		void DrawDebug() override;
-		void DrawGUI() override;
+		void DrawDemoDebug() override;
+		void DrawDemoGUI() override;
 
 	private:
 		enum class BodyType { Rigid, Soft };

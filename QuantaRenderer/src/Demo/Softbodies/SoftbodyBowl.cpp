@@ -6,7 +6,6 @@
 #include <imgui.h>
 #include <raylib.h>
 
-#include <chrono>
 #include <cmath>
 
 namespace QuantaRenderer::Demos
@@ -152,7 +151,7 @@ namespace QuantaRenderer::Demos
 		type.valid = true;
 	}
 
-	void SoftbodyBowl::Step(const float dt)
+	void SoftbodyBowl::PreStep(float dt)
 	{
 		// Feed softbodies in while below the target: a batch into whichever spots are free, then wait for it to fall clear.
 		if (spawnTarget > 0)
@@ -167,13 +166,6 @@ namespace QuantaRenderer::Demos
 			if ((int)instances.size() >= spawnTarget)
 				spawnTarget = 0;
 		}
-
-		// Time the physics step alone (not the spawning), smoothed over about the last 20 steps.
-		const auto start = std::chrono::steady_clock::now();
-		PhysicsDemo::Step(dt);
-		const float milliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
-
-		stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * (milliseconds - stepMilliseconds) : milliseconds;
 	}
 
 	int SoftbodyBowl::SpawnSoftbodies(int count)
@@ -322,7 +314,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void SoftbodyBowl::DrawDebug()
+	void SoftbodyBowl::DrawDemoDebug()
 	{
 		if (!showSimulationMesh)
 			return;
@@ -340,7 +332,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void SoftbodyBowl::DrawHelpGUI()
+	void SoftbodyBowl::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 		ImGui::TextWrapped("A bowl of four static, inclined boxes, filled with softbodies: jellies, tori and balls. "
@@ -348,15 +340,11 @@ namespace QuantaRenderer::Demos
 		ImGui::TextWrapped("Choose the type, the collision type and how many, then press Spawn: they're dropped in from above "
 			"a few at a time until there are that many. The step time is shown under Benchmark.");
 
-		ImGui::TextWrapped("Click a body to inspect it in the Inspector.");
-
-		PhysicsDemo::DrawHelpGUI();
+		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
 	}
 
-	void SoftbodyBowl::DrawGUI()
+	void SoftbodyBowl::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Spawn Settings");
 
 		const char* typeNames[kTypeCount + 1];
@@ -403,7 +391,7 @@ namespace QuantaRenderer::Demos
 		for (const Instance& instance : instances)
 			particles += physicsWorld.GetReference(instance.body).ParticleCount();
 		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.options.solverSubsteps);
-		ImGui::Text("Step: %.2f ms", stepMilliseconds);
+		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Visualization Options");

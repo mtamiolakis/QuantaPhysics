@@ -92,14 +92,12 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void MeshBinding::DrawHelpGUI()
+	void MeshBinding::DrawDescription()
 	{
 		// Draw Description text of the scene.
 		ImGui::SeparatorText("Description");
 
 		ImGui::Text("Quanta provides helpers for binding surface mesh to simulated softbodies.");
-
-		PhysicsDemo::DrawHelpGUI();
 	}
 
 	::Vector3 ToRaylib(const Quanta::Math::Vector3& v)
@@ -107,7 +105,7 @@ namespace QuantaRenderer::Demos
 		return { v.x, v.y, v.z };
 	}
 
-	void MeshBinding::DrawDebug()
+	void MeshBinding::DrawDemoDebug()
 	{
 		if (showSimulationMesh)
 		{
@@ -122,10 +120,8 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void MeshBinding::DrawGUI()
+	void MeshBinding::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Visualization Options");
 
 		ImGui::Checkbox("Show Render Mesh", &showRenderMesh);

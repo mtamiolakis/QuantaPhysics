@@ -1,0 +1,376 @@
+#pragma once
+
+#include <Quanta/Math/Geometry.h>
+#include <Quanta/Shapes/DynamicShapeCore.h>
+#include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
+#include <Quanta/Shapes/RayShapeHit.h>
+#include <Quanta/Collections/UniformSpatialHashGrid.h>
+
+#include <Quanta/Shapes/ShapeType.h>
+#include <Quanta/Shapes/ShapeCategory.h>
+
+#include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
+#include <Quanta/Simd/Float4.h>
+#include <Quanta/Simd/Bounds4.h>
+
+#include <cassert>
+#include <cmath>
+
+namespace Quanta
+{
+	// A shape with softbody segments (capsules between two particles)
+	struct SoftbodySegmentsShape
+	{
+		static constexpr ShapeType Type = ShapeType::SoftbodySegments;
+		static constexpr ShapeCategory Category = ShapeCategory::Dynamic;
+
+		static constexpr bool kDynamic = true;
+		static constexpr bool kHasPoints = true;
+		static constexpr bool kHasSegments = true;
+		static constexpr bool kHasTriangles = false;
+
+		DynamicShapeCore core;
+
+	private:
+		float requestedRadius = -1.0f;
+		std::vector<uint32_t> requestedSegments;   // The description's, in body particles. Empty: consecutive particles
+
+		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
+		float averageLength = 0.0f;
+
+		Collections::UniformSpatialHashGrid hashGrid;
+
+		// Leaf i is segment i, with its exact bounds.
+		Collections::BoundingVolumeHierarchy tree;
+		float builtCost = 0.0f;                    // The tree's cost right after its last build
+
+		static constexpr float kRebuildCostRatio = 1.5f;   // Tree rebuild when quality is 50% worse than the initial quality.
+
+		Simd::Bounds4 SegmentBounds(uint32_t s) const
+		{
+			using namespace Simd;
+
+			const Float4 a = Load(core.packed[segments[2 * s]]);
+			const Float4 b = Load(core.packed[segments[2 * s + 1]]);
+
+			return Bounds4::FromMinMax(Min(a, b), Max(a, b));
+		}
+
+		void BuildTree()
+		{
+			if (SegmentCount() == 0)
+			{
+				tree.Clear();
+				builtCost = 0.0f;
+				return;
+			}
+
+			tree.Build((int)SegmentCount(), [this](int s) { return SegmentBounds((uint32_t)s); });
+			builtCost = tree.ComputeCost();
+		}
+
+		void RefitTree()
+		{
+			if (SegmentCount() == 0)
+				return;
+
+			tree.Refit([this](int s, Math::Vector3& min, Math::Vector3& max)
+				{
+					const Simd::Bounds4 bounds = SegmentBounds((uint32_t)s);
+					min = Simd::ToVector3(bounds.min);
+					max = Simd::ToVector3(bounds.max);
+				});
+		}
+
+		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
+		{
+			std::vector<uint32_t> bodySegments = requestedSegments;
+			if (bodySegments.empty())
+			{
+				for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.size; i++)
+				{
+					bodySegments.push_back(i);
+					bodySegments.push_back(i + 1);
+				}
+			}
+
+			assert(bodySegments.size() % 2 == 0 && "Segments need 2 particle indices each");
+
+			// The particles the segments use, in the order they're first met, and each one's place among them.
+			core.vertices.clear();
+			std::vector<uint32_t> vertexOf(view.positions.size, UINT32_MAX);
+
+			segments.resize(bodySegments.size());
+			for (size_t i = 0; i < bodySegments.size(); i++)
+			{
+				const uint32_t particle = bodySegments[i];
+				assert(particle < view.positions.size && "Segment end out of range");
+
+				if (vertexOf[particle] == UINT32_MAX)
+				{
+					vertexOf[particle] = (uint32_t)core.vertices.size();
+					core.vertices.push_back(particle);
+				}
+
+				segments[i] = vertexOf[particle];
+			}
+
+			float totalLength = 0.0f;
+			for (size_t i = 0; i + 1 < bodySegments.size(); i += 2)
+				totalLength += (view.positions[bodySegments[i + 1]] - view.positions[bodySegments[i]]).Length();
+
+			averageLength = SegmentCount() > 0 ? totalLength / (float)SegmentCount() : 0.0f;
+			core.radius = requestedRadius < 0.0f ? 0.5f * averageLength : requestedRadius;
+
+			core.attachedVersion = topologyVersion;
+			core.Pack(view);
+			core.ComputeBounds(view, 0.0f);
+			BuildTree();
+			core.accelStale = true;
+		}
+
+	public:
+		SoftbodySegmentsShape() = default;
+
+		SoftbodySegmentsShape(const SoftbodySegmentsShapeDescription& desc)
+			: requestedRadius(desc.contactRadius), requestedSegments(desc.segments)
+		{
+			core.body = desc.body;
+			core.selfCollision = desc.selfCollision;
+		}
+
+		SoftbodySegmentsShapeDescription ToDescription() const
+		{
+			return SoftbodySegmentsShapeDescription(core.body, requestedSegments, requestedRadius, core.selfCollision);
+		}
+
+		// ------ Lifecycle (called by the engine, one task per shape) ------
+
+		// Once, when its collider is added: its segments and particles, and their positions.
+		void OnAttach(const SoftbodyView& view, ColliderHandle collider, uint32_t topologyVersion)
+		{
+			assert(!core.collider.IsValid() && "A dynamic shape belongs to one collider");
+
+			core.collider = collider;
+			BuildPrimitives(view, topologyVersion);
+		}
+
+		// When its collider is removed: frees the per-body data. The shape can then be attached again.
+		void OnDetach()
+		{
+			core.collider = ColliderHandle();
+			core.vertices.clear();        core.vertices.shrink_to_fit();
+			core.packed.clear();          core.packed.shrink_to_fit();
+			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
+			segments.clear();             segments.shrink_to_fit();
+			tree.Clear();
+			core.bounds = Math::Bounds::Zero();
+			core.accelStale = true;
+		}
+
+		// After the body's particles changed. Given segments are kept as they are: remap them before, if indices moved.
+		void OnTopologyChanged(const SoftbodyView& view, uint32_t topologyVersion)
+		{
+			BuildPrimitives(view, topologyVersion);
+		}
+
+		// End of every step: positions, the tree, and broad-phase bounds (covering the next step's motion).
+		void Refresh(const SoftbodyView& view, float dt)
+		{
+			core.Pack(view);
+			core.ComputeBounds(view, dt);
+			core.accelStale = true;
+
+			RefitTree();
+			if (tree.ComputeCost() > kRebuildCostRatio * builtCost)
+				BuildTree();
+		}
+
+		// Each substep it's queried in: positions, the tree and the points' hash.
+		// 'margin': how far beyond touching the queries look.
+		void Prepare(const SoftbodyView& view, float margin)
+		{
+			core.Pack(view);
+			core.PackPrevious(view);
+			RefitTree();
+
+			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), 2.0f * core.radius + margin);
+			core.accelStale = false;
+		}
+
+		// ------ Data for the kernels ------
+
+		const Math::Bounds& GetBounds() const { return core.bounds; }
+		float GetRadius() const { return core.radius; }
+
+		// Points: the segments' ends.
+		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
+		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
+		// Where the point was at the start of the substep. Valid after Prepare.
+		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
+		// The most any point moved this substep. Valid after Prepare.
+		float GetMaxDisplacement() const { return core.maxDisplacement; }
+		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
+
+		// Ends that may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.
+		template <typename F>
+		void QueryPoints(const Math::Bounds& bounds, F&& f) const
+		{
+			assert(!core.accelStale && "Prepare the shape before querying it");
+			hashGrid.Query(bounds, std::forward<F>(f));
+		}
+
+		// Ends that may touch the bounds: from the hash when it's current, otherwise all of them. f returns false to stop.
+		template <typename F>
+		void ForEachCandidatePoint(const Math::Bounds& bounds, F&& f) const
+		{
+			if (!core.accelStale)
+			{
+				hashGrid.Query(bounds, std::forward<F>(f));
+				return;
+			}
+
+			for (uint32_t i = 0; i < (uint32_t)core.packed.size(); i++)
+				if (!f(i))
+					return;
+		}
+
+		// Segments.
+		uint32_t SegmentCount() const { return (uint32_t)(segments.size() / 2); }
+
+		// A segment's ends, as points (PointPosition / PointParticle).
+		void SegmentEnds(uint32_t segment, uint32_t& v0, uint32_t& v1) const
+		{
+			v0 = segments[2 * segment];
+			v1 = segments[2 * segment + 1];
+		}
+
+		// Segments whose bounds overlap the given bounds (not grown by the radius: the caller adds it). f returns false to stop.
+		// Current after Refresh or Prepare.
+		template <typename F>
+		void QuerySegments(const Math::Bounds& bounds, F&& f) const
+		{
+			tree.Query(Simd::Bounds4::FromBounds(bounds), [&](int s) { return f((uint32_t)s); });
+		}
+
+		// ------ Shape interface ------
+
+		// Just for uniformity with rigid shapes.
+		Math::Vector3 ComputeUnitInertiaTensor() const { return Math::Vector3::Zero(); }
+		float ComputeVolume() const { return 0.0f; }
+
+		// The nearest point the ray hits on the tube: each segment is a capsule. Rays starting inside the tube don't hit it.
+		// worldPose is not used: the packed positions are in world space.
+		// The hit's index is the segment's, in this shape. Its barycentric x, y are the weights of the segment's two ends.
+		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
+		{
+			using Math::Vector3;
+
+			if (SegmentCount() == 0)
+				return false;
+
+			const float radius = core.radius;
+			const float radiusSqr = radius * radius;
+			bool found = false;
+
+			// The ray against a capsule end (from Ericson, 5.3.2). False when starting inside, pointing away, or beyond maxT.
+			auto hitEnd = [&](const Vector3& center, float maxT, float& outT)
+				{
+					const Vector3 m = r.origin - center;
+					const float b = Vector3::Dot(m, r.direction);
+					const float c = m.LengthSqr() - radiusSqr;
+					if (c <= 0.0f || b > 0.0f)
+						return false;
+
+					const float discr = b * b - c;
+					if (discr < 0.0f)
+						return false;
+
+					outT = -b - std::sqrt(discr);
+					return outT >= 0.0f && outT <= maxT;
+				};
+
+			// The leaves' bounds are exact: sweep a box of the radius, so the tube around them is found too.
+			tree.SweepBox(Math::Bounds(r.origin, Vector3(radius, radius, radius)), r.direction, r.distance, [&](int leaf, float& maxT)
+				{
+					uint32_t v0, v1;
+					SegmentEnds((uint32_t)leaf, v0, v1);
+
+					const Vector3& p = core.packed[v0];
+					const Vector3& q = core.packed[v1];
+					const Vector3 axis = q - p;
+					const float lengthSqr = axis.LengthSqr();
+
+					float best = maxT;
+					bool hit = false;
+					Vector3 normal;
+					float alongHit = 0.0f;   // Where on the segment: 0 at its first end, 1 at its second
+
+					// The side: the ray against the infinite cylinder, kept where it's between the ends.
+					if (lengthSqr > 1e-12f)
+					{
+						const Vector3 m = r.origin - p;
+						const float md = Vector3::Dot(m, axis);
+						const float nd = Vector3::Dot(r.direction, axis);
+						const Vector3 mPerp = m - (md / lengthSqr) * axis;
+						const Vector3 nPerp = r.direction - (nd / lengthSqr) * axis;
+
+						const float a = nPerp.LengthSqr();
+						const float b = Vector3::Dot(mPerp, nPerp);
+						const float c = mPerp.LengthSqr() - radiusSqr;
+
+						// Outside the cylinder (c > 0), not running along it (a > 0), and heading towards it (b < 0).
+						if (a > 1e-12f && c > 0.0f && b < 0.0f)
+						{
+							const float discr = b * b - a * c;
+							if (discr >= 0.0f)
+							{
+								const float t = (-b - std::sqrt(discr)) / a;
+								const float along = (md + t * nd) / lengthSqr;
+								if (t >= 0.0f && t <= best && along >= 0.0f && along <= 1.0f)
+								{
+									const Vector3 h = r.origin + t * r.direction;
+									best = t;
+									hit = true;
+									normal = (h - (p + along * axis)) * (1.0f / radius);
+									alongHit = along;
+								}
+							}
+						}
+					}
+
+					// The ends.
+					float t;
+					if (hitEnd(p, best, t))
+					{
+						best = t;
+						hit = true;
+						normal = (r.origin + t * r.direction - p) * (1.0f / radius);
+						alongHit = 0.0f;
+					}
+					if (hitEnd(q, best, t))
+					{
+						best = t;
+						hit = true;
+						normal = (r.origin + t * r.direction - q) * (1.0f / radius);
+						alongHit = 1.0f;
+					}
+
+					if (!hit)
+						return;
+
+					// Nearer hits only from here on.
+					maxT = best;
+					found = true;
+
+					outHit.distance = best;
+					outHit.worldPosition = r.origin + best * r.direction;
+					outHit.worldNormal = normal;
+					outHit.index = leaf;
+					outHit.barycentric = Vector3(1.0f - alongHit, alongHit, 0.0f);   // The ends' weights at the hit point
+				});
+
+			return found;
+		}
+	};
+}

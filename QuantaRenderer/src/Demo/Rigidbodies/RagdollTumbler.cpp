@@ -3,7 +3,6 @@
 #include <imgui.h>
 #include <raylib.h>
 
-#include <chrono>
 #include <cmath>
 
 namespace QuantaRenderer::Demos
@@ -135,6 +134,9 @@ namespace QuantaRenderer::Demos
 
 	void RagdollTumbler::RemoveRagdolls()
 	{
+		// Let go first: a respawned ragdoll can reuse both the held part's handle and the grab joint's.
+		EndGrab();
+
 		// Removing a body also removes its joints and colliders.
 		for (const Utilities::Ragdoll& ragdoll : ragdolls)
 			for (const Quanta::RigidbodyHandle part : ragdoll.parts)
@@ -144,7 +146,7 @@ namespace QuantaRenderer::Demos
 		spawnTarget = 0;
 	}
 
-	void RagdollTumbler::Step(const float dt)
+	void RagdollTumbler::PreStep(float dt)
 	{
 		// Feed ragdolls in while below the target: a batch into whichever spots are free, then wait for it to fall clear.
 		if (spawnTarget > 0)
@@ -159,13 +161,6 @@ namespace QuantaRenderer::Demos
 			if ((int)ragdolls.size() >= spawnTarget)
 				spawnTarget = 0;
 		}
-
-		// Time the physics step alone (not the spawning), smoothed over about the last 20 steps.
-		const auto start = std::chrono::steady_clock::now();
-		PhysicsDemo::Step(dt);
-		const float milliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
-
-		stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * (milliseconds - stepMilliseconds) : milliseconds;
 	}
 
 	int RagdollTumbler::SpawnRagdolls(int count)
@@ -216,7 +211,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void RagdollTumbler::DrawHelpGUI()
+	void RagdollTumbler::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
 		ImGui::TextWrapped("A washing-machine drum full of ragdolls. The drum is one dynamic body made of box colliders, "
@@ -225,15 +220,11 @@ namespace QuantaRenderer::Demos
 		ImGui::TextWrapped("A benchmark: choose how many ragdolls, press Spawn, and they're fed in at the top of the drum a few at a time "
 			"until there are that many. The step time is shown under Benchmark.");
 
-		ImGui::TextWrapped("Click a body to inspect it in the Inspector.");
-
-		PhysicsDemo::DrawHelpGUI();
+		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
 	}
 
-	void RagdollTumbler::DrawGUI()
+	void RagdollTumbler::DrawDemoGUI()
 	{
-		PhysicsDemo::DrawGUI();
-
 		ImGui::SeparatorText("Ragdolls");
 
 		ImGui::SliderInt("Ragdolls", &targetCount, 1, kMaxRagdolls);
@@ -260,7 +251,7 @@ namespace QuantaRenderer::Demos
 		const int bodies = (int)ragdolls.size() * Utilities::Ragdoll::PartCount + 1;
 		const int joints = (int)ragdolls.size() * Utilities::Ragdoll::JointCount + 1;
 		ImGui::Text("%d bodies, %d joints, %d substeps", bodies, joints, physicsWorld.options.solverSubsteps);
-		ImGui::Text("Step: %.2f ms", stepMilliseconds);
+		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Drum");

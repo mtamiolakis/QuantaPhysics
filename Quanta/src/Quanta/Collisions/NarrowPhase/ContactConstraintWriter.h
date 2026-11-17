@@ -100,6 +100,25 @@ namespace Quanta
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
+		// Softbody Segment - Rigid
+		void WriteSegmentRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle0, uint32_t particle1, float t, float radius,
+			const Collider& rigid, const ContactPoint& hit)
+		{
+			RigidSegmentContactConstraint cc = {};
+			cc.rigidOwner = rigid.owner;
+			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.softbody = softbody;
+			cc.particles[0] = particle0;
+			cc.particles[1] = particle1;
+			cc.t = t;
+			cc.segmentRadius = radius;
+			cc.normal = hit.normal;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
 		// Softbody Triangle - Rigid
 		void WriteTriangleRigid(const PairContext& c, SoftbodyHandle softbody, const uint32_t particles[3], float thickness, const Collider& rigid, const TriangleContact& hit)
 		{
@@ -134,6 +153,25 @@ namespace Quanta
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
+		// Softbody Particle vs Softbody Segment
+		void WriteParticleSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1,
+			float t, const Math::Vector3& normal, float distance)
+		{
+			ParticleSegmentContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.particleA = particleA;
+			cc.bodyB = bodyB;
+			cc.particlesB[0] = particleB0;
+			cc.particlesB[1] = particleB1;
+			cc.t = t;
+			cc.normal = normal;
+			cc.distance = distance;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
 		// Softbody Particle vs Softbody Triangle
 		void WriteParticleTriangle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, const uint32_t particlesB[3],
 			const Math::Vector3& bar, const Math::Vector3& normal, float thickness)
@@ -148,6 +186,27 @@ namespace Quanta
 			cc.barycentricB = bar;
 			cc.normal = normal;
 			cc.distance = thickness;
+			cc.material.staticFriction = c.material.staticFriction;
+			cc.material.kineticFriction = c.material.kineticFriction;
+
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
+		}
+
+		// Softbody Segment vs Softbody Segment
+		void WriteSegmentSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA0, uint32_t particleA1, float s,
+			SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1, float t, const Math::Vector3& normal, float distance)
+		{
+			SegmentSegmentContactConstraint cc = {};
+			cc.bodyA = bodyA;
+			cc.particlesA[0] = particleA0;
+			cc.particlesA[1] = particleA1;
+			cc.s = s;
+			cc.bodyB = bodyB;
+			cc.particlesB[0] = particleB0;
+			cc.particlesB[1] = particleB1;
+			cc.t = t;
+			cc.normal = normal;
+			cc.distance = distance;
 			cc.material.staticFriction = c.material.staticFriction;
 			cc.material.kineticFriction = c.material.kineticFriction;
 

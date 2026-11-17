@@ -17,10 +17,10 @@ namespace QuantaRenderer::Demos
 	public:
 		RagdollTumbler();
 
-		void Step(const float dt) override;
+		void PreStep(float dt) override;
 		void Submit(RenderList& list) override;
-		void DrawHelpGUI() override;
-		void DrawGUI() override;
+		void DrawDescription() override;
+		void DrawDemoGUI() override;
 
 	private:
 		// A collider and the colour it's drawn with.
@@ -40,9 +40,6 @@ namespace QuantaRenderer::Demos
 		int targetCount = 70;                     // the slider: how many the Spawn button fills the drum up to
 		int spawnTarget = 0;                      // what's being filled up to now (0: not spawning)
 		float spawnTimer = 0.0f;                  // seconds of simulation until the next try
-
-		// The physics step time (ms), smoothed so it's readable.
-		float stepMilliseconds = 0.0f;
 
 		bool motorOn = true;
 		float drumSpeed = 1.2f;                   // rad/s
