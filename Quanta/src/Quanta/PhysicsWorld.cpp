@@ -3,6 +3,7 @@
 #include "PhysicsWorld.h"
 
 #include <Quanta/Profiler/Profiler.h>
+#include <Quanta/Diagnostics/Validation.h>
 
 Quanta::PhysicsWorld::PhysicsWorld()
 	:PhysicsWorld::PhysicsWorld(PhysicsWorldMemoryAllocationOptions::Default(), PhysicsWorldOptions::Default())
@@ -13,11 +14,16 @@ Quanta::PhysicsWorld::PhysicsWorld()
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
 	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(allocOptions.workerCount)
 {
+	ValidateAllocationOptions();
+	ValidateOptions();
 }
 
 // Step the simulation forward.
 void Quanta::PhysicsWorld::TimeStep(float dt)
 {
+	QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
+	ValidateOptions();   // Public: they may have changed since the last step.
+
 	if (dt <= 0)
 	{
 		return;

@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "HingeJointRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Joints/Joint.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
@@ -67,6 +69,8 @@ namespace Quanta
 
 	void HingeJointRef::SetAnchor(const Math::Pose& anchor) const
 	{
+		QT_ASSERT(Validation::IsValidPose(anchor), "The joint anchor must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -78,6 +82,8 @@ namespace Quanta
 
 	void HingeJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
 	{
+		QT_ASSERT(Validation::IsValidPose(anchor), "The joint anchor must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -99,6 +105,8 @@ namespace Quanta
 
 	void HingeJointRef::SetCompliance(float compliance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(compliance), "The joint compliance can't be negative");
+
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
@@ -117,6 +125,8 @@ namespace Quanta
 
 	void HingeJointRef::SetLinearDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
+
 		if (!IsValid() || damping < 0.0f)
 			return;
 
@@ -133,6 +143,8 @@ namespace Quanta
 
 	void HingeJointRef::SetAngularDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
+
 		if (!IsValid() || damping < 0.0f)
 			return;
 
@@ -154,6 +166,9 @@ namespace Quanta
 
 	void HingeJointRef::SetLimits(float min, float max, float compliance, float restitution) const
 	{
+		QT_ASSERT(Validation::IsFinite(min) && Validation::IsFinite(max) && min <= max, "The joint's minimum limit is larger than its maximum");
+		QT_ASSERT(Validation::IsNonNegative(compliance) && Validation::IsInUnitRange(restitution), "The limit compliance can't be negative, and restitution must be in [0, 1]");
+
 		if (!IsValid() || min > max)
 			return;
 
@@ -182,6 +197,8 @@ namespace Quanta
 
 	void HingeJointRef::SetMinLimit(const JointLimit& limit) const
 	{
+		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
+
 		if (!IsValid())
 			return;
 		
@@ -192,6 +209,8 @@ namespace Quanta
 	
 	void HingeJointRef::SetMaxLimit(const JointLimit& limit) const
 	{
+		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
+
 		if (!IsValid())
 			return;
 		
@@ -209,6 +228,8 @@ namespace Quanta
 
 	void HingeJointRef::SetMotor(const JointMotor& motor) const
 	{
+		QT_ASSERT(Validation::IsValidMotor(motor), "The motor target must be finite, with max force, compliance and damping >= 0");
+
 		if (!IsValid() || motor.maxForce < 0.0f || motor.compliance < 0.0f)
 			return;
 
