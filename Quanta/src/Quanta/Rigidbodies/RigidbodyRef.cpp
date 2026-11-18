@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "RigidbodyRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Handles/JointHandle.h>
@@ -69,6 +71,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetMass(float mass) const
 	{
+		QT_ASSERT(Validation::IsPositive(mass), "A rigidbody's mass must be positive");
+
 		// Sets the body's mass. An automatic inertia tensor scales with it; a custom one is kept as set.
 		// A kinematic body keeps the mass for when it's switched back to dynamic.
 
@@ -130,6 +134,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetCenterOfMass(Math::Vector3 pos) const
 	{
+		QT_ASSERT(Validation::IsFinite(pos), "The center of mass must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -197,6 +203,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetInertiaTensor(const Math::Vector3& moments, const Math::Quaternion& rotation) const
 	{
+		QT_ASSERT(Validation::IsPositive(moments) && Validation::IsValidRotation(rotation), "The inertia tensor must be positive on every axis, with a non-zero rotation");
+
 		if (!IsValid() || moments.x <= 0.0f || moments.y <= 0.0f || moments.z <= 0.0f)
 			return;
 
@@ -234,6 +242,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetPose(Math::Pose pose) const
 	{
+		QT_ASSERT(Validation::IsValidPose(pose), "The pose must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -277,6 +287,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetMassFramePose(const Math::Pose& pose) const
 	{
+		QT_ASSERT(Validation::IsValidPose(pose), "The mass frame pose must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -326,6 +338,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetLinearVelocity(const Math::Vector3& vel) const
 	{
+		QT_ASSERT(Validation::IsFinite(vel), "The linear velocity must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -344,6 +358,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetLinearDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The linear damping can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -360,6 +376,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetAngularVelocity(const Math::Vector3& angVel) const
 	{
+		QT_ASSERT(Validation::IsFinite(angVel), "The angular velocity must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -378,6 +396,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetAngularDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The angular damping can't be negative");
+
 		if (!IsValid())
 			return;
 		
@@ -394,6 +414,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetGravityScale(float gravityScale) const
 	{
+		QT_ASSERT(Validation::IsFinite(gravityScale), "The gravity scale must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -438,6 +460,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetSleepVelocityThreshold(float threshold) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(threshold), "The sleep velocity threshold can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -456,6 +480,8 @@ namespace Quanta
 
 	void RigidbodyRef::SetSleepTime(float sleepTime) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(sleepTime), "The sleep time can't be negative");
+
 		if (!IsValid())
 			return;
 

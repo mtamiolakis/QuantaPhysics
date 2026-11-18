@@ -15,6 +15,7 @@ namespace Quanta
 	{
 		friend class RigidbodyCollection;
 		friend struct RigidbodySet;
+		friend class PhysicsWorld;    // Input checks
 
 	private:
 		float mass = 1.0f;

@@ -2,6 +2,8 @@
 
 #include "SoftbodyRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
@@ -61,6 +63,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The particle damping can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -77,6 +81,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetGravityScale(float gravityScale) const
 	{
+		QT_ASSERT(Validation::IsFinite(gravityScale), "The gravity scale must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -144,6 +150,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetSleepVelocityThreshold(float threshold) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(threshold), "The sleep velocity threshold can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -162,6 +170,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetSleepTime(float sleepTime) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(sleepTime), "The sleep time can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -193,16 +203,22 @@ namespace Quanta
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)ParticleCount()), "Particle index out of range");
+
 		return ParticleRef(handle, index, physicsWorld);
 	}
 
 	DistanceConstraintRef SoftbodyRef::GetDistanceConstraintRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DistanceConstraintCount()), "Distance constraint index out of range");
+
 		return DistanceConstraintRef(handle, index, physicsWorld);
 	}
 
 	VolumeConstraintRef SoftbodyRef::GetVolumeConstraintRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)VolumeConstraintCount()), "Volume constraint index out of range");
+
 		return VolumeConstraintRef(handle, index, physicsWorld);
 	}
 
@@ -218,6 +234,9 @@ namespace Quanta
 
 	void SoftbodyRef::SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
+		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's compliances can't be negative");
+
 		GetInternalBody().physicsMaterials[index] = material;
 		GetInternalBody().materialsChanged = true;
 
@@ -314,6 +333,9 @@ namespace Quanta
 
 	void ParticleRef::SetInvMass(float invMass) const
 	{
+		QT_ASSERT(IsValid(), "Particle index out of range");
+		QT_ASSERT(Validation::IsNonNegative(invMass), "The inverse mass can't be negative (0 pins the particle)");
+
 		GetInternalParticle().invMass = invMass;
 
 		physicsWorld->MarkToWake(handle);
@@ -356,6 +378,8 @@ namespace Quanta
 
 	void DistanceConstraintRef::SetMaterial(int newMaterialIndex) const
 	{
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
 		Softbody& body = GetConstraintBody();
 
 		body.distanceConstraintHandleToMaterialIndex[index] = newMaterialIndex;
@@ -376,12 +400,16 @@ namespace Quanta
 
 	void DistanceConstraintRef::SetParticleAIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().a = index;
 		physicsWorld->MarkToWake(handle);
 	}
 
 	void DistanceConstraintRef::SetParticleBIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().b = index;
 		physicsWorld->MarkToWake(handle);
 	}
@@ -393,6 +421,8 @@ namespace Quanta
 
 	void DistanceConstraintRef::SetRestDistance(float restDistance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(restDistance), "The rest distance can't be negative");
+
 		GetInternalConstraint().restDistance = restDistance;
 
 		physicsWorld->MarkToWake(handle);
@@ -430,6 +460,8 @@ namespace Quanta
 	
 	void VolumeConstraintRef::SetMaterial(int newMaterialIndex) const
 	{
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
 		Softbody& body = GetConstraintBody();
 
 		body.volumeConstraintHandleToMaterialIndex[index] = newMaterialIndex;
@@ -460,24 +492,32 @@ namespace Quanta
 
 	void VolumeConstraintRef::SetParticleAIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().a = index;
 		physicsWorld->MarkToWake(handle);
 	}
 
 	void VolumeConstraintRef::SetParticleBIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().b = index;
 		physicsWorld->MarkToWake(handle);
 	}
 
 	void VolumeConstraintRef::SetParticleCIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().c = index;
 		physicsWorld->MarkToWake(handle);
 	}
 
 	void VolumeConstraintRef::SetParticleDIndex(int index) const
 	{
+		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
+
 		GetInternalConstraint().d = index;
 		physicsWorld->MarkToWake(handle);
 	}
@@ -489,6 +529,8 @@ namespace Quanta
 
 	void VolumeConstraintRef::SetRestVolume(float restVolume) const
 	{
+		QT_ASSERT(Validation::IsFinite(restVolume), "The rest volume must be finite");
+
 		GetInternalConstraint().restVolume6 = restVolume * 6.0f;
 
 		physicsWorld->MarkToWake(handle);

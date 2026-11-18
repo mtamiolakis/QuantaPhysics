@@ -188,6 +188,23 @@ namespace Quanta
 			}
 		}
 
+		bool ShapeExists(const ShapeHandle handle) const
+		{
+			const int index = handle.GetIndex();
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::Sphere:            return GetTypeSet<Sphere>().ShapeExists(index);
+			case ShapeType::Box:               return GetTypeSet<Box>().ShapeExists(index);
+			case ShapeType::Capsule:           return GetTypeSet<Capsule>().ShapeExists(index);
+			case ShapeType::TriangleMesh:      return GetTypeSet<TriangleMesh>().ShapeExists(index);
+			case ShapeType::HeightField:       return GetTypeSet<HeightField>().ShapeExists(index);
+			case ShapeType::SoftbodyParticles: return GetTypeSet<SoftbodyParticlesShape>().ShapeExists(index);
+			case ShapeType::SoftbodySegments:  return GetTypeSet<SoftbodySegmentsShape>().ShapeExists(index);
+			case ShapeType::SoftbodyTriangles: return GetTypeSet<SoftbodyTrianglesShape>().ShapeExists(index);
+			default:                           return false;
+			}
+		}
+
 		template <typename ShapeDesc>
 		ShapeDesc GetDescription(const ShapeHandle handle) const
 		{
