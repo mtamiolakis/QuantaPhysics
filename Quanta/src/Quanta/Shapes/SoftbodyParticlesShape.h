@@ -11,7 +11,7 @@
 #include <Quanta/Shapes/ShapeCategory.h>
 
 #include <algorithm>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <limits>
 
 namespace Quanta
@@ -84,7 +84,7 @@ namespace Quanta
 		// Called once, from the engine, when the shape's collider is added.
 		void OnAttach(const SoftbodyView& view, ColliderHandle collider, uint32_t topologyVersion)
 		{
-			assert(!core.collider.IsValid() && "A dynamic shape belongs to one collider");
+			QT_ASSERT(!core.collider.IsValid(), "A dynamic shape belongs to one collider");
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
@@ -141,7 +141,7 @@ namespace Quanta
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
-			assert(!core.accelStale && "Prepare the shape before querying it");
+			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
 			hashGrid.Query(bounds, std::forward<F>(f));
 		}
 
@@ -250,7 +250,7 @@ namespace Quanta
 			// of any point on it, or a neighbour. So each cell tests its neighbours too, and a hit found by now is final
 			// once the next cell starts beyond it.
 			const float cellSize = hashGrid.GetCellSize();
-			assert(cellSize >= core.radius);
+			QT_ASSERT(cellSize >= core.radius, "The hash cells must be at least the particle radius for the raycast walk");
 
 			int cell[3];
 			hashGrid.CellOf(r.origin + tEnter * r.direction, cell[0], cell[1], cell[2]);

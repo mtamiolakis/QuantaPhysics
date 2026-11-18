@@ -13,7 +13,7 @@
 #include <Quanta/Simd/Float4.h>
 #include <Quanta/Simd/Bounds4.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <cmath>
 
 namespace Quanta
@@ -94,7 +94,7 @@ namespace Quanta
 				}
 			}
 
-			assert(bodySegments.size() % 2 == 0 && "Segments need 2 particle indices each");
+			QT_ASSERT(bodySegments.size() % 2 == 0, "Segments need 2 particle indices each");
 
 			// The particles the segments use, in the order they're first met, and each one's place among them.
 			core.vertices.clear();
@@ -104,7 +104,7 @@ namespace Quanta
 			for (size_t i = 0; i < bodySegments.size(); i++)
 			{
 				const uint32_t particle = bodySegments[i];
-				assert(particle < view.positions.size && "Segment end out of range");
+				QT_ASSERT(particle < view.positions.size, "Segment end out of range");
 
 				if (vertexOf[particle] == UINT32_MAX)
 				{
@@ -149,7 +149,7 @@ namespace Quanta
 		// Once, when its collider is added: its segments and particles, and their positions.
 		void OnAttach(const SoftbodyView& view, ColliderHandle collider, uint32_t topologyVersion)
 		{
-			assert(!core.collider.IsValid() && "A dynamic shape belongs to one collider");
+			QT_ASSERT(!core.collider.IsValid(), "A dynamic shape belongs to one collider");
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
@@ -216,7 +216,7 @@ namespace Quanta
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
-			assert(!core.accelStale && "Prepare the shape before querying it");
+			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
 			hashGrid.Query(bounds, std::forward<F>(f));
 		}
 

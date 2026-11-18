@@ -1,4 +1,5 @@
 #include "qtpch.h"
+#include <Quanta/Diagnostics/Assert.h>
 
 #include "SoftbodyCollection.h"
 
@@ -86,7 +87,7 @@ namespace Quanta
 		if (fromSetIndex == toSetIndex)
 			return;
 
-		assert(toSetIndex < (int)bodySets.size());
+		QT_ASSERT(toSetIndex < (int)bodySets.size(), "Moving a softbody to a set that doesn't exist");
 
 		SoftbodySet& from = bodySets[fromSetIndex];
 		SoftbodySet& to = bodySets[toSetIndex];

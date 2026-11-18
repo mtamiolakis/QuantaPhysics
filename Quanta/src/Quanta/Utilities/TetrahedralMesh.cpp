@@ -1,4 +1,5 @@
 #include <qtpch.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 #include "TetrahedralMesh.h"
 
@@ -24,21 +25,21 @@ namespace Quanta::Utilities
 
 	void TetrahedralMesh::SetSubMeshCount(int count)
 	{
-		assert(count >= 0);
+		QT_ASSERT(count >= 0, "The submesh count can't be negative");
 
 		subMeshDescriptors.resize(count, { 0, 0 });
 	}
 
 	void TetrahedralMesh::SetSubMesh(int index, const TetrahedralSubMeshDescriptor& desc)
 	{
-		assert(index < subMeshDescriptors.size());
+		QT_ASSERT(index < subMeshDescriptors.size(), "Submesh index out of range");
 
 		subMeshDescriptors[index] = desc;
 	}
 
 	const TetrahedralSubMeshDescriptor& TetrahedralMesh::GetSubMesh(int index) const
 	{
-		assert(index < subMeshDescriptors.size());
+		QT_ASSERT(index < subMeshDescriptors.size(), "Submesh index out of range");
 
 		return subMeshDescriptors[index];
 	}
@@ -250,7 +251,7 @@ namespace Quanta::Utilities
 	
 	bool ConvertTetrahedralMeshToSoftbody(const TetrahedralMesh& tetMesh, SoftbodyDescription& outSoftbody, const SoftbodyConversionOptions& options)
 	{
-		assert(tetMesh.SubMeshCount() == options.massPerSubmesh.size());
+		QT_ASSERT(tetMesh.SubMeshCount() == options.massPerSubmesh.size(), "massPerSubmesh needs one mass per submesh");
 
 		using MassDistribution = SoftbodyConversionOptions::MassDistribution;
 		using SubMeshConnection = SoftbodyConversionOptions::SubMeshConnection;

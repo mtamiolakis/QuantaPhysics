@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include <vector>
 #include <Quanta/Shapes/ShapeMemoryLocation.h>
 #include <Quanta/Handles/ShapeHandle.h>
@@ -147,7 +149,7 @@ namespace Quanta
 
 		void Remove(const ShapeHandle handle)
 		{
-			assert(handle.GetShapeTypeIndex() < (int)ShapeType::Count);
+			QT_ASSERT(handle.GetShapeTypeIndex() < (int)ShapeType::Count, "Invalid shape handle: unknown shape type");
 
 			const int shapeIndex = handle.GetIndex();
 
@@ -182,7 +184,7 @@ namespace Quanta
 				case ShapeType::SoftbodyTriangles:
 					GetTypeSet<SoftbodyTrianglesShape>().Remove(shapeIndex);
 					break;
-				default: assert(false); break;
+				default: QT_ASSERT(false, "Unknown shape type"); break;
 			}
 		}
 
@@ -190,7 +192,7 @@ namespace Quanta
 		ShapeDesc GetDescription(const ShapeHandle handle) const
 		{
 			constexpr ShapeType type = ShapeDesc::Type;
-			assert(handle.GetShapeType() == type);
+			QT_ASSERT(handle.GetShapeType() == type, "The shape handle is of a different type than the description asked for");
 
 			return std::get<(size_t)type>(typeSets).shapes[handle.GetIndex()].ToDescription();
 		}
@@ -198,7 +200,7 @@ namespace Quanta
 		template <typename Shape>
 		const Shape& Get(const ShapeHandle handle) const
 		{
-			assert(handle.GetShapeType() == Shape::Type);
+			QT_ASSERT(handle.GetShapeType() == Shape::Type, "The shape handle is of a different type than asked for");
 
 			return std::get<ShapeTypeSet<Shape>>(typeSets).shapes[handle.GetIndex()];
 		}
@@ -206,14 +208,14 @@ namespace Quanta
 		template <typename Shape>
 		Shape& Get(const ShapeHandle handle)
 		{
-			assert(handle.GetShapeType() == Shape::Type);
+			QT_ASSERT(handle.GetShapeType() == Shape::Type, "The shape handle is of a different type than asked for");
 
 			return std::get<ShapeTypeSet<Shape>>(typeSets).shapes[handle.GetIndex()];
 		}
 
 		Math::Bounds ComputeBounds(const ShapeHandle handle, const Math::Pose& worldPose) const
 		{
-			assert(handle.GetShapeTypeIndex() < (int)ShapeType::Count);
+			QT_ASSERT(handle.GetShapeTypeIndex() < (int)ShapeType::Count, "Invalid shape handle: unknown shape type");
 			
 			const int shapeIndex = handle.GetIndex();
 
@@ -237,7 +239,7 @@ namespace Quanta
 				return GetTypeSet<SoftbodySegmentsShape>().shapes[shapeIndex].GetBounds();
 			case ShapeType::SoftbodyTriangles:
 				return GetTypeSet<SoftbodyTrianglesShape>().shapes[shapeIndex].GetBounds();
-			default: assert(false); break;
+			default: QT_ASSERT(false, "Unknown shape type"); break;
 			}
 
 			return Math::Bounds(worldPose.position, worldPose.position); // We should never reach here, but if we do just return an empty bounds.
@@ -302,7 +304,7 @@ namespace Quanta
 				f(GetTypeSet<HeightField>().shapes[handle.GetIndex()]);
 				break;
 			default:
-				assert(false && "Not a non-convex shape");
+				QT_ASSERT(false, "Not a non-convex shape");
 				break;
 			}
 		}
@@ -333,7 +335,7 @@ namespace Quanta
 				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);
 				break;
 			default:
-				assert(false && "Not a dynamic shape");
+				QT_ASSERT(false, "Not a dynamic shape");
 				break;
 			}
 		}
@@ -353,7 +355,7 @@ namespace Quanta
 				f(GetTypeSet<SoftbodyTrianglesShape>().shapes[handle.GetIndex()]);
 				break;
 			default:
-				assert(false && "Not a dynamic shape");
+				QT_ASSERT(false, "Not a dynamic shape");
 				break;
 			}
 		}

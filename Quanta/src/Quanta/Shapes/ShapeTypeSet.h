@@ -6,7 +6,7 @@
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
 {
@@ -57,7 +57,7 @@ namespace Quanta
 			// The next shape added will simply overwrite
 			// the removed shape's slot.
 
-			assert(ShapeExists(index));
+			QT_ASSERT(ShapeExists(index), "Removing a shape that doesn't exist");
 
 			idPool.Release(index);
 		}

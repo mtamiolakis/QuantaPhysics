@@ -3,7 +3,7 @@
 #include <Quanta/Softbodies/SoftbodyView.h>
 
 #include <algorithm>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <cstdint>
 #include <vector>
 
@@ -72,7 +72,7 @@ namespace Quanta::Utilities
 			while (j < faces.size() && faces[j].key == faces[i].key)
 				j++;
 
-			assert(j - i <= 2 && "A face shared by more than two tetrahedra: the mesh is broken");
+			QT_ASSERT(j - i <= 2, "A face shared by more than two tetrahedra: the mesh is broken");
 
 			if (j - i == 1)
 			{

@@ -7,7 +7,7 @@
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
-#include <assert.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
 {
@@ -97,7 +97,7 @@ namespace Quanta
 
 		void SetLayer(int layer)
 		{
-			assert(layer >= 0 && layer < 32);
+			QT_ASSERT(layer >= 0 && layer < 32, "The layer must be in [0, 31]");
 
 			this->layer = (uint8_t)layer;
 		}

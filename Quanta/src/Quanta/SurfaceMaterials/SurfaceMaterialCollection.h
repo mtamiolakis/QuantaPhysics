@@ -6,7 +6,7 @@
 #include <Quanta/SurfaceMaterials/SurfaceMaterial.h>
 
 #include <vector>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
 {
@@ -46,7 +46,7 @@ namespace Quanta
 		void Remove(const SurfaceMaterialHandle handle)
 		{
 			// material 0 should never be removed.
-			assert((int)handle != 0);
+			QT_ASSERT((int)handle != 0, "The default material (0) can't be removed");
 
 			idPool.Release(handle);
 		}

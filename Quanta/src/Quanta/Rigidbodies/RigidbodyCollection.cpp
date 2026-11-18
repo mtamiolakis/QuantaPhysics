@@ -1,4 +1,5 @@
 #include <qtpch.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 #include "RigidbodyCollection.h"
 
@@ -162,7 +163,7 @@ namespace Quanta
 		if (fromSetIndex == toSetIndex)
 			return;
 
-		assert(toSetIndex < (int)bodySets.size());
+		QT_ASSERT(toSetIndex < (int)bodySets.size(), "Moving a rigidbody to a set that doesn't exist");
 
 		RigidbodySet& from = bodySets[fromSetIndex];
 		RigidbodySet& to = bodySets[toSetIndex];
