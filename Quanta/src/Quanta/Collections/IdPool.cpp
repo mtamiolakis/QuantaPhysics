@@ -36,7 +36,7 @@ void Quanta::Collections::IdPool::Release(const int id)
 // Gets if an id is used. Warning: Slow!
 bool Quanta::Collections::IdPool::IsIdUsed(const int id) const
 {
-	if (id >= currId)
+	if (id < 0 || id >= currId)
 	{
 		return false;
 	}
