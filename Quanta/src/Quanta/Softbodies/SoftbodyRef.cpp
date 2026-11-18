@@ -356,7 +356,8 @@ namespace Quanta
 	DistanceConstraint& DistanceConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		return body.distanceConstraints[body.distanceConstraintHandleToMaterialIndex[index]];
+		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
+		return body.distanceConstraints[body.distanceConstraintHandleToMemoryLocation[index].GetIndex()];
 	}
 
 	DistanceConstraintRef::DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -398,22 +399,6 @@ namespace Quanta
 		return GetInternalConstraint().b;
 	}
 
-	void DistanceConstraintRef::SetParticleAIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().a = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void DistanceConstraintRef::SetParticleBIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().b = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
 	float DistanceConstraintRef::GetRestDistance() const
 	{
 		return GetInternalConstraint().restDistance;
@@ -438,7 +423,8 @@ namespace Quanta
 	VolumeConstraint& VolumeConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		return body.volumeConstraints[body.volumeConstraintHandleToMaterialIndex[index]];
+		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
+		return body.volumeConstraints[body.volumeConstraintHandleToMemoryLocation[index].GetIndex()];
 	}
 
 	VolumeConstraintRef::VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -455,7 +441,7 @@ namespace Quanta
 	{
 		Softbody& body = GetConstraintBody();
 
-		return body.distanceConstraintHandleToMaterialIndex[index];
+		return body.volumeConstraintHandleToMaterialIndex[index];
 	}
 	
 	void VolumeConstraintRef::SetMaterial(int newMaterialIndex) const
@@ -488,38 +474,6 @@ namespace Quanta
 	int VolumeConstraintRef::GetParticleDIndex() const
 	{
 		return GetInternalConstraint().d;
-	}
-
-	void VolumeConstraintRef::SetParticleAIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().a = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleBIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().b = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleCIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().c = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleDIndex(int index) const
-	{
-		QT_ASSERT(Validation::IsIndex(index, (size_t)GetConstraintBody().ParticleCount()), "Particle index out of range");
-
-		GetInternalConstraint().d = index;
-		physicsWorld->MarkToWake(handle);
 	}
 
 	float VolumeConstraintRef::GetRestVolume() const

@@ -74,10 +74,6 @@ namespace Quanta
 
 		int GetParticleBIndex() const;
 
-		void SetParticleAIndex(int index) const;
-
-		void SetParticleBIndex(int index) const;
-
 		float GetRestDistance() const;
 
 		void SetRestDistance(float restDistance) const;
@@ -110,14 +106,6 @@ namespace Quanta
 		int GetParticleCIndex() const;
 
 		int GetParticleDIndex() const;
-
-		void SetParticleAIndex(int index) const;
-
-		void SetParticleBIndex(int index) const;
-
-		void SetParticleCIndex(int index) const;
-
-		void SetParticleDIndex(int index) const;
 
 		float GetRestVolume() const;
 
