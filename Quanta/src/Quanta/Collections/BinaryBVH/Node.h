@@ -3,7 +3,7 @@
 #include <Quanta/Collections/BinaryBVH/NodeChild.h>
 
 #include <stdint.h>
-#include <assert.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta::Collections
 {
@@ -59,7 +59,7 @@ namespace Quanta::Collections
         /// <param name="childIndexInParent">The child index (0 or 1) this node has in the parent node.</param>
         NodeMetadata(int parentNodeIndex, int childIndexInParent)
         {
-            assert((childIndexInParent & ~1) == 0 && "Only index 0 or 1 is valid");
+            QT_ASSERT((childIndexInParent & ~1) == 0, "Only index 0 or 1 is valid");
 
             packedValue = (1u << k_ValidityBitShift) | (((uint32_t)childIndexInParent << k_ChildIndexInParentShift) & k_ChildIndexInParentMask) | ((uint32_t)parentNodeIndex & k_ParentNodeIndexMask);
         }

@@ -14,7 +14,7 @@
 
 #include <Quanta/Shapes/ShapeCategory.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <type_traits>
 
 namespace Quanta
@@ -229,7 +229,7 @@ namespace Quanta
 		case ShapeType::Capsule: return TestOverlapAnyOrder(a, poseA, shapes.Get<Capsule>(b), poseB);
 		case ShapeType::TriangleMesh: return TestOverlap(a, poseA, shapes.Get<TriangleMesh>(b), poseB);
 		case ShapeType::HeightField: return TestOverlap(a, poseA, shapes.Get<HeightField>(b), poseB);
-		default: assert(false); return false;
+		default: QT_ASSERT(false, "Overlap isn't supported for this shape type"); return false;
 		}
 	}
 

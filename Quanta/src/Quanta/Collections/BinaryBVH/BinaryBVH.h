@@ -13,7 +13,7 @@
 #include <vector>
 #include <algorithm>
 #include <numeric>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <cmath>
 #include <type_traits>
 
@@ -919,7 +919,7 @@ namespace Quanta::Collections
         /// <returns>The former index of the leaf that was moved into the removed leaf slot. If the removed leaf was the last one in the list -1 is returned.</returns>
         int RemoveAtSwapBack(int leafIndex)
         {
-            assert(leafIndex >= 0 && leafIndex < (int)leaves.size() && "Leaf index out of range");
+            QT_ASSERT(leafIndex >= 0 && leafIndex < (int)leaves.size(), "Leaf index out of range");
 
             Leaf leaf = leaves[leafIndex];
 
@@ -1264,9 +1264,9 @@ namespace Quanta::Collections
             const int leafCount = LeafCount();
             const int nodeCount = (int)nodes.size();
 
-            assert(nodesMetadata.size() == nodes.size() && "Node and metadata arrays differ in size");
-            assert(nodeCount == std::max(1, leafCount - 1) && "Wrong node count for the leaf count");
-            assert(!nodesMetadata[0].IsSet() && "The root has a parent");
+            QT_ASSERT(nodesMetadata.size() == nodes.size(), "Node and metadata arrays differ in size");
+            QT_ASSERT(nodeCount == std::max(1, leafCount - 1), "Wrong node count for the leaf count");
+            QT_ASSERT(!nodesMetadata[0].IsSet(), "The root has a parent");
 
             // Every non-root node and every leaf must be referenced exactly once.
             std::vector<int> nodeReferences(nodeCount, 0);
@@ -1280,7 +1280,7 @@ namespace Quanta::Collections
                 const int childCount = n == 0 ? std::min(leafCount, 2) : 2;
 
                 if (n != 0)
-                    assert(nodesMetadata[n].IsSet() && "A non-root node has no parent");
+                    QT_ASSERT(nodesMetadata[n].IsSet(), "A non-root node has no parent");
 
                 for (int i = 0; i < childCount; i++)
                 {
@@ -1289,10 +1289,9 @@ namespace Quanta::Collections
                     if (child.IsLeaf())
                     {
                         const int leafIndex = child.GetLeafIndex();
-                        assert(leafIndex >= 0 && leafIndex < leafCount && "Leaf index out of range");
-                        assert(child.leafCount == 1 && "A leaf child must have a leaf count of 1");
-                        assert(leaves[leafIndex].GetParentNodeIndex() == n && leaves[leafIndex].GetChildIndexInParent() == i
-                            && "Leaf doesn't point back at the slot holding it");
+                        QT_ASSERT(leafIndex >= 0 && leafIndex < leafCount, "Leaf index out of range");
+                        QT_ASSERT(child.leafCount == 1, "A leaf child must have a leaf count of 1");
+                        QT_ASSERT(leaves[leafIndex].GetParentNodeIndex() == n && leaves[leafIndex].GetChildIndexInParent() == i, "Leaf doesn't point back at the slot holding it");
 
                         leafReferences[leafIndex]++;
                     }
@@ -1300,27 +1299,24 @@ namespace Quanta::Collections
                     {
                         // Index 0 would be the root, e.g. a zeroed slot.
                         const int childNodeIndex = child.GetNodeIndex();
-                        assert(childNodeIndex > 0 && childNodeIndex < nodeCount && "Node index out of range, or points at the root");
+                        QT_ASSERT(childNodeIndex > 0 && childNodeIndex < nodeCount, "Node index out of range, or points at the root");
 
-                        assert((!ordered || childNodeIndex > n) && "Tree marked ordered has a child before its parent");
+                        QT_ASSERT((!ordered || childNodeIndex > n), "Tree marked ordered has a child before its parent");
 
                         const NodeMetadata meta = nodesMetadata[childNodeIndex];
-                        assert(meta.IsSet() && meta.GetParentNodeIndex() == n && meta.GetChildIndexInParent() == i
-                            && "Node metadata doesn't point back at the slot holding it");
+                        QT_ASSERT(meta.IsSet() && meta.GetParentNodeIndex() == n && meta.GetChildIndexInParent() == i, "Node metadata doesn't point back at the slot holding it");
 
                         // A moved node's parent must be moved, or RebuildMoved never reaches it.
-                        assert((!meta.IsMoved() || nodesMetadata[n].IsMoved()) && "A moved node under an unmoved parent");
+                        QT_ASSERT((!meta.IsMoved() || nodesMetadata[n].IsMoved()), "A moved node under an unmoved parent");
 
                         const Node& childNode = nodes[childNodeIndex];
-                        assert(child.leafCount == childNode.ChildA.leafCount + childNode.ChildB.leafCount
-                            && "Leaf count isn't the sum of the children's");
+                        QT_ASSERT(child.leafCount == childNode.ChildA.leafCount + childNode.ChildB.leafCount, "Leaf count isn't the sum of the children's");
 
                         // Exact containment: Refit combines with min/max.
                         if (checkBounds)
                         {
                             const Simd::Bounds4 bounds = child.GetBounds();
-                            assert(bounds.Contains(childNode.ChildA.GetBounds()) && bounds.Contains(childNode.ChildB.GetBounds())
-                                && "Bounds don't contain the children's bounds");
+                            QT_ASSERT(bounds.Contains(childNode.ChildA.GetBounds()) && bounds.Contains(childNode.ChildB.GetBounds()), "Bounds don't contain the children's bounds");
                         }
 
                         nodeReferences[childNodeIndex]++;
@@ -1329,15 +1325,15 @@ namespace Quanta::Collections
             }
 
             for (int n = 1; n < nodeCount; n++)
-                assert(nodeReferences[n] == 1 && "A node is referenced by no slot or by several");
+                QT_ASSERT(nodeReferences[n] == 1, "A node is referenced by no slot or by several");
 
             for (int l = 0; l < leafCount; l++)
-                assert(leafReferences[l] == 1 && "A leaf is referenced by no slot or by several");
+                QT_ASSERT(leafReferences[l] == 1, "A leaf is referenced by no slot or by several");
 
             int rootLeafCount = 0;
             if (leafCount > 0) rootLeafCount += nodes[0].ChildA.leafCount;
             if (leafCount > 1) rootLeafCount += nodes[0].ChildB.leafCount;
-            assert(rootLeafCount == leafCount && "The root's leaf counts don't add up to the tree's leaf count");
+            QT_ASSERT(rootLeafCount == leafCount, "The root's leaf counts don't add up to the tree's leaf count");
 #else
             (void)checkBounds;
 #endif

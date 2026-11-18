@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <utility>
 
 #include <Quanta/Math/Math.h>
@@ -68,7 +68,7 @@ namespace Quanta
 		DistanceJointDescription(const DistanceJointEnd& a, const DistanceJointEnd& b, float length)
 			: endA(a), endB(b), minDistance(length), maxDistance(length)
 		{
-			assert(a.kind != DistanceJointEnd::Kind::World || b.kind != DistanceJointEnd::Kind::World);
+			QT_ASSERT(a.kind != DistanceJointEnd::Kind::World || b.kind != DistanceJointEnd::Kind::World, "A distance joint needs at least one body end");
 
 			const bool swap = a.kind == DistanceJointEnd::Kind::World
 				|| (a.kind == DistanceJointEnd::Kind::Rigidbody && b.kind == DistanceJointEnd::Kind::Particle);
@@ -111,7 +111,7 @@ namespace Quanta
 		// Free between min and max: a rope is SetRange(0, length).
 		void SetRange(float min, float max)
 		{
-			assert(min <= max);
+			QT_ASSERT(min <= max, "The minimum distance is larger than the maximum");
 			minDistance = min;
 			maxDistance = max;
 		}

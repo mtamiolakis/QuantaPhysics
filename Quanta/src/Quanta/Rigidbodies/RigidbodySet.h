@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include "QUANTA_API.h"
 
 #include <Quanta/Handles/RigidbodyHandle.h>
@@ -103,8 +105,8 @@ namespace Quanta {
 
 			if (!desc.isKinematic)
 			{
-				assert(desc.mass > 0.0f);
-				assert(desc.inertia.inertiaTensor.x > 0.0f && desc.inertia.inertiaTensor.y > 0.0f && desc.inertia.inertiaTensor.z > 0.0f);
+				QT_ASSERT(desc.mass > 0.0f, "A dynamic rigidbody needs a positive mass");
+				QT_ASSERT(desc.inertia.inertiaTensor.x > 0.0f && desc.inertia.inertiaTensor.y > 0.0f && desc.inertia.inertiaTensor.z > 0.0f, "A dynamic rigidbody needs a positive inertia tensor");
 
 				invMass = 1.0f / desc.mass;
 				invInertia = Math::Vector3(1.0f / desc.inertia.inertiaTensor.x, 1.0f / desc.inertia.inertiaTensor.y, 1.0f / desc.inertia.inertiaTensor.z);

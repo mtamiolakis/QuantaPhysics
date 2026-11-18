@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Collisions/Collider.h>
 #include <Quanta/Collisions/ColliderDescription.h>
@@ -132,7 +134,7 @@ namespace Quanta
 			}
 			case OwnerType::Softbody:
 			{
-				assert(ShapeCollection::IsDynamic(desc.shape.GetShapeType()) && "Softbody colliders need a dynamic shape");
+				QT_ASSERT(ShapeCollection::IsDynamic(desc.shape.GetShapeType()), "Softbody colliders need a dynamic shape");
 
 				const SoftbodyHandle body = desc.owner.GetOwnerHandle();
 				const Softbody& sb = softbodies.GetInternalSoftbody(body);
@@ -142,7 +144,7 @@ namespace Quanta
 				Math::Bounds bounds = Math::Bounds::Zero();
 				shapes.VisitDynamic(desc.shape, [&](auto& shape)
 					{
-						assert(shape.core.body == body && "The shape was made for another softbody");
+						QT_ASSERT(shape.core.body == body, "The shape was made for another softbody");
 						shape.OnAttach(view, handle, sb.topologyVersion);
 						bounds = shape.GetBounds();
 					});
@@ -158,7 +160,7 @@ namespace Quanta
 			}
 
 			default:
-				assert(false);
+				QT_ASSERT(false, "Unknown collider owner type");
 			}
 
 			return handle;
@@ -166,7 +168,7 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle, ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase, CollisionFilter& collisionFilter)
 		{
-			assert(idPool.IsIdUsed(handle));
+			QT_ASSERT(idPool.IsIdUsed(handle), "Removing a collider that doesn't exist");
 
 			// Get the collider data
 			Collider& col = colliders[handle];

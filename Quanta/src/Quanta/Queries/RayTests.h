@@ -5,7 +5,7 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Math/Geometry.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
 {
@@ -57,7 +57,7 @@ namespace Quanta
 		}
 		}
 
-		assert(false);
+		QT_ASSERT(false, "Raycast isn't supported for this shape type");
 		return false; // We should never reach here.
 	}
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include <Quanta/Collections/IdPool.h>
 #include <Quanta/Collections/ThreadPool.h>
 #include <Quanta/Utilities/ParallelFor.h>
@@ -495,7 +497,7 @@ namespace Quanta
 		// Moves a sleeping island back to the active sets: its bodies, their joints, and their colliders to the active tree.
 		void WakeIsland(ActivityContext& context, const int setIndex)
 		{
-			assert(setIndex > 0);
+			QT_ASSERT(setIndex > 0, "Set 0 is the active set, it can't be woken");
 
 			// From the back: removing the last body never swaps another one into its place.
 			{

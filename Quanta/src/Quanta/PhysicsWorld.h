@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include <QUANTA_API.h>
 
 #include <Quanta/Solver/ConstraintGraph.h>
@@ -191,7 +193,7 @@ namespace Quanta
 
 		void Remove(const SoftbodyHandle handle)
 		{
-			assert(softbodies.SoftbodyExists(handle));
+			QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
 
 			// Before removing the body, remove all attached joints, if any.
 			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
@@ -246,7 +248,7 @@ namespace Quanta
 
 		void Remove(const RigidbodyHandle& handle)
 		{
-			assert(rigidbodies.RigidbodyExists(handle));
+			QT_ASSERT(rigidbodies.RigidbodyExists(handle), "Removing a rigidbody that doesn't exist");
 
 			// Before removing the body, remove all attached joints, if any.
 			std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
