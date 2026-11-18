@@ -146,7 +146,8 @@ project "Quanta"
 	filter "configurations:Debug"
 		defines
 		{
-			"QT_DEBUG"
+			"QT_DEBUG",
+			"QT_ENABLE_DIAGNOSTICS"
 		}
 		symbols "On"
 
@@ -237,7 +238,8 @@ project "QuantaRenderer"
 	filter "configurations:Debug"
 		defines
 		{
-			"QT_DEBUG"
+			"QT_DEBUG",
+			"QT_ENABLE_DIAGNOSTICS"
 		}
 		symbols "On"
 
