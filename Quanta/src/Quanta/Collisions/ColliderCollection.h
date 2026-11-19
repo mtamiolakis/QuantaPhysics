@@ -196,6 +196,9 @@ namespace Quanta
 			// Remove from collisionFilter
 			collisionFilter.RemoveCollider(handle);
 
+			// The freed slot refers to no shape (the in-use checks skip it).
+			col.shape = ShapeHandle();
+
 			// Just remove from pool
 			idPool.Release(handle);
 		}

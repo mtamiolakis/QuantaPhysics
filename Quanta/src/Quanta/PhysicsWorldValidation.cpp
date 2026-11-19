@@ -4,7 +4,8 @@
 
 #include <Quanta/Diagnostics/Validation.h>
 
-// Checks of what users pass into the world. Asserts only: without QT_ENABLE_DIAGNOSTICS these are empty.
+// Checks of what users pass into the world: asserts for invalid input, logs for legal but surprising input.
+// Without QT_ENABLE_DIAGNOSTICS these are empty.
 namespace Quanta
 {
 	using namespace Validation;
@@ -358,5 +359,96 @@ namespace Quanta
 		QT_ASSERT(IsPositive(capsule.radius), "The query capsule's radius must be positive");
 		QT_ASSERT(IsNonNegative(capsule.halfHeight), "The query capsule's height can't be negative");
 		QT_ASSERT(IsValidPose(pose), "The query pose must be finite, with a non-zero rotation");
+	}
+
+	// ------ Feedback logs -------
+
+	void PhysicsWorld::WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const
+	{
+#ifdef QT_ENABLE_DIAGNOSTICS
+		auto immovable = [&](RigidbodyHandle b) { return !b.IsValid() || (BodyExists(b) && rigidbodies.GetInternalBodyState(b).invMass == 0.0f); };
+		if (!BodyExists(body) || !immovable(body) || !immovable(connectedBody))
+			return;
+
+		if (connectedBody.IsValid())
+			QT_LOG_WARNING("%s joint between rigidbodies %d and %d: both are kinematic, so the joint has no effect", jointType, (int)body, (int)connectedBody);
+		else
+			QT_LOG_WARNING("%s joint between kinematic rigidbody %d and the world: neither side can move, so the joint has no effect", jointType, (int)body);
+#endif
+	}
+
+	void PhysicsWorld::WarnIfJointCantMove(const DistanceJointDescription& desc)
+	{
+#ifdef QT_ENABLE_DIAGNOSTICS
+		auto immovable = [&](const DistanceJointEnd& end)
+			{
+				switch (end.kind)
+				{
+				case DistanceJointEnd::Kind::Rigidbody:
+					return BodyExists(end.rigidbody) && rigidbodies.GetInternalBodyState(end.rigidbody).invMass == 0.0f;
+				case DistanceJointEnd::Kind::Particle:
+				{
+					if (!BodyExists(end.softbody))
+						return false;
+					const Softbody& body = softbodies.GetInternalSoftbody(end.softbody);
+					return IsIndex(end.particle, (size_t)body.ParticleCount()) && body.particles[end.particle].invMass == 0.0f;
+				}
+				default:
+					return true;   // The world
+				}
+			};
+
+		if (immovable(desc.GetEndA()) && immovable(desc.GetEndB()))
+			QT_LOG_WARNING("Distance joint: neither end can move (the world, kinematic rigidbodies or pinned particles), so the joint has no effect");
+#endif
+	}
+
+	void PhysicsWorld::WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const
+	{
+#ifdef QT_ENABLE_DIAGNOSTICS
+		if (desc.owner.GetOwnerType() != OwnerType::Rigidbody || desc.isTrigger)
+			return;
+
+		const ShapeType type = desc.shape.GetShapeType();
+		if (type != ShapeType::TriangleMesh && type != ShapeType::HeightField)
+			return;
+
+		const RigidbodyHandle body(desc.owner.GetOwnerHandle());
+		if (BodyExists(body) && rigidbodies.GetInternalBodyState(body).invMass != 0.0f)
+			QT_LOG_WARNING("Collider on dynamic rigidbody %d: %s shapes have no volume, so they add no mass or inertia to the body. They're meant for static and kinematic bodies",
+				(int)body, type == ShapeType::TriangleMesh ? "Triangle mesh" : "Height field");
+#endif
+	}
+
+	void PhysicsWorld::ErrorIfInUse(const ShapeHandle shape) const
+	{
+#ifdef QT_ENABLE_DIAGNOSTICS
+		// Freed collider slots have no shape, so only live colliders match.
+		int users = 0;
+		for (const Collider& col : colliders.colliders)
+			if (col.shape.IsValid() && col.shape.GetRawValue() == shape.GetRawValue())
+				users++;
+
+		static const char* const kNames[] = { "sphere", "box", "capsule", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
+		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
+
+		if (users > 0)
+			QT_LOG_ERROR("Removing a %s shape (index %d) that %d collider(s) still use: they'll refer to a freed or reused shape. Remove the colliders first",
+				shape.GetShapeTypeIndex() < (int)ShapeType::Count ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
+#endif
+	}
+
+	void PhysicsWorld::ErrorIfInUse(const SurfaceMaterialHandle material) const
+	{
+#ifdef QT_ENABLE_DIAGNOSTICS
+		int users = 0;
+		for (const Collider& col : colliders.colliders)
+			if (col.shape.IsValid() && col.surfaceMaterial == material)
+				users++;
+
+		if (users > 0)
+			QT_LOG_ERROR("Removing surface material %d that %d collider(s) still use: they'll refer to a freed or reused material. Change their material first",
+				(int)material, users);
+#endif
 	}
 }
