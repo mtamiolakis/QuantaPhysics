@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
 
 #include <QUANTA_API.h>
 
@@ -102,6 +103,13 @@ namespace Quanta
 		void Validate(const Sphere& sphere, const Math::Pose& pose) const;
 		void Validate(const Box& box, const Math::Pose& pose) const;
 		void Validate(const Capsule& capsule, const Math::Pose& pose) const;
+
+		// ------ Feedback logs for legal but surprising input (PhysicsWorldValidation.cpp): empty without QT_ENABLE_DIAGNOSTICS ------
+		void WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const;
+		void WarnIfJointCantMove(const DistanceJointDescription& desc);
+		void WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const;
+		void ErrorIfInUse(const ShapeHandle shape) const;
+		void ErrorIfInUse(const SurfaceMaterialHandle material) const;
 
 		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit)
 		{
@@ -331,6 +339,7 @@ namespace Quanta
 		JointHandle Add(const DistanceJointDescription& desc)
 		{
 			Validate(desc);
+			WarnIfJointCantMove(desc);
 
 			// Awake joint bodies.
 			DistanceJointEnd endA = desc.GetEndA();
@@ -347,6 +356,7 @@ namespace Quanta
 		JointHandle Add(const FixedJointDescription& desc)
 		{
 			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Fixed");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -356,6 +366,7 @@ namespace Quanta
 		JointHandle Add(const BallJointDescription& desc)
 		{
 			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Ball");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -365,6 +376,7 @@ namespace Quanta
 		JointHandle Add(const HingeJointDescription& desc)
 		{
 			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Hinge");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -374,6 +386,7 @@ namespace Quanta
 		JointHandle Add(const SliderJointDescription& desc)
 		{
 			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Slider");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -422,6 +435,7 @@ namespace Quanta
 		void Remove(const ShapeHandle handle)
 		{
 			QT_ASSERT(shapes.ShapeExists(handle), "Removing a shape that doesn't exist");
+			ErrorIfInUse(handle);
 			shapes.Remove(handle);
 		}
 
@@ -451,6 +465,7 @@ namespace Quanta
 		void Remove(const SurfaceMaterialHandle handle)
 		{
 			QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Removing a surface material that doesn't exist");
+			ErrorIfInUse(handle);
 			surfaceMaterials.Remove(handle);
 		}
 
@@ -464,6 +479,7 @@ namespace Quanta
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
 			Validate(desc);
+			WarnIfStaticShapeOnDynamicBody(desc);
 
 			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 

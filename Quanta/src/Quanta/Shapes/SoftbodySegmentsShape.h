@@ -14,6 +14,7 @@
 #include <Quanta/Simd/Bounds4.h>
 
 #include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
 #include <cmath>
 
 namespace Quanta
@@ -153,6 +154,26 @@ namespace Quanta
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
+
+#ifdef QT_ENABLE_DIAGNOSTICS
+			// Self collision only skips neighbouring segments: shorter than the diameter, the next ones touch at rest.
+			if (core.selfCollision)
+			{
+				uint32_t shortCount = 0;
+				for (uint32_t s = 0; s < SegmentCount(); s++)
+				{
+					uint32_t v0, v1;
+					SegmentEnds(s, v0, v1);
+					const float length = (view.positions[core.vertices[v1]] - view.positions[core.vertices[v0]]).Length();
+					if (length < 0.999f * 2.0f * core.radius)
+						shortCount++;
+				}
+
+				if (shortCount > 0)
+					QT_LOG_WARNING("Segments shape of softbody %d: %u of %u segments are shorter than the diameter (%.4f m), so self collision may jitter at rest. Make segments at least 2 * radius long",
+						(int)core.body, shortCount, SegmentCount(), 2.0f * core.radius);
+			}
+#endif
 		}
 
 		// When its collider is removed: frees the per-body data. The shape can then be attached again.
