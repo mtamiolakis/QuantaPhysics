@@ -223,11 +223,17 @@ namespace Quanta
 
 	CollisionDetectionMode RigidbodyRef::GetCollisionDetectionMode() const
 	{
+		if (!IsValid())
+			return CollisionDetectionMode::Speculative;
+
 		return physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle);
 	}
 
 	void RigidbodyRef::SetCollisionDetectionMode(CollisionDetectionMode mode) const
 	{
+		if (!IsValid())
+			return;
+
 		physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
 	}
 
