@@ -20,6 +20,15 @@
             "cacheVariables": {
                 "QUANTA_BUILD_SAMPLES": "OFF"
             }
+        },
+        {
+            "name": "engine",
+            "displayName": "Engine only",
+            "inherits": "base",
+            "cacheVariables": {
+                "QUANTA_BUILD_TESTS": "OFF",
+                "QUANTA_BUILD_SAMPLES": "OFF"
+            }
         }
     ],
 
@@ -28,7 +37,9 @@
         { "name": "release",          "configurePreset": "default",  "configuration": "Release" },
         { "name": "profile",          "configurePreset": "default",  "configuration": "Profile" },
         { "name": "headless-debug",   "configurePreset": "headless", "configuration": "Debug" },
-        { "name": "headless-release", "configurePreset": "headless", "configuration": "Release" }
+        { "name": "headless-release", "configurePreset": "headless", "configuration": "Release" },
+        { "name": "engine-debug",   "configurePreset": "engine", "configuration": "Debug" },
+        { "name": "engine-release", "configurePreset": "engine", "configuration": "Release" }
     ],
 
     "testPresets": [
