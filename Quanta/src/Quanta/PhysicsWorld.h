@@ -618,7 +618,7 @@ namespace Quanta
 
 		// ------ Queries ------
 		// Closest hit.
-		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
+		bool Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			QT_PROFILE_SCOPE("Raycast");
 			Validate(ray);
@@ -634,7 +634,7 @@ namespace Quanta
 		}
 
 		// Any hit: stop at the first.
-		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
+		bool RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			QT_PROFILE_SCOPE("Raycast Any");
 			Validate(ray);
@@ -650,7 +650,7 @@ namespace Quanta
 		}
 
 		// Every hit, nearest first.
-		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
+		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Raycast All");
 			Validate(ray);
