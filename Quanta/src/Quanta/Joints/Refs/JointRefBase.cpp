@@ -14,7 +14,7 @@ namespace Quanta
 
 	bool JointRefBase::IsValid() const
 	{
-		return physicsWorld->joints.JointExists(handle);
+		return physicsWorld != nullptr && physicsWorld->joints.JointExists(handle);
 	}
 
 	const JointMemoryLocation& JointRefBase::GetMemoryLocation() const

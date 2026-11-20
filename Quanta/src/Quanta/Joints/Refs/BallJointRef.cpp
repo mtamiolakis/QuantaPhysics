@@ -184,7 +184,6 @@ namespace Quanta
 	void BallJointRef::SetSwingLimit(float halfAngle, float compliance, float restitution) const
 	{
 		SetSwingLimits(-halfAngle, halfAngle, -halfAngle, halfAngle, compliance, restitution);
-		WakeAffectedBodies();
 	}
 
 	void BallJointRef::SetSwingLimits(float yMin, float yMax, float zMin, float zMax, float compliance, float restitution) const
