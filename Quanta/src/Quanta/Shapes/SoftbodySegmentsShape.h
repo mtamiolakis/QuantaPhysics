@@ -13,7 +13,8 @@
 #include <Quanta/Simd/Float4.h>
 #include <Quanta/Simd/Bounds4.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
 #include <cmath>
 
 namespace Quanta
@@ -94,7 +95,7 @@ namespace Quanta
 				}
 			}
 
-			assert(bodySegments.size() % 2 == 0 && "Segments need 2 particle indices each");
+			QT_ASSERT(bodySegments.size() % 2 == 0, "Segments need 2 particle indices each");
 
 			// The particles the segments use, in the order they're first met, and each one's place among them.
 			core.vertices.clear();
@@ -104,7 +105,7 @@ namespace Quanta
 			for (size_t i = 0; i < bodySegments.size(); i++)
 			{
 				const uint32_t particle = bodySegments[i];
-				assert(particle < view.positions.size && "Segment end out of range");
+				QT_ASSERT(particle < view.positions.size, "Segment end out of range");
 
 				if (vertexOf[particle] == UINT32_MAX)
 				{
@@ -149,10 +150,30 @@ namespace Quanta
 		// Once, when its collider is added: its segments and particles, and their positions.
 		void OnAttach(const SoftbodyView& view, ColliderHandle collider, uint32_t topologyVersion)
 		{
-			assert(!core.collider.IsValid() && "A dynamic shape belongs to one collider");
+			QT_ASSERT(!core.collider.IsValid(), "A dynamic shape belongs to one collider");
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
+
+#ifdef QT_ENABLE_DIAGNOSTICS
+			// Self collision only skips neighbouring segments: shorter than the diameter, the next ones touch at rest.
+			if (core.selfCollision)
+			{
+				uint32_t shortCount = 0;
+				for (uint32_t s = 0; s < SegmentCount(); s++)
+				{
+					uint32_t v0, v1;
+					SegmentEnds(s, v0, v1);
+					const float length = (view.positions[core.vertices[v1]] - view.positions[core.vertices[v0]]).Length();
+					if (length < 0.999f * 2.0f * core.radius)
+						shortCount++;
+				}
+
+				if (shortCount > 0)
+					QT_LOG_WARNING("Segments shape of softbody %d: %u of %u segments are shorter than the diameter (%.4f m), so self collision may jitter at rest. Make segments at least 2 * radius long",
+						(int)core.body, shortCount, SegmentCount(), 2.0f * core.radius);
+			}
+#endif
 		}
 
 		// When its collider is removed: frees the per-body data. The shape can then be attached again.
@@ -216,7 +237,7 @@ namespace Quanta
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
-			assert(!core.accelStale && "Prepare the shape before querying it");
+			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
 			hashGrid.Query(bounds, std::forward<F>(f));
 		}
 

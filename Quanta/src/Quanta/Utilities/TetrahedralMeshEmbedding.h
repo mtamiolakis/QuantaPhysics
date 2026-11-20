@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/PhysicsWorld.h>
+#include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Math/Geometry.h>
 
 #include <limits>
@@ -39,6 +40,7 @@ namespace Quanta::Utilities
 			// Can't bind without tets.
 			if (desc.volumeConstraints.size() == 0)
 			{
+				QT_LOG_ERROR("Mesh embedding: the softbody has no volume constraints (tetrahedra) to bind the mesh to");
 				return false;
 			}
 

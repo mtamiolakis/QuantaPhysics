@@ -1,4 +1,6 @@
 #include "qtpch.h"
+#include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
 
 #include "SoftbodyCollection.h"
 
@@ -74,6 +76,32 @@ namespace Quanta
 		SoftbodyMemoryLocation memLoc(0, index);
 		SaveHandleToMemoryLocationMapping(handle, memLoc);
 
+#ifdef QT_ENABLE_DIAGNOSTICS
+		// A body with constraints but some particles outside all of them: those fall away on their own, usually an import mistake.
+		if (!desc.distanceConstraints.empty() || !desc.volumeConstraints.empty())
+		{
+			std::vector<uint8_t> used(desc.particles.size(), 0);
+			auto mark = [&](int i) { if (i >= 0 && (size_t)i < used.size()) used[i] = 1; };
+
+			for (const DistanceConstraintDescription& c : desc.distanceConstraints)
+			{
+				mark(c.particleAIndex);
+				mark(c.particleBIndex);
+			}
+			for (const VolumeConstraintDescription& c : desc.volumeConstraints)
+			{
+				mark(c.particleAIndex);
+				mark(c.particleBIndex);
+				mark(c.particleCIndex);
+				mark(c.particleDIndex);
+			}
+
+			const size_t loose = (size_t)std::count(used.begin(), used.end(), (uint8_t)0);
+			if (loose > 0)
+				QT_LOG_WARNING("Softbody %d: %zu of %zu particles aren't part of any constraint, so they move on their own", (int)handle, loose, desc.particles.size());
+		}
+#endif
+
 		return handle;
 	}
 
@@ -86,7 +114,7 @@ namespace Quanta
 		if (fromSetIndex == toSetIndex)
 			return;
 
-		assert(toSetIndex < (int)bodySets.size());
+		QT_ASSERT(toSetIndex < (int)bodySets.size(), "Moving a softbody to a set that doesn't exist");
 
 		SoftbodySet& from = bodySets[fromSetIndex];
 		SoftbodySet& to = bodySets[toSetIndex];

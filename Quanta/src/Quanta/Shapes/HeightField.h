@@ -14,7 +14,7 @@
 #include <vector>
 #include <cstdint>
 #include <cmath>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <algorithm>
 #include <type_traits>
 
@@ -43,9 +43,9 @@ namespace Quanta
 			: countX(desc.countX), countZ(desc.countZ), holes(desc.holes), scale(desc.scale),
 			activeEdgeCosThreshold(std::cos(desc.activeEdgeAngle))
 		{
-			assert(countX >= 2 && countZ >= 2 && "Height field: needs at least 2 samples along each axis");
-			assert(desc.heights.size() == (size_t)countX * countZ && "Height field: needs countX * countZ heights");
-			assert((holes.empty() || holes.size() == (size_t)CellsX() * CellsZ()) && "Height field: holes are one per cell");
+			QT_ASSERT(countX >= 2 && countZ >= 2, "Height field: needs at least 2 samples along each axis");
+			QT_ASSERT(desc.heights.size() == (size_t)countX * countZ, "Height field: needs countX * countZ heights");
+			QT_ASSERT((holes.empty() || holes.size() == (size_t)CellsX() * CellsZ()), "Height field: holes are one per cell");
 
 			heights.resize(desc.heights.size());
 			for (size_t i = 0; i < heights.size(); i++)

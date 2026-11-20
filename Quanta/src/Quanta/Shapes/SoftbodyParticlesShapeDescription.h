@@ -36,7 +36,7 @@ namespace Quanta
 		/// <param name="particleRadius">The particle radius. Set to -1.0f for automatic radius (The automatic radius is calculated based on the surface triangles of the body).</param>
 		/// <param name="selfCollision">Whether collision should happen, between the primitives of this shape.</param>
 		SoftbodyParticlesShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& particleIndices, float particleRadius = -1.0f, bool selfCollision = false)
-			:body(body), particleRadius(particleRadius), particles(particleIndices), selfCollision(false)
+			:body(body), particleRadius(particleRadius), particles(particleIndices), selfCollision(selfCollision)
 		{}
 	};
 }

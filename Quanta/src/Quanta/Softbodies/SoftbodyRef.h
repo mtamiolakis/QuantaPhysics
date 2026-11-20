@@ -48,6 +48,8 @@ namespace Quanta
 		void SetInvMass(float invMass) const;
 
 		float GetInvMass() const;
+
+		Math::Vector3 GetPosition() const;
 	};
 
 	class QUANTA_API DistanceConstraintRef
@@ -73,10 +75,6 @@ namespace Quanta
 		int GetParticleAIndex() const;
 
 		int GetParticleBIndex() const;
-
-		void SetParticleAIndex(int index) const;
-
-		void SetParticleBIndex(int index) const;
 
 		float GetRestDistance() const;
 
@@ -110,14 +108,6 @@ namespace Quanta
 		int GetParticleCIndex() const;
 
 		int GetParticleDIndex() const;
-
-		void SetParticleAIndex(int index) const;
-
-		void SetParticleBIndex(int index) const;
-
-		void SetParticleCIndex(int index) const;
-
-		void SetParticleDIndex(int index) const;
 
 		float GetRestVolume() const;
 
@@ -208,7 +198,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="index">The volume constraint index.</param>
 		/// <returns>The reference to the volume constraint.</returns>
-		ParticleRef SoftbodyRef::GetParticleRef(int index) const;
+		ParticleRef GetParticleRef(int index) const;
 
 		/// <summary>
 		/// Gets a reference to a distance constraint.

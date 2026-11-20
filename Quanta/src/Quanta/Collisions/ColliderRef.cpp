@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "ColliderRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 
 namespace Quanta
@@ -81,6 +83,8 @@ namespace Quanta
 
 	void ColliderRef::SetLocalPose(const Math::Pose& pose) const
 	{
+		QT_ASSERT(Validation::IsValidPose(pose), "The collider pose must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -155,6 +159,8 @@ namespace Quanta
 
 	void ColliderRef::SetLayer(int layer) const
 	{
+		QT_ASSERT(layer >= 0 && layer < 32, "The layer must be in [0, 31]");
+
 		if (!IsValid())
 			return;
 
@@ -213,6 +219,8 @@ namespace Quanta
 
 	void ColliderRef::SetSurfaceMaterial(SurfaceMaterialHandle material) const
 	{
+		QT_ASSERT(!IsValid() || physicsWorld->surfaceMaterials.MaterialExists(material), "The surface material doesn't exist");
+
 		if (!IsValid())
 			return;
 

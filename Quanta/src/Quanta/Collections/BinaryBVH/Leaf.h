@@ -1,6 +1,6 @@
 #pragma once
 
-#include <assert.h>
+#include <Quanta/Diagnostics/Assert.h>
 #include <stdint.h>
 
 namespace Quanta::Collections
@@ -25,7 +25,7 @@ namespace Quanta::Collections
         /// <param name="childIndexInParent">The child index (0 or 1) this leaf has in the parent node.</param>
         Leaf(int parentNodeIndex, int childIndexInParent)
         {
-            assert((childIndexInParent & ~1) == 0 && "Only index 0 or 1 is valid");
+            QT_ASSERT((childIndexInParent & ~1) == 0, "Only index 0 or 1 is valid");
 
             packedValue = ((uint32_t)parentNodeIndex & 0x7FFFFFFF) | ((uint32_t)childIndexInParent << 31);
         }

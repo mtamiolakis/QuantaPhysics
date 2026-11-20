@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Log.h>
+
 #include <Quanta/Shapes/TriangleMeshDescription.h>
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
@@ -39,6 +41,12 @@ namespace Quanta
 			BuildTriangles(desc.indices);
 			FindActiveEdges();
 			BuildTree();
+
+			const size_t described = desc.indices.size() / 3;
+			if (TriangleCount() == 0)
+				QT_LOG_WARNING("Triangle mesh: all %zu triangles are degenerate, so it collides with nothing", described);
+			else if ((size_t)TriangleCount() < described)
+				QT_LOG_INFO("Triangle mesh: dropped %zu degenerate triangles of %zu", described - (size_t)TriangleCount(), described);
 		}
 
 		TriangleMeshDescription ToDescription() const
