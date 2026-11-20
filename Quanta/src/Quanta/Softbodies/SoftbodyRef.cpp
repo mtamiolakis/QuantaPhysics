@@ -101,16 +101,25 @@ namespace Quanta
 
 	int SoftbodyRef::ParticleCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().ParticleCount();
 	}
 
 	int SoftbodyRef::DistanceConstraintCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().DistanceConstraintCount();
 	}
 
 	int SoftbodyRef::VolumeConstraintCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().VolumeConstraintCount();
 	}
 
@@ -183,21 +192,33 @@ namespace Quanta
 
 	const Particle* SoftbodyRef::GetInternalParticles() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().particles.data();
 	}
 
 	const Math::Vector3* SoftbodyRef::GetInternalPrevParticlePositions() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().prevPos.data();
 	}
 
 	const DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().distanceConstraints.data();
 	}
 
 	const VolumeConstraint* SoftbodyRef::GetInternalVolumeConstraints() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().volumeConstraints.data();
 	}
 
@@ -224,11 +245,19 @@ namespace Quanta
 
 	int SoftbodyRef::GetMaterialCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().physicsMaterials.size();
 	}
 
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
+
+		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
+			return SoftPhysicsMaterialDescription::Default();
+
 		return GetInternalBody().physicsMaterials[index];
 	}
 
@@ -236,6 +265,9 @@ namespace Quanta
 	{
 		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
 		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's compliances can't be negative");
+
+		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
+			return;
 
 		GetInternalBody().physicsMaterials[index] = material;
 		GetInternalBody().materialsChanged = true;
@@ -245,11 +277,18 @@ namespace Quanta
 
 	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
 	{
+		static const std::vector<JointHandle> kNoJoints;
+		if (!IsValid())
+			return kNoJoints;
+
 		return GetInternalBody().attachedJoints;
 	}
 
 	Math::Bounds SoftbodyRef::ComputeBounds() const
 	{
+		if (!IsValid())
+			return Math::Bounds();
+
 		Softbody& body = GetInternalBody();
 
 		return body.ComputeBounds();
@@ -257,16 +296,25 @@ namespace Quanta
 
 	void SoftbodyRef::ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const
 	{
+		if (!IsValid())
+			return;
+
 		Utilities::ComputeSurfaceTriangles(GetInternalBody().GetView(), outTriangles);
 	}
 
 	void SoftbodyRef::ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const
 	{
+		if (!IsValid())
+			return;
+
 		Utilities::ComputeTriangleParticles(triangles, GetInternalBody().particles.size(), outParticles);
 	}
 
 	float SoftbodyRef::ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
 	{
+		if (!IsValid())
+			return 0.0f;
+
 		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
 	}
 
@@ -295,16 +343,25 @@ namespace Quanta
 
 	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
 	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
 	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
