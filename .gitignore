@@ -1,7 +1,3 @@
-# Binaries
-bin/
-obj/
-
 # Visual studio files
 .vs/
 **.sln
@@ -11,3 +7,8 @@ obj/
 **.vcxproj.user
 Samples/imgui.ini
 Samples/Benchmarks
+
+# CMake
+build/
+out/
+CMakeUserPresets.json
