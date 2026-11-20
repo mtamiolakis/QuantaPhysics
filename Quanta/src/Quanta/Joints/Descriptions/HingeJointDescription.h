@@ -27,14 +27,9 @@ namespace Quanta
 
 		JointMotor motor = {};
 
-		// The body turns about the world at its origin.
-		HingeJointDescription(const RigidbodyHandle body, float compliance = 0.0f)
-			: body(body), compliance(compliance)
-		{}
-
 		// The body turns about the world at the anchor (relative to the body's origin).
-		HingeJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f)
-			: body(body), anchor(anchor), compliance(compliance)
+		HingeJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f)
+			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance)
 		{}
 
 		// Two bodies joined at their anchors (each relative to its own body's origin).

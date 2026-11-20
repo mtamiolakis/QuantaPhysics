@@ -19,14 +19,12 @@ namespace Quanta
 	public:
 		bool enableCollision = false; // Should the two bodies of the constraint collide?
 
-		FixedJointDescription(const RigidbodyHandle body, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
-			: body(body), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
+		// Rigidbody glued at the local 'anchor' to the world, at 'connectedAnchor'.
+		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
+			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
 
-		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
-			: body(body), anchor(anchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
-		{}
-
+		// Rigidbody glued at the local 'anchor' to another rigidbody, at its local anchor 'connectedAnchor'.
 		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const RigidbodyHandle connectedBody, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
 			: body(body), anchor(anchor), connectedBody(connectedBody), connectedAnchor(connectedAnchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
 		{}
