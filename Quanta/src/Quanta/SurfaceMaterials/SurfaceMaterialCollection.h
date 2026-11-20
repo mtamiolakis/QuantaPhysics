@@ -72,6 +72,10 @@ namespace Quanta
 		{
 			materials.clear();
 			idPool.Clear();
+
+			// Add the default material back
+			materials.push_back(SurfaceMaterial::FromDescription(SurfaceMaterialDescription()));
+			idPool.Get();
 		}
 	};
 }
