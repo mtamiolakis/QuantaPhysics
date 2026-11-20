@@ -346,6 +346,11 @@ namespace Quanta
 		return GetInternalParticle().invMass;
 	}
 
+	Math::Vector3 ParticleRef::GetPosition() const
+	{
+		return GetInternalParticle().pos;
+	}
+
 	// ========= Distance Constraint Ref ===========
 
 	Softbody& DistanceConstraintRef::GetConstraintBody() const
