@@ -42,14 +42,9 @@ namespace Quanta
 		JointLimit twistMin = {};
 		JointLimit twistMax = {};
 
-		// The body hangs from the world at its origin.
-		BallJointDescription(const RigidbodyHandle body, float compliance = 0.0f)
-			: body(body), compliance(compliance)
-		{}
-
-		// The body hangs from the world at the anchor (relative to the body's origin).
-		BallJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f)
-			: body(body), anchor(anchor), compliance(compliance)
+		// The body hangs from the local anchor 'anchor' connected to the world anchor 'connectedAnchor'
+		BallJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f)
+			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance)
 		{}
 
 		// Two bodies joined at their anchors (each relative to its own body's origin).

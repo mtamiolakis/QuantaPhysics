@@ -29,14 +29,9 @@ namespace Quanta
 		// Velocity mode: m/s
 		JointMotor motor = {};
 
-		// The body slides along the world at its origin.
-		SliderJointDescription(const RigidbodyHandle body, float compliance = 0.0f)
-			: body(body), compliance(compliance)
-		{}
-
 		// The body slides along the world at the anchor (relative to the body's origin).
-		SliderJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, float compliance = 0.0f)
-			: body(body), anchor(anchor), compliance(compliance)
+		SliderJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f)
+			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance)
 		{}
 
 		// Two bodies joined at their anchors (each relative to its own body's origin).

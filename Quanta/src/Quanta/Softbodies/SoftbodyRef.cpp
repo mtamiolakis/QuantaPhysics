@@ -2,6 +2,8 @@
 
 #include "SoftbodyRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
@@ -61,6 +63,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The particle damping can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -77,6 +81,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetGravityScale(float gravityScale) const
 	{
+		QT_ASSERT(Validation::IsFinite(gravityScale), "The gravity scale must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -95,16 +101,25 @@ namespace Quanta
 
 	int SoftbodyRef::ParticleCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().ParticleCount();
 	}
 
 	int SoftbodyRef::DistanceConstraintCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().DistanceConstraintCount();
 	}
 
 	int SoftbodyRef::VolumeConstraintCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().VolumeConstraintCount();
 	}
 
@@ -144,6 +159,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetSleepVelocityThreshold(float threshold) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(threshold), "The sleep velocity threshold can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -162,6 +179,8 @@ namespace Quanta
 
 	void SoftbodyRef::SetSleepTime(float sleepTime) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(sleepTime), "The sleep time can't be negative");
+
 		if (!IsValid())
 			return;
 
@@ -173,51 +192,83 @@ namespace Quanta
 
 	const Particle* SoftbodyRef::GetInternalParticles() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().particles.data();
 	}
 
 	const Math::Vector3* SoftbodyRef::GetInternalPrevParticlePositions() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().prevPos.data();
 	}
 
 	const DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().distanceConstraints.data();
 	}
 
 	const VolumeConstraint* SoftbodyRef::GetInternalVolumeConstraints() const
 	{
+		if (!IsValid())
+			return nullptr;
+
 		return GetInternalBody().volumeConstraints.data();
 	}
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)ParticleCount()), "Particle index out of range");
+
 		return ParticleRef(handle, index, physicsWorld);
 	}
 
 	DistanceConstraintRef SoftbodyRef::GetDistanceConstraintRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DistanceConstraintCount()), "Distance constraint index out of range");
+
 		return DistanceConstraintRef(handle, index, physicsWorld);
 	}
 
 	VolumeConstraintRef SoftbodyRef::GetVolumeConstraintRef(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)VolumeConstraintCount()), "Volume constraint index out of range");
+
 		return VolumeConstraintRef(handle, index, physicsWorld);
 	}
 
 	int SoftbodyRef::GetMaterialCount() const
 	{
+		if (!IsValid())
+			return 0;
+
 		return GetInternalBody().physicsMaterials.size();
 	}
 
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
+
+		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
+			return SoftPhysicsMaterialDescription::Default();
+
 		return GetInternalBody().physicsMaterials[index];
 	}
 
 	void SoftbodyRef::SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const
 	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
+		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's compliances can't be negative");
+
+		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
+			return;
+
 		GetInternalBody().physicsMaterials[index] = material;
 		GetInternalBody().materialsChanged = true;
 
@@ -226,11 +277,18 @@ namespace Quanta
 
 	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
 	{
+		static const std::vector<JointHandle> kNoJoints;
+		if (!IsValid())
+			return kNoJoints;
+
 		return GetInternalBody().attachedJoints;
 	}
 
 	Math::Bounds SoftbodyRef::ComputeBounds() const
 	{
+		if (!IsValid())
+			return Math::Bounds();
+
 		Softbody& body = GetInternalBody();
 
 		return body.ComputeBounds();
@@ -238,16 +296,25 @@ namespace Quanta
 
 	void SoftbodyRef::ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const
 	{
+		if (!IsValid())
+			return;
+
 		Utilities::ComputeSurfaceTriangles(GetInternalBody().GetView(), outTriangles);
 	}
 
 	void SoftbodyRef::ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const
 	{
+		if (!IsValid())
+			return;
+
 		Utilities::ComputeTriangleParticles(triangles, GetInternalBody().particles.size(), outParticles);
 	}
 
 	float SoftbodyRef::ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
 	{
+		if (!IsValid())
+			return 0.0f;
+
 		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
 	}
 
@@ -276,16 +343,25 @@ namespace Quanta
 
 	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
 	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
 	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
+		if (!IsValid())
+			return 0;
+
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
 	}
 
@@ -308,12 +384,19 @@ namespace Quanta
 
 	bool ParticleRef::IsValid() const
 	{
-		Softbody& body = GetParticleBody();
-		return body.ParticleCount() > index;
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && index < GetParticleBody().ParticleCount();
 	}
 
 	void ParticleRef::SetInvMass(float invMass) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(invMass), "The inverse mass can't be negative (0 pins the particle)");
+
+		if (!IsValid())
+			return;
+
 		GetInternalParticle().invMass = invMass;
 
 		physicsWorld->MarkToWake(handle);
@@ -321,7 +404,12 @@ namespace Quanta
 
 	float ParticleRef::GetInvMass() const
 	{
-		return GetInternalParticle().invMass;
+		return IsValid() ? GetInternalParticle().invMass : 0.0f;
+	}
+
+	Math::Vector3 ParticleRef::GetPosition() const
+	{
+		return IsValid() ? GetInternalParticle().pos : Math::Vector3::Zero();
 	}
 
 	// ========= Distance Constraint Ref ===========
@@ -334,7 +422,8 @@ namespace Quanta
 	DistanceConstraint& DistanceConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		return body.distanceConstraints[body.distanceConstraintHandleToMaterialIndex[index]];
+		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
+		return body.distanceConstraints[body.distanceConstraintHandleToMemoryLocation[index].GetIndex()];
 	}
 
 	DistanceConstraintRef::DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -343,12 +432,17 @@ namespace Quanta
 
 	bool DistanceConstraintRef::IsValid() const
 	{
-		Softbody& body = GetConstraintBody();
-		return body.distanceConstraintHandleToMemoryLocation.size() > index;
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && (size_t)index < GetConstraintBody().distanceConstraintHandleToMemoryLocation.size();
 	}
 
 	int DistanceConstraintRef::GetMaterialIndex() const
 	{
+		if (!IsValid())
+			return -1;
+
 		Softbody& body = GetConstraintBody();
 
 		return body.distanceConstraintHandleToMaterialIndex[index];
@@ -356,7 +450,14 @@ namespace Quanta
 
 	void DistanceConstraintRef::SetMaterial(int newMaterialIndex) const
 	{
+		if (!IsValid())
+			return;
+
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
 		Softbody& body = GetConstraintBody();
+		if (!Validation::IsIndex(newMaterialIndex, body.physicsMaterials.size()))
+			return;
 
 		body.distanceConstraintHandleToMaterialIndex[index] = newMaterialIndex;
 		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].distanceConstraintCompliance;
@@ -366,33 +467,26 @@ namespace Quanta
 
 	int DistanceConstraintRef::GetParticleAIndex() const
 	{
-		return GetInternalConstraint().a;
+		return IsValid() ? (int)GetInternalConstraint().a : -1;
 	}
 
 	int DistanceConstraintRef::GetParticleBIndex() const
 	{
-		return GetInternalConstraint().b;
-	}
-
-	void DistanceConstraintRef::SetParticleAIndex(int index) const
-	{
-		GetInternalConstraint().a = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void DistanceConstraintRef::SetParticleBIndex(int index) const
-	{
-		GetInternalConstraint().b = index;
-		physicsWorld->MarkToWake(handle);
+		return IsValid() ? (int)GetInternalConstraint().b : -1;
 	}
 
 	float DistanceConstraintRef::GetRestDistance() const
 	{
-		return GetInternalConstraint().restDistance;
+		return IsValid() ? GetInternalConstraint().restDistance : 0.0f;
 	}
 
 	void DistanceConstraintRef::SetRestDistance(float restDistance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(restDistance), "The rest distance can't be negative");
+
+		if (!IsValid())
+			return;
+
 		GetInternalConstraint().restDistance = restDistance;
 
 		physicsWorld->MarkToWake(handle);
@@ -408,7 +502,8 @@ namespace Quanta
 	VolumeConstraint& VolumeConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		return body.volumeConstraints[body.volumeConstraintHandleToMaterialIndex[index]];
+		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
+		return body.volumeConstraints[body.volumeConstraintHandleToMemoryLocation[index].GetIndex()];
 	}
 
 	VolumeConstraintRef::VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -417,20 +512,32 @@ namespace Quanta
 	
 	bool VolumeConstraintRef::IsValid() const
 	{
-		Softbody& body = GetConstraintBody();
-		return body.volumeConstraintHandleToMemoryLocation.size() > index;
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && (size_t)index < GetConstraintBody().volumeConstraintHandleToMemoryLocation.size();
 	}
-	
+
 	int VolumeConstraintRef::GetMaterialIndex() const
 	{
+		if (!IsValid())
+			return -1;
+
 		Softbody& body = GetConstraintBody();
 
-		return body.distanceConstraintHandleToMaterialIndex[index];
+		return body.volumeConstraintHandleToMaterialIndex[index];
 	}
-	
+
 	void VolumeConstraintRef::SetMaterial(int newMaterialIndex) const
 	{
+		if (!IsValid())
+			return;
+
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
 		Softbody& body = GetConstraintBody();
+		if (!Validation::IsIndex(newMaterialIndex, body.physicsMaterials.size()))
+			return;
 
 		body.volumeConstraintHandleToMaterialIndex[index] = newMaterialIndex;
 		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance * 36.0f; // The internal compliance is multiplied by 36 to avoid hot divisions later.
@@ -440,55 +547,36 @@ namespace Quanta
 
 	int VolumeConstraintRef::GetParticleAIndex() const
 	{
-		return GetInternalConstraint().a;
+		return IsValid() ? (int)GetInternalConstraint().a : -1;
 	}
 
 	int VolumeConstraintRef::GetParticleBIndex() const
 	{
-		return GetInternalConstraint().b;
+		return IsValid() ? (int)GetInternalConstraint().b : -1;
 	}
-	
+
 	int VolumeConstraintRef::GetParticleCIndex() const
 	{
-		return GetInternalConstraint().c;
+		return IsValid() ? (int)GetInternalConstraint().c : -1;
 	}
-	
+
 	int VolumeConstraintRef::GetParticleDIndex() const
 	{
-		return GetInternalConstraint().d;
-	}
-
-	void VolumeConstraintRef::SetParticleAIndex(int index) const
-	{
-		GetInternalConstraint().a = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleBIndex(int index) const
-	{
-		GetInternalConstraint().b = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleCIndex(int index) const
-	{
-		GetInternalConstraint().c = index;
-		physicsWorld->MarkToWake(handle);
-	}
-
-	void VolumeConstraintRef::SetParticleDIndex(int index) const
-	{
-		GetInternalConstraint().d = index;
-		physicsWorld->MarkToWake(handle);
+		return IsValid() ? (int)GetInternalConstraint().d : -1;
 	}
 
 	float VolumeConstraintRef::GetRestVolume() const
 	{
-		return GetInternalConstraint().restVolume6 / 6.0f;
+		return IsValid() ? GetInternalConstraint().restVolume6 / 6.0f : 0.0f;
 	}
 
 	void VolumeConstraintRef::SetRestVolume(float restVolume) const
 	{
+		QT_ASSERT(Validation::IsFinite(restVolume), "The rest volume must be finite");
+
+		if (!IsValid())
+			return;
+
 		GetInternalConstraint().restVolume6 = restVolume * 6.0f;
 
 		physicsWorld->MarkToWake(handle);

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
+
 #include <QUANTA_API.h>
 
 #include <Quanta/Solver/ConstraintGraph.h>
@@ -72,6 +75,41 @@ namespace Quanta
 
 	private:
 		PhysicsWorldMemoryAllocationOptions allocationOptions;
+
+		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
+		bool BodyExists(const RigidbodyHandle body) const;
+		bool BodyExists(const SoftbodyHandle body) const;
+		void ValidateOptions() const;
+		void ValidateAllocationOptions() const;
+		void Validate(const RigidbodyDescription& desc, const Math::Pose& spawnPose) const;
+		void Validate(const SoftbodyDescription& desc, const Math::Pose& spawnPose) const;
+		void ValidateJointBodies(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance) const;
+		void Validate(const DistanceJointDescription& desc);
+		void Validate(const FixedJointDescription& desc) const;
+		void Validate(const BallJointDescription& desc) const;
+		void Validate(const HingeJointDescription& desc) const;
+		void Validate(const SliderJointDescription& desc) const;
+		void Validate(const BoxDescription& desc) const;
+		void Validate(const SphereDescription& desc) const;
+		void Validate(const CapsuleDescription& desc) const;
+		void Validate(const TriangleMeshDescription& desc) const;
+		void Validate(const HeightFieldDescription& desc) const;
+		void Validate(const SoftbodyParticlesShapeDescription& desc);
+		void Validate(const SoftbodySegmentsShapeDescription& desc);
+		void Validate(const SoftbodyTrianglesShapeDescription& desc);
+		void Validate(const SurfaceMaterialDescription& desc) const;
+		void Validate(const ColliderDescription& desc) const;
+		void Validate(const Math::Ray& ray) const;
+		void Validate(const Sphere& sphere, const Math::Pose& pose) const;
+		void Validate(const Box& box, const Math::Pose& pose) const;
+		void Validate(const Capsule& capsule, const Math::Pose& pose) const;
+
+		// ------ Feedback logs for legal but surprising input (PhysicsWorldValidation.cpp): empty without QT_ENABLE_DIAGNOSTICS ------
+		void WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const;
+		void WarnIfJointCantMove(const DistanceJointDescription& desc);
+		void WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const;
+		void ErrorIfInUse(const ShapeHandle shape) const;
+		void ErrorIfInUse(const SurfaceMaterialHandle material) const;
 
 		bool RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit)
 		{
@@ -186,12 +224,13 @@ namespace Quanta
 		// ------ Softbodies -------
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 		{
+			Validate(desc, spawnPose);
 			return softbodies.Add(desc, spawnPose);
 		}
 
 		void Remove(const SoftbodyHandle handle)
 		{
-			assert(softbodies.SoftbodyExists(handle));
+			QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
 
 			// Before removing the body, remove all attached joints, if any.
 			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
@@ -241,12 +280,13 @@ namespace Quanta
 		// ------ Rigidbodies -------
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 		{
+			Validate(desc, spawnPose);
 			return rigidbodies.Add(desc, spawnPose);
 		}
 
 		void Remove(const RigidbodyHandle& handle)
 		{
-			assert(rigidbodies.RigidbodyExists(handle));
+			QT_ASSERT(rigidbodies.RigidbodyExists(handle), "Removing a rigidbody that doesn't exist");
 
 			// Before removing the body, remove all attached joints, if any.
 			std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
@@ -291,12 +331,16 @@ namespace Quanta
 
 		const std::vector<ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const
 		{
+			QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
 			return rigidbodies.GetAttachedColliders(handle);
 		}
 
 		// ------ Joints -------
 		JointHandle Add(const DistanceJointDescription& desc)
 		{
+			Validate(desc);
+			WarnIfJointCantMove(desc);
+
 			// Awake joint bodies.
 			DistanceJointEnd endA = desc.GetEndA();
 			DistanceJointEnd endB = desc.GetEndB();
@@ -311,6 +355,8 @@ namespace Quanta
 
 		JointHandle Add(const FixedJointDescription& desc)
 		{
+			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Fixed");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -319,6 +365,8 @@ namespace Quanta
 
 		JointHandle Add(const BallJointDescription& desc)
 		{
+			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Ball");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -327,6 +375,8 @@ namespace Quanta
 
 		JointHandle Add(const HingeJointDescription& desc)
 		{
+			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Hinge");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -335,6 +385,8 @@ namespace Quanta
 
 		JointHandle Add(const SliderJointDescription& desc)
 		{
+			Validate(desc);
+			WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Slider");
 			MarkToWake(desc.GetBody());
 			MarkToWake(desc.GetConnectedBody());
 
@@ -350,6 +402,8 @@ namespace Quanta
 
 		void Remove(const JointHandle handle)
 		{
+			QT_ASSERT(joints.JointExists(handle), "Removing a joint that doesn't exist");
+
 			// Wake the island of the joint's bodies.
 			MarkToWake(joints.GetFirstOwner(handle));
 
@@ -374,23 +428,28 @@ namespace Quanta
 		template <typename ShapeDesc>
 		ShapeHandle Add(const ShapeDesc& shape)
 		{
+			Validate(shape);
 			return shapes.Add(shape);
 		}
 
 		void Remove(const ShapeHandle handle)
 		{
+			QT_ASSERT(shapes.ShapeExists(handle), "Removing a shape that doesn't exist");
+			ErrorIfInUse(handle);
 			shapes.Remove(handle);
 		}
 
 		template <typename ShapeDesc>
 		ShapeDesc GetDescription(ShapeHandle handle) const
 		{
+			QT_ASSERT(shapes.ShapeExists(handle), "The shape doesn't exist");
 			return shapes.GetDescription<ShapeDesc>(handle);
 		}
 
 		// ------ Surface Materials -------
 		SurfaceMaterialHandle Add(const SurfaceMaterialDescription& desc)
 		{
+			Validate(desc);
 			return surfaceMaterials.Add(desc);
 		}
 
@@ -398,22 +457,29 @@ namespace Quanta
 		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
 		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 		{
+			QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
+			Validate(desc);
 			surfaceMaterials.Update(handle, desc);
 		}
 
 		void Remove(const SurfaceMaterialHandle handle)
 		{
+			QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Removing a surface material that doesn't exist");
+			ErrorIfInUse(handle);
 			surfaceMaterials.Remove(handle);
 		}
 
 		SurfaceMaterialDescription GetDescription(const SurfaceMaterialHandle handle)
 		{
+			QT_ASSERT(surfaceMaterials.MaterialExists(handle), "The surface material doesn't exist");
 			return surfaceMaterials.GetDescription(handle);
 		}
 
 		// ------ Colliders -------
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
+			Validate(desc);
+			WarnIfStaticShapeOnDynamicBody(desc);
 
 			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
@@ -473,6 +539,9 @@ namespace Quanta
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true)
 		{
+			QT_ASSERT(colliders.ColliderExists(a) && colliders.ColliderExists(b), "IgnoreCollision: a collider doesn't exist");
+			QT_ASSERT(a != b, "IgnoreCollision: a collider with itself");
+
 			// Ignored pairs end on their own in the broad phase; allowed ones must be searched for again.
 			if (collisionFilter.SetIgnored(a, b, ignore))
 			{
@@ -489,6 +558,8 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle)
 		{
+			QT_ASSERT(colliders.ColliderExists(handle), "Removing a collider that doesn't exist");
+
 			const Collider& col = colliders.colliders[handle];
 			const OwnerHandle owner = col.owner;
 			const bool isTrigger = col.GetIsTrigger();
@@ -541,14 +612,16 @@ namespace Quanta
 		
 		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const 
 		{ 
+			QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].GetIsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
 			return triggers.GetOverlaps(trigger);
 		}
 
 		// ------ Queries ------
 		// Closest hit.
-		bool PhysicsWorld::Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
+		bool Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			QT_PROFILE_SCOPE("Raycast");
+			Validate(ray);
 
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
@@ -561,9 +634,10 @@ namespace Quanta
 		}
 
 		// Any hit: stop at the first.
-		bool PhysicsWorld::RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
+		bool RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit)
 		{
 			QT_PROFILE_SCOPE("Raycast Any");
+			Validate(ray);
 
 			bool found = false;
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
@@ -576,9 +650,10 @@ namespace Quanta
 		}
 
 		// Every hit, nearest first.
-		int PhysicsWorld::RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
+		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Raycast All");
+			Validate(ray);
 
 			hits.clear();
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
@@ -595,6 +670,7 @@ namespace Quanta
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Sphere");
+			Validate(sphere, worldPose);
 
 			// Compute Sphere bounds
 			Math::Bounds sphereBounds = sphere.ComputeBounds(worldPose);
@@ -625,6 +701,7 @@ namespace Quanta
 		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Capsule");
+			Validate(capsule, worldPose);
 
 			// Compute Capsule bounds
 			Math::Bounds capsuleBounds = capsule.ComputeBounds(worldPose);
@@ -655,6 +732,7 @@ namespace Quanta
 		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Box");
+			Validate(box, worldPose);
 
 			// Compute Capsule bounds
 			Math::Bounds boxBounds = box.ComputeBounds(worldPose);
@@ -710,21 +788,25 @@ namespace Quanta
 
 		bool IsSleeping(RigidbodyHandle handle) const
 		{
+			QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
 			return rigidbodies.IsRigidbodySleeping(handle);
 		}
 
 		bool IsSleeping(SoftbodyHandle handle) const
 		{
+			QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
 			return softbodies.IsSoftbodySleeping(handle);
 		}
 
 		bool IsSleepCandidate(RigidbodyHandle handle) const
 		{
+			QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
 			return rigidbodies.IsRigidbodySleepCandidate(handle);
 		}
 
 		bool IsSleepCandidate(SoftbodyHandle handle) const
 		{
+			QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
 			return softbodies.IsSoftbodySleepCandidate(handle);
 		}
 

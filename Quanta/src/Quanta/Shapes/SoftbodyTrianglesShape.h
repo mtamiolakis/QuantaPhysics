@@ -15,7 +15,7 @@
 #include <Quanta/Simd/Bounds4.h>
 
 #include <algorithm>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <cmath>
 
 namespace Quanta
@@ -93,7 +93,7 @@ namespace Quanta
 			triangles.resize(bodyTriangles.size());
 			for (size_t i = 0; i < bodyTriangles.size(); i++)
 			{
-				assert(bodyTriangles[i] < view.positions.size && "Triangle corner out of range");
+				QT_ASSERT(bodyTriangles[i] < view.positions.size, "Triangle corner out of range");
 				triangles[i] = vertexOf[bodyTriangles[i]];
 			}
 
@@ -127,7 +127,7 @@ namespace Quanta
 		// Once, when its collider is added: its triangles and particles, and their positions.
 		void OnAttach(const SoftbodyView& view, ColliderHandle collider, uint32_t topologyVersion)
 		{
-			assert(!core.collider.IsValid() && "A dynamic shape belongs to one collider");
+			QT_ASSERT(!core.collider.IsValid(), "A dynamic shape belongs to one collider");
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
@@ -194,7 +194,7 @@ namespace Quanta
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
-			assert(!core.accelStale && "Prepare the shape before querying it");
+			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
 			hashGrid.Query(bounds, std::forward<F>(f));
 		}
 

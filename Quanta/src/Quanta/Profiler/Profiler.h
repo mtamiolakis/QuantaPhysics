@@ -5,7 +5,7 @@
 #include <QUANTA_API.h>
 
 #include <atomic>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -164,7 +164,7 @@ namespace Quanta
 				}
 			}
 
-			assert(used < kMaxLanes && "More threads than profiler lanes");
+			QT_ASSERT(used < kMaxLanes, "More threads than profiler lanes");
 			alive[used].store(true, std::memory_order_release);
 			laneCount.store(used + 1, std::memory_order_release);
 			return used;

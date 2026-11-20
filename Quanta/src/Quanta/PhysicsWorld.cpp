@@ -3,6 +3,27 @@
 #include "PhysicsWorld.h"
 
 #include <Quanta/Profiler/Profiler.h>
+#include <Quanta/Diagnostics/Validation.h>
+#include <Quanta/Diagnostics/Log.h>
+#include <Quanta/Diagnostics/Version.h>
+#include <Quanta/Simd/SimdConfig.h>
+
+#include <thread>
+
+namespace
+{
+#if defined(QT_SIMD_AVX512)
+	constexpr const char* kSimdName = "AVX-512";
+#elif defined(QT_SIMD_AVX2)
+	constexpr const char* kSimdName = "AVX2";
+#elif defined(QT_SIMD_SSE4)
+	constexpr const char* kSimdName = "SSE4.1";
+#elif defined(QT_SIMD_NEON)
+	constexpr const char* kSimdName = "NEON";
+#else
+	constexpr const char* kSimdName = "scalar";
+#endif
+}
 
 Quanta::PhysicsWorld::PhysicsWorld()
 	:PhysicsWorld::PhysicsWorld(PhysicsWorldMemoryAllocationOptions::Default(), PhysicsWorldOptions::Default())
@@ -13,11 +34,24 @@ Quanta::PhysicsWorld::PhysicsWorld()
 Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
 	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(allocOptions.workerCount)
 {
+	ValidateAllocationOptions();
+	ValidateOptions();
+
+#ifdef QT_ENABLE_DIAGNOSTICS
+	QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, allocOptions.workerCount);
+
+	const unsigned int hardwareThreads = std::thread::hardware_concurrency();   // 0 when unknown
+	if (hardwareThreads > 0 && (unsigned int)allocOptions.workerCount > hardwareThreads)
+		QT_LOG_WARNING("workerCount (%d) is above the %u hardware threads: the extra workers compete for cores and slow the step down", allocOptions.workerCount, hardwareThreads);
+#endif
 }
 
 // Step the simulation forward.
 void Quanta::PhysicsWorld::TimeStep(float dt)
 {
+	QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
+	ValidateOptions();   // Public: they may have changed since the last step.
+
 	if (dt <= 0)
 	{
 		return;

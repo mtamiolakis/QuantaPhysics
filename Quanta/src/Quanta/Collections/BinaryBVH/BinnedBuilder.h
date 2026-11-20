@@ -10,7 +10,7 @@
 #include <vector>
 #include <cstdint>
 #include <cfloat>
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <algorithm>
 #include <utility>
 
@@ -59,7 +59,7 @@ namespace Quanta::Collections
                    std::vector<Node>& nodes, std::vector<NodeMetadata>& metadata, std::vector<Leaf>& leaves)
         {
             const int count = (int)items.size();
-            assert(count >= 2 && (int)slots.size() == count - 1 && "A build needs at least 2 items and one slot fewer");
+            QT_ASSERT(count >= 2 && (int)slots.size() == count - 1, "A build needs at least 2 items and one slot fewer");
 
             binIndices.resize(count);
             tasks.clear();
@@ -73,7 +73,7 @@ namespace Quanta::Collections
                 SplitTask(task, items, slots, nextSlot, nodes, metadata, leaves, tasks);
             }
 
-            assert(nextSlot == count - 1);
+            QT_ASSERT(nextSlot == count - 1, "The build didn't fill every node slot");
         }
 
         /// <summary>
@@ -114,7 +114,7 @@ namespace Quanta::Collections
                 subtreeSlots[i] = nextSlot;
                 nextSlot += subtrees[i].end - subtrees[i].begin - 2;
             }
-            assert(nextSlot == count - 1);
+            QT_ASSERT(nextSlot == count - 1, "The build didn't fill every node slot");
 
             // Subtrees own disjoint items, slots and binIndices: they can share everything but their task stacks.
             workerTasks.resize(pool.GetWorkerCount());

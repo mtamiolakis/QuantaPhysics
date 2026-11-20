@@ -42,7 +42,7 @@ namespace Quanta {
 
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 	
-		void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle);
+		void Remove(const SoftbodyHandle handle);
 
 		// Moves a body to another set, keeping its handle. The body that takes its old index (swap-back) gets its location fixed.
 		// The target set must already exist.
@@ -58,7 +58,7 @@ namespace Quanta {
 
 		void RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle);
 
-		const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const;
+		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const SoftbodyHandle sbHandle) const;
 
 		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const SoftbodyHandle sbHandle) const;
 

@@ -22,7 +22,7 @@
 
 // Refs
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <algorithm>
 
 namespace Quanta
@@ -148,7 +148,7 @@ namespace Quanta
 			}
 			else
 			{
-				assert(a.kind == Kind::Rigidbody);
+				QT_ASSERT(a.kind == Kind::Rigidbody, "Unsupported distance joint ends: expected a rigidbody here");
 				const RigidbodyHandle bodyB = rigidOf(b);
 				DistanceJoint_RigidRigid joint = { a.rigidbody, anchorOf(a), bodyB, anchorOf(b), settings };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_RigidRigid>().Add(joint, handle);
@@ -183,7 +183,7 @@ namespace Quanta
 			RigidbodyHandle body = desc.GetBody();
 			RigidbodyHandle connectedBody = desc.GetConnectedBody(); // May be invalid if we have fixed joint with world pose.
 
-			assert(body.IsValid()); // Body should always be valid.
+			QT_ASSERT(body.IsValid(), "A joint needs a valid body");
 
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
@@ -213,7 +213,7 @@ namespace Quanta
 
 			RigidbodyHandle body = desc.GetBody();
 			RigidbodyHandle connectedBody = desc.GetConnectedBody();
-			assert(body.IsValid());
+			QT_ASSERT(body.IsValid(), "A joint needs a valid body");
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
@@ -243,7 +243,7 @@ namespace Quanta
 
 			RigidbodyHandle body = desc.GetBody();
 			RigidbodyHandle connectedBody = desc.GetConnectedBody();
-			assert(body.IsValid());
+			QT_ASSERT(body.IsValid(), "A joint needs a valid body");
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
@@ -272,7 +272,7 @@ namespace Quanta
 
 			RigidbodyHandle body = desc.GetBody();
 			RigidbodyHandle connectedBody = desc.GetConnectedBody();
-			assert(body.IsValid());
+			QT_ASSERT(body.IsValid(), "A joint needs a valid body");
 
 			// Frames are given relative to the body's origin; a world side's frame is in world space.
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
@@ -376,7 +376,7 @@ namespace Quanta
 		{
 			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 			
-			assert(memLoc.IsValid());
+			QT_ASSERT(memLoc.IsValid(), "Removing a joint that doesn't exist");
 
 			// Remove joint from lookup arrays on connected bodies.
 			switch (memLoc.GetJointType())
@@ -485,7 +485,7 @@ namespace Quanta
 			if (fromSetIndex == toSetIndex)
 				return;
 
-			assert(toSetIndex < (int)jointSets.size());
+			QT_ASSERT(toSetIndex < (int)jointSets.size(), "Moving a joint to a set that doesn't exist");
 
 			JointSet& from = jointSets[fromSetIndex];
 			JointSet& to = jointSets[toSetIndex];

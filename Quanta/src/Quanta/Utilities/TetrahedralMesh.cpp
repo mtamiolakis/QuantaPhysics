@@ -1,4 +1,6 @@
 #include <qtpch.h>
+#include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Diagnostics/Log.h>
 
 #include "TetrahedralMesh.h"
 
@@ -24,21 +26,21 @@ namespace Quanta::Utilities
 
 	void TetrahedralMesh::SetSubMeshCount(int count)
 	{
-		assert(count >= 0);
+		QT_ASSERT(count >= 0, "The submesh count can't be negative");
 
 		subMeshDescriptors.resize(count, { 0, 0 });
 	}
 
 	void TetrahedralMesh::SetSubMesh(int index, const TetrahedralSubMeshDescriptor& desc)
 	{
-		assert(index < subMeshDescriptors.size());
+		QT_ASSERT(index < subMeshDescriptors.size(), "Submesh index out of range");
 
 		subMeshDescriptors[index] = desc;
 	}
 
 	const TetrahedralSubMeshDescriptor& TetrahedralMesh::GetSubMesh(int index) const
 	{
-		assert(index < subMeshDescriptors.size());
+		QT_ASSERT(index < subMeshDescriptors.size(), "Submesh index out of range");
 
 		return subMeshDescriptors[index];
 	}
@@ -48,6 +50,7 @@ namespace Quanta::Utilities
 		// Stores the error message (if requested) and returns false
 		auto fail = [&](const std::string& message) -> bool
 			{
+				QT_LOG_ERROR("Tetrahedral mesh import (%s): %s", filePath.c_str(), message.c_str());
 				if (outError != nullptr)
 					*outError = message;
 				return false;
@@ -250,7 +253,7 @@ namespace Quanta::Utilities
 	
 	bool ConvertTetrahedralMeshToSoftbody(const TetrahedralMesh& tetMesh, SoftbodyDescription& outSoftbody, const SoftbodyConversionOptions& options)
 	{
-		assert(tetMesh.SubMeshCount() == options.massPerSubmesh.size());
+		QT_ASSERT(tetMesh.SubMeshCount() == options.massPerSubmesh.size(), "massPerSubmesh needs one mass per submesh");
 
 		using MassDistribution = SoftbodyConversionOptions::MassDistribution;
 		using SubMeshConnection = SoftbodyConversionOptions::SubMeshConnection;
@@ -262,13 +265,19 @@ namespace Quanta::Utilities
 		const size_t indexCount = indices.size();
 
 		if (vertexCount == 0 || indexCount == 0 || indexCount % 4 != 0)
+		{
+			QT_LOG_ERROR("Tetrahedral mesh conversion: needs vertices and 4 indices per tetrahedron (has %zu vertices, %zu indices)", vertexCount, indexCount);
 			return false;
+		}
 
 		// Every tetrahedron index must reference an existing vertex.
 		for (int index : indices)
 		{
 			if (index < 0 || (size_t)index >= vertexCount)
+			{
+				QT_LOG_ERROR("Tetrahedral mesh conversion: a tetrahedron uses vertex %d, but the mesh has %zu vertices", index, vertexCount);
 				return false;
+			}
 		}
 
 		// ---- Submeshes: a mesh without any is treated as one submesh covering everything ----
@@ -288,7 +297,10 @@ namespace Quanta::Utilities
 			if (subMesh.indexStart < 0 || subMesh.indexCount < 0 ||
 				subMesh.indexStart % 4 != 0 || subMesh.indexCount % 4 != 0 ||
 				(size_t)subMesh.indexStart + (size_t)subMesh.indexCount > indexCount)
+			{
+				QT_LOG_ERROR("Tetrahedral mesh conversion: a submesh range (start %d, count %d) is negative, not a multiple of 4, or past the %zu indices", subMesh.indexStart, subMesh.indexCount, indexCount);
 				return false;
+			}
 		}
 
 		const int subMeshCount = (int)subMeshes.size();
@@ -302,7 +314,10 @@ namespace Quanta::Utilities
 				subMeshMass[s] = options.massPerSubmesh[s];
 
 			if (subMeshMass[s] <= 0.0f)
+			{
+				QT_LOG_ERROR("Tetrahedral mesh conversion: submesh %d has mass %f, it must be positive (set massPerSubmesh)", s, subMeshMass[s]);
 				return false;
+			}
 		}
 
 		// ---- Particles: which particle does every tetrahedron corner use? ----
@@ -416,7 +431,10 @@ namespace Quanta::Utilities
 			if (uniformMass)
 			{
 				if (subMeshVolume[s] <= 0.0f)
+				{
+					QT_LOG_ERROR("Tetrahedral mesh conversion: submesh %d has no volume, so its mass can't be spread by volume", s);
 					return false;
+				}
 				subMeshDensity[s] = subMeshMass[s] / subMeshVolume[s];
 			}
 			else

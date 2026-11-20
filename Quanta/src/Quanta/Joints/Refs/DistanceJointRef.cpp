@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "DistanceJointRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Joints/Joint.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
@@ -117,6 +119,8 @@ namespace Quanta
 
 	void DistanceJointRef::SetAnchorA(const Math::Vector3& anchor) const
 	{
+		QT_ASSERT(Validation::IsFinite(anchor), "The joint anchor must be finite");
+
 		if (!IsValid() || GetType() != JointType::DistanceRigidRigid)
 			return;   // only a rigidbody end has an anchor; end A is a particle otherwise
 
@@ -128,6 +132,8 @@ namespace Quanta
 
 	void DistanceJointRef::SetAnchorB(const Math::Vector3& anchor) const
 	{
+		QT_ASSERT(Validation::IsFinite(anchor), "The joint anchor must be finite");
+
 		if (!IsValid())
 			return;
 
@@ -161,6 +167,9 @@ namespace Quanta
 
 	void DistanceJointRef::SetMinDistance(float distance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(distance), "The minimum distance can't be negative");
+		QT_ASSERT(!IsValid() || distance <= GetSettings().maxDistance, "The minimum distance is larger than the maximum");
+
 		if (!IsValid() || distance < 0.0f || distance > GetSettings().maxDistance)
 			return;
 
@@ -170,6 +179,9 @@ namespace Quanta
 
 	void DistanceJointRef::SetMaxDistance(float distance) const
 	{
+		QT_ASSERT(Validation::IsFinite(distance), "The maximum distance must be finite");
+		QT_ASSERT(!IsValid() || distance >= GetSettings().minDistance, "The maximum distance is smaller than the minimum");
+
 		if (!IsValid() || distance < GetSettings().minDistance)
 			return;
 
@@ -184,6 +196,8 @@ namespace Quanta
 
 	void DistanceJointRef::SetRange(float min, float max) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(min) && Validation::IsFinite(max) && min <= max, "The distance range needs 0 <= min <= max");
+
 		if (!IsValid() || min < 0.0f || min > max)
 			return;
 
@@ -200,6 +214,8 @@ namespace Quanta
 
 	void DistanceJointRef::SetCompliance(float compliance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(compliance), "The joint compliance can't be negative");
+
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
@@ -214,6 +230,8 @@ namespace Quanta
 
 	void DistanceJointRef::SetDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
+
 		if (!IsValid() || damping < 0.0f)
 			return;
 

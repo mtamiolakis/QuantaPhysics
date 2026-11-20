@@ -1,6 +1,8 @@
 #include "qtpch.h"
 #include "FixedJointRef.h"
 
+#include <Quanta/Diagnostics/Validation.h>
+
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Joints/Joint.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
@@ -66,6 +68,8 @@ namespace Quanta
 
 	void FixedJointRef::SetAnchor(const Math::Pose& anchor) const
 	{
+		QT_ASSERT(Validation::IsValidPose(anchor), "The joint anchor must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -77,6 +81,8 @@ namespace Quanta
 
 	void FixedJointRef::SetConnectedAnchor(const Math::Pose& anchor) const
 	{
+		QT_ASSERT(Validation::IsValidPose(anchor), "The joint anchor must be finite, with a non-zero rotation");
+
 		if (!IsValid())
 			return;
 
@@ -98,6 +104,8 @@ namespace Quanta
 
 	void FixedJointRef::SetCompliance(float compliance) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(compliance), "The joint compliance can't be negative");
+
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
@@ -116,6 +124,8 @@ namespace Quanta
 
 	void FixedJointRef::SetLinearDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
+
 		if (!IsValid() || damping < 0.0f)
 			return;
 
@@ -132,6 +142,8 @@ namespace Quanta
 
 	void FixedJointRef::SetAngularDamping(float damping) const
 	{
+		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
+
 		if (!IsValid() || damping < 0.0f)
 			return;
 

@@ -1,7 +1,3 @@
-# Binaries
-bin/
-obj/
-
 # Visual studio files
 .vs/
 **.sln
@@ -9,5 +5,10 @@ obj/
 **.vcxproj
 **.vcxproj.filters
 **.vcxproj.user
-QuantaRenderer/imgui.ini
-QuantaRenderer/Benchmarks
+Samples/imgui.ini
+Samples/Benchmarks
+
+# CMake
+build/
+out/
+CMakeUserPresets.json

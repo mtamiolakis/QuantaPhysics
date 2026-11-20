@@ -6,7 +6,7 @@
 #include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
-#include <cassert>
+#include <Quanta/Diagnostics/Assert.h>
 #include <stdint.h>
 
 namespace Quanta
@@ -15,6 +15,7 @@ namespace Quanta
 	{
 		friend class RigidbodyCollection;
 		friend struct RigidbodySet;
+		friend class PhysicsWorld;    // Input checks
 
 	private:
 		float mass = 1.0f;
@@ -86,7 +87,7 @@ namespace Quanta
 		/// <param name="inertiaTensorRotation">The rotation of the inertia tensor</param>
 		void SetInertiaTensor(Math::Vector3 inertiaTensor, Math::Quaternion inertiaTensorRotation)
 		{
-			assert(inertiaTensor > 0);
+			QT_ASSERT(inertiaTensor > 0, "The inertia tensor must be positive on every axis");
 			this->inertia = { inertiaTensor, inertiaTensorRotation };
 
 			automaticInertiaTensor = false;

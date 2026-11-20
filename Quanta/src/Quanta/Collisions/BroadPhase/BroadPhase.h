@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Quanta/Diagnostics/Assert.h>
+
 #include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
 #include <Quanta/Math/Math.h>
 #include <Quanta/Math/Geometry.h>
@@ -133,7 +135,7 @@ namespace Quanta
 			ProxyTree& proxyTree = trees[treeIndex];
 
 			const int leaf = proxyTree.tree.Add(bounds, refinement);
-			assert(leaf == (int)proxyTree.colliders.size());
+			QT_ASSERT(leaf == (int)proxyTree.colliders.size(), "The tree leaf and the proxy collider arrays are out of step");
 
 			ColliderInfo info(collider, owner, layer, isTrigger);
 			info.SetIgnoreCachedPairs(ignoreCachedPairs);
@@ -593,7 +595,7 @@ namespace Quanta
 			for (const ProxyTree& proxyTree : trees)
 			{
 				proxyTree.tree.Validate();
-				assert((int)proxyTree.colliders.size() == proxyTree.tree.LeafCount());
+				QT_ASSERT((int)proxyTree.colliders.size() == proxyTree.tree.LeafCount(), "The proxy colliders don't match the tree leaves");
 			}
 		}
 
