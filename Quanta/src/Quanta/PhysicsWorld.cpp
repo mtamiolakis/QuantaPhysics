@@ -32,9 +32,9 @@ namespace Quanta
 	{}
 
 	PhysicsWorld::PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options)
-		:config(config), softbodies(config.initialSoftbodyAllocationSize), rigidbodies(config.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(config.workerCount)
+		:config(config), softbodies(config.initialSoftbodyAllocationSize), rigidbodies(config.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(config.workerCount, config.jobSystem)
 	{
-		ValidateAllocationOptions();
+		ValidateConfiguration();
 		ValidateOptions();
 
 	#ifdef QT_ENABLE_DIAGNOSTICS

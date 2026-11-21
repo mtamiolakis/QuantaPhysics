@@ -82,7 +82,7 @@ namespace Quanta
 		bool BodyExists(const RigidbodyHandle body) const;
 		bool BodyExists(const SoftbodyHandle body) const;
 		void ValidateOptions() const;
-		void ValidateAllocationOptions() const;
+		void ValidateConfiguration() const;
 		void Validate(const RigidbodyDescription& desc, const Math::Pose& spawnPose) const;
 		void Validate(const SoftbodyDescription& desc, const Math::Pose& spawnPose) const;
 		void ValidateJointBodies(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance) const;
