@@ -2,14 +2,21 @@
 
 #include "ThreadPool.h"
 
+#include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Platform.h>
 #include <Quanta/Profiler/Profiler.h>
 
 namespace Quanta::Collections
 {
-	ThreadPool::ThreadPool(int workerCount)
-		: workerCount(std::max(workerCount, 1))
+	ThreadPool::ThreadPool(int workerCount, const JobSystem& jobSystem)
+		: workerCount(std::max(workerCount, 1)), jobSystem(jobSystem)
 	{
+		// The application's job system brings its own threads.
+		if (jobSystem.IsSet())
+		{
+			return;
+		}
+
 		threads.reserve(this->workerCount - 1);
 		for (int i = 1; i < this->workerCount; i++)
 		{
@@ -33,6 +40,24 @@ namespace Quanta::Collections
 
 	void ThreadPool::Launch(JobFunction function, void* context, int count)
 	{
+		if (jobSystem.IsSet())
+		{
+			QT_ASSERT(count >= 0 && count <= kMaxExternalJobs, "Too many jobs in one launch");
+
+			externalJobCount = count;
+			for (int i = 0; i < count; i++)
+			{
+				externalJobs[i] = { function, context, i };
+			}
+
+			// Index 0 stays for the caller, in Join: the step progresses even if every worker is busy.
+			for (int i = 1; i < count; i++)
+			{
+				externalHandles[i] = jobSystem.enqueueJob(&ThreadPool::RunExternalJob, &externalJobs[i], jobSystem.userContext);
+			}
+			return;
+		}
+
 		// Close the last launch first: a worker still holding its claim then fails its CAS, instead of claiming against the new fields.
 		claim.store(((uint64_t)generation << 32) | 0xFFFFFFFFull, std::memory_order_seq_cst);
 
@@ -54,12 +79,41 @@ namespace Quanta::Collections
 
 	void ThreadPool::Join()
 	{
+		if (jobSystem.IsSet())
+		{
+			if (externalJobCount > 0)
+			{
+				RunExternalJob(&externalJobs[0]);
+			}
+
+			// A null handle ran inline, inside enqueueJob.
+			for (int i = 1; i < externalJobCount; i++)
+			{
+				if (externalHandles[i] != nullptr)
+				{
+					jobSystem.finishJob(externalHandles[i], jobSystem.userContext);
+				}
+			}
+
+			externalJobCount = 0;
+			return;
+		}
+
 		ClaimJobs(generation);
 
 		while (remaining.load(std::memory_order_acquire) > 0)
 		{
 			QT_CPU_PAUSE();
 		}
+	}
+
+	void ThreadPool::RunExternalJob(void* job)
+	{
+		const ExternalJob& externalJob = *static_cast<const ExternalJob*>(job);
+
+		// On the timeline: this thread is working.
+		QT_PROFILE_ZONE("Work");
+		externalJob.function(externalJob.context, externalJob.index);
 	}
 
 	void ThreadPool::ClaimJobs(uint32_t gen)
