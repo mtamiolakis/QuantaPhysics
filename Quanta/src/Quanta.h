@@ -5,6 +5,7 @@
 // Generic
 #include <Quanta/PhysicsWorldConfiguration.h>
 #include <Quanta/PhysicsWorldOptions.h>
+#include <Quanta/JobSystem.h>
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
