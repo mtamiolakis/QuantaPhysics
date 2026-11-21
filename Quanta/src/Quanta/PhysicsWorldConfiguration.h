@@ -30,8 +30,8 @@ namespace Quanta
 
 			config.initialSoftbodyAllocationSize = 16;
 
-			// One thread left for the OS. hardware_concurrency() is 0 when it can't tell: then single threaded.
-			config.workerCount = std::max(1, (int)std::thread::hardware_concurrency() - 1);
+			// More than one CCD's cores slows the colour solve. Set workerCount, or use a custom job system, to tune this.
+			config.workerCount = std::clamp((int)std::thread::hardware_concurrency() - 1, 1, 8);
 
 			return config;
 		}

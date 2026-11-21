@@ -60,11 +60,13 @@ namespace Quanta
 		QT_ASSERT(options.maxParticleVelocity > 0.0f, "maxParticleVelocity must be positive");
 	}
 
-	void PhysicsWorld::ValidateAllocationOptions() const
+	void PhysicsWorld::ValidateConfiguration() const
 	{
 		QT_ASSERT(config.initialRigidbodyAllocationSize >= 0, "initialRigidbodyAllocationSize can't be negative");
 		QT_ASSERT(config.initialSoftbodyAllocationSize >= 0, "initialSoftbodyAllocationSize can't be negative");
 		QT_ASSERT(config.workerCount >= 1, "workerCount must be at least 1");
+		QT_ASSERT((config.jobSystem.enqueueJob == nullptr) == (config.jobSystem.finishJob == nullptr),
+			"A job system needs both enqueueJob and finishJob, or neither");
 	}
 
 	// ------ Bodies -------
