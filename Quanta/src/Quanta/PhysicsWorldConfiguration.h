@@ -8,7 +8,7 @@
 namespace Quanta
 {
 	// Configuration for a physics world, set once when the world is created.
-	struct PhysicsWorldConfigurationOptions
+	struct PhysicsWorldConfiguration
 	{
 		// RigidbodyOptions
 		int initialRigidbodyAllocationSize;
@@ -23,17 +23,17 @@ namespace Quanta
 		// If not set the default internal job system will be used.
 		JobSystem jobSystem;
 
-		static PhysicsWorldConfigurationOptions Default()
+		static PhysicsWorldConfiguration Default()
 		{
-			PhysicsWorldConfigurationOptions configurationOptions;
-			configurationOptions.initialRigidbodyAllocationSize = 2048;
+			PhysicsWorldConfiguration config;
+			config.initialRigidbodyAllocationSize = 2048;
 
-			configurationOptions.initialSoftbodyAllocationSize = 16;
+			config.initialSoftbodyAllocationSize = 16;
 
 			// One thread left for the OS. hardware_concurrency() is 0 when it can't tell: then single threaded.
-			configurationOptions.workerCount = std::max(1, (int)std::thread::hardware_concurrency() - 1);
+			config.workerCount = std::max(1, (int)std::thread::hardware_concurrency() - 1);
 
-			return configurationOptions;
+			return config;
 		}
 	};
 }
