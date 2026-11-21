@@ -62,9 +62,9 @@ namespace Quanta
 
 	void PhysicsWorld::ValidateAllocationOptions() const
 	{
-		QT_ASSERT(allocationOptions.initialRigidbodyAllocationSize >= 0, "initialRigidbodyAllocationSize can't be negative");
-		QT_ASSERT(allocationOptions.initialSoftbodyAllocationSize >= 0, "initialSoftbodyAllocationSize can't be negative");
-		QT_ASSERT(allocationOptions.workerCount >= 1, "workerCount must be at least 1");
+		QT_ASSERT(config.initialRigidbodyAllocationSize >= 0, "initialRigidbodyAllocationSize can't be negative");
+		QT_ASSERT(config.initialSoftbodyAllocationSize >= 0, "initialSoftbodyAllocationSize can't be negative");
+		QT_ASSERT(config.workerCount >= 1, "workerCount must be at least 1");
 	}
 
 	// ------ Bodies -------

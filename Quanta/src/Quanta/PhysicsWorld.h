@@ -5,9 +5,11 @@
 
 #include <QUANTA_API.h>
 
+#include <Quanta/PhysicsWorldConfiguration.h>
+#include <Quanta/PhysicsWorldOptions.h>
+
 #include <Quanta/Solver/ConstraintGraph.h>
 #include <Quanta/Solver/XPBDSolver.h>
-#include <Quanta/PhysicsWorldOptions.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
@@ -74,7 +76,7 @@ namespace Quanta
 		friend class TriggerSystem; // For overlap checks
 
 	private:
-		PhysicsWorldMemoryAllocationOptions allocationOptions;
+		PhysicsWorldConfiguration config;
 
 		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
 		bool BodyExists(const RigidbodyHandle body) const;
@@ -206,7 +208,7 @@ namespace Quanta
 		Quanta::Collections::ThreadPool threadPool;
 
 		PhysicsWorld();
-		PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options);
+		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
 
 		// Step the simulation forward.
 		void TimeStep(float dt);
@@ -216,9 +218,9 @@ namespace Quanta
 			return GetSoftbodyCount() + GetRigidbodyCount();
 		}
 
-		const PhysicsWorldMemoryAllocationOptions& GetMemoryOptions() const
+		const PhysicsWorldConfiguration& GetConfiguration() const
 		{
-			return allocationOptions;
+			return config;
 		}
 
 		// ------ Softbodies -------

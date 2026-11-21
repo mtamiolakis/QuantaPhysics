@@ -3,6 +3,7 @@
 // Used from external apps
 
 // Generic
+#include <Quanta/PhysicsWorldConfiguration.h>
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Collisions/Contacts/ContactCacheStats.h>
