@@ -3,9 +3,6 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collisions/CollisionMatrix.h>
 
-#include <algorithm>
-#include <thread>
-
 namespace Quanta
 {
 	struct PhysicsWorldOptions
@@ -62,31 +59,6 @@ namespace Quanta
 			pw.useGyroscopicTerm = false;
 
 			return pw;
-		}
-	};
-
-	struct PhysicsWorldMemoryAllocationOptions
-	{
-		// RigidbodyOptions
-		int initialRigidbodyAllocationSize;
-		
-		// Softbody Options
-		int initialSoftbodyAllocationSize;
-
-		// Multithreading
-		int	workerCount;
-
-		static PhysicsWorldMemoryAllocationOptions Default()
-		{
-			PhysicsWorldMemoryAllocationOptions allocOptions;
-			allocOptions.initialRigidbodyAllocationSize = 2048;
-			
-			allocOptions.initialSoftbodyAllocationSize = 16;
-
-			// One thread left for the OS. hardware_concurrency() is 0 when it can't tell: then single threaded.
-			allocOptions.workerCount = std::max(1, (int)std::thread::hardware_concurrency() - 1);
-
-			return allocOptions;
 		}
 	};
 }

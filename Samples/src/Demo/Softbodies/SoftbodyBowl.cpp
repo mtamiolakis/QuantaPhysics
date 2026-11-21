@@ -65,7 +65,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	SoftbodyBowl::SoftbodyBowl()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		Application::context.cameraView.position = { 0.0f, 8.0f, 11.0f };
 		Application::context.cameraView.target = { 0.0f, 1.5f, 0.0f };

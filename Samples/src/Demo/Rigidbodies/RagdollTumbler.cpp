@@ -58,7 +58,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	RagdollTumbler::RagdollTumbler()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		Application::context.cameraView.position = { 0.0f, 15.0f, 20.0f };
 		Application::context.cameraView.target = { 0.0f, 8.0f, 0.0f };

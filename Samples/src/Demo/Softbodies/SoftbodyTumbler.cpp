@@ -84,7 +84,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	SoftbodyTumbler::SoftbodyTumbler()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		Application::context.cameraView.position = { 0.0f, 5.0f, 13.0f };
 		Application::context.cameraView.target = { 0.0f, 4.0f, 0.0f };

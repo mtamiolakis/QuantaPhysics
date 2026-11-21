@@ -46,7 +46,7 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Constraint Sets: %d", world->constraintGraph.stats.colours);
 		ImGui::TextDisabled("Largest Constraint Set: %d", world->constraintGraph.stats.largestColour);
 		ImGui::TextDisabled("Serial Constraint Set Size: %d", world->constraintGraph.stats.serialItems);
-		ImGui::TextDisabled("Worker Threads: %d", world->GetMemoryOptions().workerCount);
+		ImGui::TextDisabled("Worker Threads: %d", world->GetConfiguration().workerCount);
 
 		ImGui::SeparatorText("Time step");
 

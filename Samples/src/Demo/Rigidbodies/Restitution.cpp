@@ -13,7 +13,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	Restitution::Restitution()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		using namespace Quanta;
 

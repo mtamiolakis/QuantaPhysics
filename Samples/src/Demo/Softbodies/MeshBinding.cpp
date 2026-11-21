@@ -18,7 +18,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	MeshBinding::MeshBinding()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default()), softbody(0)
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default()), softbody(0)
 	{
 		using namespace Quanta;
 
