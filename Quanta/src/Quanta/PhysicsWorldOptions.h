@@ -15,9 +15,6 @@ namespace Quanta
 		bool solveDistanceConstraints = true;
 		bool solveVolumeConstraints = true;
 
-		// Colour barriers slow down across CCDs. On multi-CCD CPUs, use the cores of one CCD.
-		int maxSoftSolverWorkers = 8;
-
 		// Collision Options
 		float broadPhaseMargin = 0.1f;      // Broad phase: how far a collider can move before its tree bounds are updated.
 		float speculativeDistance = 0.02f;	// Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
@@ -46,7 +43,6 @@ namespace Quanta
 
 			pw.solveDistanceConstraints = true;
 			pw.solveVolumeConstraints = true;
-			pw.maxSoftSolverWorkers = 8;
 
 			pw.broadPhaseMargin = 0.02f;
 			pw.speculativeDistance = 0.01f;
