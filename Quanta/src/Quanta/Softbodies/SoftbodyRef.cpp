@@ -422,8 +422,7 @@ namespace Quanta
 	DistanceConstraint& DistanceConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
-		return body.distanceConstraints[body.distanceConstraintHandleToMemoryLocation[index].GetIndex()];
+		return body.distanceConstraints[body.distanceConstraintHandleToIndex[index]];
 	}
 
 	DistanceConstraintRef::DistanceConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -435,7 +434,7 @@ namespace Quanta
 		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
 			return false;
 
-		return index >= 0 && (size_t)index < GetConstraintBody().distanceConstraintHandleToMemoryLocation.size();
+		return index >= 0 && (size_t)index < GetConstraintBody().distanceConstraintHandleToIndex.size();
 	}
 
 	int DistanceConstraintRef::GetMaterialIndex() const
@@ -488,6 +487,7 @@ namespace Quanta
 			return;
 
 		GetInternalConstraint().restDistance = restDistance;
+		physicsWorld->solver.UpdateDistanceConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -502,8 +502,7 @@ namespace Quanta
 	VolumeConstraint& VolumeConstraintRef::GetInternalConstraint() const
 	{
 		Softbody& body = GetConstraintBody();
-		// Constraints are reordered for the parallel solve: the handle maps to where it is now.
-		return body.volumeConstraints[body.volumeConstraintHandleToMemoryLocation[index].GetIndex()];
+		return body.volumeConstraints[body.volumeConstraintHandleToIndex[index]];
 	}
 
 	VolumeConstraintRef::VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
@@ -515,7 +514,7 @@ namespace Quanta
 		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
 			return false;
 
-		return index >= 0 && (size_t)index < GetConstraintBody().volumeConstraintHandleToMemoryLocation.size();
+		return index >= 0 && (size_t)index < GetConstraintBody().volumeConstraintHandleToIndex.size();
 	}
 
 	int VolumeConstraintRef::GetMaterialIndex() const
@@ -540,7 +539,8 @@ namespace Quanta
 			return;
 
 		body.volumeConstraintHandleToMaterialIndex[index] = newMaterialIndex;
-		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance * 36.0f; // The internal compliance is multiplied by 36 to avoid hot divisions later.
+		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].volumeConstraintCompliance * 36.0f; // The internal compliance is multiplied by 36 to match the volume * 6 constraint.
+		physicsWorld->solver.UpdateVolumeConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -578,6 +578,7 @@ namespace Quanta
 			return;
 
 		GetInternalConstraint().restVolume6 = restVolume * 6.0f;
+		physicsWorld->solver.UpdateVolumeConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}

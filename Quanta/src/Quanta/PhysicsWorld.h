@@ -224,50 +224,9 @@ namespace Quanta
 		}
 
 		// ------ Softbodies -------
-		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
-		{
-			Validate(desc, spawnPose);
-			return softbodies.Add(desc, spawnPose);
-		}
+		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 
-		void Remove(const SoftbodyHandle handle)
-		{
-			QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
-
-			// Before removing the body, remove all attached joints, if any.
-			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
-
-			for (int j = attachedJoints.size() - 1; j >= 0; j--)
-			{
-				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-					joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
-			}
-
-			// Remove body collider if any.
-			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[handle];
-			const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-
-			// Remove body colliders if any.
-			std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
-			for (int c = attachedColliders.size() - 1; c >= 0; c--)
-			{
-				const ColliderHandle col = attachedColliders[c];
-
-				// Remove from triggers
-				triggers.OnColliderRemoved(col);
-
-				// Remove contacts
-				contactCache.RemovePairsOf(col, contactConstraints);
-
-				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
-			}
-
-			// Wake island
-			MarkToWake(handle);
-
-			// Remove the body itself.
-			softbodies.Remove(handle);
-		}
+		void Remove(const SoftbodyHandle handle);
 
 		SoftbodyRef GetReference(const SoftbodyHandle handle)
 		{
@@ -864,27 +823,6 @@ namespace Quanta
 		}
 
 		// Clears the simulation of all bodies.
-		void Clear()
-		{
-			// Bodies
-			softbodies.Clear();
-			rigidbodies.Clear();
-
-			// Collisions
-			shapes.Clear();
-			colliders.Clear();
-			triggers.Clear();
-			collisionFilter.Clear();
-			surfaceMaterials.Clear();
-			broadPhase.Clear();
-			contactCache.Clear();
-			contactConstraints.Clear();
-
-			// Joints
-			joints.Clear();
-
-			// Sleeping
-			activityManager.Clear();
-		}
+		void Clear();
 	};
 }
