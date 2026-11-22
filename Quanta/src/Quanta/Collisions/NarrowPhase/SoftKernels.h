@@ -29,6 +29,35 @@ namespace Quanta::SoftKernels
 		return Math::Quaternion(d.z, 0.0f, -d.x, w).Normalized();
 	}
 
+	// Grows 'bounds' to also cover 'other'.
+	inline void Encapsulate(Math::Bounds& bounds, const Math::Bounds& other)
+	{
+		bounds.Encapsulate(other.min);
+		bounds.Encapsulate(other.max);
+	}
+
+	// The most any point of a rigid collider can move during the step. 0 for static colliders.
+	inline float RigidMotion(const PairContext& ctx, const Collider& rigid, const Math::Pose& pose)
+	{
+		if (rigid.owner.GetOwnerType() != OwnerType::Rigidbody)
+			return 0.0f;
+
+		const RigidbodyCollection& bodies = ctx.narrowCtx.rigidbodies;
+		const RigidbodyMemoryLocation& location = bodies.GetMemoryLocation(rigid.owner.GetOwnerHandle());
+		const RigidbodySet& set = bodies.bodySets[location.GetSetIndex()];
+		const int index = location.GetIndex();
+
+		const Math::Vector3& center = set.currState[index].position;
+		const Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, pose);
+		const Math::Vector3 farthest(
+			std::max(std::abs(bounds.min.x - center.x), std::abs(bounds.max.x - center.x)),
+			std::max(std::abs(bounds.min.y - center.y), std::abs(bounds.max.y - center.y)),
+			std::max(std::abs(bounds.min.z - center.z), std::abs(bounds.max.z - center.z)));
+
+		const float speed = set.vel[index].linearVel.Length() + set.vel[index].angularVel.Length() * farthest.Length();
+		return ctx.dt * speed * (1.0f + DynamicShapeCore::kMotionSlack);
+	}
+
 	template <typename ShapeA, typename ShapeB>
 	void CollidePointsPoints(const PairContext& ctx, const ShapeA& shapeA, SoftbodyHandle handleA, const ShapeB& shapeB, SoftbodyHandle handleB,
 		const NeighborData* selfNeighbors)
@@ -39,15 +68,19 @@ namespace Quanta::SoftKernels
 		const float distance = shapeA.GetRadius() + shapeB.GetRadius();
 
 		const float reach = distance + ctx.margin;
-		const float queryReach = shapeB.GetRadius() + ctx.margin;
-		const Vector3 extent(queryReach, queryReach, queryReach);
+		const float queryGrow = shapeB.GetRadius() + ctx.margin;
 
 		for (uint32_t k = 0; k < shapeB.PointCount(); k++)
 		{
 			const Vector3& pB = shapeB.PointPosition(k);
 			const uint32_t particleB = shapeB.PointParticle(k);
+			const float motionB = shapeB.PointMotion(k);
 
-			shapeA.QueryPoints(Math::Bounds(pB, extent), [&](uint32_t point)
+			Math::Bounds query = shapeB.SweptPathBounds(k);
+			query.min -= queryGrow;
+			query.max += queryGrow;
+
+			shapeA.QueryPoints(query, [&](uint32_t point)
 				{
 					const uint32_t particleA = shapeA.PointParticle(point);
 
@@ -61,7 +94,8 @@ namespace Quanta::SoftKernels
 							return;
 					}
 
-					if ((shapeA.PointPosition(point) - pB).LengthSqr() > reach * reach)
+					const float pairReach = reach + motionB + shapeA.PointMotion(point);
+					if ((shapeA.PointPosition(point) - pB).LengthSqr() > pairReach * pairReach)
 						return;
 
 					ctx.writer.WriteParticleParticle(ctx, handleA, particleA, handleB, particleB, distance);
@@ -86,8 +120,9 @@ namespace Quanta::SoftKernels
 		// Only segments near the other body: where the two bounds meet.
 		Math::Bounds region = points.GetBounds();
 		const Math::Bounds& own = segs.GetBounds();
-		region.min -= reach;
-		region.max += reach;
+		const float regionGrow = reach + points.GetMaxPointMotion() + segs.GetMaxPointMotion();
+		region.min -= regionGrow;
+		region.max += regionGrow;
 		region.min = Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
 		region.max = Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
 
@@ -106,16 +141,15 @@ namespace Quanta::SoftKernels
 				if (lengthSqr < 1e-12f)
 					return true;   // Collapsed: its ends' contacts cover it
 
-				// The segment over the whole substep, grown by how far a point may have moved: a point that went
-				// through it may now be on its far side.
-				Math::Bounds query(a, Vector3::Zero());
-				query.Encapsulate(b);
-				query.Encapsulate(aPrevious);
-				query.Encapsulate(bPrevious);
+				// Where the segment may be during the step. The points' leaves cover their own paths and radius.
+				Math::Bounds query = segs.SweptPathBounds(v0);
+				Encapsulate(query, segs.SweptPathBounds(v1));
 
-				const float queryGrow = segs.GetRadius() + ctx.margin + points.GetMaxDisplacement();
+				const float queryGrow = segs.GetRadius() + ctx.margin;
 				query.min -= queryGrow;
 				query.max += queryGrow;
+
+				const float segmentMotion = std::max(segs.PointMotion(v0), segs.PointMotion(v1));
 
 				const uint32_t particle0 = segs.PointParticle(v0);
 				const uint32_t particle1 = segs.PointParticle(v1);
@@ -132,6 +166,8 @@ namespace Quanta::SoftKernels
 						if (skip(point, s))
 							return;
 
+						const float pairReach = reach + segmentMotion + points.PointMotion(point);
+
 						// Its offset from the segment now, and at the start of the substep from the same place along it.
 						const Vector3 d = p - (a + t * axis);
 						const Vector3 dPrevious = points.PointPreviousPosition(point) - (aPrevious + t * (bPrevious - aPrevious));
@@ -143,7 +179,7 @@ namespace Quanta::SoftKernels
 							// otherwise it went around it.
 							const Vector3 e = d - dPrevious;
 							const float along = std::clamp(-Vector3::Dot(dPrevious, e) / std::max(e.LengthSqr(), 1e-12f), 0.0f, 1.0f);
-							if ((dPrevious + along * e).LengthSqr() > reach * reach)
+							if ((dPrevious + along * e).LengthSqr() > pairReach * pairReach)
 								return;
 
 							const float previousLength = dPrevious.Length();
@@ -155,7 +191,7 @@ namespace Quanta::SoftKernels
 						else
 						{
 							const float lengthSqrD = d.LengthSqr();
-							if (lengthSqrD > reach * reach)
+							if (lengthSqrD > pairReach * pairReach)
 								return;
 
 							const float length = std::sqrt(lengthSqrD);
@@ -186,9 +222,10 @@ namespace Quanta::SoftKernels
 		Math::Bounds region = points.GetBounds();
 		const Math::Bounds& own = tris.GetBounds();
 
-		// Enlarge by margin
-		region.min -= grow;
-		region.max += grow;
+		// Enlarge by margin and by how far both shapes may move.
+		const float regionGrow = grow + points.GetMaxPointMotion() + tris.GetMaxPointMotion();
+		region.min -= regionGrow;
+		region.max += regionGrow;
 
 		// Region is only at the intersection of 2 bounds.
 		region.min = Math::Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
@@ -218,18 +255,16 @@ namespace Quanta::SoftKernels
 				const float previousLength = previousCross.Length();
 				const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
 
-				// The triangle over the whole substep, grown by how far a point may have moved: a point that went
-				// through it may now be far behind it.
-				Math::Bounds query(a, Vector3::Zero());
-				query.Encapsulate(b);
-				query.Encapsulate(c);
-				query.Encapsulate(aPrevious);
-				query.Encapsulate(bPrevious);
-				query.Encapsulate(cPrevious);
+				// Where the triangle may be during the step. The points' leaves cover their own paths and radius.
+				Math::Bounds query = tris.SweptPathBounds(v0);
+				Encapsulate(query, tris.SweptPathBounds(v1));
+				Encapsulate(query, tris.SweptPathBounds(v2));
 
-				const float queryGrow = tris.GetRadius() + ctx.margin + points.GetMaxDisplacement();
+				const float queryGrow = tris.GetRadius() + ctx.margin;
 				query.min -= queryGrow;
 				query.max += queryGrow;
+
+				const float triangleMotion = std::max(tris.PointMotion(v0), std::max(tris.PointMotion(v1), tris.PointMotion(v2)));
 
 				const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
 
@@ -249,7 +284,7 @@ namespace Quanta::SoftKernels
 						Vector3 bar, normal;
 						if (!Collide(points.PointPosition(point), points.PointPreviousPosition(point),
 							a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
-							thickness, ctx.margin, bar, normal))
+							thickness, ctx.margin + triangleMotion + points.PointMotion(point), bar, normal))
 							return;
 
 						const uint32_t corners[3] = { i0, i1, i2 };
@@ -266,18 +301,19 @@ namespace Quanta::SoftKernels
 		const Collider& rigid, const Math::Pose& rigidPose)
 	{
 		const float radius = soft.GetRadius();
+		const float rigidMotion = RigidMotion(ctx, rigid, rigidPose);
 
 		// The point leaves already include the radius.
 		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
-		bounds.min -= ctx.margin;
-		bounds.max += ctx.margin;
+		bounds.min -= ctx.margin + rigidMotion;
+		bounds.max += ctx.margin + rigidMotion;
 
 		soft.QueryPoints(bounds, [&](uint32_t point)
 			{
 				const Math::Vector3& p = soft.PointPosition(point);
 
 				ContactPoint hit;
-				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, p, radius, ctx.margin, hit))
+				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, p, radius, ctx.margin + rigidMotion + soft.PointMotion(point), hit))
 					return;
 
 				ctx.writer.WriteParticleRigid(ctx, softHandle, soft.PointParticle(point), radius, rigid, hit);
@@ -310,11 +346,13 @@ namespace Quanta::SoftKernels
 				const Vector3 local = meshPose.WorldToLocal(p);
 				const Vector3 localPrevious = meshPose.WorldToLocal(soft.PointPreviousPosition(point));
 
-				// The triangles near the point's path over the substep.
+				// The triangles the point may reach during the step.
+				const float motion = soft.PointMotion(point);
+
 				Math::Bounds query(local, Vector3::Zero());
 				query.Encapsulate(localPrevious);
-				query.min -= reach;
-				query.max += reach;
+				query.min -= reach + motion;
+				query.max += reach + motion;
 
 				struct Hit
 				{
@@ -334,7 +372,7 @@ namespace Quanta::SoftKernels
 
 						Hit hit;
 						uint16_t feature;
-						if (!TestParticleMeshTriangle(local, localPrevious, radius, a, b, c, face, ctx.margin, hit.point, hit.normal, feature))
+						if (!TestParticleMeshTriangle(local, localPrevious, radius, a, b, c, face, ctx.margin + motion, hit.point, hit.normal, feature))
 							return;
 
 						// On an inactive edge or corner, push along the face: a smooth surface has no edges to catch on.
@@ -421,8 +459,10 @@ namespace Quanta::SoftKernels
 				Math::Bounds query(a, Vector3::Zero());
 				query.Encapsulate(b);
 				query.Encapsulate(c);
-				query.min -= reach;
-				query.max += reach;
+
+				const float motion = std::max(soft.PointMotion(v0), std::max(soft.PointMotion(v1), soft.PointMotion(v2)));
+				query.min -= reach + motion;
+				query.max += reach + motion;
 
 				TriangleContact hits[kMaxHits];
 				int hitCount = 0;
@@ -456,7 +496,7 @@ namespace Quanta::SoftKernels
 								tested[testedCount++] = key;
 
 							TriangleContact hit;
-							if (!TestMeshEdgeTriangle(mesh.Vertex(i0), mesh.Vertex(i1), a, b, c, outward, thickness, ctx.margin, hit))
+							if (!TestMeshEdgeTriangle(mesh.Vertex(i0), mesh.Vertex(i1), a, b, c, outward, thickness, ctx.margin + motion, hit))
 								continue;
 
 							// A hit at a corner is that particle's vertex contact, already made.
@@ -519,10 +559,11 @@ namespace Quanta::SoftKernels
 		using Math::Vector3;
 
 		const float thickness = soft.GetRadius();
+		const float rigidMotion = RigidMotion(ctx, rigid, rigidPose);
 
 		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
-		bounds.min -= thickness + ctx.margin;
-		bounds.max += thickness + ctx.margin;
+		bounds.min -= thickness + ctx.margin + rigidMotion;
+		bounds.max += thickness + ctx.margin + rigidMotion;
 
 		soft.QueryTriangles(bounds, [&](uint32_t t)
 			{
@@ -541,7 +582,8 @@ namespace Quanta::SoftKernels
 				const Vector3 outward = cross / area2;
 
 				TriangleContactManifold hits;
-				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, ctx.margin, hits))
+				const float motion = std::max(soft.PointMotion(v0), std::max(soft.PointMotion(v1), soft.PointMotion(v2)));
+				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, a, b, c, outward, thickness, ctx.margin + rigidMotion + motion, hits))
 					return true;
 
 				for (int h = 0; h < hits.count; h++)
@@ -600,8 +642,10 @@ namespace Quanta::SoftKernels
 
 				Math::Bounds query(p, Vector3::Zero());
 				query.Encapsulate(q);
-				query.min -= reach;
-				query.max += reach;
+
+				const float motion = std::max(soft.PointMotion(v0), soft.PointMotion(v1));
+				query.min -= reach + motion;
+				query.max += reach + motion;
 
 				struct Hit
 				{
@@ -620,7 +664,7 @@ namespace Quanta::SoftKernels
 						const Vector3 face = mesh.TriangleNormal(t);
 
 						ContactManifold manifold;
-						if (!TestMeshTriangle(a, b, c, face, capsule, capsulePose, ctx.margin, manifold))
+						if (!TestMeshTriangle(a, b, c, face, capsule, capsulePose, ctx.margin + motion, manifold))
 							return;
 
 						for (int i = 0; i < manifold.pointCount; i++)
@@ -703,10 +747,11 @@ namespace Quanta::SoftKernels
 		constexpr float kEnd = 1e-4f;   // Within this of an end (as a share of the segment): that particle's vertex contact
 
 		const float radius = soft.GetRadius();
+		const float rigidMotion = RigidMotion(ctx, rigid, rigidPose);
 
 		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
-		bounds.min -= radius + ctx.margin;
-		bounds.max += radius + ctx.margin;
+		bounds.min -= radius + ctx.margin + rigidMotion;
+		bounds.max += radius + ctx.margin + rigidMotion;
 
 		soft.QuerySegments(bounds, [&](uint32_t s)
 			{
@@ -726,7 +771,8 @@ namespace Quanta::SoftKernels
 				const Math::Pose capsulePose(0.5f * (p + q), RotationFromUp(axis / length));
 
 				ContactManifold manifold;
-				if (!CollideCapsule(ctx.narrowCtx.shapes, rigid.shape, rigidPose, capsule, capsulePose, ctx.margin, manifold))
+				const float motion = std::max(soft.PointMotion(v0), soft.PointMotion(v1));
+				if (!CollideCapsule(ctx.narrowCtx.shapes, rigid.shape, rigidPose, capsule, capsulePose, ctx.margin + rigidMotion + motion, manifold))
 					return true;
 
 				const float invLengthSqr = 1.0f / (length * length);
@@ -768,8 +814,9 @@ namespace Quanta::SoftKernels
 		// Only A's segments near B: where the two bounds meet.
 		Math::Bounds region = shapeB.GetBounds();
 		const Math::Bounds& own = shapeA.GetBounds();
-		region.min -= reach;
-		region.max += reach;
+		const float regionGrow = reach + shapeA.GetMaxPointMotion() + shapeB.GetMaxPointMotion();
+		region.min -= regionGrow;
+		region.max += regionGrow;
 		region.min = Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
 		region.max = Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
 
@@ -783,15 +830,13 @@ namespace Quanta::SoftKernels
 				const Vector3& pA0Previous = shapeA.PointPreviousPosition(a0);
 				const Vector3& pA1Previous = shapeA.PointPreviousPosition(a1);
 
-				// A's segment over the whole substep, grown by how far B's may have moved: one that went through it may now be on its far side.
-				Math::Bounds query(pA0, Vector3::Zero());
-				query.Encapsulate(pA1);
-				query.Encapsulate(pA0Previous);
-				query.Encapsulate(pA1Previous);
+				// Where A's segment may be during the step. B's tree leaves cover its own swept segments.
+				Math::Bounds query = shapeA.SweptPathBounds(a0);
+				Encapsulate(query, shapeA.SweptPathBounds(a1));
+				query.min -= reach;
+				query.max += reach;
 
-				const float queryGrow = reach + shapeB.GetMaxDisplacement();
-				query.min -= queryGrow;
-				query.max += queryGrow;
+				const float motionA = std::max(shapeA.PointMotion(a0), shapeA.PointMotion(a1));
 
 				const uint32_t particleA0 = shapeA.PointParticle(a0);
 				const uint32_t particleA1 = shapeA.PointParticle(a1);
@@ -806,6 +851,7 @@ namespace Quanta::SoftKernels
 
 						const Vector3& pB0 = shapeB.PointPosition(b0);
 						const Vector3& pB1 = shapeB.PointPosition(b1);
+						const float pairReach = reach + motionA + std::max(shapeB.PointMotion(b0), shapeB.PointMotion(b1));
 
 						float s, t;
 						Vector3 onA, onB;
@@ -829,7 +875,7 @@ namespace Quanta::SoftKernels
 							// otherwise one went around the other.
 							const Vector3 e = d - dPrevious;
 							const float along = std::clamp(-Vector3::Dot(dPrevious, e) / std::max(e.LengthSqr(), 1e-12f), 0.0f, 1.0f);
-							if ((dPrevious + along * e).LengthSqr() > reach * reach)
+							if ((dPrevious + along * e).LengthSqr() > pairReach * pairReach)
 								return true;
 
 							const float previousLength = dPrevious.Length();
@@ -840,7 +886,7 @@ namespace Quanta::SoftKernels
 						}
 						else
 						{
-							if (distanceSqr > reach * reach)
+							if (distanceSqr > pairReach * pairReach)
 								return true;
 
 							const float length = std::sqrt(distanceSqr);

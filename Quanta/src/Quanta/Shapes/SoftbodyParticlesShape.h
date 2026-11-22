@@ -118,12 +118,12 @@ namespace Quanta
 			core.accelStale = true;
 		}
 
-		// Each substep it's queried in (and before parallel queries): positions and the point tree.
-		// 'margin': how far beyond touching the queries look.
-		void Prepare(const SoftbodyView& view, float margin)
+		// Once per step, before being queried: the point tree covers where the points may go during the step.
+		void Prepare(const SoftbodyView& view, float dt, const Math::Vector3& gravity)
 		{
 			core.Pack(view);
 			core.PackPrevious(view);
+			core.ComputeMotion(view, dt, gravity);
 			core.UpdatePointTree();
 			core.accelStale = false;
 		}
@@ -140,7 +140,12 @@ namespace Quanta
 		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Points whose radius box overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
+		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
+		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
+		float GetMaxPointMotion() const { return core.maxPointMotion; }
+		Math::Bounds SweptPathBounds(uint32_t point) const { return core.SweptPathBounds(point); }
+
+		// Points whose swept leaf overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
