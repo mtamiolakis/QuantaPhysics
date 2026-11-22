@@ -4,6 +4,9 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Softbodies/SoftbodyView.h>
+#include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
+#include <Quanta/Simd/Float4.h>
+#include <Quanta/Simd/Bounds4.h>
 
 #include <vector>
 #include <algorithm>
@@ -25,9 +28,15 @@ namespace Quanta
 		std::vector<Math::Vector3> packed;          // Their particle positions packed.
 		std::vector<Math::Vector3> packedPrevious;  // Their positions at the start of the substep: for the crossing test.
 		float maxDisplacement = 0.0f;               // The most any of them moved this substep.
-		
+
 		Math::Bounds bounds = Math::Bounds::Zero(); // Broad phase bounds.
 		bool accelStale = true;                     // Is the internal acceleration structure old? If yes it needs to be updated, before queries.
+
+		// Leaf i is packed point i, with zero-size bounds.
+		Collections::BoundingVolumeHierarchy pointTree;
+		float pointTreeBuiltCost = 0.0f;            // The tree's cost right after its last build
+
+		static constexpr float kPointTreeRebuildRatio = 1.5f;   // Rebuild when quality is 50% worse than right after a build.
 
 		void Pack(const SoftbodyView& view)
 		{
@@ -51,6 +60,40 @@ namespace Quanta
 			maxDisplacement = std::sqrt(maxDisplacementSqr);
 		}
 
+		// Call after Pack: refits the point tree or rebuilds it when quality dropped.
+		void UpdatePointTree()
+		{
+			const int count = (int)packed.size();
+			if (count == 0)
+			{
+				pointTree.Clear();
+				pointTreeBuiltCost = 0.0f;
+				return;
+			}
+
+			if (pointTree.LeafCount() != count)
+			{
+				BuildPointTree();
+				return;
+			}
+
+			pointTree.Refit([this](int point, Math::Vector3& min, Math::Vector3& max)
+				{
+					min = packed[point];
+					max = packed[point];
+				});
+
+			if (pointTree.ComputeCost() > kPointTreeRebuildRatio * pointTreeBuiltCost)
+				BuildPointTree();
+		}
+
+		// Calls f(point) for every point inside the bounds. f may return false to stop.
+		template <typename F>
+		void QueryPointTree(const Math::Bounds& bounds, F&& f) const
+		{
+			pointTree.Query(Simd::Bounds4::FromBounds(bounds), [&](int point) { return f((uint32_t)point); });
+		}
+
 		// Bounds of the packed positions and of where each vertex will be after 'dt', grown by the radius.
 		void ComputeBounds(const SoftbodyView& view, float dt)
 		{
@@ -70,6 +113,17 @@ namespace Quanta
 
 			bounds.min -= radius;
 			bounds.max += radius;
+		}
+
+	private:
+		void BuildPointTree()
+		{
+			pointTree.Build((int)packed.size(), [this](int point)
+				{
+					const Simd::Float4 p = Simd::Load(packed[point]);
+					return Simd::Bounds4::FromMinMax(p, p);
+				});
+			pointTreeBuiltCost = pointTree.ComputeCost();
 		}
 	};
 }
