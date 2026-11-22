@@ -37,8 +37,10 @@ namespace Quanta::SoftKernels
 
 		const bool self = selfNeighbors != nullptr;
 		const float distance = shapeA.GetRadius() + shapeB.GetRadius();
+
 		const float reach = distance + ctx.margin;
-		const Vector3 extent(reach, reach, reach);
+		const float queryReach = shapeB.GetRadius() + ctx.margin;
+		const Vector3 extent(queryReach, queryReach, queryReach);
 
 		for (uint32_t k = 0; k < shapeB.PointCount(); k++)
 		{
@@ -111,7 +113,7 @@ namespace Quanta::SoftKernels
 				query.Encapsulate(aPrevious);
 				query.Encapsulate(bPrevious);
 
-				const float queryGrow = reach + points.GetMaxDisplacement();
+				const float queryGrow = segs.GetRadius() + ctx.margin + points.GetMaxDisplacement();
 				query.min -= queryGrow;
 				query.max += queryGrow;
 
@@ -225,7 +227,7 @@ namespace Quanta::SoftKernels
 				query.Encapsulate(bPrevious);
 				query.Encapsulate(cPrevious);
 
-				const float queryGrow = grow + points.GetMaxDisplacement();
+				const float queryGrow = tris.GetRadius() + ctx.margin + points.GetMaxDisplacement();
 				query.min -= queryGrow;
 				query.max += queryGrow;
 
@@ -265,16 +267,14 @@ namespace Quanta::SoftKernels
 	{
 		const float radius = soft.GetRadius();
 
+		// The point leaves already include the radius.
 		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(rigid.shape, rigidPose);
-		bounds.min -= radius + ctx.margin;
-		bounds.max += radius + ctx.margin;
+		bounds.min -= ctx.margin;
+		bounds.max += ctx.margin;
 
-		// A collider larger than the body (the ground) covers more cells than there are points: the hash falls back to a scan.
 		soft.QueryPoints(bounds, [&](uint32_t point)
 			{
 				const Math::Vector3& p = soft.PointPosition(point);
-				if (!bounds.Contains(p))
-					return;
 
 				ContactPoint hit;
 				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, p, radius, ctx.margin, hit))
@@ -299,14 +299,12 @@ namespace Quanta::SoftKernels
 
 		// Only points near the mesh.
 		Math::Bounds bounds = ctx.narrowCtx.shapes.ComputeBounds(meshCollider.shape, meshPose);
-		bounds.min -= reach;
-		bounds.max += reach;
+		bounds.min -= ctx.margin;
+		bounds.max += ctx.margin;
 
 		soft.QueryPoints(bounds, [&](uint32_t point)
 			{
 				const Vector3& p = soft.PointPosition(point);
-				if (!bounds.Contains(p))
-					return;
 
 				// In the mesh's space: its triangles are used as stored.
 				const Vector3 local = meshPose.WorldToLocal(p);

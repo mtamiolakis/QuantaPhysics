@@ -186,7 +186,7 @@ namespace Quanta
 		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Corners that may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.
+		// Corners whose radius box overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
