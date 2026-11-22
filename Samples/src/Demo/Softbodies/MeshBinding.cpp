@@ -10,11 +10,11 @@ namespace QuantaRenderer::Demos
 		// The width&length of the floor box
 		constexpr const float kFloorSize = 10.0f;
 
-		const Quanta::Math::Pose kSoftbodySpawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 5.0f, 0.0f), Quanta::Math::Quaternion::Euler(-90.0f, 0.0f, 0.0f));
+		const Quanta::Math::Pose kSoftbodySpawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 5.0f, 0.0f), Quanta::Math::Quaternion::Identity());
 
-		constexpr const char* kSurfaceMeshPath = "./resources/Jelly.glb";
-
-		constexpr const char* kTetMeshPath = "./resources/Jelly_low.msh";
+		constexpr const float kSoftbodyScale = 1.0f;
+		constexpr const char* kSurfaceMeshPath = "./resources/Q.glb";
+		constexpr const char* kTetMeshPath = "./resources/QLow.msh";
 	}
 
 	MeshBinding::MeshBinding()
@@ -33,14 +33,18 @@ namespace QuantaRenderer::Demos
 
 		// Tet Mesh
 		SoftbodyDescription softbodyDesc;
-		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, 1.0f, 1.0f, softbodyDesc);
+		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, kSoftbodyScale, 1.0f, softbodyDesc);
 
-		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.15f;
-		softbodyDesc.physicsMaterials[0].volumeConstraintCompliance = 0.001f;
+		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.0000001f;
+		softbodyDesc.physicsMaterials[0].volumeConstraintCompliance = 0.0f;
 
 
 		// Surface Mesh
 		surfaceMeshModel = LoadModel(kSurfaceMeshPath);
+
+		// Scale model
+		for (int i = 0; i < surfaceMeshModel.meshCount; i++)
+			ScaleMesh(surfaceMeshModel.meshes[i], kSoftbodyScale);
 
 		embeddings.resize(surfaceMeshModel.meshCount);
 
@@ -54,7 +58,7 @@ namespace QuantaRenderer::Demos
 		// Now add the body to the physics world
 		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
 
-		auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f);
+		auto descPart = SoftbodyParticlesShapeDescription(softbody, -1.0f, false);
 
 		ShapeHandle shape = physicsWorld.Add(descPart);
 
