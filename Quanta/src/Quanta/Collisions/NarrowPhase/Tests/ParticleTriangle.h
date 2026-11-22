@@ -61,20 +61,22 @@ namespace Quanta
 			return true;
 		}
 
-		// Through the skin within the substep: where it crossed the plane, the particle and the triangle both
-		// moved linearly. A crossing within reach of the triangle there went through it, not past its side.
-		const float t = std::clamp(previousHeight / (previousHeight - height), 0.0f, 1.0f);
+		return false;
 
-		const Vector3 crossing = pPrevious + t * (p - pPrevious);
-		const Vector3 at = aPrevious + t * (a - aPrevious);
-		const Vector3 bt = bPrevious + t * (b - bPrevious);
-		const Vector3 ct = cPrevious + t * (c - cPrevious);
+		//// Through the skin within the substep: where it crossed the plane, the particle and the triangle both
+		//// moved linearly. A crossing within reach of the triangle there went through it, not past its side.
+		//const float t = std::clamp(previousHeight / (previousHeight - height), 0.0f, 1.0f);
 
-		const Vector3 onTriangle = Math::ClosestPointOnTriangle(crossing, at, bt, ct, outBar);
-		if ((crossing - onTriangle).LengthSqr() > reach * reach)
-			return false;
+		//const Vector3 crossing = pPrevious + t * (p - pPrevious);
+		//const Vector3 at = aPrevious + t * (a - aPrevious);
+		//const Vector3 bt = bPrevious + t * (b - bPrevious);
+		//const Vector3 ct = cPrevious + t * (c - cPrevious);
 
-		outNormal = outward;
-		return true;
+		//const Vector3 onTriangle = Math::ClosestPointOnTriangle(crossing, at, bt, ct, outBar);
+		//if ((crossing - onTriangle).LengthSqr() > reach * reach)
+		//	return false;
+
+		//outNormal = outward;
+		//return true;
 	}
 }
