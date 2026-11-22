@@ -49,7 +49,7 @@ namespace QuantaTests
 
 		// With worker count=0 we select the default option (hardware_threads-1)
 		explicit TestContext(int workerCount = 0, const Quanta::PhysicsWorldOptions& options = Quanta::PhysicsWorldOptions::Default())
-			: world(MakeAllocation(workerCount), options)
+			: world(MakeConfig(workerCount), options)
 		{}
 
 		// The default options without gravity.
@@ -149,12 +149,12 @@ namespace QuantaTests
 		}
 
 	private:
-		static Quanta::PhysicsWorldMemoryAllocationOptions MakeAllocation(int workerCount)
+		static Quanta::PhysicsWorldConfiguration MakeConfig(int workerCount)
 		{
-			Quanta::PhysicsWorldMemoryAllocationOptions allocation = Quanta::PhysicsWorldMemoryAllocationOptions::Default();
+			Quanta::PhysicsWorldConfiguration conf = Quanta::PhysicsWorldConfiguration::Default();
 			if (workerCount > 0)
-				allocation.workerCount = workerCount;
-			return allocation;
+				conf.workerCount = workerCount;
+			return conf;
 		}
 
 		Quanta::RigidbodyHandle AddBody(const Vector3& position, float mass)

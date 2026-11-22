@@ -31,7 +31,8 @@
 #include <Quanta/Solver/ConstraintGraph.h>
 
 #include <Quanta/Platform.h>
-#include <Quanta/Collections/ThreadPool.h>
+
+#include <Quanta/Solver/Wide/SolverConstraintGraph.h>
 
 namespace Quanta
 {
@@ -53,7 +54,6 @@ namespace Quanta
 	{
 		constexpr int kMaxColourWorkers = 64;
 		constexpr uint32_t kMinBlockItems = 16;
-		constexpr uint32_t kMinWorkerItems = 32;   // Per worker, in the largest colour.
 
 		// A counter every worker hits, on its own cache line.
 		struct alignas(64) SyncCounter
@@ -63,30 +63,41 @@ namespace Quanta
 
 		struct ColourStage
 		{
-			int colour = 0;
+			int colour = 0;            // Passed back to solve()
 			uint32_t itemCount = 0;
 			uint32_t blockSize = 0;
 			uint32_t blockCount = 0;
+			uint32_t minBlock = kMinBlockItems;
 		};
 
-		template <typename SolveRange>
-		struct ColourRun
+		template <int MaxStages, typename Serial, typename SolveRange>
+		struct StageRun
 		{
+			Serial* serial = nullptr;
 			SolveRange* solve = nullptr;
 			int stageCount = 0;
-			ColourStage stages[ConstraintGraph::kColourCount];
-			SyncCounter claimed[ConstraintGraph::kColourCount];
-			SyncCounter finished[ConstraintGraph::kColourCount];
+			ColourStage stages[MaxStages];
+			SyncCounter claimed[MaxStages];
+			SyncCounter finished[MaxStages];
+			alignas(64) std::atomic<bool> serialClaimed{ false };
 			alignas(64) std::atomic<bool> serialDone{ false };
 
-			// Every worker walks the colours in order. 
-			// Claims blocks of a colour until none are left, then waits until all are done.
+			// The first job to start runs the serial work, so a job system that runs jobs inline still makes progress.
+			// Then every job walks the stages in order: claims blocks of a stage until none are left, then waits until all are done.
 			static void Work(void* context)
 			{
-				ColourRun& run = *static_cast<ColourRun*>(context);
+				StageRun& run = *static_cast<StageRun*>(context);
 
-				while (!run.serialDone.load(std::memory_order_acquire))
-					QT_CPU_PAUSE();
+				if (!run.serialClaimed.exchange(true, std::memory_order_acq_rel))
+				{
+					(*run.serial)();
+					run.serialDone.store(true, std::memory_order_release);
+				}
+				else
+				{
+					while (!run.serialDone.load(std::memory_order_acquire))
+						QT_CPU_PAUSE();
+				}
 
 				for (int s = 0; s < run.stageCount; s++)
 				{
@@ -101,7 +112,7 @@ namespace Quanta
 						const uint32_t start = block * stage.blockSize;
 						(*run.solve)(stage.colour, start, std::min(start + stage.blockSize, stage.itemCount));
 
-						// Release: the next colour reads the bodies this block moved.
+						// Release: the next stage reads what this block moved.
 						run.finished[s].value.fetch_add(1, std::memory_order_release);
 					}
 
@@ -111,23 +122,57 @@ namespace Quanta
 			}
 		};
 
+		// Runs the stages in order on up to 'workerCount' threads, the caller included. serial() runs first, on one of them.
+		// solve(colour, start, end) solves the items [start, end) of the stage with that colour.
+		template <int MaxStages, typename Serial, typename SolveRange>
+		void RunStages(Collections::ThreadPool& pool, const ColourStage* stages, const int stageCount, const int workerCount, Serial&& serial, SolveRange&& solve)
+		{
+			using Run = StageRun<MaxStages, std::remove_reference_t<Serial>, std::remove_reference_t<SolveRange>>;
+
+			QT_ASSERT(stageCount <= MaxStages, "More solver stages than the run can hold");
+
+			if (workerCount <= 1)
+			{
+				serial();
+				for (int s = 0; s < stageCount; s++)
+					solve(stages[s].colour, 0u, stages[s].itemCount);
+				return;
+			}
+
+			Run run;
+			run.serial = &serial;
+			run.solve = &solve;
+
+			// About kBlocksPerWorker blocks per worker per stage, so a fast worker can take over a slow one's share.
+			const uint32_t targetBlocks = (uint32_t)(Utilities::kBlocksPerWorker * workerCount);
+			for (int s = 0; s < stageCount; s++)
+			{
+				ColourStage stage = stages[s];
+				stage.blockSize = std::max(stage.minBlock, (stage.itemCount + targetBlocks - 1) / targetBlocks);
+				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
+				run.stages[run.stageCount++] = stage;
+			}
+
+			// Join runs the caller's share.
+			pool.Launch([](void* context, int) { Run::Work(context); }, &run, workerCount);
+			pool.Join();
+		}
+
 		// solve(colour, start, end) solves the items [start, end) of a colour.
 		template <typename SolveRange>
 		void SolveColours(const ConstraintGraph& graph, Collections::ThreadPool& pool, const uint32_t minWorkerItems, SolveRange&& solve)
 		{
-			using Run = ColourRun<std::remove_reference_t<SolveRange>>;
-
-			Run run;
-			run.solve = &solve;
-
+			ColourStage stages[ConstraintGraph::kColourCount];
+			int stageCount = 0;
 			uint32_t largest = 0;
+
 			for (int c = 0; c < ConstraintGraph::kColourCount; c++)
 			{
 				const uint32_t count = (uint32_t)graph.colours[c].Size();
 				if (count == 0)
 					continue;
 
-				run.stages[run.stageCount++] = { c, count, 0, 0 };
+				stages[stageCount++] = { c, count, 0, 0, kMinBlockItems };
 				largest = std::max(largest, count);
 			}
 
@@ -136,44 +181,51 @@ namespace Quanta
 			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColourWorkers);
 			const int workerCount = std::clamp((int)(largest / minWorkerItems), 1, maxWorkers);
 
-			if (workerCount == 1)
-			{
-				if (serialCount > 0)
-					solve(ConstraintGraph::kSerial, 0u, serialCount);
-				for (int s = 0; s < run.stageCount; s++)
-					solve(run.stages[s].colour, 0u, run.stages[s].itemCount);
-				return;
-			}
-
-			// About kBlocksPerWorker blocks per worker per colour, so a fast worker can take over a slow one's share.
-			const uint32_t targetBlocks = (uint32_t)(Utilities::kBlocksPerWorker * workerCount);
-			for (int s = 0; s < run.stageCount; s++)
-			{
-				ColourStage& stage = run.stages[s];
-				stage.blockSize = std::max(kMinBlockItems, (stage.itemCount + targetBlocks - 1) / targetBlocks);
-				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
-			}
-
-			pool.Launch([](void* context, int) { Run::Work(context); }, &run, workerCount - 1);
-
-			// The items that fit no colour, on the caller, while the workers wake.
-			if (serialCount > 0)
-				solve(ConstraintGraph::kSerial, 0u, serialCount);
-
-			run.serialDone.store(true, std::memory_order_release);
-
-			// The caller is a worker too.
-			Run::Work(&run);
-			pool.Join();
+			// The items that fit no colour first.
+			RunStages<ConstraintGraph::kColourCount>(pool, stages, stageCount, workerCount,
+				[&] { if (serialCount > 0) solve(ConstraintGraph::kSerial, 0u, serialCount); }, solve);
 		}
 	}
 
 	XPBDSolver::XPBDSolver(SoftbodyCollection& softbodies, RigidbodyCollection& rigidbodies, JointCollection& joints, ContactConstraintCollection& contactConstraints)
-		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), jointCollection(joints), contactConstraintCollection(contactConstraints)
+		: softbodyCollection(softbodies), rigidbodyCollection(rigidbodies), contactConstraintCollection(contactConstraints), jointCollection(joints),
+		solverConstraints(std::make_unique<SolverConstraintGraph>())
 	{}
 
-	XPBDSolver::~XPBDSolver()
-	{}
+	XPBDSolver::~XPBDSolver() = default;
+
+	// ---- Constraint graph hooks ----
+
+	void XPBDSolver::AddSoftbodyConstraints(const SoftbodyHandle handle)
+	{
+		solverConstraints->AddSoftbody(handle, softbodyCollection.GetInternalSoftbody(handle));
+	}
+
+	void XPBDSolver::RemoveSoftbodyConstraints(const SoftbodyHandle handle)
+	{
+		solverConstraints->RemoveSoftbody(handle);
+	}
+
+	void XPBDSolver::UpdateDistanceConstraint(const SoftbodyHandle handle, const int constraintHandle)
+	{
+		solverConstraints->UpdateDistanceConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
+	}
+
+	void XPBDSolver::UpdateVolumeConstraint(const SoftbodyHandle handle, const int constraintHandle)
+	{
+		solverConstraints->UpdateVolumeConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
+	}
+
+	void XPBDSolver::UpdateSoftbodyConstraints(const SoftbodyHandle handle)
+	{
+		solverConstraints->UpdateSoftbodyConstraints(handle, softbodyCollection.GetInternalSoftbody(handle));
+	}
+
+	void XPBDSolver::ClearConstraints()
+	{
+		solverConstraints->Clear();
+	}
+
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
 	constexpr int kMinBodyBlock = 64;
@@ -299,19 +351,48 @@ namespace Quanta
 		}
 	}
 
+	// false: the old solve, one body per worker. For comparing performance.
+	constexpr bool kUseWideSoftSolve = true;
+
+	constexpr uint32_t kMinSoftConstraintsPerWorker = 256;   // In the largest colour
+	constexpr uint32_t kMinSoftConstraintsPerBlock = 64;
 
 	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
-		// Solve internal softbody constraints
-		SoftbodySet& activeSoftbodySet = softbodyCollection.GetActiveSet();
 		const float invHSqr = 1.0f / (h * h);
 
-		Utilities::ParallelFor(threadPool, activeSoftbodySet.Size(), 1, [&](int start, int end, int worker, int)
+		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
+
+		const uint32_t minBundlesPerBlock = std::max(1u, kMinSoftConstraintsPerBlock / (uint32_t)Simd::kWidth);
+
+		ColourStage stages[SolverColours::kCount];
+		int stageCount = 0;
+		uint32_t largest = 0;
+
+		for (uint32_t colour = 0; colour < SolverColours::kCount; colour++)
+		{
+			const uint32_t bundles = constraints.BundleCount(colour);
+			if (bundles == 0)
+				continue;
+
+			stages[stageCount++] = { (int)colour, bundles, 0, 0, minBundlesPerBlock };
+			largest = std::max(largest, bundles);
+		}
+
+		const uint32_t serialBundles = constraints.BundleCount(SolverColours::kSerial);
+
+		const int maxWorkers = std::min(threadPool.GetWorkerCount(), kMaxColourWorkers);
+		const int workerCount = std::clamp((int)(largest * (uint32_t)Simd::kWidth / kMinSoftConstraintsPerWorker), 1, maxWorkers);
+
+		RunStages<SolverColours::kCount>(threadPool, stages, stageCount, workerCount,
+			[&]
 			{
-				for (int i = start; i < end; i++)
-				{
-					SolveSoftbodyConstraints(worldOptions, activeSoftbodySet.bodies[i], invHSqr);
-				}
+				if (serialBundles > 0)
+					constraints.SolveRange<Simd::FloatW>(SolverColours::kSerial, 0u, serialBundles, worldOptions, invHSqr);
+			},
+			[&](const int colour, const uint32_t begin, const uint32_t end)
+			{
+				constraints.SolveRange<Simd::FloatW>((uint32_t)colour, begin, end, worldOptions, invHSqr);
 			});
 	}
 
@@ -334,40 +415,6 @@ namespace Quanta
 		SolveParticleSegmentContacts(worldOptions, invHSqr);
 		SolveParticleParticleContacts(worldOptions, invHSqr);
 		SolveSegmentSegmentContacts(worldOptions, invHSqr);
-	}
-
-	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, Softbody& body, float invHSqr)
-	{
-
-		// Solve Distance Constraints
-		if(worldOptions.solveDistanceConstraints)
-			for (int i = 0; i < body.distanceConstraintSets.size(); i++)
-				SolveDistanceConstraintSet(body, body.distanceConstraintSets[i], invHSqr);
-
-		// Solve Volume Constraints
-		if(worldOptions.solveVolumeConstraints)
-			for (int i = 0; i < body.volumeConstraintSets.size(); i++)
-				SolveVolumeConstraintSet(body, body.volumeConstraintSets[i], invHSqr);
-	}
-
-	void XPBDSolver::SolveDistanceConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
-	{
-		DistanceConstraint* dc = nullptr;
-		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
-		{
-			dc = &body.distanceConstraints[i];
-			Quanta::ConstraintSolvers::SolveDistanceConstraint(body.particles[dc->a], body.particles[dc->b], dc->restDistance, dc->compliance, invHSqr);
-		}
-	}
-
-	void XPBDSolver::SolveVolumeConstraintSet(Softbody& body, const ConstraintSet& set, float invHSqr)
-	{
-		VolumeConstraint* vc = nullptr;
-		for (int i = set.startIndex; i < set.startIndex + set.count; i++)
-		{
-			vc = &body.volumeConstraints[i];
-			Quanta::ConstraintSolvers::SolveVolumeConstraint(body.particles[vc->a], body.particles[vc->b], body.particles[vc->c], body.particles[vc->d], vc->restVolume6, vc->compliance, invHSqr);
-		}
 	}
 
 	void XPBDSolver::SolveParticleJoints(const PhysicsWorldOptions& worldOptions, float h)

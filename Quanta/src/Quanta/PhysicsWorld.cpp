@@ -37,13 +37,20 @@ namespace Quanta
 		ValidateConfiguration();
 		ValidateOptions();
 
-	#ifdef QT_ENABLE_DIAGNOSTICS
+		// Sleeping bodies leave the solver's constraints, and waking bodies come back.
+		SoftbodyActivityHooks softbodyHooks;
+		softbodyHooks.context = &solver;
+		softbodyHooks.onSleep = [](void* context, SoftbodyHandle handle) { static_cast<XPBDSolver*>(context)->RemoveSoftbodyConstraints(handle); };
+		softbodyHooks.onWake = [](void* context, SoftbodyHandle handle) { static_cast<XPBDSolver*>(context)->AddSoftbodyConstraints(handle); };
+		activityManager.SetSoftbodyHooks(softbodyHooks);
+
+#ifdef QT_ENABLE_DIAGNOSTICS
 		QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, config.workerCount);
 
 		const unsigned int hardwareThreads = std::thread::hardware_concurrency();   // 0 when unknown
 		if (hardwareThreads > 0 && (unsigned int)config.workerCount > hardwareThreads)
 			QT_LOG_WARNING("workerCount (%d) is above the %u hardware threads: the extra workers compete for cores and slow the step down", config.workerCount, hardwareThreads);
-	#endif
+#endif
 	}
 
 	// --- Time Stepping ---
@@ -61,13 +68,15 @@ namespace Quanta
 		QT_STEP_START();
 
 		// Before solving do bookeeping:
-		// - Apply body updates
 		// - Wake all bodies, queued for waking up
+		// - Apply body updates, including to the bodies just woken
 		{
 			QT_PROFILE_SCOPE("PreSolve: Apply Changes");
 			contactCache.ClearContactEvents();
-		softbodies.ApplyPendingChanges();
+
 			activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+
+			softbodies.ApplyPendingChanges([&](const SoftbodyHandle handle) { solver.UpdateSoftbodyConstraints(handle); });
 		}
 
 		// Wake all islands if sleeping is disabled.
@@ -200,5 +209,80 @@ namespace Quanta
 		}
 
 		QT_STEP_END();
+	}
+
+	// --- Softbodies ---
+	SoftbodyHandle PhysicsWorld::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
+	{
+		Validate(desc, spawnPose);
+
+		const SoftbodyHandle handle = softbodies.Add(desc, spawnPose);
+		solver.AddSoftbodyConstraints(handle);
+		return handle;
+	}
+
+	void PhysicsWorld::Remove(const SoftbodyHandle handle)
+	{
+		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
+
+		// Before removing the body, remove all attached joints, if any.
+		std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
+
+		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
+		{
+			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
+		}
+
+		// Remove body colliders if any.
+		std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
+		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
+		{
+			const ColliderHandle col = attachedColliders[c];
+
+			// Remove from triggers
+			triggers.OnColliderRemoved(col);
+
+			// Remove contacts
+			contactCache.RemovePairsOf(col, contactConstraints);
+
+			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+		}
+
+		// Wake island
+		MarkToWake(handle);
+
+		// Out of the solver before its particles are freed.
+		solver.RemoveSoftbodyConstraints(handle);
+
+		// Remove the body itself.
+		softbodies.Remove(handle);
+	}
+
+	// --- Generic ---
+	void Quanta::PhysicsWorld::Clear()
+	{
+		// Solver constraints first: they point into the bodies' particles.
+		solver.ClearConstraints();
+
+		// Bodies
+		softbodies.Clear();
+		rigidbodies.Clear();
+
+		// Collisions
+		shapes.Clear();
+		colliders.Clear();
+		triggers.Clear();
+		collisionFilter.Clear();
+		surfaceMaterials.Clear();
+		broadPhase.Clear();
+		contactCache.Clear();
+		contactConstraints.Clear();
+
+		// Joints
+		joints.Clear();
+
+		// Sleeping
+		activityManager.Clear();
 	}
 }

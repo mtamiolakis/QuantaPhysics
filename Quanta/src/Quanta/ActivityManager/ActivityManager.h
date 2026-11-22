@@ -29,6 +29,14 @@ namespace Quanta
 		ContactConstraintCollection& contacts;
 	};
 
+	/// Called as softbodies leave and enter the active set, so the solver can drop and re-add their constraints.
+	struct SoftbodyActivityHooks
+	{
+		void* context = nullptr;
+		void (*onSleep)(void* context, SoftbodyHandle handle) = nullptr;
+		void (*onWake)(void* context, SoftbodyHandle handle) = nullptr;
+	};
+
 	/// Puts islands of still bodies to sleep and wakes them again.
 	/// Every body is a node (dynamic, kinematic and soft alike), and every contact and joint links its two nodes.
 	/// An island sleeps when all its nodes are sleep candidates, in its own set in every collection,
@@ -58,6 +66,8 @@ namespace Quanta
 		// Waking
 		std::vector<uint8_t> setMarkedToWake;   // Per set index: already in setsToWake
 		std::vector<int> setsToWake;
+
+		SoftbodyActivityHooks softbodyHooks;
 
 		// ----- Activity -----
 
@@ -386,8 +396,11 @@ namespace Quanta
 			context.colliders.MoveColliders(set.attachedColliders[index], context.broadPhase, true);
 		}
 
-		static void SleepSoftbody(ActivityContext& context, const SoftbodyHandle handle, const int setIndex)
+		void SleepSoftbody(ActivityContext& context, const SoftbodyHandle handle, const int setIndex)
 		{
+			if (softbodyHooks.onSleep != nullptr)
+				softbodyHooks.onSleep(softbodyHooks.context, handle);
+
 			context.softbodies.MoveToSet(handle, setIndex);
 
 			Softbody& body = context.softbodies.bodySets[setIndex].bodies[context.softbodies.handleToMemoryLocation[handle].GetIndex()];
@@ -526,6 +539,9 @@ namespace Quanta
 					context.softbodies.MoveToSet(handle, 0);
 					const int index = context.softbodies.handleToMemoryLocation[handle].GetIndex();
 
+					if (softbodyHooks.onWake != nullptr)
+						softbodyHooks.onWake(softbodyHooks.context, handle);
+
 					ResetActivity(active.activity[index]);
 					MoveJoints(context, active.bodies[index].attachedJoints, 0);
 					context.colliders.MoveColliders(active.bodies[index].attachedColliders, context.broadPhase, false);
@@ -595,6 +611,11 @@ namespace Quanta
 		ActivityManager()
 		{
 			setIdPool.Get();   // Set 0 is the active set
+		}
+
+		void SetSoftbodyHooks(const SoftbodyActivityHooks& hooks)
+		{
+			softbodyHooks = hooks;
 		}
 
 		// End of a step: how long each awake body has stayed close to where it went still.

@@ -68,7 +68,23 @@ namespace Quanta {
 
 		bool IsSoftbodySleepCandidate(const SoftbodyHandle handle) const;
 
-		void ApplyPendingChanges();
+		// Applies pending material changes to the awake bodies, and calls onChanged(handle) for each body changed.
+		// Sleeping bodies get theirs when they wake.
+		template <typename OnChanged>
+		void ApplyPendingChanges(OnChanged&& onChanged)
+		{
+			SoftbodySet& activeSet = GetActiveSet();
+			for (uint32_t i = 0; i < activeSet.Size(); i++)
+			{
+				Softbody& body = activeSet.bodies[i];
+				if (!body.materialsChanged)
+					continue;
+
+				body.materialsChanged = false;
+				body.ApplyMaterialProperties();
+				onChanged(activeSet.indexToHandle[i]);
+			}
+		}
 
 		int Size() const
 		{
