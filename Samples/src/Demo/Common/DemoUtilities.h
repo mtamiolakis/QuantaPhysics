@@ -4,7 +4,7 @@
 
 namespace QuantaRenderer::Demos::Utilities
 {
-	constexpr const float kFloorHeight = 0.2f;
+	constexpr const float kFloorHeight = 0.5f;
 
 	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer, Quanta::SurfaceMaterialHandle material)
@@ -12,7 +12,7 @@ namespace QuantaRenderer::Demos::Utilities
 		// Static floor: a collider without a body.
 		const Quanta::ShapeHandle floorShape = physicsWorld->Add(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
 
-		return physicsWorld->Add(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
+		return physicsWorld->Add(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight * 0.5f, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
 	}
 
 	// Adds a box as floor 
