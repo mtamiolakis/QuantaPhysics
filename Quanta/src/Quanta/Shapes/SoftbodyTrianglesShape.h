@@ -73,6 +73,36 @@ namespace Quanta
 				});
 		}
 
+		// A triangle's swept corners over the step.
+		Math::Bounds SweptTriangleBounds(uint32_t t) const
+		{
+			Math::Bounds bounds = core.SweptPathBounds(triangles[3 * t]);
+			const Math::Bounds b = core.SweptPathBounds(triangles[3 * t + 1]);
+			const Math::Bounds c = core.SweptPathBounds(triangles[3 * t + 2]);
+
+			bounds.Encapsulate(b.min);
+			bounds.Encapsulate(b.max);
+			bounds.Encapsulate(c.min);
+			bounds.Encapsulate(c.max);
+			return bounds;
+		}
+
+		void RefitSweptTree()
+		{
+			tree.Refit([this](int t, Math::Vector3& min, Math::Vector3& max)
+				{
+					const Math::Bounds bounds = SweptTriangleBounds((uint32_t)t);
+					min = bounds.min;
+					max = bounds.max;
+				});
+
+			if (tree.ComputeCost() > kRebuildCostRatio * builtCost)
+			{
+				tree.Build((int)TriangleCount(), [this](int t) { return Simd::Bounds4::FromBounds(SweptTriangleBounds((uint32_t)t)); });
+				builtCost = tree.ComputeCost();
+			}
+		}
+
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
 			std::vector<uint32_t> bodyTriangles = requestedTriangles;
@@ -162,12 +192,13 @@ namespace Quanta
 				BuildTree();
 		}
 
-		// Before being queried refit both trees to be ready for the query.
-		void Prepare(const SoftbodyView& view, float margin)
+		// Once per step, before being queried: both trees cover where the primitives may go during the step.
+		void Prepare(const SoftbodyView& view, float dt, const Math::Vector3& gravity)
 		{
 			core.Pack(view);
 			core.PackPrevious(view);
-			RefitTree();
+			core.ComputeMotion(view, dt, gravity);
+			RefitSweptTree();
 			core.UpdatePointTree();
 			core.accelStale = false;
 		}
@@ -186,7 +217,12 @@ namespace Quanta
 		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Corners whose radius box overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
+		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
+		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
+		float GetMaxPointMotion() const { return core.maxPointMotion; }
+		Math::Bounds SweptPathBounds(uint32_t point) const { return core.SweptPathBounds(point); }
+
+		// Corners whose swept leaf overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{

@@ -45,10 +45,10 @@ namespace Quanta
 		std::vector<ColliderPair> selfPairs;
 
 	public:
-		// Prepares (repacks positions, rebuilds the acceleration structure of) every dynamic shape the narrow phase will query this substep:
+		// Prepares (repacks positions, updates the acceleration structures of) every dynamic shape the narrow phase will query this step:
 		// those in broad-phase pairs, and those colliding with themselves.
 		void PrepareCandidateDynamicShapeColliders(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders,
-			ShapeCollection& shapes, const SoftbodyCollection& softbodies, float margin, Collections::ThreadPool& threadPool)
+			ShapeCollection& shapes, const SoftbodyCollection& softbodies, float dt, Collections::ThreadPool& threadPool)
 		{
 			collidersToPrepare.clear();
 			selfPairs.clear();
@@ -103,7 +103,7 @@ namespace Quanta
 						const Collider& col = colliders.colliders[collidersToPrepare[i]];
 						const SoftbodyView view = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle()).GetView();
 
-						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, margin); });
+						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, dt, worldOptions.gravity); });
 					}
 				});
 		}
@@ -138,7 +138,7 @@ namespace Quanta
 			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
 
 			contactCache.PrepareAddChannels(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
-			
+
 			// Clear old contacts
 			contactCache.ClearAddStreamsOfType<RigidParticleContactConstraint>();
 			contactCache.ClearAddStreamsOfType<RigidSegmentContactConstraint>();

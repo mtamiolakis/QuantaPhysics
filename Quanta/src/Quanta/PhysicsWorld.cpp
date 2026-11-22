@@ -100,6 +100,24 @@ namespace Quanta
 		}
 
 		{
+			QT_PROFILE_SCOPE("Narrow - Prepare Soft");
+			// Updates the softbody shapes' trees: each primitive's leaf covers where it may go during this step.
+			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, dt, threadPool);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
+			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
+			contactCache.FlushSoft(contactConstraints);
+		}
+
+		{
+			QT_PROFILE_SCOPE("Wake Bodies");
+			if (options.enableSleeping)
+				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+		}
+
+		{
 			QT_PROFILE_SCOPE("Build Colours");
 			constraintGraph.Build(rigidbodies, contactConstraints, joints);
 		}
@@ -121,40 +139,8 @@ namespace Quanta
 				solver.SolveSoftbodyConstraints(options, h, threadPool);
 			}
 
-			// Update only the positions of the colliders from the broadphase
-			// This is done to stabilize the collisions.
-			{
-				QT_PROFILE_SCOPE("Update Candidate Colliders");
-				colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetSoftPairs(), rigidbodies);
-			}
-
-			{
-				QT_PROFILE_SCOPE("Narrow - Prepare Soft");
-				// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
-				// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
-				// which is far cheaper than building once per step and growing every query by how far the particles may move.
-				narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.softSpeculativeDistance, threadPool);
-			}
-
-			{
-				QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
-				// Build contact lists
-				narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, h, threadPool);
-				contactCache.FlushSoft(contactConstraints);
-			}
-
-			{
-				QT_PROFILE_SCOPE("Wake Bodies");
-				if (options.enableSleeping)
-					activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
-			}
-
 			{
 				QT_PROFILE_SCOPE("Solve Constraints");
-				// Bodies woken this substep brought joints and contacts the colours don't know.
-				if (constraintGraph.IsStale(rigidbodies, contactConstraints, joints))
-					constraintGraph.Build(rigidbodies, contactConstraints, joints);
-
 				solver.SolveConstraints(options, h, constraintGraph, threadPool);
 			}
 
