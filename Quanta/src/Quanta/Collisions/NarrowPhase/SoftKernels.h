@@ -208,7 +208,7 @@ namespace Quanta::SoftKernels
 			});
 	}
 
-	// Points of one shape against the triangles of another. Each triangle looks for points around it, in the points' hash.
+	// Points of one shape against the triangles of another. Each point looks for triangles around it and keeps the closest few.
 	// selfNeighbors: self collision (the same shape): a triangle's own corners, and particles next to them in the mesh, are skipped.
 	template <typename PointsShape, typename TrianglesShape>
 	void CollidePointsTriangles(const PairContext& ctx, const PointsShape& points, SoftbodyHandle pointsHandle,
@@ -216,82 +216,102 @@ namespace Quanta::SoftKernels
 	{
 		using Math::Vector3;
 
+		static constexpr int kMaxContactsPerPoint = 4;
+
+		struct Candidate
+		{
+			float gap;
+			uint32_t corners[3];
+			Vector3 bar;
+			Vector3 normal;
+		};
+
 		const float thickness = points.GetRadius() + tris.GetRadius();
 		const float grow = thickness + ctx.margin;
 
-		Math::Bounds region = points.GetBounds();
-		const Math::Bounds& own = tris.GetBounds();
-
-		// Enlarge by margin and by how far both shapes may move.
-		const float regionGrow = grow + points.GetMaxPointMotion() + tris.GetMaxPointMotion();
+		// Only points near the triangles. The point leaves already cover their paths and radius.
+		Math::Bounds region = tris.GetBounds();
+		const float regionGrow = tris.GetRadius() + ctx.margin + tris.GetMaxPointMotion();
 		region.min -= regionGrow;
 		region.max += regionGrow;
 
-		// Region is only at the intersection of 2 bounds.
-		region.min = Math::Vector3(std::max(region.min.x, own.min.x), std::max(region.min.y, own.min.y), std::max(region.min.z, own.min.z));
-		region.max = Math::Vector3(std::min(region.max.x, own.max.x), std::min(region.max.y, own.max.y), std::min(region.max.z, own.max.z));
-
-		tris.QueryTriangles(region, [&](uint32_t t)
+		points.QueryPoints(region, [&](uint32_t point)
 			{
-				uint32_t v0, v1, v2;
-				tris.TriangleCorners(t, v0, v1, v2);
+				const uint32_t particle = points.PointParticle(point);
+				const Vector3& p = points.PointPosition(point);
+				const Vector3& pPrevious = points.PointPreviousPosition(point);
+				const float pointMotion = points.PointMotion(point);
 
-				const Vector3& a = tris.PointPosition(v0);
-				const Vector3& b = tris.PointPosition(v1);
-				const Vector3& c = tris.PointPosition(v2);
+				// Where the point may be during the step. The triangle leaves cover their own swept corners.
+				Math::Bounds query = points.SweptPathBounds(point);
+				query.min -= grow;
+				query.max += grow;
 
-				const Vector3 cross = Vector3::Cross(b - a, c - a);
-				const float length = cross.Length();
-				if (length < 1e-12f)
-					return true;   // Collapsed triangle
-				const Vector3 outward = cross / length;
+				Candidate closest[kMaxContactsPerPoint];   // Sorted, closest first
+				int count = 0;
 
-				const Vector3& aPrevious = tris.PointPreviousPosition(v0);
-				const Vector3& bPrevious = tris.PointPreviousPosition(v1);
-				const Vector3& cPrevious = tris.PointPreviousPosition(v2);
-
-				// Where the triangle faced at the start of the substep; the current facing if it was collapsed then.
-				const Vector3 previousCross = Vector3::Cross(bPrevious - aPrevious, cPrevious - aPrevious);
-				const float previousLength = previousCross.Length();
-				const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
-
-				// Where the triangle may be during the step. The points' leaves cover their own paths and radius.
-				Math::Bounds query = tris.SweptPathBounds(v0);
-				Encapsulate(query, tris.SweptPathBounds(v1));
-				Encapsulate(query, tris.SweptPathBounds(v2));
-
-				const float queryGrow = tris.GetRadius() + ctx.margin;
-				query.min -= queryGrow;
-				query.max += queryGrow;
-
-				const float triangleMotion = std::max(tris.PointMotion(v0), std::max(tris.PointMotion(v1), tris.PointMotion(v2)));
-
-				const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
-
-				points.QueryPoints(query, [&](uint32_t point)
+				tris.QueryTriangles(query, [&](uint32_t t)
 					{
-						const uint32_t particle = points.PointParticle(point);
+						uint32_t v0, v1, v2;
+						tris.TriangleCorners(t, v0, v1, v2);
+
+						const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
 
 						if (selfNeighbors)
 						{
 							// Its own corners, and particles next to them in the mesh, touch it all the time: not a collision.
 							if (particle == i0 || particle == i1 || particle == i2)
-								return;
+								return true;
 							if (selfNeighbors->AreNeighbors(particle, i0) || selfNeighbors->AreNeighbors(particle, i1) || selfNeighbors->AreNeighbors(particle, i2))
-								return;
+								return true;
 						}
 
-						Vector3 bar, normal;
-						if (!Collide(points.PointPosition(point), points.PointPreviousPosition(point),
-							a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
-							thickness, ctx.margin + triangleMotion + points.PointMotion(point), bar, normal))
-							return;
+						const Vector3& a = tris.PointPosition(v0);
+						const Vector3& b = tris.PointPosition(v1);
+						const Vector3& c = tris.PointPosition(v2);
 
-						const uint32_t corners[3] = { i0, i1, i2 };
-						ctx.writer.WriteParticleTriangle(ctx, pointsHandle, particle, trisHandle, corners, bar, normal, thickness);
+						const Vector3 cross = Vector3::Cross(b - a, c - a);
+						const float length = cross.Length();
+						if (length < 1e-12f)
+							return true;   // Collapsed triangle
+						const Vector3 outward = cross / length;
+
+						const Vector3& aPrevious = tris.PointPreviousPosition(v0);
+						const Vector3& bPrevious = tris.PointPreviousPosition(v1);
+						const Vector3& cPrevious = tris.PointPreviousPosition(v2);
+
+						// Where the triangle faced at the start of the substep; the current facing if it was collapsed then.
+						const Vector3 previousCross = Vector3::Cross(bPrevious - aPrevious, cPrevious - aPrevious);
+						const float previousLength = previousCross.Length();
+						const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
+
+						const float triangleMotion = std::max(tris.PointMotion(v0), std::max(tris.PointMotion(v1), tris.PointMotion(v2)));
+
+						Vector3 bar, normal;
+						if (!Collide(p, pPrevious, a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
+							thickness, ctx.margin + triangleMotion + pointMotion, bar, normal))
+							return true;
+
+						const Vector3 onTriangle = bar.x * a + bar.y * b + bar.z * c;
+						const float gap = Vector3::Dot(p - onTriangle, normal) - thickness;
+
+						// Full: it replaces the farthest, if it's closer.
+						if (count == kMaxContactsPerPoint && gap >= closest[count - 1].gap)
+							return true;
+
+						int slot = count < kMaxContactsPerPoint ? count++ : count - 1;
+						while (slot > 0 && closest[slot - 1].gap > gap)
+						{
+							closest[slot] = closest[slot - 1];
+							slot--;
+						}
+
+						closest[slot] = { gap, { i0, i1, i2 }, bar, normal };
+						return true;
 					});
 
-				return true;
+				for (int i = 0; i < count; i++)
+					ctx.writer.WriteParticleTriangle(ctx, pointsHandle, particle, trisHandle, closest[i].corners, closest[i].bar, closest[i].normal, thickness);
 			});
 	}
 
