@@ -41,7 +41,7 @@ namespace Quanta
 		// Dynamic shape colliders that are about to be tested for collision.
 		std::vector<ColliderHandle> collidersToPrepare;
 
-		// (c, c) for the self-colliding softbody colliders: the broad phase never pairs a collider with itself.
+		// (c, c) for the self-colliding softbody colliders.
 		std::vector<ColliderPair> selfPairs;
 
 	public:

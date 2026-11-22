@@ -4,7 +4,6 @@
 #include <Quanta/Shapes/DynamicShapeCore.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
-#include <Quanta/Collections/UniformSpatialHashGrid.h>
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
@@ -38,8 +37,6 @@ namespace Quanta
 
 		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
 		float averageLength = 0.0f;
-
-		Collections::UniformSpatialHashGrid hashGrid;
 
 		// Leaf i is segment i, with its exact bounds.
 		Collections::BoundingVolumeHierarchy tree;
@@ -185,6 +182,7 @@ namespace Quanta
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			segments.clear();             segments.shrink_to_fit();
 			tree.Clear();
+			core.pointTree.Clear();
 			core.bounds = Math::Bounds::Zero();
 			core.accelStale = true;
 		}
@@ -207,15 +205,14 @@ namespace Quanta
 				BuildTree();
 		}
 
-		// Each substep it's queried in: positions, the tree and the points' hash.
+		// Each substep it's queried in: positions, the segment tree and the point tree.
 		// 'margin': how far beyond touching the queries look.
 		void Prepare(const SoftbodyView& view, float margin)
 		{
 			core.Pack(view);
 			core.PackPrevious(view);
 			RefitTree();
-
-			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), 2.0f * core.radius + margin);
+			core.UpdatePointTree();
 			core.accelStale = false;
 		}
 
@@ -238,16 +235,16 @@ namespace Quanta
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
 			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
-			hashGrid.Query(bounds, std::forward<F>(f));
+			core.QueryPointTree(bounds, std::forward<F>(f));
 		}
 
-		// Ends that may touch the bounds: from the hash when it's current, otherwise all of them. f returns false to stop.
+		// Ends that may touch the bounds: from the tree when it's current, otherwise all of them. f returns false to stop.
 		template <typename F>
 		void ForEachCandidatePoint(const Math::Bounds& bounds, F&& f) const
 		{
 			if (!core.accelStale)
 			{
-				hashGrid.Query(bounds, std::forward<F>(f));
+				core.QueryPointTree(bounds, std::forward<F>(f));
 				return;
 			}
 
