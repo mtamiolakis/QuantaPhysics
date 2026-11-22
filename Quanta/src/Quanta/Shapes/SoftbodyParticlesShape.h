@@ -140,7 +140,7 @@ namespace Quanta
 		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Points whose sphere may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.
+		// Points whose radius box overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
@@ -219,9 +219,7 @@ namespace Quanta
 				return found;
 			}
 
-			// A box of the particle radius swept along the ray touches every particle the ray can hit.
-			const Vector3 extent(core.radius, core.radius, core.radius);
-			core.pointTree.SweepBox(Bounds(r.origin, extent), r.direction, r.distance, [&](int leaf, float& maxT)
+			core.pointTree.Raycast(r.origin, r.direction, r.distance, [&](int leaf, float& maxT)
 				{
 					testParticle((uint32_t)leaf);
 					maxT = best;

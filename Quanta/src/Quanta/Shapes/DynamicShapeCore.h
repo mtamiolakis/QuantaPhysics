@@ -32,7 +32,7 @@ namespace Quanta
 		Math::Bounds bounds = Math::Bounds::Zero(); // Broad phase bounds.
 		bool accelStale = true;                     // Is the internal acceleration structure old? If yes it needs to be updated, before queries.
 
-		// Leaf i is packed point i, with zero-size bounds.
+		// Leaf i is packed point i, as a box of the shape's radius.
 		Collections::BoundingVolumeHierarchy pointTree;
 		float pointTreeBuiltCost = 0.0f;            // The tree's cost right after its last build
 
@@ -81,13 +81,15 @@ namespace Quanta
 				{
 					min = packed[point];
 					max = packed[point];
+					min -= radius;
+					max += radius;
 				});
 
 			if (pointTree.ComputeCost() > kPointTreeRebuildRatio * pointTreeBuiltCost)
 				BuildPointTree();
 		}
 
-		// Calls f(point) for every point inside the bounds. f may return false to stop.
+		// Calls f(point) for every point whose radius box overlaps the bounds. f may return false to stop.
 		template <typename F>
 		void QueryPointTree(const Math::Bounds& bounds, F&& f) const
 		{
@@ -118,10 +120,10 @@ namespace Quanta
 	private:
 		void BuildPointTree()
 		{
-			pointTree.Build((int)packed.size(), [this](int point)
+			const Math::Vector3 extent(radius, radius, radius);
+			pointTree.Build((int)packed.size(), [&](int point)
 				{
-					const Simd::Float4 p = Simd::Load(packed[point]);
-					return Simd::Bounds4::FromMinMax(p, p);
+					return Simd::Bounds4::FromBounds(Math::Bounds(packed[point], extent));
 				});
 			pointTreeBuiltCost = pointTree.ComputeCost();
 		}
