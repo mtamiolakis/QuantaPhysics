@@ -2,7 +2,6 @@
 
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
-#include <Quanta/Joints/JointCollection.h>
 
 #include <array>
 #include <tuple>
@@ -17,7 +16,7 @@
 
 namespace Quanta
 {
-	// Groups joints and contacts into colours: no two items in a colour move the same body, so a colour can be solved in parallel.
+	// Groups rigid contacts into colours: no two items in a colour move the same body, so a colour can be solved in parallel.
 	// Built once per step. Static colliders, the world and kinematic bodies don't block a colour.
 	class ConstraintGraph
 	{
@@ -31,19 +30,10 @@ namespace Quanta
 		struct Tag { using Type = T; };
 
 		template <typename F>
-		static void ForEachJointType(F&& f)
-		{
-			f(Tag<DistanceJoint_RigidRigid>{}); f(Tag<FixedJoint>{}); f(Tag<BallJoint>{}); f(Tag<HingeJoint>{}); f(Tag<SliderJoint>{});
-		}
-
-		template <typename F>
 		static void ForEachContactType(F&& f)
 		{
 			f(Tag<RigidRigidContactConstraint>{}); f(Tag<RigidRigidNonConvexContactConstraint>{});
 		}
-
-		template <typename T>
-		static constexpr bool IsContact = std::is_same_v<T, RigidRigidContactConstraint> || std::is_same_v<T, RigidRigidNonConvexContactConstraint>;
 
 		// A constraint with resolved body indices
 		struct Item
@@ -60,7 +50,6 @@ namespace Quanta
 		struct Colour
 		{
 			std::tuple<
-				Items<DistanceJoint_RigidRigid>, Items<FixedJoint>, Items<BallJoint>, Items<HingeJoint>, Items<SliderJoint>,
 				Items<RigidRigidContactConstraint>, Items<RigidRigidNonConvexContactConstraint>
 			> items;
 
@@ -108,7 +97,7 @@ namespace Quanta
 		std::array<Colour, kColourCount + 1> colours;   // The last one is the serial overflow bucket
 		Stats stats;
 
-		void Build(const RigidbodyCollection& rigidbodies, const ContactConstraintCollection& contacts, JointCollection& joints)
+		void Build(const RigidbodyCollection& rigidbodies, const ContactConstraintCollection& contacts)
 		{
 			for (Colour& colour : colours)
 				colour.Clear();
@@ -116,16 +105,7 @@ namespace Quanta
 			const RigidbodySet& bodies = rigidbodies.GetActiveSet();
 			bodyMasks.assign(bodies.Size(), 0u);
 
-			JointSet& jointSet = joints.GetActiveSet();
 			const ContactConstraintSet& contactSet = contacts.GetActiveSet();
-
-			ForEachJointType([&](auto tag)
-				{
-					using T = typename decltype(tag)::Type;
-					const std::vector<T>& list = jointSet.GetTypeSet<T>().joints;
-					for (uint32_t i = 0; i < (uint32_t)list.size(); i++)
-						this->template Add<T>(bodies, i, BodyIndex(rigidbodies, list[i].bodyA), BodyIndex(rigidbodies, list[i].bodyB));
-				});
 
 			ForEachContactType([&](auto tag)
 				{
@@ -233,7 +213,6 @@ namespace Quanta
 					from.clear();
 				};
 
-			ForEachJointType(move);
 			ForEachContactType(move);
 		}
 

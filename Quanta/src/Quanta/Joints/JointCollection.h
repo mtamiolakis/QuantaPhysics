@@ -28,10 +28,35 @@
 namespace Quanta
 {
 
+	// Called when a joint enters the active set (added, or woken up) and before it leaves it (removed, or falling asleep).
+	struct JointHooks
+	{
+		void* context = nullptr;
+		void (*onActivated)(void* context, JointHandle handle) = nullptr;
+		void (*onDeactivating)(void* context, JointHandle handle) = nullptr;
+	};
+
 	class QUANTA_API JointCollection
 	{
 	private:
 		Quanta::Collections::IdPool idPool;
+
+		JointHooks hooks;
+
+		std::vector<JointHandle> dirtyJoints;   // Joints whose values changed since the last step
+		std::vector<uint8_t> isDirty;           // By joint handle
+
+		void NotifyActivated(const JointHandle handle)
+		{
+			if (hooks.onActivated != nullptr)
+				hooks.onActivated(hooks.context, handle);
+		}
+
+		void NotifyDeactivating(const JointHandle handle)
+		{
+			if (hooks.onDeactivating != nullptr)
+				hooks.onDeactivating(hooks.context, handle);
+		}
 
 		void SaveHandleToMemoryLocationMapping(JointHandle handle, JointMemoryLocation memLoc)
 		{
@@ -59,6 +84,44 @@ namespace Quanta
 			// For now use 1 set. In the future we will create more for inactive.
 			jointSets = {};
 			jointSets.push_back(JointSet());
+		}
+
+		void SetHooks(const JointHooks& newHooks) { hooks = newHooks; }
+
+		// Marks a joint as changed: it's copied into the solver once, at the start of the next step.
+		void MarkDirty(const JointHandle handle)
+		{
+			const size_t index = (size_t)(int)handle;
+			if (index >= isDirty.size())
+				isDirty.resize(index + 1, 0);
+
+			if (isDirty[index] != 0)
+				return;
+
+			isDirty[index] = 1;
+			dirtyJoints.push_back(handle);
+		}
+
+		// Calls f(handle) for each joint that still exists and changed since the last call.
+		template <typename F>
+		void FlushDirty(F&& f)
+		{
+			for (const JointHandle handle : dirtyJoints)
+			{
+				isDirty[(size_t)(int)handle] = 0;
+				if (JointExists(handle))
+					f(handle);
+			}
+
+			dirtyJoints.clear();
+		}
+
+		// The joint, for changing it.
+		template <typename T>
+		T& EditJoint(const JointHandle handle)
+		{
+			MarkDirty(handle);
+			return GetInternalJoint<T>(handle);
 		}
 
 		JointSet& GetActiveSet()
@@ -169,6 +232,7 @@ namespace Quanta
 			if (!desc.enableCollision && ownerB.GetOwnerType() != OwnerType::None)
 				collisionFilter.DisableJointCollisions(handle, ownerA, ownerB);
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -203,6 +267,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -233,6 +298,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -262,6 +328,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -291,6 +358,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -318,6 +386,7 @@ namespace Quanta
 				if (std::find(done.begin(), done.end(), handle) != done.end())
 					continue;
 				done.push_back(handle);
+				MarkDirty(handle);
 
 				const JointMemoryLocation& memLoc = handleToMemoryLocation[handle];
 				JointSet& set = jointSets[memLoc.GetSetIndex()];
@@ -377,6 +446,8 @@ namespace Quanta
 			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 			
 			QT_ASSERT(memLoc.IsValid(), "Removing a joint that doesn't exist");
+
+			NotifyDeactivating(handle);
 
 			// Remove joint from lookup arrays on connected bodies.
 			switch (memLoc.GetJointType())
@@ -487,6 +558,9 @@ namespace Quanta
 
 			QT_ASSERT(toSetIndex < (int)jointSets.size(), "Moving a joint to a set that doesn't exist");
 
+			if (fromSetIndex == 0)
+				NotifyDeactivating(handle);
+
 			JointSet& from = jointSets[fromSetIndex];
 			JointSet& to = jointSets[toSetIndex];
 
@@ -499,6 +573,9 @@ namespace Quanta
 				handleToMemoryLocation[swapped].SetIndex(index);
 
 			location = JointMemoryLocation(toSetIndex, jointType, (int)newIndex);
+
+			if (toSetIndex == 0)
+				NotifyActivated(handle);
 		}
 
 		/// <summary>
@@ -531,6 +608,8 @@ namespace Quanta
 			jointSets.push_back(JointSet()); //TODO: Check later.
 
 			idPool.Clear();
+			dirtyJoints.clear();
+			isDirty.clear();
 		}
 
 		bool JointExists(const JointHandle joint) const

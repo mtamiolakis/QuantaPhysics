@@ -80,7 +80,7 @@ namespace
 			Particle* particles[2] = { &wide[c.a], &wide[c.b] };
 			bundle.Add(particles, c);
 		}
-		Traits::Solve<F>(bundle, kInvDtSqr);
+		Traits::Solve<F>(bundle, SolverContext{ kInvDtSqr });
 
 		CheckSameParticles(wide, scalar);
 		CheckDummyUntouched();
@@ -128,7 +128,7 @@ namespace
 			Particle* particles[4] = { &wide[c.a], &wide[c.b], &wide[c.c], &wide[c.d] };
 			bundle.Add(particles, c);
 		}
-		Traits::Solve<F>(bundle, kInvDtSqr);
+		Traits::Solve<F>(bundle, SolverContext{ kInvDtSqr });
 
 		CheckSameParticles(wide, scalar);
 		CheckDummyUntouched();

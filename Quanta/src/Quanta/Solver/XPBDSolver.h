@@ -1,4 +1,5 @@
 #pragma once
+#include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 
@@ -84,23 +85,6 @@ namespace Quanta
 		template <typename T>
 		void ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
 
-		// Joints between a particle and a body or another particle. Rigid joints are solved per colour.
-		void SolveParticleJoints(const PhysicsWorldOptions& worldOptions, float h);
-		void SolveParticleJointVelocities(const PhysicsWorldOptions& worldOptions, float h);
-
-		// Joints
-		void SolveJointPosition(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-		void SolveJointPosition(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-		void SolveJointPosition(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-		void SolveJointPosition(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-		void SolveJointPosition(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-
-		void SolveJointVelocity(DistanceJoint_RigidRigid& joint, const RigidAccess& a, const RigidAccess& b, float h);
-		void SolveJointVelocity(FixedJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
-		void SolveJointVelocity(BallJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
-		void SolveJointVelocity(HingeJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
-		void SolveJointVelocity(SliderJoint& joint, const RigidAccess& a, const RigidAccess& b, float h);
-
 		// Collisions
 		template <typename T>
 		void SolveContactPosition(T& contact, const RigidAccess& a, const RigidAccess& b, float invHSqr);
@@ -108,9 +92,12 @@ namespace Quanta
 		void SolveContactVelocity(T& contact, const RigidAccess& a, const RigidAccess& b, float invH, float restingSpeed);
 		void SolveSoftContactVelocities();
 
-		// The rigid joints and contacts, colour by colour: the serial bucket first, then the colours in order.
+		// The rigid contacts, colour by colour: the serial bucket first, then the colours in order.
 		void SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& threadPool, float invHSqr);
 		void SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed);
+
+		// The velocity pass of the constraints in the solver graph.
+		void SolveGraphVelocities(float h, Collections::ThreadPool& threadPool);
 
 		void SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
 		void SolveRigidSegmentContacts(const PhysicsWorldOptions& worldOptions, float invHSqr);
@@ -142,6 +129,15 @@ namespace Quanta
 		// All of a body's constraint values changed (a material change).
 		void UpdateSoftbodyConstraints(const SoftbodyHandle handle);
 
+		// A joint entered the active set (added, or woken up).
+		void AddJointConstraint(const JointHandle handle);
+
+		// A joint is leaving the active set (removed, or falling asleep). Does nothing if it isn't in the graph.
+		void RemoveJointConstraint(const JointHandle handle);
+
+		// A joint's values, or which of its bodies move, changed. Does nothing for a sleeping joint: it's re-read when it wakes.
+		void UpdateJointConstraint(const JointHandle handle);
+
 		void ClearConstraints();
 
 		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
@@ -149,7 +145,7 @@ namespace Quanta
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
-		// Solve internal softbody constraints (distance, volume, etc)
+		// Solve the constraints in the solver graph (softbody distance and volume, joints)
 		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
 		// Solve constraints (contacts, joints, etc)

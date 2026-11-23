@@ -4,6 +4,7 @@
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Softbodies/Softbody.h>
 
+#include <algorithm>
 #include <type_traits>
 
 #if defined(_MSC_VER)
@@ -18,6 +19,9 @@ namespace Quanta
 
 	namespace
 	{
+		constexpr uint64_t kPairColours = (1ull << 60) - 1ull;   // Colours 0..59
+		constexpr uint64_t kSingleColours = ~1ull;               // Colours 1..63
+
 		int LowestBit(const uint64_t value)
 		{
 #if defined(_MSC_VER)
@@ -26,6 +30,17 @@ namespace Quanta
 			return (int)index;
 #else
 			return __builtin_ctzll(value);
+#endif
+		}
+
+		int HighestBit(const uint64_t value)
+		{
+#if defined(_MSC_VER)
+			unsigned long index;
+			_BitScanReverse64(&index, value);
+			return (int)index;
+#else
+			return 63 - __builtin_clzll(value);
 #endif
 		}
 
@@ -45,18 +60,18 @@ namespace Quanta
 
 		// The lowest colour free on all of the constraint's particles, or the serial bucket if none is.
 		template <int N>
-		uint32_t PickColour(const std::vector<uint64_t>& particleColours, const uint32_t* indices)
+		uint32_t PickColour(const std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, const uint32_t* indices)
 		{
 			uint64_t used = 0;
 			for (int k = 0; k < N; k++)
-				used |= particleColours[indices[k]];
+				used |= particleColours[indices[k]] | jointColours[indices[k]];
 
 			return used == ~0ull ? SolverColours::kSerial : (uint32_t)LowestBit(~used);
 		}
 
 		template <typename T>
 		void AddConstraints(SolverConstraintTypeSet<T, Simd::kWidth>& set, const std::vector<T>& source, const std::vector<uint32_t>& handleToIndex,
-			Particle* particles, std::vector<uint64_t>& particleColours, std::vector<uint32_t>& ids)
+			Particle* particles, std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, std::vector<uint32_t>& ids)
 		{
 			constexpr int N = SolverConstraintTraits<T>::kParticles;
 
@@ -68,7 +83,7 @@ namespace Quanta
 				uint32_t indices[N];
 				GetParticleIndices(constraint, indices);
 
-				const uint32_t colour = PickColour<N>(particleColours, indices);
+				const uint32_t colour = PickColour<N>(particleColours, jointColours, indices);
 
 				// The serial bucket runs on one thread, so it doesn't reserve anything.
 				if (colour != SolverColours::kSerial)
@@ -117,12 +132,13 @@ namespace Quanta
 		SoftbodyRecord& record = softbodies[index];
 		record.inGraph = true;
 		record.particleColours.assign(body.particles.size(), 0ull);
+		record.jointColours.resize(body.particles.size(), 0ull);
 
 		AddConstraints(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.distanceIds);
+			body.particles.data(), record.particleColours, record.jointColours, record.distanceIds);
 
 		AddConstraints(constraints.GetTypeSet<VolumeConstraint>(), body.volumeConstraints, body.volumeConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.volumeIds);
+			body.particles.data(), record.particleColours, record.jointColours, record.volumeIds);
 	}
 
 	void SolverConstraintGraph::RemoveSoftbody(const SoftbodyHandle handle)
@@ -193,9 +209,94 @@ namespace Quanta
 				body.particles.data(), record.volumeIds, i);
 	}
 
+	int SolverConstraintGraph::GatherJointMasks(const SolverJointNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)
+	{
+		const size_t rigidCount = (size_t)(std::max((int)nodes.rigidA, (int)nodes.rigidB) + 1);
+		if (rigidCount > rigidColours.size())
+			rigidColours.resize(rigidCount, 0ull);
+
+		const size_t softCount = (size_t)(std::max((int)nodes.softA, (int)nodes.softB) + 1);
+		if (softCount > softbodies.size())
+			softbodies.resize(softCount);
+
+		int count = 0;
+		outUsed = 0;
+
+		auto addRigid = [&](const RigidbodyHandle body)
+			{
+				outMasks[count] = &rigidColours[(int)body];
+				outUsed |= *outMasks[count++];
+			};
+
+		auto addParticle = [&](const SoftbodyHandle body, const int particle)
+			{
+				SoftbodyRecord& record = softbodies[(int)body];
+				if ((size_t)particle >= record.jointColours.size())
+					record.jointColours.resize((size_t)particle + 1, 0ull);
+
+				if ((size_t)particle < record.particleColours.size())
+					outUsed |= record.particleColours[particle];
+
+				outMasks[count] = &record.jointColours[particle];
+				outUsed |= *outMasks[count++];
+			};
+
+		if (nodes.rigidA.IsValid())
+			addRigid(nodes.rigidA);
+		if (nodes.rigidB.IsValid() && nodes.rigidB != nodes.rigidA)
+			addRigid(nodes.rigidB);
+
+		if (nodes.softA.IsValid())
+			addParticle(nodes.softA, nodes.particleA);
+		if (nodes.softB.IsValid() && (nodes.softB != nodes.softA || nodes.particleB != nodes.particleA))
+			addParticle(nodes.softB, nodes.particleB);
+
+		return count;
+	}
+
+	uint32_t SolverConstraintGraph::AcquireColour(const SolverJointNodes& nodes)
+	{
+		uint64_t* masks[4];
+		uint64_t used = 0;
+		const int count = GatherJointMasks(nodes, masks, used);
+
+		if (count == 0)
+			return SolverColours::kSerial;   // Nothing moves: the colour doesn't matter
+
+		const uint64_t free = ~used & (count > 1 ? kPairColours : kSingleColours);
+		if (free == 0)
+			return SolverColours::kSerial;
+
+		const int colour = count > 1 ? LowestBit(free) : HighestBit(free);
+		for (int i = 0; i < count; i++)
+			*masks[i] |= 1ull << colour;
+
+		return (uint32_t)colour;
+	}
+
+	void SolverConstraintGraph::ReleaseColour(const uint32_t colour, const SolverJointNodes& nodes)
+	{
+		// The serial bucket doesn't reserve anything.
+		if (colour == SolverColours::kSerial)
+			return;
+
+		uint64_t* masks[4];
+		uint64_t used = 0;
+		const int count = GatherJointMasks(nodes, masks, used);
+
+		const uint64_t bit = 1ull << colour;
+		for (int i = 0; i < count; i++)
+		{
+			QT_ASSERT((*masks[i] & bit) != 0, "Releasing a colour the joint doesn't use");
+			*masks[i] &= ~bit;
+		}
+	}
+
 	void SolverConstraintGraph::Clear()
 	{
 		constraints.Clear();
 		softbodies.clear();
+		rigidColours.clear();
+		jointRecords.clear();
 	}
 }

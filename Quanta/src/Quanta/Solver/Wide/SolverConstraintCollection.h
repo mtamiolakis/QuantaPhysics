@@ -3,6 +3,13 @@
 #include <Quanta/Solver/Wide/SolverConstraintTypeSet.h>
 #include <Quanta/Solver/Wide/Soft/DistanceConstraintTraits.h>
 #include <Quanta/Solver/Wide/Soft/VolumeConstraintTraits.h>
+#include <Quanta/Solver/Wide/Joints/RigidRigidDistanceJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/ParticleRigidDistanceJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/ParticleParticleDistanceJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/FixedJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/BallJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/HingeJointTraits.h>
+#include <Quanta/Solver/Wide/Joints/SliderJointTraits.h>
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Simd/Wide.h>
 
@@ -58,6 +65,32 @@ namespace Quanta
 			return count;
 		}
 
+		// Gets the number of bundles in a colour that have a velocity pass
+		uint32_t VelocityBundleCount(const uint32_t colour) const
+		{
+			uint32_t count = 0;
+			ForEachTypeSet([&](const auto& set)
+				{
+					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
+
+					if constexpr (Set::Traits::kSolvesVelocity)
+						count += set.BundleCount(colour);
+				});
+			return count;
+		}
+
+		// Gets the relative cost of solving a colour
+		uint32_t WorkCount(const uint32_t colour) const
+		{
+			uint32_t work = 0;
+			ForEachTypeSet([&](const auto& set)
+				{
+					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
+					work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
+				});
+			return work;
+		}
+
 		// Gets the number of all the constraints
 		uint32_t ConstraintCount() const
 		{
@@ -69,7 +102,7 @@ namespace Quanta
 		// Solves bundles [begin, end) of a colour, counting through every type's bundles as one list.
 		// Types switched off in the options are skipped.
 		template <typename F>
-		void SolveRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const PhysicsWorldOptions& options, const float invDtSqr)
+		void SolveRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const PhysicsWorldOptions& options, const SolverContext& context)
 		{
 			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
 
@@ -87,17 +120,49 @@ namespace Quanta
 					if (first < last && Set::Traits::Enabled(options))
 					{
 						for (uint32_t i = first; i < last; i++)
-							Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), invDtSqr);
+							Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
 					}
 
 					offset += count;
 				});
 		}
 
+		// Runs the velocity pass on bundles [begin, end) of a colour, counting through the types that have one as one list.
+		template <typename F>
+		void SolveVelocityRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		{
+			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
+
+			uint32_t offset = 0;
+			ForEachTypeSet([&](auto& set)
+				{
+					using Set = std::remove_reference_t<decltype(set)>;
+
+					if constexpr (Set::Traits::kSolvesVelocity)
+					{
+						const uint32_t count = set.BundleCount(colour);
+						const uint32_t first = std::max(begin, offset);
+						const uint32_t last = std::min(end, offset + count);
+
+						for (uint32_t i = first; i < last; i++)
+							Set::Traits::template SolveVelocity<F>(set.GetBundle(colour, i - offset), context);
+
+						offset += count;
+					}
+				});
+		}
+
 	private:
 		std::tuple<
 			SolverConstraintTypeSet<DistanceConstraint, W>,
-			SolverConstraintTypeSet<VolumeConstraint, W>
+			SolverConstraintTypeSet<VolumeConstraint, W>,
+			SolverConstraintTypeSet<DistanceJoint_RigidRigid, W>,
+			SolverConstraintTypeSet<DistanceJoint_ParticleRigid, W>,
+			SolverConstraintTypeSet<DistanceJoint_ParticleParticle, W>,
+			SolverConstraintTypeSet<FixedJoint, W>,
+			SolverConstraintTypeSet<BallJoint, W>,
+			SolverConstraintTypeSet<HingeJoint, W>,
+			SolverConstraintTypeSet<SliderJoint, W>
 		> typeSets;
 	};
 
