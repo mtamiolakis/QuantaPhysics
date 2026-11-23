@@ -17,6 +17,7 @@ namespace Quanta
 		using Source = FixedJoint;
 
 		static constexpr bool kSolvesVelocity = true;
+		static constexpr bool kHasReaction = true;
 		static constexpr uint32_t kWorkPerConstraint = 8;   // Relative solve cost, for splitting a colour across workers
 
 		template <int W>
@@ -32,6 +33,8 @@ namespace Quanta
 			float compliance[W];
 			float linearDamping[W];
 			float angularDamping[W];
+			float breakForce[W];
+			float breakTorque[W];
 		};
 
 		template <int W>
@@ -44,6 +47,8 @@ namespace Quanta
 			data.compliance[lane] = joint.compliance;
 			data.linearDamping[lane] = joint.linearDamping;
 			data.angularDamping[lane] = joint.angularDamping;
+			data.breakForce[lane] = joint.breakLimits.force;
+			data.breakTorque[lane] = joint.breakLimits.torque;
 		}
 
 		template <int W>
@@ -57,6 +62,7 @@ namespace Quanta
 			joint.compliance = data.compliance[lane];
 			joint.linearDamping = data.linearDamping[lane];
 			joint.angularDamping = data.angularDamping[lane];
+			joint.breakLimits = { data.breakForce[lane], data.breakTorque[lane] };
 			return joint;
 		}
 
@@ -74,7 +80,10 @@ namespace Quanta
 			for (int lane = 0; lane < bundle.count; lane++)
 			{
 				const FixedJoint joint = Get(bundle.data, lane);
-				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr);
+
+				ConstraintSolvers::JointReaction reaction;
+				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr, &reaction);
+				bundle.reactions.Add(lane, reaction.linear, reaction.angular);
 			}
 		}
 

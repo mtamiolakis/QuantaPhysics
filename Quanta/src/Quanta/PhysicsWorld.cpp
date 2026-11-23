@@ -136,6 +136,9 @@ namespace Quanta
 			constraintGraph.Build(rigidbodies, contactConstraints);
 		}
 
+		// Clears the recorded joint reaction forces before a new step
+		solver.ClearJointReactions();
+
 		// Solver loop
 		int subSteps = std::max(options.solverSubsteps, 1);
 		float h = dt / subSteps;

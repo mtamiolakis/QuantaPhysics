@@ -13,6 +13,13 @@ namespace Quanta
 		float compliance = 0.0f;	// The limit compliance.
 	};
 
+	// The force (N) and torque (N m) at which a joint reports a break. Never by default.
+	struct JointBreakLimits
+	{
+		float force = FLT_MAX;
+		float torque = FLT_MAX;
+	};
+
 	struct JointMotor
 	{
 		enum class Mode : uint8_t { Off, Velocity, Position };

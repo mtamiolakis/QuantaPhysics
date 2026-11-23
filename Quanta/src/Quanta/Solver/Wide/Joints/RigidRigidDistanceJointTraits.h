@@ -17,6 +17,7 @@ namespace Quanta
 		using Source = DistanceJoint_RigidRigid;
 
 		static constexpr bool kSolvesVelocity = true;
+		static constexpr bool kHasReaction = true;
 		static constexpr uint32_t kWorkPerConstraint = 8;   // Relative solve cost, for splitting a colour across workers
 
 		template <int W>
@@ -33,6 +34,8 @@ namespace Quanta
 			float maxDistance[W];
 			float compliance[W];
 			float damping[W];
+			float breakForce[W];
+			float breakTorque[W];
 		};
 
 		template <int W>
@@ -46,6 +49,8 @@ namespace Quanta
 			data.maxDistance[lane] = joint.settings.maxDistance;
 			data.compliance[lane] = joint.settings.compliance;
 			data.damping[lane] = joint.settings.damping;
+			data.breakForce[lane] = joint.breakLimits.force;
+			data.breakTorque[lane] = joint.breakLimits.torque;
 		}
 
 		template <int W>
@@ -57,6 +62,7 @@ namespace Quanta
 			joint.localAnchorA = data.localAnchorA.Get(lane);
 			joint.localAnchorB = data.localAnchorB.Get(lane);
 			joint.settings = { data.minDistance[lane], data.maxDistance[lane], data.compliance[lane], data.damping[lane] };
+			joint.breakLimits = { data.breakForce[lane], data.breakTorque[lane] };
 			return joint;
 		}
 
@@ -74,7 +80,10 @@ namespace Quanta
 			for (int lane = 0; lane < bundle.count; lane++)
 			{
 				const DistanceJoint_RigidRigid joint = Get(bundle.data, lane);
-				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr);
+
+				ConstraintSolvers::JointReaction reaction;
+				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr, &reaction);
+				bundle.reactions.Add(lane, reaction.linear, reaction.angular);
 			}
 		}
 

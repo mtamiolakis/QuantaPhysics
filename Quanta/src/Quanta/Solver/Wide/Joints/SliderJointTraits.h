@@ -16,6 +16,7 @@ namespace Quanta
 		using Source = SliderJoint;
 
 		static constexpr bool kSolvesVelocity = true;
+		static constexpr bool kHasReaction = true;
 		static constexpr uint32_t kWorkPerConstraint = 8;   // Relative solve cost, for splitting a colour across workers
 
 		template <int W>
@@ -34,6 +35,8 @@ namespace Quanta
 			JointLimitLanes<W> minLimit;
 			JointLimitLanes<W> maxLimit;
 			JointMotorLanes<W> motor;
+			float breakForce[W];
+			float breakTorque[W];
 		};
 
 		template <int W>
@@ -49,6 +52,8 @@ namespace Quanta
 			data.minLimit.Set(lane, joint.minLimit);
 			data.maxLimit.Set(lane, joint.maxLimit);
 			data.motor.Set(lane, joint.motor);
+			data.breakForce[lane] = joint.breakLimits.force;
+			data.breakTorque[lane] = joint.breakLimits.torque;
 		}
 
 		template <int W>
@@ -65,6 +70,7 @@ namespace Quanta
 			joint.minLimit = data.minLimit.Get(lane);
 			joint.maxLimit = data.maxLimit.Get(lane);
 			joint.motor = data.motor.Get(lane);
+			joint.breakLimits = { data.breakForce[lane], data.breakTorque[lane] };
 			return joint;
 		}
 
@@ -82,7 +88,10 @@ namespace Quanta
 			for (int lane = 0; lane < bundle.count; lane++)
 			{
 				const SliderJoint joint = Get(bundle.data, lane);
-				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr);
+
+				ConstraintSolvers::JointReaction reaction;
+				ConstraintSolvers::SolveJointPosition(joint, context.State(joint.bodyA), context.State(joint.bodyB), context.invHSqr, &reaction);
+				bundle.reactions.Add(lane, reaction.linear, reaction.angular);
 			}
 		}
 

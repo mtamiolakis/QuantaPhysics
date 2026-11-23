@@ -17,6 +17,7 @@ namespace Quanta
 		using Bundle = ParticleConstraintBundle<SolverConstraintTraits, W>;
 
 		static constexpr bool kSolvesVelocity = false;
+		static constexpr bool kHasReaction = false;
 		static constexpr uint32_t kWorkPerConstraint = 1;   // Relative solve cost, for splitting a colour across workers
 
 		static constexpr int kParticles = 2;

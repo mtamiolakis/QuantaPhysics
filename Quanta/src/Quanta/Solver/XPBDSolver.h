@@ -140,6 +140,8 @@ namespace Quanta
 
 		void ClearConstraints();
 
+		void ClearJointReactions();
+
 		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
 		const SolverConstraintGraph& GetSolverConstraints() const { return *solverConstraints; }
 

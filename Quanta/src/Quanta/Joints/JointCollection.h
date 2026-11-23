@@ -186,6 +186,7 @@ namespace Quanta
 			if (a.kind == Kind::Particle && b.kind == Kind::Particle)
 			{
 				DistanceJoint_ParticleParticle joint = { a.softbody, a.particle, b.softbody, b.particle, settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleParticle>().Add(joint, handle);
 				type = JointType::DistanceParticleParticle;
 
@@ -198,6 +199,7 @@ namespace Quanta
 			{
 				const RigidbodyHandle body = rigidOf(b);
 				DistanceJoint_ParticleRigid joint = { a.softbody, a.particle, body, anchorOf(b), settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleRigid>().Add(joint, handle);
 				type = JointType::DistanceParticleRigid;
 
@@ -214,6 +216,7 @@ namespace Quanta
 				QT_ASSERT(a.kind == Kind::Rigidbody, "Unsupported distance joint ends: expected a rigidbody here");
 				const RigidbodyHandle bodyB = rigidOf(b);
 				DistanceJoint_RigidRigid joint = { a.rigidbody, anchorOf(a), bodyB, anchorOf(b), settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_RigidRigid>().Add(joint, handle);
 				type = JointType::DistanceRigidRigid;
 
@@ -253,6 +256,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
 			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			// Add joint
 			int indexInTypeSet = activeSet.GetTypeSet<FixedJoint>().Add(joint, handle);
@@ -286,6 +290,7 @@ namespace Quanta
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<BallJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::BallJoint, indexInTypeSet));
@@ -317,6 +322,7 @@ namespace Quanta
 
 			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<HingeJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::HingeJoint, indexInTypeSet));
@@ -347,6 +353,7 @@ namespace Quanta
 
 			SliderJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<SliderJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::SliderJoint, indexInTypeSet));
@@ -525,6 +532,20 @@ namespace Quanta
 				// Invalidate the removed body's memory location.
 				handleToMemoryLocation[handle].Invalidate();
 				idPool.Release(handle);
+			}
+		}
+
+		JointBreakLimits& GetBreakLimits(const JointHandle handle)
+		{
+			switch (handleToMemoryLocation[handle].GetJointType())
+			{
+			case (int)JointType::DistanceParticleRigid:    return GetInternalJoint<DistanceJoint_ParticleRigid>(handle).breakLimits;
+			case (int)JointType::DistanceParticleParticle: return GetInternalJoint<DistanceJoint_ParticleParticle>(handle).breakLimits;
+			case (int)JointType::FixedJoint:               return GetInternalJoint<FixedJoint>(handle).breakLimits;
+			case (int)JointType::BallJoint:                return GetInternalJoint<BallJoint>(handle).breakLimits;
+			case (int)JointType::HingeJoint:               return GetInternalJoint<HingeJoint>(handle).breakLimits;
+			case (int)JointType::SliderJoint:              return GetInternalJoint<SliderJoint>(handle).breakLimits;
+			default:                                       return GetInternalJoint<DistanceJoint_RigidRigid>(handle).breakLimits;
 			}
 		}
 

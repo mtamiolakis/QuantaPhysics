@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Joints/JointCommon.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 
@@ -62,6 +63,10 @@ namespace Quanta
 		float compliance = 0.0f;
 		float damping = 5.0f;           // along the joint, while it's holding (not while a rope hangs slack)
 		bool enableCollision = false;   // false: the two ends' bodies don't collide while joined (the whole softbody, for a particle end)
+
+		// The joint reports a break above this force (N) or torque (N m). Never by default.
+		float breakForce = FLT_MAX;
+		float breakTorque = FLT_MAX;
 
 		// Any two ends at 'length' apart. End A is the main body: if A is the world, or A is a rigidbody and B a particle,
 		// the ends are swapped (a particle or a body is always the main end).

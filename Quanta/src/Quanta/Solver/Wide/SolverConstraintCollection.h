@@ -57,6 +57,25 @@ namespace Quanta
 			ForEachTypeSet([](auto& set) { set.Clear(); });
 		}
 
+		// Clears what the joints applied, at the start of a step.
+		void ClearReactions()
+		{
+			ForEachTypeSet([](auto& set)
+				{
+					using Set = std::remove_reference_t<decltype(set)>;
+
+					if constexpr (Set::Traits::kHasReaction)
+					{
+						for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+						{
+							const uint32_t bundles = set.BundleCount(colour);
+							for (uint32_t b = 0; b < bundles; b++)
+								set.GetBundle(colour, b).ClearReactions();
+						}
+					}
+				});
+		}
+
 		// Gets the number of bundles of every type in a colour
 		uint32_t BundleCount(const uint32_t colour) const
 		{
