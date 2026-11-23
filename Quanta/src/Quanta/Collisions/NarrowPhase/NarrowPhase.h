@@ -151,14 +151,11 @@ namespace Quanta
 			const std::vector<ColliderPair>& pairs = broadPhase.GetSoftPairs();
 
 			// Parallely detect contacts
-			const int pairCount = (int)pairs.size();
-			const int totalCount = pairCount + (int)selfPairs.size();
-
-			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker, int block)
+			Utilities::ParallelFor(threadPool, (int)pairs.size(), 4, [&](int start, int end, int worker, int block)
 				{
 					for (int i = start; i < end; i++)
 					{
-						const ColliderPair& pair = i < pairCount ? pairs[i] : selfPairs[i - pairCount];
+						const ColliderPair& pair = pairs[i];
 						const Collider& colA = colliders.colliders[pair.First()];
 						const Collider& colB = colliders.colliders[pair.Second()];
 
@@ -177,6 +174,24 @@ namespace Quanta
 						}
 					}
 				});
+
+			// One body's self collision can be the whole step's work: its points are shared between the workers.
+			for (const ColliderPair& pair : selfPairs)
+			{
+				const Collider& collider = colliders.colliders[pair.First()];
+				const SoftbodyHandle handle = collider.owner.GetOwnerHandle();
+				const NeighborData& neighbors = softbodies.GetInternalSoftbody(handle).neighbors;
+
+				shapes.VisitDynamic(collider.shape, [&](const auto& shape)
+					{
+						Utilities::ParallelFor(threadPool, (int)SoftKernels::SelfCollisionItemCount(shape), 32, [&](int start, int end, int worker, int block)
+							{
+								PairContext c(ctx, writer, block, pair, margin, dt);
+								for (int item = start; item < end; item++)
+									SoftKernels::CollideSelfItem(c, shape, handle, neighbors, (uint32_t)item);
+							});
+					});
+			}
 		}
 	};
 }

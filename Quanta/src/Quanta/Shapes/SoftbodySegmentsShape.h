@@ -263,6 +263,7 @@ namespace Quanta
 		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
 		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
 		float GetMaxPointMotion() const { return core.maxPointMotion; }
+		const Math::Vector3& PointDisplacement(uint32_t point) const { return core.pointDisplacement[point]; }
 		Math::Bounds SweptPathBounds(uint32_t point) const { return core.SweptPathBounds(point); }
 
 		// Ends whose swept leaf overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
