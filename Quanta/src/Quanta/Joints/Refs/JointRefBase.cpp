@@ -5,6 +5,7 @@
 #include <Quanta/Joints/JointCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
 #include <Quanta/Collisions/CollisionFilter.h>
+#include <Quanta/Diagnostics/Validation.h>
 
 namespace Quanta
 {
@@ -15,6 +16,58 @@ namespace Quanta
 	bool JointRefBase::IsValid() const
 	{
 		return physicsWorld != nullptr && physicsWorld->joints.JointExists(handle);
+	}
+
+	// --- Joint Break ---
+
+	float JointRefBase::GetBreakForce() const
+	{
+		return JointRefBase::IsValid() ? physicsWorld->joints.GetBreakLimits(handle).force : FLT_MAX;
+	}
+
+	void JointRefBase::SetBreakForce(float force) const
+	{
+		QT_ASSERT(Validation::IsNonNegative(force), "A joint's break force can't be negative");
+
+		if (!JointRefBase::IsValid() || force < 0.0f)
+			return;
+
+		physicsWorld->joints.GetBreakLimits(handle).force = force;
+		physicsWorld->joints.MarkDirty(handle);
+	}
+
+	float JointRefBase::GetBreakTorque() const
+	{
+		return JointRefBase::IsValid() ? physicsWorld->joints.GetBreakLimits(handle).torque : FLT_MAX;
+	}
+
+	void JointRefBase::SetBreakTorque(float torque) const
+	{
+		QT_ASSERT(Validation::IsNonNegative(torque), "A joint's break torque can't be negative");
+
+		if (!JointRefBase::IsValid() || torque < 0.0f)
+			return;
+
+		physicsWorld->joints.GetBreakLimits(handle).torque = torque;
+		physicsWorld->joints.MarkDirty(handle);
+	}
+
+	Math::Vector3 JointRefBase::GetReactionForce() const
+	{
+		Math::Vector3 force = Math::Vector3::Zero(), torque = Math::Vector3::Zero();
+		if (JointRefBase::IsValid())
+			physicsWorld->solver.GetJointReaction(handle, force, torque);
+
+		return force;
+	}
+
+	Math::Vector3 JointRefBase::GetReactionTorque() const
+	{
+		Math::Vector3 force = Math::Vector3::Zero(), torque = Math::Vector3::Zero();
+		if (JointRefBase::IsValid())
+			physicsWorld->solver.GetJointReaction(handle, force, torque);
+
+		return torque;
 	}
 
 	const JointMemoryLocation& JointRefBase::GetMemoryLocation() const
