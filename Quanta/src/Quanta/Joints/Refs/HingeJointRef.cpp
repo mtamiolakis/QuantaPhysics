@@ -74,7 +74,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		HingeJoint& joint = GetInternalJoint();
+		HingeJoint& joint = physicsWorld->joints.EditJoint<HingeJoint>(handle);
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
 	
 		WakeAffectedBodies();
@@ -87,7 +87,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		HingeJoint& joint = GetInternalJoint();
+		HingeJoint& joint = physicsWorld->joints.EditJoint<HingeJoint>(handle);
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
 	
 		WakeAffectedBodies();
@@ -110,7 +110,7 @@ namespace Quanta
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
-		GetInternalJoint().compliance = compliance;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).compliance = compliance;
 	
 		WakeAffectedBodies();
 	}
@@ -130,7 +130,7 @@ namespace Quanta
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		GetInternalJoint().linearDamping = damping;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).linearDamping = damping;
 	}
 
 	float HingeJointRef::GetAngularDamping() const
@@ -148,7 +148,7 @@ namespace Quanta
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		GetInternalJoint().angularDamping = damping;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).angularDamping = damping;
 	}
 
 	void HingeJointRef::EnableCollision(bool enabled) const
@@ -172,7 +172,7 @@ namespace Quanta
 		if (!IsValid() || min > max)
 			return;
 
-		HingeJoint& joint = GetInternalJoint();
+		HingeJoint& joint = physicsWorld->joints.EditJoint<HingeJoint>(handle);
 		joint.minLimit = { true, restitution, min, compliance };
 		joint.maxLimit = { true, restitution, max, compliance };
 	
@@ -184,7 +184,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		HingeJoint& joint = GetInternalJoint();
+		HingeJoint& joint = physicsWorld->joints.EditJoint<HingeJoint>(handle);
 		joint.minLimit.enabled = false;
 		joint.maxLimit.enabled = false;
 	
@@ -202,7 +202,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		GetInternalJoint().minLimit = limit;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).minLimit = limit;
 	
 		WakeAffectedBodies();
 	}
@@ -214,7 +214,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		GetInternalJoint().maxLimit = limit;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).maxLimit = limit;
 	
 		WakeAffectedBodies();
 	}
@@ -233,7 +233,7 @@ namespace Quanta
 		if (!IsValid() || motor.maxForce < 0.0f || motor.compliance < 0.0f)
 			return;
 
-		GetInternalJoint().motor = motor;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).motor = motor;
 	
 		WakeAffectedBodies();
 	}
@@ -253,7 +253,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalJoint().motor.mode = JointMotor::Mode::Off;
+		physicsWorld->joints.EditJoint<HingeJoint>(handle).motor.mode = JointMotor::Mode::Off;
 	
 		WakeAffectedBodies();
 	}

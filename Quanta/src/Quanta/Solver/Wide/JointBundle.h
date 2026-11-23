@@ -1,0 +1,68 @@
+#pragma once
+
+#include <Quanta/Solver/Wide/SolverConstraint.h>
+#include <Quanta/Diagnostics/Assert.h>
+
+namespace Quanta
+{
+	// W joints of one type, side by side. Lanes 0 .. count - 1 are used.
+	// The joint's SolverConstraintTraits gives, besides the common members:
+	//   template <int W> struct Data                                        its values
+	//   template <int W> static void Set(Data<W>&, int lane, const Source&) copies one joint into a lane
+	//   template <int W> static void Copy(Data<W>&, int lane, const Data<W>& from, int fromLane)   copies a lane
+	template <typename Traits, int W>
+	struct alignas(W * sizeof(float)) JointBundle
+	{
+		using Source = typename Traits::Source;
+		static constexpr int kLanes = W;
+
+		typename Traits::template Data<W> data;
+		int count = 0;
+
+		bool IsFull() const { return count == W; }
+		bool IsEmpty() const { return count == 0; }
+
+		// Adds a joint in the next free lane and returns that lane.
+		int Add(const Source& joint)
+		{
+			QT_ASSERT(!IsFull(), "The bundle is full");
+
+			const int lane = count++;
+			Traits::Set(data, lane, joint);
+			return lane;
+		}
+
+		// Copies a joint from another bundle into the next free lane and returns that lane.
+		int AddFrom(const JointBundle& from, const int fromLane)
+		{
+			QT_ASSERT(!IsFull(), "The bundle is full");
+			QT_ASSERT(fromLane >= 0 && fromLane < from.count, "Copying from a lane that isn't used");
+
+			const int lane = count++;
+			Traits::Copy(data, lane, from.data, fromLane);
+			return lane;
+		}
+
+		// Removes the given lane by swapping it with the last lane.
+		// Returns the lane that moved into the removed lane's slot, or -1 when the removed lane was the last one.
+		int RemoveSwapBack(const int lane)
+		{
+			QT_ASSERT(lane >= 0 && lane < count, "Not a used lane");
+
+			const int last = --count;
+			if (lane == last)
+				return -1;
+
+			Traits::Copy(data, lane, data, last);
+			return last;
+		}
+
+		// Replaces the joint in a used lane.
+		void SetLane(const int lane, const Source& joint)
+		{
+			QT_ASSERT(lane >= 0 && lane < count, "Not a used lane");
+
+			Traits::Set(data, lane, joint);
+		}
+	};
+}

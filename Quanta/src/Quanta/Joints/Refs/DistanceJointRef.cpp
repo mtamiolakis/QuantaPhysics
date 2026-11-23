@@ -124,7 +124,7 @@ namespace Quanta
 		if (!IsValid() || GetType() != JointType::DistanceRigidRigid)
 			return;   // only a rigidbody end has an anchor; end A is a particle otherwise
 
-		auto& joint = physicsWorld->joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+		auto& joint = physicsWorld->joints.EditJoint<DistanceJoint_RigidRigid>(handle);
 		joint.localAnchorA = BodyToMass(joint.bodyA, PointPose(anchor)).position;
 
 		WakeAffectedBodies();
@@ -143,14 +143,14 @@ namespace Quanta
 		{
 		case JointType::DistanceRigidRigid:
 		{
-			auto& joint = joints.GetInternalJoint<DistanceJoint_RigidRigid>(handle);
+			auto& joint = joints.EditJoint<DistanceJoint_RigidRigid>(handle);
 			joint.localAnchorB = BodyToMass(joint.bodyB, PointPose(anchor)).position;   // the world keeps it in world space
 			WakeAffectedBodies();
 			break;
 		}
 		case JointType::DistanceParticleRigid:
 		{
-			auto& joint = joints.GetInternalJoint<DistanceJoint_ParticleRigid>(handle);
+			auto& joint = joints.EditJoint<DistanceJoint_ParticleRigid>(handle);
 			joint.localAnchor = BodyToMass(joint.body, PointPose(anchor)).position;
 			WakeAffectedBodies();
 			break;
@@ -173,6 +173,8 @@ namespace Quanta
 		if (!IsValid() || distance < 0.0f || distance > GetSettings().maxDistance)
 			return;
 
+		physicsWorld->joints.MarkDirty(handle);
+
 		GetSettings().minDistance = distance;
 		WakeAffectedBodies();
 	}
@@ -184,6 +186,8 @@ namespace Quanta
 
 		if (!IsValid() || distance < GetSettings().minDistance)
 			return;
+
+		physicsWorld->joints.MarkDirty(handle);
 
 		GetSettings().maxDistance = distance;
 		WakeAffectedBodies();
@@ -200,6 +204,8 @@ namespace Quanta
 
 		if (!IsValid() || min < 0.0f || min > max)
 			return;
+
+		physicsWorld->joints.MarkDirty(handle);
 
 		DistanceJointSettings& settings = GetSettings();
 		settings.minDistance = min;
@@ -219,6 +225,8 @@ namespace Quanta
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
+		physicsWorld->joints.MarkDirty(handle);
+
 		GetSettings().compliance = compliance;
 		WakeAffectedBodies();
 	}
@@ -234,6 +242,8 @@ namespace Quanta
 
 		if (!IsValid() || damping < 0.0f)
 			return;
+
+		physicsWorld->joints.MarkDirty(handle);
 
 		GetSettings().damping = damping;
 	}

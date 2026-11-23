@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Solver/Wide/ParticleConstraintBundle.h>
+#include <Quanta/Solver/Wide/SolverContext.h>
 #include <Quanta/Simd/Vector3Wide.h>
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/PhysicsWorldOptions.h>
@@ -15,6 +16,9 @@ namespace Quanta
 
 		template <int W>
 		using Bundle = ParticleConstraintBundle<SolverConstraintTraits, W>;
+
+		static constexpr bool kSolvesVelocity = false;
+		static constexpr uint32_t kWorkPerConstraint = 1;   // Relative solve cost, for splitting a colour across workers
 
 		static constexpr int kParticles = 4;
 
@@ -50,7 +54,7 @@ namespace Quanta
 		static bool Enabled(const PhysicsWorldOptions& options) { return options.solveVolumeConstraints; }
 
 		template <typename F>
-		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const float invDtSqr)
+		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const SolverContext& context)
 		{
 			using Ops = Simd::WideOps<F>;
 			using Vector3 = Simd::Vector3Wide<F>;
@@ -72,7 +76,7 @@ namespace Quanta
 						d.invMass * Simd::LengthSquared(gD))));
 
 			const F error = Simd::Dot(gD, d.position - a.position) - Ops::Load(bundle.data.restVolume6);
-			const F denominator = Simd::MulAdd(Ops::Load(bundle.data.compliance), Ops::Splat(invDtSqr), w);
+			const F denominator = Simd::MulAdd(Ops::Load(bundle.data.compliance), Ops::Splat(context.invHSqr), w);
 
 			// The lanes the scalar solve skips (nothing can move) get no correction. Their division may give
 			// infinity, but Select replaces it before anything multiplies it.

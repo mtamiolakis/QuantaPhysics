@@ -330,7 +330,7 @@ TEST_SUITE("Solver constraint storage")
 		// Two bundles at a time, so some ranges cross from one type into the next.
 		const PhysicsWorldOptions options = PhysicsWorldOptions::Default();
 		for (uint32_t begin = 0; begin < bundles; begin += 2)
-			collection.SolveRange<Simd::FloatW>(0u, begin, std::min(begin + 2, bundles), options, kInvDtSqr);
+			collection.SolveRange<Simd::FloatW>(0u, begin, std::min(begin + 2, bundles), options, SolverContext{ kInvDtSqr });
 
 		for (const DistanceConstraint& c : scalar.distances)
 			ConstraintSolvers::SolveDistanceConstraint(scalar.particles[c.a], scalar.particles[c.b], c.restDistance, c.compliance, kInvDtSqr);
@@ -359,7 +359,7 @@ TEST_SUITE("Solver constraint storage")
 
 		PhysicsWorldOptions options = PhysicsWorldOptions::Default();
 		options.solveDistanceConstraints = false;
-		collection.SolveRange<Simd::FloatW>(0u, 0u, collection.BundleCount(0), options, kInvDtSqr);
+		collection.SolveRange<Simd::FloatW>(0u, 0u, collection.BundleCount(0), options, SolverContext{ kInvDtSqr });
 
 		// Distance particles come first in the list: untouched. The volume solve still moved its own.
 		for (int i = 0; i < 2 * distanceCount; i++)

@@ -44,6 +44,12 @@ namespace Quanta
 		softbodyHooks.onWake = [](void* context, SoftbodyHandle handle) { static_cast<XPBDSolver*>(context)->AddSoftbodyConstraints(handle); };
 		activityManager.SetSoftbodyHooks(softbodyHooks);
 
+		JointHooks jointHooks;
+		jointHooks.context = &solver;
+		jointHooks.onActivated = [](void* context, JointHandle handle) { static_cast<XPBDSolver*>(context)->AddJointConstraint(handle); };
+		jointHooks.onDeactivating = [](void* context, JointHandle handle) { static_cast<XPBDSolver*>(context)->RemoveJointConstraint(handle); };
+		joints.SetHooks(jointHooks);
+
 #ifdef QT_ENABLE_DIAGNOSTICS
 		QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, config.workerCount);
 
@@ -77,6 +83,7 @@ namespace Quanta
 			activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 
 			softbodies.ApplyPendingChanges([&](const SoftbodyHandle handle) { solver.UpdateSoftbodyConstraints(handle); });
+			joints.FlushDirty([&](const JointHandle handle) { solver.UpdateJointConstraint(handle); });
 		}
 
 		// Wake all islands if sleeping is disabled.
@@ -126,7 +133,7 @@ namespace Quanta
 
 		{
 			QT_PROFILE_SCOPE("Build Colours");
-			constraintGraph.Build(rigidbodies, contactConstraints, joints);
+			constraintGraph.Build(rigidbodies, contactConstraints);
 		}
 
 		// Solver loop

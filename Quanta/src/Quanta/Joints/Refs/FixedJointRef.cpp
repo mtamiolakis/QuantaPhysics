@@ -73,7 +73,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		FixedJoint& joint = GetInternalJoint();
+		FixedJoint& joint = physicsWorld->joints.EditJoint<FixedJoint>(handle);
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
 
 		WakeAffectedBodies();
@@ -86,7 +86,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		FixedJoint& joint = GetInternalJoint();
+		FixedJoint& joint = physicsWorld->joints.EditJoint<FixedJoint>(handle);
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
 
 		WakeAffectedBodies();
@@ -109,7 +109,7 @@ namespace Quanta
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
-		GetInternalJoint().compliance = compliance;
+		physicsWorld->joints.EditJoint<FixedJoint>(handle).compliance = compliance;
 
 		WakeAffectedBodies();
 	}
@@ -129,7 +129,7 @@ namespace Quanta
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		GetInternalJoint().linearDamping = damping;
+		physicsWorld->joints.EditJoint<FixedJoint>(handle).linearDamping = damping;
 	}
 
 	float FixedJointRef::GetAngularDamping() const
@@ -147,7 +147,7 @@ namespace Quanta
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		GetInternalJoint().angularDamping = damping;
+		physicsWorld->joints.EditJoint<FixedJoint>(handle).angularDamping = damping;
 	}
 
 	void FixedJointRef::EnableCollision(bool enabled) const

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Solver/Wide/ParticleConstraintBundle.h>
+#include <Quanta/Solver/Wide/SolverContext.h>
 #include <Quanta/Simd/Vector3Wide.h>
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/PhysicsWorldOptions.h>
@@ -14,6 +15,9 @@ namespace Quanta
 
 		template <int W>
 		using Bundle = ParticleConstraintBundle<SolverConstraintTraits, W>;
+
+		static constexpr bool kSolvesVelocity = false;
+		static constexpr uint32_t kWorkPerConstraint = 1;   // Relative solve cost, for splitting a colour across workers
 
 		static constexpr int kParticles = 2;
 
@@ -49,7 +53,7 @@ namespace Quanta
 		static bool Enabled(const PhysicsWorldOptions& options) { return options.solveDistanceConstraints; }
 
 		template <typename F>
-		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const float invDtSqr)
+		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const SolverContext& context)
 		{
 			using Ops = Simd::WideOps<F>;
 
@@ -68,7 +72,7 @@ namespace Quanta
 			const Simd::Vector3Wide<F> gradient = delta * (one / Simd::Select(solve, length, one));
 
 			const F error = length - Ops::Load(bundle.data.restDistance);
-			const F denominator = Simd::MulAdd(Ops::Load(bundle.data.compliance), Ops::Splat(invDtSqr), w);
+			const F denominator = Simd::MulAdd(Ops::Load(bundle.data.compliance), Ops::Splat(context.invHSqr), w);
 			const F s = Simd::Select(solve, -error / denominator, Ops::Zero());
 
 			a.position = Simd::MulAdd(gradient, s * a.invMass, a.position);
