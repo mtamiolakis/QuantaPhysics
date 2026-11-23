@@ -117,7 +117,7 @@ namespace Quanta::ConstraintSolvers
 
 	// Removes the error 'c' along the unit direction 'n' between A's point and B's. Returns the abs(lambda).
 	inline float CorrectAlong(RigidbodyState* a, const CorrectionArm& armA, RigidbodyState* b, const CorrectionArm& armB,
-		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
 		const float w = armA.w + armB.w + compliance * invDtSqr;
 		if (w < 1e-12f)
@@ -129,12 +129,15 @@ namespace Quanta::ConstraintSolvers
 		if (a != nullptr) ApplyArm(*a, armA, n, lambda);
 		if (b != nullptr) ApplyArm(*b, armB, n, -lambda);
 
+		if (outImpulse != nullptr)
+			*outImpulse += lambda * n;
+
 		return std::abs(lambda);
 	}
 
 	// Removes the error 'c' along the unit direction 'n' between the body's point and a particle. Returns the abs(lambda).
 	inline float CorrectAlong(RigidbodyState& body, const CorrectionArm& arm, Particle& particle,
-		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+		const Math::Vector3& n, float c, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
 		// A particle has no rotation: its generalized inverse mass is just its inverse mass.
 		const float w = arm.w + particle.invMass + compliance * invDtSqr;
@@ -146,12 +149,15 @@ namespace Quanta::ConstraintSolvers
 		ApplyArm(body, arm, n, lambda);
 		particle.pos += (-particle.invMass * lambda) * n;
 
+		if (outImpulse != nullptr)
+			*outImpulse += lambda * n;
+
 		return std::abs(lambda);
 	}
 
 	// Moves the anchors pA (on a) and pB (on b) to remove 'deltaP' (a or b may be nullptr: the world).
 	// A moves against deltaP, B along it.
-	inline float ApplyLinearCorrectionAny(RigidbodyState* a, const Math::Vector3& pA, RigidbodyState* b, const Math::Vector3& pB, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	inline float ApplyLinearCorrectionAny(RigidbodyState* a, const Math::Vector3& pA, RigidbodyState* b, const Math::Vector3& pB, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
 		using Quanta::Math::Vector3;
 
@@ -163,25 +169,25 @@ namespace Quanta::ConstraintSolvers
 		const Vector3 rA = a != nullptr ? pA - a->position : Vector3::Zero();
 		const Vector3 rB = b != nullptr ? pB - b->position : Vector3::Zero();
 
-		return CorrectAlong(a, LinearArm(a, rA, n), b, LinearArm(b, rB, n), n, c, compliance, invDtSqr, maxLambda);
+		return CorrectAlong(a, LinearArm(a, rA, n), b, LinearArm(b, rB, n), n, c, compliance, invDtSqr, maxLambda, outImpulse);
 	}
 
 	// Corrects a rigidbody so that the error 'deltaP' between the world point 'p' and the 'worldAnchor' is removed.
-	inline float ApplyLinearCorrection(RigidbodyState& body, const Math::Vector3& p, const Math::Vector3& worldAnchor, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	inline float ApplyLinearCorrection(RigidbodyState& body, const Math::Vector3& p, const Math::Vector3& worldAnchor, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
-		return ApplyLinearCorrectionAny(&body, p, nullptr, worldAnchor, deltaP, compliance, invDtSqr, maxLambda);
+		return ApplyLinearCorrectionAny(&body, p, nullptr, worldAnchor, deltaP, compliance, invDtSqr, maxLambda, outImpulse);
 	}
 
 	// Corrects two rigidbodies so that the error 'deltaP' between the world points p1 (on body 1) and p2 (on body 2) is removed.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2, const Math::Vector3& p1, const Math::Vector3& p2, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	inline float ApplyLinearCorrection(RigidbodyState& body1, RigidbodyState& body2, const Math::Vector3& p1, const Math::Vector3& p2, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
-		return ApplyLinearCorrectionAny(&body1, p1, &body2, p2, deltaP, compliance, invDtSqr, maxLambda);
+		return ApplyLinearCorrectionAny(&body1, p1, &body2, p2, deltaP, compliance, invDtSqr, maxLambda, outImpulse);
 	}
 
 	// Corrects a rigidbody and a particle so that the error 'deltaP' between the world point 'p1' (on the body) and the particle is removed.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyLinearCorrection(RigidbodyState& body, Particle& particle, const Math::Vector3& p1, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	inline float ApplyLinearCorrection(RigidbodyState& body, Particle& particle, const Math::Vector3& p1, const Math::Vector3& deltaP, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
 		using Quanta::Math::Vector3;
 
@@ -190,13 +196,13 @@ namespace Quanta::ConstraintSolvers
 			return 0.0f;
 
 		const Vector3 n = (1.0f / c) * deltaP;
-		return CorrectAlong(body, LinearArm(&body, p1 - body.position, n), particle, n, c, compliance, invDtSqr, maxLambda);
+		return CorrectAlong(body, LinearArm(&body, p1 - body.position, n), particle, n, c, compliance, invDtSqr, maxLambda, outImpulse);
 	}
 
 	// Rotates two bodies (nullptr: the world, which doesn't move) to remove the rotation error 'deltaRotation':
 	// a world-space rotation vector (axis * angle) by which A is rotated too far relative to B.
 	// Returns the absolute value of the lambda of the correction.
-	inline float ApplyAngularCorrection(RigidbodyState* a, RigidbodyState* b, const Math::Vector3& deltaRotation, float compliance, float invDtSqr, float maxLambda = FLT_MAX)
+	inline float ApplyAngularCorrection(RigidbodyState* a, RigidbodyState* b, const Math::Vector3& deltaRotation, float compliance, float invDtSqr, float maxLambda = FLT_MAX, Math::Vector3* outImpulse = nullptr)
 	{
 		using Quanta::Math::Vector3;
 
@@ -217,6 +223,9 @@ namespace Quanta::ConstraintSolvers
 
 		if (a != nullptr) TurnBy(*a, lambda * armA.turn);
 		if (b != nullptr) TurnBy(*b, -lambda * armB.turn);
+
+		if (outImpulse != nullptr)
+			*outImpulse += lambda * n;
 
 		return std::abs(lambda);
 	}
