@@ -101,9 +101,11 @@ namespace Quanta
 					for (int i = start; i < end; i++)
 					{
 						const Collider& col = colliders.colliders[collidersToPrepare[i]];
-						const SoftbodyView view = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle()).GetView();
+						const Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
+						const SoftbodyView view = body.GetView();
+						const Math::Vector3 gravity = body.gravityScale * worldOptions.gravity;
 
-						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, dt, worldOptions.gravity); });
+						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, dt, gravity); });
 					}
 				});
 		}
