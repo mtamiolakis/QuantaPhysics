@@ -26,6 +26,24 @@ namespace Quanta
 		// Is the joint still in the world?
 		virtual bool IsValid() const;
 
+		// --- Breaking ---
+
+		// The force above which the joint reports a break.
+		// Note that the joint only reports the break, the user must handle it (destroy the joint) if needed.
+		float GetBreakForce() const;
+		void SetBreakForce(float force) const;
+
+		// The torque above which the joint reports a break.
+		// Note that the joint only reports the break, the user must handle it (destroy the joint) if needed.
+		float GetBreakTorque() const;
+		void SetBreakTorque(float torque) const;
+
+		// The force the joint applied to its first side, averaged over the last step. Zero while it sleeps.
+		Math::Vector3 GetReactionForce() const;
+
+		// The torque the joint applied to its first side, averaged over the last step. Zero while it sleeps.
+		Math::Vector3 GetReactionTorque() const;
+
 	protected:
 		JointRefBase(JointHandle handle, PhysicsWorld* physicsWorld);
 

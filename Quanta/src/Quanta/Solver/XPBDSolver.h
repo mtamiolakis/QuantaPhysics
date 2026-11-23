@@ -35,6 +35,7 @@ namespace Quanta
 
 	namespace Math
 	{
+		struct Vector3;
 		struct Pose;
 		struct Matrix3x3;
 	}
@@ -55,6 +56,7 @@ namespace Quanta
 		// Behind a pointer: its size depends on the SIMD width the engine was built with, which this public header must not expose.
 		std::unique_ptr<SolverConstraintGraph> solverConstraints;
 
+		float reactionScale = 0.0f;   // Turns a joint's summed lambdas into an average force over the step: 1 / (substeps * h^2)
 		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
 
 		// Softbody Methods
@@ -140,7 +142,9 @@ namespace Quanta
 
 		void ClearConstraints();
 
-		void ClearJointReactions();
+		void ClearJointReactions(const int substeps, float h);
+
+		void GetJointReaction(const JointHandle handle, Math::Vector3& outForce, Math::Vector3& outTorque) const;
 
 		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
 		const SolverConstraintGraph& GetSolverConstraints() const { return *solverConstraints; }

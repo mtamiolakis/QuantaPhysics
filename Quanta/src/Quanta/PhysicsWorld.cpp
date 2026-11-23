@@ -73,6 +73,10 @@ namespace Quanta
 		// After the early return: every path from here reaches QT_STEP_END().
 		QT_STEP_START();
 
+		// Compute substep number and substep time.
+		int subSteps = std::max(options.solverSubsteps, 1);
+		float h = dt / subSteps;
+
 		// Before solving do bookeeping:
 		// - Wake all bodies, queued for waking up
 		// - Apply body updates, including to the bodies just woken
@@ -137,11 +141,9 @@ namespace Quanta
 		}
 
 		// Clears the recorded joint reaction forces before a new step
-		solver.ClearJointReactions();
+		solver.ClearJointReactions(subSteps, h);
 
 		// Solver loop
-		int subSteps = std::max(options.solverSubsteps, 1);
-		float h = dt / subSteps;
 		for (int n = 0; n < subSteps; n++)
 		{
 			{

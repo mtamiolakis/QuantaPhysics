@@ -101,6 +101,22 @@ namespace Quanta
 			AddJoint<T>(handle, joint, nodes);
 		}
 
+		// Gets what a joint applied in the last step, as summed lambdas. False if not found
+		template <typename T>
+		bool GetJointReaction(const JointHandle handle, Math::Vector3& outLinear, Math::Vector3& outAngular) const
+		{
+			if (!ContainsJoint(handle))
+				return false;
+
+			const auto& set = constraints.GetTypeSet<T>();
+			const SolverConstraintLocation& location = set.GetLocation(jointRecords[(size_t)(int)handle].id);
+			const auto& reactions = set.GetBundle(location.colour, location.bundle).reactions;
+
+			outLinear = reactions.linear.Get((int)location.lane);
+			outAngular = reactions.angular.Get((int)location.lane);
+			return true;
+		}
+
 		bool ContainsJoint(const JointHandle handle) const
 		{
 			const int index = (int)handle;

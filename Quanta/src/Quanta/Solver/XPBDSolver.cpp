@@ -338,9 +338,27 @@ namespace Quanta
 		solverConstraints->Clear();
 	}
 
-	void XPBDSolver::ClearJointReactions()
+	void XPBDSolver::ClearJointReactions(const int substeps, const float h)
 	{
+		reactionScale = 1.0f / (substeps * h * h); // Done here once to avoid per joint extra math
 		solverConstraints->GetConstraints().ClearReactions();
+	}
+
+	void XPBDSolver::GetJointReaction(const JointHandle handle, Math::Vector3& outForce, Math::Vector3& outTorque) const
+	{
+		outForce = Math::Vector3::Zero();
+		outTorque = Math::Vector3::Zero();
+
+		VisitJoint(jointCollection, handle, [&](const auto& joint)
+			{
+				using T = std::remove_cv_t<std::remove_reference_t<decltype(joint)>>;
+
+				if (solverConstraints->GetJointReaction<T>(handle, outForce, outTorque))
+				{
+					outForce = reactionScale * outForce;
+					outTorque = reactionScale * outTorque;
+				}
+			});
 	}
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
