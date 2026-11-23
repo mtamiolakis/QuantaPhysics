@@ -232,6 +232,16 @@ namespace Quanta::ConstraintSolvers
 
 	// ----- Velocity pass -----
 
+	// The corrections a joint applied to its first side: the sum of lambda * direction, linear and angular.
+	struct JointReaction
+	{
+		Math::Vector3 linear = Math::Vector3::Zero();
+		Math::Vector3 angular = Math::Vector3::Zero();
+	};
+
+	inline Math::Vector3* LinearOf(JointReaction* reaction) { return reaction != nullptr ? &reaction->linear : nullptr; }
+	inline Math::Vector3* AngularOf(JointReaction* reaction) { return reaction != nullptr ? &reaction->angular : nullptr; }
+
 	// A rigidbody in the velocity pass, with its world inverse inertia cached for the substep. state == nullptr for the world or a static collider.
 	struct VelocityBody
 	{
@@ -304,7 +314,7 @@ namespace Quanta::ConstraintSolvers
 	// ------------------ Particle - Particle constraints ---------------
 
 	// Solves one distance constraint.
-	inline void SolveDistanceConstraint(Quanta::Particle& a, Quanta::Particle& b, float restDistance, float compliance, float invDtSqr)
+	inline void SolveDistanceConstraint(Quanta::Particle& a, Quanta::Particle& b, float restDistance, float compliance, float invDtSqr, Math::Vector3* outImpulse = nullptr)
 	{
 		using Quanta::Math::Vector3;
 
@@ -324,6 +334,9 @@ namespace Quanta::ConstraintSolvers
 
 		a.pos += s * a.invMass * gradient;
 		b.pos += -s * b.invMass * gradient;
+
+		if (outImpulse != nullptr)
+			*outImpulse += s * gradient;
 	}
 
 	// Solves one volume constraint.
@@ -371,7 +384,7 @@ namespace Quanta::ConstraintSolvers
 
 	// Two rigidbody anchors (a or b may be nullptr: the world, whose anchor is already in world space).
 	inline void SolveDistanceJoint(RigidbodyState* a, const Math::Vector3& localAnchorA, RigidbodyState* b, const Math::Vector3& localAnchorB,
-		const DistanceJointSettings& settings, float invDtSqr)
+		const DistanceJointSettings& settings, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		const Math::Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, localAnchorA) : localAnchorA;
 		const Math::Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, localAnchorB) : localAnchorB;
@@ -384,11 +397,11 @@ namespace Quanta::ConstraintSolvers
 
 		// The existing corrections move A against deltaP, toward B.
 		const Math::Vector3 deltaP = ((distance - target) / distance) * d;
-		ApplyLinearCorrectionAny(a, pA, b, pB, deltaP, settings.compliance, invDtSqr);
+		ApplyLinearCorrectionAny(a, pA, b, pB, deltaP, settings.compliance, invDtSqr, FLT_MAX, LinearOf(reaction));
 	}
 
 	// A particle and a rigidbody anchor (b may be nullptr: the world, whose anchor is already in world space).
-	inline void SolveDistanceJoint(Particle& particle, RigidbodyState* b, const Math::Vector3& localAnchorB, const DistanceJointSettings& settings, float invDtSqr)
+	inline void SolveDistanceJoint(Particle& particle, RigidbodyState* b, const Math::Vector3& localAnchorB, const DistanceJointSettings& settings, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		using Math::Vector3;
 
@@ -405,7 +418,11 @@ namespace Quanta::ConstraintSolvers
 
 		if (b != nullptr)
 		{
-			ApplyLinearCorrection(*b, particle, pB, deltaP, settings.compliance, invDtSqr);
+			// The helper reports the body's impulse: the particle, the joint's first side, gets the opposite.
+			Vector3 onBody = Vector3::Zero();
+			ApplyLinearCorrection(*b, particle, pB, deltaP, settings.compliance, invDtSqr, FLT_MAX, reaction != nullptr ? &onBody : nullptr);
+			if (reaction != nullptr)
+				reaction->linear -= onBody;
 			return;
 		}
 
@@ -415,35 +432,44 @@ namespace Quanta::ConstraintSolvers
 			return;
 
 		particle.pos += (particle.invMass / w) * deltaP;
+
+		if (reaction != nullptr)
+			reaction->linear += (1.0f / w) * deltaP;
 	}
 
 	// Two particles.
-	inline void SolveDistanceJoint(Particle& a, Particle& b, const DistanceJointSettings& settings, float invDtSqr)
+	inline void SolveDistanceJoint(Particle& a, Particle& b, const DistanceJointSettings& settings, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		const float distance = (a.pos - b.pos).Length();
 		const float target = settings.Target(distance);
 		if (target == distance)
 			return;
 
-		SolveDistanceConstraint(a, b, target, settings.compliance, invDtSqr);
+		SolveDistanceConstraint(a, b, target, settings.compliance, invDtSqr, LinearOf(reaction));
 	}
 
 	// Brings two anchors together (a or b may be nullptr: the world, whose anchor is already in world space).
-	inline void SolvePointToPoint(RigidbodyState* a, const Math::Vector3& localA, RigidbodyState* b, const Math::Vector3& localB, float compliance, float invDtSqr)
+	inline void SolvePointToPoint(RigidbodyState* a, const Math::Vector3& localA, RigidbodyState* b, const Math::Vector3& localB, float compliance, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		const Math::Vector3 pA = a != nullptr ? LocalToWorldPoint(*a, localA) : localA;
 		const Math::Vector3 pB = b != nullptr ? LocalToWorldPoint(*b, localB) : localB;
 
 		if (a != nullptr && b != nullptr)
-			ApplyLinearCorrection(*a, *b, pA, pB, pA - pB, compliance, invDtSqr);
+			ApplyLinearCorrection(*a, *b, pA, pB, pA - pB, compliance, invDtSqr, FLT_MAX, LinearOf(reaction));
 		else if (a != nullptr)
-			ApplyLinearCorrection(*a, pA, pB, pA - pB, compliance, invDtSqr);
+			ApplyLinearCorrection(*a, pA, pB, pA - pB, compliance, invDtSqr, FLT_MAX, LinearOf(reaction));
 		else if (b != nullptr)
-			ApplyLinearCorrection(*b, pB, pA, pB - pA, compliance, invDtSqr);
+		{
+			// The helper reports B's impulse: the world, the joint's first side, gets the opposite.
+			Math::Vector3 onB = Math::Vector3::Zero();
+			ApplyLinearCorrection(*b, pB, pA, pB - pA, compliance, invDtSqr, FLT_MAX, reaction != nullptr ? &onB : nullptr);
+			if (reaction != nullptr)
+				reaction->linear -= onB;
+		}
 	}
 
 	// Solve a fixed joint
-	inline void SolveFixedJoint(RigidbodyState* a, const Math::Pose& frameA, RigidbodyState* b, const Math::Pose& frameB, float compliance, float invDtSqr)
+	inline void SolveFixedJoint(RigidbodyState* a, const Math::Pose& frameA, RigidbodyState* b, const Math::Pose& frameB, float compliance, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		using Quanta::Math::Vector3;
 		using Quanta::Math::Quaternion;
@@ -459,14 +485,14 @@ namespace Quanta::ConstraintSolvers
 			if (dq.w < 0.0f)
 				dq = Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
 
-			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), compliance, invDtSqr);
+			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), compliance, invDtSqr, FLT_MAX, AngularOf(reaction));
 		}
 
 		// ---- Position: the frames' origins must meet ----
-		SolvePointToPoint(a, frameA.position, b, frameB.position, compliance, invDtSqr);
+		SolvePointToPoint(a, frameA.position, b, frameB.position, compliance, invDtSqr, reaction);
 	}
 
-	inline void SolveBallJoint(RigidbodyState* a, RigidbodyState* b, const BallJoint& joint, float invDtSqr)
+	inline void SolveBallJoint(RigidbodyState* a, RigidbodyState* b, const BallJoint& joint, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		using Math::Vector3;
 		using Math::Quaternion;
@@ -531,7 +557,7 @@ namespace Quanta::ConstraintSolvers
 				{
 					// B is swung past the limit by 'excess' (in A's frame): A is that far ahead the other way.
 					const float compliance = std::abs(excess.y) >= std::abs(excess.z) ? sideY.compliance : sideZ.compliance;
-					const float lambda = ApplyAngularCorrection(a, b, -1.0f * qA.Rotate(excess), compliance, invDtSqr);
+					const float lambda = ApplyAngularCorrection(a, b, -1.0f * qA.Rotate(excess), compliance, invDtSqr, FLT_MAX, AngularOf(reaction));
 
 					// The bodies turned: the twist needs the new frames.
 					if (lambda > 0.0f && twistLimited)
@@ -561,18 +587,18 @@ namespace Quanta::ConstraintSolvers
 					Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f)) + qB.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 					const float length = axis.Length();
 					if (length > 1e-6f)
-						ApplyAngularCorrection(a, b, (-excess / length) * axis, compliance, invDtSqr);
+						ApplyAngularCorrection(a, b, (-excess / length) * axis, compliance, invDtSqr, FLT_MAX, AngularOf(reaction));
 				}
 			}
 		}
 
 		// ---- Position: last, so the anchors end each solve exactly together ----
-		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
+		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr, reaction);
 	}
 
 	// Hinge joint (XPBD rigid body paper, 3.4.1): the frames' x axes stay aligned, the anchors together,
 	// and the angle about the axis follows the motor and stays within the limits.
-	inline void SolveHingeJoint(RigidbodyState* a, RigidbodyState* b, const HingeJoint& joint, float invDtSqr)
+	inline void SolveHingeJoint(RigidbodyState* a, RigidbodyState* b, const HingeJoint& joint, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		using Math::Vector3;
 		using Math::Quaternion;
@@ -594,7 +620,7 @@ namespace Quanta::ConstraintSolvers
 			if (sinAngle > 1e-6f)
 			{
 				const float angle = std::atan2(sinAngle, Vector3::Dot(axisA, axisB));
-				ApplyAngularCorrection(a, b, cross * (angle / sinAngle), joint.compliance, invDtSqr);
+				ApplyAngularCorrection(a, b, cross * (angle / sinAngle), joint.compliance, invDtSqr, FLT_MAX, AngularOf(reaction));
 			}
 		}
 
@@ -603,7 +629,7 @@ namespace Quanta::ConstraintSolvers
 			{
 				Vector3 axis;
 				HingeJoint::HingeAngle(frameRotation(a, joint.localAnchorA), frameRotation(b, joint.localAnchorB), axis);
-				ApplyAngularCorrection(a, b, -excess * axis, compliance, invDtSqr, maxLambda);
+				ApplyAngularCorrection(a, b, -excess * axis, compliance, invDtSqr, maxLambda, AngularOf(reaction));
 			};
 
 		auto currentAngle = [&]()
@@ -631,12 +657,12 @@ namespace Quanta::ConstraintSolvers
 		}
 
 		// ---- Position: last, so the bodies do not separate ----
-		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr);
+		SolvePointToPoint(a, joint.localAnchorA.position, b, joint.localAnchorB.position, joint.compliance, invDtSqr, reaction);
 	}
 
 	// Slider joint: the frames keep the same orientation, B's anchor stays on A's x axis, and the distance along it
 	// follows the motor and stays within the limits.
-	inline void SolveSliderJoint(RigidbodyState* a, RigidbodyState* b, const SliderJoint& joint, float invDtSqr)
+	inline void SolveSliderJoint(RigidbodyState* a, RigidbodyState* b, const SliderJoint& joint, float invDtSqr, JointReaction* reaction = nullptr)
 	{
 		using Math::Vector3;
 		using Math::Quaternion;
@@ -652,7 +678,7 @@ namespace Quanta::ConstraintSolvers
 			if (dq.w < 0.0f)
 				dq = Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
 
-			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), joint.compliance, invDtSqr);
+			ApplyAngularCorrection(a, b, Vector3(2.0f * dq.x, 2.0f * dq.y, 2.0f * dq.z), joint.compliance, invDtSqr, FLT_MAX, AngularOf(reaction));
 		}
 
 		// Where the anchors are now, the axis, and B's anchor's distance along it from A's.
@@ -671,13 +697,13 @@ namespace Quanta::ConstraintSolvers
 		{
 			const Vector3 offset = pB - pA;
 			const Vector3 sideways = offset - along * axis;
-			ApplyLinearCorrectionAny(a, pA, b, pB, -1.0f * sideways, joint.compliance, invDtSqr);
+			ApplyLinearCorrectionAny(a, pA, b, pB, -1.0f * sideways, joint.compliance, invDtSqr, FLT_MAX, LinearOf(reaction));
 		}
 
 		// Moves B along the axis, relative to A, back by 'excess' metres.
 		auto correctAlong = [&](float excess, float compliance, float maxLambda)
 			{
-				ApplyLinearCorrectionAny(a, pA, b, pB, -excess * axis, compliance, invDtSqr, maxLambda);
+				ApplyLinearCorrectionAny(a, pA, b, pB, -excess * axis, compliance, invDtSqr, maxLambda, LinearOf(reaction));
 			};
 
 		// ---- Position motor: toward the target distance, at most maxForce (lambda is force * h^2) ----

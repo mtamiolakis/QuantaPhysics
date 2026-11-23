@@ -7,39 +7,39 @@ namespace Quanta::ConstraintSolvers
 {
 	// ----- Position pass -----
 
-	inline void SolveJointPosition(const DistanceJoint_RigidRigid& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr)
+	inline void SolveJointPosition(const DistanceJoint_RigidRigid& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveDistanceJoint(a, joint.localAnchorA, b, joint.localAnchorB, joint.settings, invHSqr);
+		SolveDistanceJoint(a, joint.localAnchorA, b, joint.localAnchorB, joint.settings, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const FixedJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr)
+	inline void SolveJointPosition(const FixedJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveFixedJoint(a, joint.localAnchorA, b, joint.localAnchorB, joint.compliance, invHSqr);
+		SolveFixedJoint(a, joint.localAnchorA, b, joint.localAnchorB, joint.compliance, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const BallJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr)
+	inline void SolveJointPosition(const BallJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveBallJoint(a, b, joint, invHSqr);
+		SolveBallJoint(a, b, joint, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const HingeJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr)
+	inline void SolveJointPosition(const HingeJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveHingeJoint(a, b, joint, invHSqr);
+		SolveHingeJoint(a, b, joint, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const SliderJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr)
+	inline void SolveJointPosition(const SliderJoint& joint, RigidbodyState* a, RigidbodyState* b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveSliderJoint(a, b, joint, invHSqr);
+		SolveSliderJoint(a, b, joint, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const DistanceJoint_ParticleRigid& joint, Particle& particle, RigidbodyState* body, float invHSqr)
+	inline void SolveJointPosition(const DistanceJoint_ParticleRigid& joint, Particle& particle, RigidbodyState* body, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveDistanceJoint(particle, body, joint.localAnchor, joint.settings, invHSqr);
+		SolveDistanceJoint(particle, body, joint.localAnchor, joint.settings, invHSqr, reaction);
 	}
 
-	inline void SolveJointPosition(const DistanceJoint_ParticleParticle& joint, Particle& a, Particle& b, float invHSqr)
+	inline void SolveJointPosition(const DistanceJoint_ParticleParticle& joint, Particle& a, Particle& b, float invHSqr, JointReaction* reaction = nullptr)
 	{
-		SolveDistanceJoint(a, b, joint.settings, invHSqr);
+		SolveDistanceJoint(a, b, joint.settings, invHSqr, reaction);
 	}
 
 	// ----- Velocity pass -----
