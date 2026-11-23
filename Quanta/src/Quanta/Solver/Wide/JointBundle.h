@@ -2,6 +2,7 @@
 
 #include <Quanta/Solver/Wide/SolverConstraint.h>
 #include <Quanta/Solver/Wide/Joints/JointLanes.h>
+#include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
@@ -19,19 +20,21 @@ namespace Quanta
 
 		typename Traits::template Data<W> data;
 		JointReactionLanes<W> reactions;
+		int32_t handles[W];
 		int count = 0;
 
 		bool IsFull() const { return count == W; }
 		bool IsEmpty() const { return count == 0; }
 
 		// Adds a joint in the next free lane and returns that lane.
-		int Add(const Source& joint)
+		int Add(const Source& joint, const JointHandle handle)
 		{
 			QT_ASSERT(!IsFull(), "The bundle is full");
 
 			const int lane = count++;
 			Traits::Set(data, lane, joint);
 			reactions.Clear(lane);
+			handles[lane] = (int)handle;
 			return lane;
 		}
 
@@ -44,6 +47,7 @@ namespace Quanta
 			const int lane = count++;
 			Traits::Copy(data, lane, from.data, fromLane);
 			reactions.Copy(lane, from.reactions, fromLane);
+			handles[lane] = from.handles[fromLane];
 			return lane;
 		}
 
@@ -59,6 +63,7 @@ namespace Quanta
 
 			Traits::Copy(data, lane, data, last);
 			reactions.Copy(lane, reactions, last);
+			handles[lane] = handles[last];
 			return last;
 		}
 
@@ -66,6 +71,26 @@ namespace Quanta
 		{
 			for (int lane = 0; lane < count; lane++)
 				reactions.Clear(lane);
+		}
+
+		// Calls f(handle) for each joint whose reaction reached its limits. 'impulseScale' turns a limit into a summed lambda.
+		template <typename F>
+		void ForEachBroken(const float impulseScale, F&& f) const
+		{
+			auto reached = [&](const Vector3Lanes<W>& impulse, const float limit, const int lane)
+				{
+					if (limit == FLT_MAX)
+						return false;
+
+					const float scaled = limit * impulseScale;
+					return impulse.Get(lane).LengthSqr() >= scaled * scaled;
+				};
+
+			for (int lane = 0; lane < count; lane++)
+			{
+				if (reached(reactions.linear, data.breakForce[lane], lane) || reached(reactions.angular, data.breakTorque[lane], lane))
+					f(JointHandle(handles[lane]));
+			}
 		}
 
 		// Replaces the joint in a used lane. Its reaction stays.

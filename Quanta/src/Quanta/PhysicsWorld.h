@@ -566,6 +566,13 @@ namespace Quanta
 			return contactCache.GetContactEvents();
 		}
 
+		// The joints that reached their break limit in the last step.
+		// Note that they are not removed. This is left for the user to do if needed.
+		const JointEvents& GetJointEvents() const
+		{
+			return joints.GetEvents();
+		}
+
 		const TriggerEvents& GetTriggerEvents() const 
 		{ 
 			return triggers.GetEvents();

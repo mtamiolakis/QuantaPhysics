@@ -64,7 +64,7 @@ namespace Quanta
 				jointRecords.resize(index + 1);
 
 			const uint32_t colour = AcquireColour(nodes);
-			jointRecords[index] = { constraints.GetTypeSet<T>().Add(colour, joint), nodes, true };
+			jointRecords[index] = { constraints.GetTypeSet<T>().Add(colour, joint, handle), nodes, true };
 		}
 
 		// Removes a joint. Does nothing if it isn't in the graph.

@@ -83,6 +83,7 @@ namespace Quanta
 		{
 			QT_PROFILE_SCOPE("PreSolve: Apply Changes");
 			contactCache.ClearContactEvents();
+			joints.ClearEvents();
 
 			activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 
@@ -172,6 +173,12 @@ namespace Quanta
 				QT_PROFILE_SCOPE("Solve Velocities");
 				solver.SolveVelocities(options, h, constraintGraph, threadPool);
 			}
+		}
+
+		// Joint break events.
+		{
+			QT_PROFILE_SCOPE("Joint Breaks");
+			solver.GenerateJointEvents();
 		}
 
 		// Contact events, from what touched during the substeps.
