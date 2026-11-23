@@ -134,10 +134,8 @@ namespace Quanta
 		float GetRadius() const { return core.radius; }
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
-		// Where the point was at the start of the substep. Valid after Prepare.
+		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		// The most any point moved this substep. Valid after Prepare.
-		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
 		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.

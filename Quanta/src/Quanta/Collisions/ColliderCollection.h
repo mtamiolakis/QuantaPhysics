@@ -44,29 +44,6 @@ namespace Quanta
 		// Temporary thread data.
 		std::vector<std::vector<ProxyMove>> movesPerBlock; // Stores from each thread, which proxies need moving (updating of their enlarged bounds).
 
-		// Updates the given collider of a rigidbody.
-		void UpdateRigidbodyCollider(ColliderHandle handle, const RigidbodyCollection& rigidbodies)
-		{
-			const OwnerHandle owner = colliders[handle].owner;
-
-			if (owner.GetOwnerType() != OwnerType::Rigidbody)
-				return;
-
-			const RigidbodyMemoryLocation& memLoc = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
-			const RigidbodyState& state = rigidbodies.bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
-
-			const Collider& collider = colliders[handle];
-
-			// Update world pose
-			const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-
-			const Math::Pose world(
-				state.position + state.rotation.Rotate(local.position),
-				state.rotation * local.rotation);
-
-			worldPose[handle] = world;
-		}
-
 	public:
 
 		ColliderCollection() = default;
@@ -316,17 +293,6 @@ namespace Quanta
 
 					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
 				}
-			}
-		}
-
-
-		// Updates the positions of the rigidbody colliders found in the 'candidatePairs' list.
-		void UpdateCandidateRigidbodyColliderPositions(const std::vector<ColliderPair>& candidatePairs, const RigidbodyCollection& rigidbodies)
-		{
-			for (const ColliderPair& pair : candidatePairs)
-			{
-				UpdateRigidbodyCollider(pair.First(), rigidbodies);
-				UpdateRigidbodyCollider(pair.Second(), rigidbodies);
 			}
 		}
 

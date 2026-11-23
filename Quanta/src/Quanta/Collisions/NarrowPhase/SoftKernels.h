@@ -85,7 +85,7 @@ namespace Quanta::SoftKernels
 
 				if (self)
 				{
-					// Each pair once (the hash finds it from both particles), never a particle with itself,
+					// Each pair once (the tree finds it from both particles), never a particle with itself,
 					// and never particles next to each other in the mesh: they touch all the time.
 					if (particleA <= particleB)
 						return;
@@ -167,7 +167,7 @@ namespace Quanta::SoftKernels
 
 				const float pairReach = reach + segmentMotion + points.PointMotion(point);
 
-				// Its offset from the segment now, and at the start of the substep from the same place along it.
+				// Its offset from the segment now, and at the start of the last substep from the same place along it.
 				const Vector3 d = p - (a + t * axis);
 				const Vector3 dPrevious = points.PointPreviousPosition(point) - (aPrevious + t * (bPrevious - aPrevious));
 
@@ -293,7 +293,7 @@ namespace Quanta::SoftKernels
 				const Vector3& bPrevious = tris.PointPreviousPosition(v1);
 				const Vector3& cPrevious = tris.PointPreviousPosition(v2);
 
-				// Where the triangle faced at the start of the substep; the current facing if it was collapsed then.
+				// Where the triangle faced at the start of the last substep; the current facing if it was collapsed then.
 				const Vector3 previousCross = Vector3::Cross(bPrevious - aPrevious, cPrevious - aPrevious);
 				const float previousLength = previousCross.Length();
 				const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
@@ -301,7 +301,7 @@ namespace Quanta::SoftKernels
 				const float triangleMotion = std::max(tris.PointMotion(v0), std::max(tris.PointMotion(v1), tris.PointMotion(v2)));
 
 				Vector3 bar, normal;
-				if (!Collide(p, pPrevious, a, b, c, outward, aPrevious, bPrevious, cPrevious, previousOutward,
+				if (!Collide(p, pPrevious, a, b, c, outward, aPrevious, previousOutward,
 					thickness, ctx.margin + triangleMotion + pointMotion, bar, normal))
 					return true;
 
@@ -899,7 +899,7 @@ namespace Quanta::SoftKernels
 				if (s < kEnd || s > 1.0f - kEnd || t < kEnd || t > 1.0f - kEnd)
 					return true;
 
-				// Their offset now, and at the start of the substep at the same places along them.
+				// Their offset now, and at the start of the last substep at the same places along them.
 				const Vector3 d = onA - onB;
 				const Vector3 onAPrevious = pA0Previous + s * (pA1Previous - pA0Previous);
 				const Vector3& pB0Previous = shapeB.PointPreviousPosition(b0);

@@ -38,7 +38,7 @@ namespace Quanta
 		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
 		float averageLength = 0.0f;
 
-		// Leaf i is segment i, with its exact bounds.
+		// Leaf i is segment i: its exact bounds after Refresh, its swept bounds after Prepare.
 		Collections::BoundingVolumeHierarchy tree;
 		float builtCost = 0.0f;                    // The tree's cost right after its last build
 
@@ -254,10 +254,8 @@ namespace Quanta
 		// Points: the segments' ends.
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
-		// Where the point was at the start of the substep. Valid after Prepare.
+		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		// The most any point moved this substep. Valid after Prepare.
-		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
 		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.

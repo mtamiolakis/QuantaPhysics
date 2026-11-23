@@ -113,8 +113,6 @@ namespace Quanta
 			for (Colour& colour : colours)
 				colour.Clear();
 
-			unresolved = false;
-
 			const RigidbodySet& bodies = rigidbodies.GetActiveSet();
 			bodyMasks.assign(bodies.Size(), 0u);
 
@@ -157,22 +155,10 @@ namespace Quanta
 
 			stats.serialItems = colours[kSerial].Size();
 			stats.items += stats.serialItems;
-
-			builtBodyCount = bodies.Size();
-			builtItemCount = CountItems(contacts, joints);
-		}
-
-		// Waking bodies mid-step appends bodies, joints and contacts to the active sets: the colours must be rebuilt for them.
-		bool IsStale(const RigidbodyCollection& rigidbodies, const ContactConstraintCollection& contacts, JointCollection& joints) const
-		{
-			return unresolved || builtBodyCount != rigidbodies.GetActiveSet().Size() || builtItemCount != CountItems(contacts, joints);
 		}
 
 	private:
 		std::vector<uint32_t> bodyMasks;   // The colours each awake body is already in
-		size_t builtBodyCount = 0;
-		size_t builtItemCount = 0;
-		bool unresolved = true;
 
 		static constexpr uint32_t kDynamicMask = (1u << kDynamicColourCount) - 1u;
 		static constexpr uint32_t kStaticMask = ((1u << kColourCount) - 1u) & ~1u;   // Colours 1..23
@@ -185,10 +171,7 @@ namespace Quanta
 
 			const RigidbodyMemoryLocation& location = rigidbodies.handleToMemoryLocation[body];
 			if (location.GetSetIndex() != 0)
-			{
-				unresolved = true;
 				return -1;
-			}
 
 			return (int32_t)location.GetIndex();
 		}
@@ -252,14 +235,6 @@ namespace Quanta
 
 			ForEachJointType(move);
 			ForEachContactType(move);
-		}
-
-		static size_t CountItems(const ContactConstraintCollection& contacts, JointCollection& joints)
-		{
-			size_t count = 0;
-			ForEachJointType([&](auto tag) { count += joints.GetActiveSet().GetTypeSet<typename decltype(tag)::Type>().Size(); });
-			ForEachContactType([&](auto tag) { count += contacts.GetActiveSet().GetTypeSet<typename decltype(tag)::Type>().Size(); });
-			return count;
 		}
 
 		static int LowestBit(const uint32_t value)

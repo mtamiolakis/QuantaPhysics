@@ -157,23 +157,8 @@ namespace Quanta
 				{
 					for (int i = start; i < end; i++)
 					{
-						const ColliderPair& pair = pairs[i];
-						const Collider& colA = colliders.colliders[pair.First()];
-						const Collider& colB = colliders.colliders[pair.Second()];
-
-						PairContext c(ctx, writer, block, pair, margin, dt);
-
-						// Soft-Soft contacts (and self collision)
-						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
-						{
-							PairHandlers::Dispatch(c);
-						}
-
-						// Soft-Rigid contacts
-						else
-						{
-							PairHandlers::Dispatch(c);
-						}
+						PairContext c(ctx, writer, block, pairs[i], margin, dt);
+						PairHandlers::Dispatch(c);
 					}
 				});
 
