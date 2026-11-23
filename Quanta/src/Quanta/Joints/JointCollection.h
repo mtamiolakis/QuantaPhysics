@@ -7,6 +7,7 @@
 #include <Quanta/Joints/JointSet.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Joints/Joint.h>
+#include <Quanta/Joints/JointEvents.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
@@ -45,6 +46,8 @@ namespace Quanta
 
 		std::vector<JointHandle> dirtyJoints;   // Joints whose values changed since the last step
 		std::vector<uint8_t> isDirty;           // By joint handle
+
+		JointEvents events;
 
 		void NotifyActivated(const JointHandle handle)
 		{
@@ -87,6 +90,13 @@ namespace Quanta
 		}
 
 		void SetHooks(const JointHooks& newHooks) { hooks = newHooks; }
+
+		// The last step's events, valid until the next step.
+		const JointEvents& GetEvents() const { return events; }
+
+		// From the solver, adds the events.
+		void AddBreakEvent(const JointHandle handle) { events.breaks.push_back({ handle }); }
+		void ClearEvents() { events.breaks.clear(); }
 
 		// Marks a joint as changed: it's copied into the solver once, at the start of the next step.
 		void MarkDirty(const JointHandle handle)
@@ -629,6 +639,7 @@ namespace Quanta
 			jointSets.push_back(JointSet()); //TODO: Check later.
 
 			idPool.Clear();
+			ClearEvents();
 			dirtyJoints.clear();
 			isDirty.clear();
 		}

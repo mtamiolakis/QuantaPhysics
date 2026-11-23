@@ -146,6 +146,8 @@ namespace Quanta
 
 		void GetJointReaction(const JointHandle handle, Math::Vector3& outForce, Math::Vector3& outTorque) const;
 
+		void GenerateJointEvents();
+
 		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
 		const SolverConstraintGraph& GetSolverConstraints() const { return *solverConstraints; }
 

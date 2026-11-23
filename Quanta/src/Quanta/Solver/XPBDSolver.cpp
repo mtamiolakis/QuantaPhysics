@@ -361,6 +361,11 @@ namespace Quanta
 			});
 	}
 
+	void XPBDSolver::GenerateJointEvents()
+	{
+		solverConstraints->GetConstraints().ForEachBrokenJoint(1.0f / reactionScale, [&](const JointHandle handle) { jointCollection.AddBreakEvent(handle); });
+	}
+
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
 	constexpr int kMinBodyBlock = 64;
 

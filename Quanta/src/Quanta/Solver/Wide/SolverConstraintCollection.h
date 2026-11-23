@@ -76,6 +76,26 @@ namespace Quanta
 				});
 		}
 
+		// Calls f(handle) for each joint whose reaction reached its limits.
+		template <typename F>
+		void ForEachBrokenJoint(const float impulseScale, F&& f) const
+		{
+			ForEachTypeSet([&](const auto& set)
+				{
+					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
+
+					if constexpr (Set::Traits::kHasReaction)
+					{
+						for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+						{
+							const uint32_t bundles = set.BundleCount(colour);
+							for (uint32_t b = 0; b < bundles; b++)
+								set.GetBundle(colour, b).ForEachBroken(impulseScale, f);
+						}
+					}
+				});
+		}
+
 		// Gets the number of bundles of every type in a colour
 		uint32_t BundleCount(const uint32_t colour) const
 		{
