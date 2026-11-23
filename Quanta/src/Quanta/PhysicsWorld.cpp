@@ -113,8 +113,15 @@ namespace Quanta
 
 		{
 			QT_PROFILE_SCOPE("Wake Bodies");
-			if (options.enableSleeping)
-				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+
+			// Woken softbodies have no contacts yet: they had no pairs while asleep. Their new contacts may wake more islands.
+			while (options.enableSleeping && activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints))
+			{
+				broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
+				narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, dt, threadPool);
+				narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
+				contactCache.FlushSoft(contactConstraints);
+			}
 		}
 
 		{

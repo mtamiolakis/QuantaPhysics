@@ -646,10 +646,11 @@ namespace Quanta
 		}
 
 		// After the narrow phase, all sleeping colliders that are colliding with active objects are woken up.
-		void WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
+		// Returns true if any islands woke
+		bool WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
 			if (sleepingIslandCount == 0)
-				return;
+				return false;
 
 			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
@@ -709,7 +710,9 @@ namespace Quanta
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
 			}
 
+			const bool anyWoken = !setsToWake.empty();
 			WakeMarked(context);
+			return anyWoken;
 		}
 
 		// Wakes every sleeping island, when sleeping is turned off.
