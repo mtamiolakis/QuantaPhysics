@@ -9,11 +9,11 @@
 
 namespace Quanta
 {
-	// A particle against triangle abc with outward normal 'outward', at the end of the substep (p, a, b, c) and at its
-	// start (pPrevious, aPrevious, ...). 'thickness' is both sides' thickness together.
+	// A particle against triangle abc with outward normal 'outward'. pPrevious, aPrevious and previousOutward are from the
+	// start of the last substep: they tell which side the particle came from. 'thickness' is both sides' thickness together.
 	inline bool Test(const Math::Vector3& p, const Math::Vector3& pPrevious,
 		const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& outward,
-		const Math::Vector3& aPrevious, const Math::Vector3& bPrevious, const Math::Vector3& cPrevious, const Math::Vector3& previousOutward,
+		const Math::Vector3& aPrevious, const Math::Vector3& previousOutward,
 		float thickness, float margin, Math::Vector3& outBar, Math::Vector3& outNormal)
 	{
 		using Math::Vector3;
