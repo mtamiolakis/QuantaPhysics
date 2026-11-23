@@ -11,6 +11,7 @@ namespace Quanta
 	//   template <int W> using Bundle																how W of them are stored side by side (e.g. ParticleConstraintBundle)
 	//   static bool Enabled(const PhysicsWorldOptions&)											whether the world options switch the type on
 	//   static constexpr bool kSolvesVelocity														whether it also has a velocity pass
+	//	 static constexpr bool kHasReaction															whether its bundles record what it applied each step
 	//   static constexpr uint32_t kWorkPerConstraint												its relative solve cost, for splitting a colour across workers
 	//   template <typename F> static void Solve(Bundle<Simd::kLanes<F>>&, const SolverContext&)	solves one bundle at the width of F
 	//   template <typename F> static void SolveVelocity(...)										the same for the velocity pass, if it has one

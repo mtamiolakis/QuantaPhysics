@@ -338,6 +338,10 @@ namespace Quanta
 		solverConstraints->Clear();
 	}
 
+	void XPBDSolver::ClearJointReactions()
+	{
+		solverConstraints->GetConstraints().ClearReactions();
+	}
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
 	constexpr int kMinBodyBlock = 64;

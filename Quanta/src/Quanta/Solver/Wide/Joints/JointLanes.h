@@ -109,4 +109,31 @@ namespace Quanta
 			return value;
 		}
 	};
+
+
+	// What each joint applied this step, summed over the substeps.
+	template <int W>
+	struct JointReactionLanes
+	{
+		Vector3Lanes<W> linear;
+		Vector3Lanes<W> angular;
+
+		void Clear(const int lane)
+		{
+			linear.Set(lane, Math::Vector3::Zero());
+			angular.Set(lane, Math::Vector3::Zero());
+		}
+
+		void Add(const int lane, const Math::Vector3& linearImpulse, const Math::Vector3& angularImpulse)
+		{
+			linear.Set(lane, linear.Get(lane) + linearImpulse);
+			angular.Set(lane, angular.Get(lane) + angularImpulse);
+		}
+
+		void Copy(const int lane, const JointReactionLanes& from, const int fromLane)
+		{
+			linear.Set(lane, from.linear.Get(fromLane));
+			angular.Set(lane, from.angular.Get(fromLane));
+		}
+	};
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Solver/Wide/SolverConstraint.h>
+#include <Quanta/Solver/Wide/Joints/JointLanes.h>
 #include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta
@@ -17,6 +18,7 @@ namespace Quanta
 		static constexpr int kLanes = W;
 
 		typename Traits::template Data<W> data;
+		JointReactionLanes<W> reactions;
 		int count = 0;
 
 		bool IsFull() const { return count == W; }
@@ -29,6 +31,7 @@ namespace Quanta
 
 			const int lane = count++;
 			Traits::Set(data, lane, joint);
+			reactions.Clear(lane);
 			return lane;
 		}
 
@@ -40,6 +43,7 @@ namespace Quanta
 
 			const int lane = count++;
 			Traits::Copy(data, lane, from.data, fromLane);
+			reactions.Copy(lane, from.reactions, fromLane);
 			return lane;
 		}
 
@@ -54,10 +58,17 @@ namespace Quanta
 				return -1;
 
 			Traits::Copy(data, lane, data, last);
+			reactions.Copy(lane, reactions, last);
 			return last;
 		}
 
-		// Replaces the joint in a used lane.
+		void ClearReactions()
+		{
+			for (int lane = 0; lane < count; lane++)
+				reactions.Clear(lane);
+		}
+
+		// Replaces the joint in a used lane. Its reaction stays.
 		void SetLane(const int lane, const Source& joint)
 		{
 			QT_ASSERT(lane >= 0 && lane < count, "Not a used lane");

@@ -145,6 +145,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const DistanceJointDescription& desc)
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		const DistanceJointEnd* ends[2] = { &desc.GetEndA(), &desc.GetEndB() };
 		for (const DistanceJointEnd* end : ends)
 		{
@@ -177,12 +178,14 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const FixedJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.GetLinearDamping()) && IsNonNegative(desc.GetAngularDamping()), "A fixed joint's damping can't be negative");
 	}
 
 	void PhysicsWorld::Validate(const BallJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		ValidateLimits(desc.swingYMin, desc.swingYMax);
 		ValidateLimits(desc.swingZMin, desc.swingZMax);
@@ -191,6 +194,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const HingeJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A hinge joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
@@ -199,6 +203,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const SliderJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A slider joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);

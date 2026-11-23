@@ -30,6 +30,10 @@ namespace Quanta
 	public:
 		bool enableCollision = false; // Should the two bodies of the constraint collide?
 
+		// The joint reports a break above this force (N) or torque (N m). Never by default.
+		float breakForce = FLT_MAX;
+		float breakTorque = FLT_MAX;
+
 		// Optional limits, all off by default (a free ball joint). Angles in radians, min sides negative.
 		// Swing around y tilts the x axis toward z, swing around z tilts it toward y.
 		SwingShape swingShape = SwingShape::Cone;
