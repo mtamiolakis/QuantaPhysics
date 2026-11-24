@@ -2,6 +2,7 @@
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Collisions/Contacts/ContactSolverStorage.h>
 
 #include <memory>
 
@@ -21,6 +22,8 @@ namespace Quanta
 
 	class ConstraintGraph;
 	class SolverConstraintGraph;
+	struct SolverConstraintNodes;
+	struct ContactOwners;
 	struct RigidRigidNonConvexContactConstraint;
 	struct DistanceJoint_RigidRigid;
 	struct FixedJoint;
@@ -40,12 +43,7 @@ namespace Quanta
 		struct Matrix3x3;
 	}
 
-	namespace ConstraintSolvers
-	{
-		struct VelocityBody;
-	}
-
-	class XPBDSolver
+	class XPBDSolver : public ContactSolverStorage
 	{
 	private:
 		SoftbodyCollection& softbodyCollection;
@@ -56,6 +54,7 @@ namespace Quanta
 		// Behind a pointer: its size depends on the SIMD width the engine was built with, which this public header must not expose.
 		std::unique_ptr<SolverConstraintGraph> solverConstraints;
 
+		bool contactNodesDirty = false;   // A body became kinematic or dynamic: contacts may need new colours
 		float reactionScale = 0.0f;   // Turns a joint's summed lambdas into an average force over the step: 1 / (substeps * h^2)
 		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
 
@@ -63,40 +62,25 @@ namespace Quanta
 		void Predict(Softbody& body, const PhysicsWorldOptions& worldOptions, float h);
 		void UpdateVelocities(Softbody& body, const PhysicsWorldOptions& options, float h);
 
-		// Rigidbody Methods
-		// Everything the solver touches on one rigidbody. All nullptr for the world, or for an owner that isn't a rigidbody (a static collider).
+		// What the soft contacts read from one rigidbody. All nullptr for the world, or for an owner that isn't a rigidbody (a static collider).
 		struct RigidAccess
 		{
 			RigidbodyState* state = nullptr;
-			RigidbodyVelocity* vel = nullptr;
-			RigidbodyVelocity* prevVel = nullptr;
 			const Math::Pose* prevPose = nullptr;
-			const Math::Matrix3x3* invInertiaWorld = nullptr;   // Valid in the velocity pass only
-
-			// The body for the velocity pass.
-			ConstraintSolvers::VelocityBody Velocity() const;
-			ConstraintSolvers::VelocityBody PrevVelocity() const;
 		};
 
 		RigidAccess GetRigid(RigidbodyHandle body);
 		RigidAccess GetRigid(OwnerHandle owner);
 
-		// Gets the body of the active set by the index. -1 if none.
-		static RigidAccess GetRigid(RigidbodySet& active, int32_t index);
-
-		template <typename T>
-		void ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr);
-
 		// Collisions
-		template <typename T>
-		void SolveContactPosition(T& contact, const RigidAccess& a, const RigidAccess& b, float invHSqr);
-		template <typename T>
-		void SolveContactVelocity(T& contact, const RigidAccess& a, const RigidAccess& b, float invH, float restingSpeed);
 		void SolveSoftContactVelocities();
 
 		// The rigid contacts, colour by colour: the serial bucket first, then the colours in order.
-		void SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& threadPool, float invHSqr);
-		void SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed);
+		void SolveContactPositions(float h, Collections::ThreadPool& threadPool);
+		void SolveContactVelocities(float h, float restingSpeed, Collections::ThreadPool& threadPool);
+
+		// What a contact's colour is reserved on: its moving rigidbodies.
+		SolverConstraintNodes ContactNodes(const ContactOwners& owners) const;
 
 		// The velocity pass of the constraints in the solver graph.
 		void SolveGraphVelocities(float h, Collections::ThreadPool& threadPool);
@@ -148,6 +132,26 @@ namespace Quanta
 
 		void GenerateJointEvents();
 
+		// ---- Contact storage: awake rigid contacts live in the solver's lanes ----
+
+		void AddContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) override;
+		void AddContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
+		void RemoveContact(ContactConstraintHandle handle) override;
+		void ReadContact(ContactConstraintHandle handle, RigidRigidContactConstraint& outContact) const override;
+		void ReadContact(ContactConstraintHandle handle, RigidRigidNonConvexContactConstraint& outContact) const override;
+		bool TryUpdateContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) override;
+		bool TryUpdateContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
+		void MoveContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) override;
+		void MoveContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
+		bool ConsumeContactTouching(ContactConstraintHandle handle) override;
+
+		// A body became kinematic or dynamic: its contacts get new colours before the next solve.
+		void MarkContactNodesDirty() { contactNodesDirty = true; }
+
+		// Before the substeps: points every contact lane at its bodies, whose addresses change as bodies are added, removed, slept and woken.
+		// Also writes the colouring stats shown in the samples.
+		void PrepareContacts(ConstraintGraph& graph, Collections::ThreadPool& threadPool);
+
 		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
 		const SolverConstraintGraph& GetSolverConstraints() const { return *solverConstraints; }
 
@@ -157,13 +161,13 @@ namespace Quanta
 		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
 		// Solve constraints (contacts, joints, etc)
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
 		// Update velocity after position solve
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
 		// Solve velocities, for damping, motors, etc
-		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool);
+		void SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 	};
 
 }

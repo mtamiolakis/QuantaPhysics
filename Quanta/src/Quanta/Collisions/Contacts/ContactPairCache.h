@@ -39,10 +39,16 @@ namespace Quanta
 			std::vector<T> constraints;				// Constraints.
 			std::vector<ColliderPair> pairs;		// The pair that generated the constraint.
 
+			// Existing contacts whose point count changed: moved to their new lanes on one thread.
+			std::vector<T> moves;
+			std::vector<ContactConstraintHandle> moveHandles;
+
 			void Clear()
 			{
 				constraints.clear();
 				pairs.clear();
+				moves.clear();
+				moveHandles.clear();
 			}
 		};
 
@@ -147,6 +153,24 @@ namespace Quanta
 			}
 		}
 
+		// In block order, so the lanes come out the same on every run.
+		template <typename T>
+		void ApplyQueuedMoves(ContactConstraintCollection& contactCollection)
+		{
+			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
+
+			for (ContactConstraintChannel& channel : pendingAdd)
+			{
+				ConstraintStream<T>& stream = channel.Get<T>();
+
+				for (size_t i = 0; i < stream.moves.size(); i++)
+					storage.MoveContact(stream.moveHandles[i], stream.moves[i]);
+
+				stream.moves.clear();
+				stream.moveHandles.clear();
+			}
+		}
+
 		// Adds all data from the streams to the collection
 		template <typename T>
 		ContactCacheStats AddQueued(ContactConstraintCollection& contactCollection)
@@ -210,6 +234,7 @@ namespace Quanta
 		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
 		{
 			ContactConstraintTypeSet<T>& rigid = contactCollection.GetActiveSet().GetTypeSet<T>();
+			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
 
 			eventsPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
 			for (ContactEvents& events : eventsPerBlock)
@@ -218,8 +243,8 @@ namespace Quanta
 				events.end.clear();
 			}
 
-			// Each contact writes only its own flags and points.
-			Utilities::ParallelFor(threadPool, (int)rigid.constraints.size(), 256, [&](int start, int end, int, int block)
+			// Each contact writes only its own flags and lane.
+			Utilities::ParallelFor(threadPool, (int)rigid.Size(), 256, [&](int start, int end, int, int block)
 				{
 					ContactEvents& events = eventsPerBlock[block];
 
@@ -228,15 +253,7 @@ namespace Quanta
 						const ContactConstraintHandle handle = rigid.indexToHandle[i];
 						uint8_t& flag = constraintToPairFlags[handle];
 
-						bool touching = false;
-						T& constraint = rigid.constraints[i];
-						for (int j = 0; j < constraint.pointCount; j++)
-						{
-							uint8_t& pointFlags = constraint.points[j].flags;
-							touching |= (pointFlags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0;
-							pointFlags &= (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
-						}
-
+						const bool touching = storage.ConsumeContactTouching(handle);
 						const bool wasTouching = (flag & WasTouching) != 0;
 
 						if (touching && !wasTouching)
@@ -298,13 +315,35 @@ namespace Quanta
 			// For now we only cache rigid-rigid pairs.
 			if constexpr (T::Type == ContactConstraintType::RigidRigid || T::Type == ContactConstraintType::RigidRigidNonConvex)
 			{
+				// No points: not marked, so FlushRigid removes the pair's contact if it had one.
+				if (constraint.pointCount == 0)
+					return;
+
 				const auto it = pairToConstraint.find(pair);
 				if (it != pairToConstraint.end())
 				{
 					const ContactConstraintHandle handle = it->second;
 
-					T& old = contactConstraints.GetInternalContactConstraint<T>(handle);
-					const int carried = UpdateContactConstraint(constraint, old);
+					int carried;
+					if (contactConstraints.IsActive(handle))
+					{
+						ContactSolverStorage& storage = contactConstraints.GetSolverStorage();
+
+						T updated;
+						storage.ReadContact(handle, updated);
+						carried = UpdateContactConstraint(constraint, updated);
+
+						if (!storage.TryUpdateContact(handle, updated))
+						{
+							ConstraintStream<T>& stream = pendingAdd[channel].Get<T>();
+							stream.moves.push_back(updated);
+							stream.moveHandles.push_back(handle);
+						}
+					}
+					else
+					{
+						carried = UpdateContactConstraint(constraint, contactConstraints.GetInternalContactConstraint<T>(handle));
+					}
 
 					constraintToPairFlags[handle] |= Updated;
 
@@ -324,6 +363,10 @@ namespace Quanta
 		void FlushRigid(ContactConstraintCollection& contactCollection)
 		{
 			stats = {};
+
+			// Point count changes, before anything else moves lanes.
+			ApplyQueuedMoves<RigidRigidContactConstraint>(contactCollection);
+			ApplyQueuedMoves<RigidRigidNonConvexContactConstraint>(contactCollection);
 
 			// 1. Stale contacts. Backwards, since removal swaps the last contact into the removed one's place.
 			RemoveStale<RigidRigidContactConstraint>(contactCollection);

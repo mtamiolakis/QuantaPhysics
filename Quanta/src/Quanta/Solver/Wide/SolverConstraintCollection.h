@@ -10,6 +10,14 @@
 #include <Quanta/Solver/Wide/Joints/BallJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/HingeJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/SliderJointTraits.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidContactConstraint1.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidContactConstraint2.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidContactConstraint3.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidContactConstraint4.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidNonConvexContactConstraint1.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidNonConvexContactConstraint2.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidNonConvexContactConstraint3.h>
+#include <Quanta/Solver/Wide/Contacts/RigidRigidNonConvexContactConstraint4.h>
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/Simd/Wide.h>
 
@@ -20,6 +28,13 @@
 
 namespace Quanta
 {
+	// Whether a constraint type is a contact: contacts solve in their own pass, after all joints.
+	template <typename Traits, typename = void>
+	struct IsContactTraits : std::false_type {};
+
+	template <typename Traits>
+	struct IsContactTraits<Traits, std::void_t<decltype(Traits::kIsContact)>> : std::bool_constant<Traits::kIsContact> {};
+
 	// The solver's awake constraints, stored wide, grouped by color.
 	template <int W>
 	class SolverConstraintCollectionT
@@ -104,7 +119,50 @@ namespace Quanta
 			return count;
 		}
 
-		// Gets the number of bundles in a colour that have a velocity pass
+		// Gets the number of softbody and joint bundles in a colour
+		uint32_t NonContactBundleCount(const uint32_t colour) const
+		{
+			return BundleCount(colour) - ContactBundleCount(colour);
+		}
+
+		// Gets the number of contact bundles in a colour
+		uint32_t ContactBundleCount(const uint32_t colour) const
+		{
+			uint32_t count = 0;
+			ForEachTypeSet([&](const auto& set)
+				{
+					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
+
+					if constexpr (IsContactTraits<typename Set::Traits>::value)
+						count += set.BundleCount(colour);
+				});
+			return count;
+		}
+
+		// Calls f(bundle) for the contact bundles [begin, end) of a colour, counting through the contact types as one list.
+		template <typename F>
+		void ForEachContactBundle(const uint32_t colour, const uint32_t begin, const uint32_t end, F&& f)
+		{
+			uint32_t offset = 0;
+			ForEachTypeSet([&](auto& set)
+				{
+					using Set = std::remove_reference_t<decltype(set)>;
+
+					if constexpr (IsContactTraits<typename Set::Traits>::value)
+					{
+						const uint32_t count = set.BundleCount(colour);
+						const uint32_t first = std::max(begin, offset);
+						const uint32_t last = std::min(end, offset + count);
+
+						for (uint32_t i = first; i < last; i++)
+							f(set.GetBundle(colour, i - offset));
+
+						offset += count;
+					}
+				});
+		}
+
+		// Gets the number of softbody and joint bundles in a colour that have a velocity pass
 		uint32_t VelocityBundleCount(const uint32_t colour) const
 		{
 			uint32_t count = 0;
@@ -112,20 +170,36 @@ namespace Quanta
 				{
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
 
-					if constexpr (Set::Traits::kSolvesVelocity)
+					if constexpr (Set::Traits::kSolvesVelocity && !IsContactTraits<typename Set::Traits>::value)
 						count += set.BundleCount(colour);
 				});
 			return count;
 		}
 
-		// Gets the relative cost of solving a colour
-		uint32_t WorkCount(const uint32_t colour) const
+		// Gets the relative cost of solving a colour's softbody and joint constraints
+		uint32_t NonContactWorkCount(const uint32_t colour) const
 		{
 			uint32_t work = 0;
 			ForEachTypeSet([&](const auto& set)
 				{
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
-					work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
+
+					if constexpr (!IsContactTraits<typename Set::Traits>::value)
+						work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
+				});
+			return work;
+		}
+
+		// Gets the relative cost of solving a colour's contacts
+		uint32_t ContactWorkCount(const uint32_t colour) const
+		{
+			uint32_t work = 0;
+			ForEachTypeSet([&](const auto& set)
+				{
+					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
+
+					if constexpr (IsContactTraits<typename Set::Traits>::value)
+						work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
 				});
 			return work;
 		}
@@ -138,7 +212,7 @@ namespace Quanta
 			return count;
 		}
 
-		// Solves bundles [begin, end) of a colour, counting through every type's bundles as one list.
+		// Solves the softbody and joint bundles [begin, end) of a colour, counting through their types as one list.
 		// Types switched off in the options are skipped.
 		template <typename F>
 		void SolveRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const PhysicsWorldOptions& options, const SolverContext& context)
@@ -150,23 +224,50 @@ namespace Quanta
 				{
 					using Set = std::remove_reference_t<decltype(set)>;
 
-					const uint32_t count = set.BundleCount(colour);
-
-					// This type's share of [begin, end).
-					const uint32_t first = std::max(begin, offset);
-					const uint32_t last = std::min(end, offset + count);
-
-					if (first < last && Set::Traits::Enabled(options))
+					if constexpr (!IsContactTraits<typename Set::Traits>::value)
 					{
-						for (uint32_t i = first; i < last; i++)
-							Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
-					}
+						const uint32_t count = set.BundleCount(colour);
 
-					offset += count;
+						// This type's share of [begin, end).
+						const uint32_t first = std::max(begin, offset);
+						const uint32_t last = std::min(end, offset + count);
+
+						if (first < last && Set::Traits::Enabled(options))
+						{
+							for (uint32_t i = first; i < last; i++)
+								Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
+						}
+
+						offset += count;
+					}
 				});
 		}
 
-		// Runs the velocity pass on bundles [begin, end) of a colour, counting through the types that have one as one list.
+		// Solves the contact bundles [begin, end) of a colour.
+		template <typename F>
+		void SolveContactRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		{
+			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
+
+			ForEachTypeSet([&, offset = (uint32_t)0](auto& set) mutable
+				{
+					using Set = std::remove_reference_t<decltype(set)>;
+
+					if constexpr (IsContactTraits<typename Set::Traits>::value)
+					{
+						const uint32_t count = set.BundleCount(colour);
+						const uint32_t first = std::max(begin, offset);
+						const uint32_t last = std::min(end, offset + count);
+
+						for (uint32_t i = first; i < last; i++)
+							Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
+
+						offset += count;
+					}
+				});
+		}
+
+		// Runs the velocity pass on the softbody and joint bundles [begin, end) of a colour, counting through the types that have one as one list.
 		template <typename F>
 		void SolveVelocityRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
 		{
@@ -177,7 +278,7 @@ namespace Quanta
 				{
 					using Set = std::remove_reference_t<decltype(set)>;
 
-					if constexpr (Set::Traits::kSolvesVelocity)
+					if constexpr (Set::Traits::kSolvesVelocity && !IsContactTraits<typename Set::Traits>::value)
 					{
 						const uint32_t count = set.BundleCount(colour);
 						const uint32_t first = std::max(begin, offset);
@@ -191,6 +292,19 @@ namespace Quanta
 				});
 		}
 
+		// Runs the velocity pass on the contact bundles [begin, end) of a colour.
+		template <typename F>
+		void SolveContactVelocityRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		{
+			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
+
+			ForEachContactBundle(colour, begin, end, [&](auto& bundle)
+				{
+					using Traits = typename std::remove_reference_t<decltype(bundle)>::ContactTraits;
+					Traits::template SolveVelocity<F>(bundle, context);
+				});
+		}
+
 	private:
 		std::tuple<
 			SolverConstraintTypeSet<DistanceConstraint, W>,
@@ -201,7 +315,15 @@ namespace Quanta
 			SolverConstraintTypeSet<FixedJoint, W>,
 			SolverConstraintTypeSet<BallJoint, W>,
 			SolverConstraintTypeSet<HingeJoint, W>,
-			SolverConstraintTypeSet<SliderJoint, W>
+			SolverConstraintTypeSet<SliderJoint, W>,
+			SolverConstraintTypeSet<RigidRigidContactConstraint1, W>,
+			SolverConstraintTypeSet<RigidRigidContactConstraint2, W>,
+			SolverConstraintTypeSet<RigidRigidContactConstraint3, W>,
+			SolverConstraintTypeSet<RigidRigidContactConstraint4, W>,
+			SolverConstraintTypeSet<RigidRigidNonConvexContactConstraint1, W>,
+			SolverConstraintTypeSet<RigidRigidNonConvexContactConstraint2, W>,
+			SolverConstraintTypeSet<RigidRigidNonConvexContactConstraint3, W>,
+			SolverConstraintTypeSet<RigidRigidNonConvexContactConstraint4, W>
 		> typeSets;
 	};
 

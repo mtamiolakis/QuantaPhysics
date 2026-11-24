@@ -239,6 +239,16 @@ namespace Quanta
 				Link(RigidNode(context.rigidbodies, joint.bodyA), RigidNode(context.rigidbodies, joint.bodyB));
 		}
 
+		template <typename T>
+		void LinkRigidContacts(const ActivityContext& context)
+		{
+			for (const ContactConstraintHandle handle : context.contacts.GetActiveSet().GetTypeSet<T>().indexToHandle)
+			{
+				const ContactOwners& owners = context.contacts.GetOwners(handle);
+				Link(NodeOf(context, owners.a), NodeOf(context, owners.b));
+			}
+		}
+
 		// ----- Islands -----
 
 		int FoundIslandCount() const
@@ -284,11 +294,8 @@ namespace Quanta
 			// 2. Contacts link their two bodies
 			ContactConstraintSet& activeContactSet = contactConstraints.GetActiveSet();
 
-			for (const RigidRigidContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidContactConstraint>().constraints)
-				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
-
-			for (const RigidRigidNonConvexContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
-				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
+			LinkRigidContacts<RigidRigidContactConstraint>(context);
+			LinkRigidContacts<RigidRigidNonConvexContactConstraint>(context);
 
 			for (const RigidParticleContactConstraint& contact : activeContactSet.GetTypeSet<RigidParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
@@ -410,6 +417,26 @@ namespace Quanta
 			context.colliders.MoveColliders(body.attachedColliders, context.broadPhase, true);
 		}
 
+		// The awake rigid contacts of the islands going to sleep. A contact links its two bodies, so both are in one island, or one is static.
+		template <typename T>
+		void GatherIslandContacts(const ActivityContext& context)
+		{
+			for (const ContactConstraintHandle handle : context.contacts.GetActiveSet().GetTypeSet<T>().indexToHandle)
+			{
+				const ContactOwners& owners = context.contacts.GetOwners(handle);
+
+				int node = NodeOf(context, owners.a);
+				if (node < 0)
+					node = NodeOf(context, owners.b);
+				if (node < 0)
+					continue;
+
+				const int island = rootToIsland[Find((uint32_t)node)];
+				if (island >= 0)
+					islandContacts.emplace_back(handle, island);
+			}
+		}
+
 		// Moves each island found this step into its own set in every collection, and its colliders to the static tree.
 		void SleepIslands(ActivityContext& context)
 		{
@@ -431,48 +458,9 @@ namespace Quanta
 			}
 
 			// The rigid contacts of the sleeping islands, while the node indices are still valid.
-			// A contact links its two bodies, so both are in the same island, or one of them is static.
-			{
-				islandContacts.clear();
-
-				{
-					const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
-
-					for (size_t i = 0; i < rigid.constraints.size(); i++)
-					{
-						const RigidRigidContactConstraint& contact = rigid.constraints[i];
-
-						int node = NodeOf(context, contact.ownerA);
-						if (node < 0)
-							node = NodeOf(context, contact.ownerB);
-						if (node < 0)
-							continue;
-
-						const int island = rootToIsland[Find((uint32_t)node)];
-						if (island >= 0)
-							islandContacts.emplace_back(rigid.indexToHandle[i], island);
-					}
-				}
-
-				{
-					const ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidNonConvexContactConstraint>();
-
-					for (size_t i = 0; i < rigid.constraints.size(); i++)
-					{
-						const RigidRigidNonConvexContactConstraint& contact = rigid.constraints[i];
-
-						int node = NodeOf(context, contact.ownerA);
-						if (node < 0)
-							node = NodeOf(context, contact.ownerB);
-						if (node < 0)
-							continue;
-
-						const int island = rootToIsland[Find((uint32_t)node)];
-						if (island >= 0)
-							islandContacts.emplace_back(rigid.indexToHandle[i], island);
-					}
-				}
-			}
+			islandContacts.clear();
+			GatherIslandContacts<RigidRigidContactConstraint>(context);
+			GatherIslandContacts<RigidRigidNonConvexContactConstraint>(context);
 
 			islandSetIndex.resize(islandCount);
 
@@ -498,11 +486,11 @@ namespace Quanta
 					else
 						SleepSoftbody(context, SoftbodyHandle(owner.GetOwnerHandle()), setIndex);
 				}
-
-				// Contacts last, by handle: their active indices change as they're moved.
-				for (const auto& [handle, island] : islandContacts)
-					context.contacts.MoveToSet(handle, islandSetIndex[island]);
 			}
+
+			// Contacts last, by handle: their active indices change as they're moved.
+			for (const auto& [handle, island] : islandContacts)
+				context.contacts.MoveToSet(handle, islandSetIndex[island]);
 		}
 
 		// ----- Waking -----
@@ -656,16 +644,18 @@ namespace Quanta
 
 			ContactConstraintSet& activeContacts = contactConstraints.GetActiveSet();
 
-			for (const RigidRigidContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidContactConstraint>().constraints)
+			for (const ContactConstraintHandle handle : activeContacts.GetTypeSet<RigidRigidContactConstraint>().indexToHandle)
 			{
-				MarkToWake(SetOf(context, contact.ownerA));
-				MarkToWake(SetOf(context, contact.ownerB));
+				const ContactOwners& owners = contactConstraints.GetOwners(handle);
+				MarkToWake(SetOf(context, owners.a));
+				MarkToWake(SetOf(context, owners.b));
 			}
 
-			for (const RigidRigidNonConvexContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
+			for (const ContactConstraintHandle handle : activeContacts.GetTypeSet<RigidRigidNonConvexContactConstraint>().indexToHandle)
 			{
-				MarkToWake(SetOf(context, contact.ownerA));
-				MarkToWake(SetOf(context, contact.ownerB));
+				const ContactOwners& owners = contactConstraints.GetOwners(handle);
+				MarkToWake(SetOf(context, owners.a));
+				MarkToWake(SetOf(context, owners.b));
 			}
 
 			for (const RigidParticleContactConstraint& contact : activeContacts.GetTypeSet<RigidParticleContactConstraint>().constraints)

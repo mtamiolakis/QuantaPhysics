@@ -50,6 +50,9 @@ namespace Quanta
 		jointHooks.onDeactivating = [](void* context, JointHandle handle) { static_cast<XPBDSolver*>(context)->RemoveJointConstraint(handle); };
 		joints.SetHooks(jointHooks);
 
+		// Awake rigid contacts live in the solver's lanes.
+		contactConstraints.SetSolverStorage(&solver);
+
 #ifdef QT_ENABLE_DIAGNOSTICS
 		QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, config.workerCount);
 
@@ -138,7 +141,7 @@ namespace Quanta
 
 		{
 			QT_PROFILE_SCOPE("Build Colours");
-			constraintGraph.Build(rigidbodies, contactConstraints);
+			solver.PrepareContacts(constraintGraph, threadPool);
 		}
 
 		// Clears the recorded joint reaction forces before a new step
@@ -161,7 +164,7 @@ namespace Quanta
 
 			{
 				QT_PROFILE_SCOPE("Solve Constraints");
-				solver.SolveConstraints(options, h, constraintGraph, threadPool);
+				solver.SolveConstraints(options, h, threadPool);
 			}
 
 			{
@@ -171,7 +174,7 @@ namespace Quanta
 
 			{
 				QT_PROFILE_SCOPE("Solve Velocities");
-				solver.SolveVelocities(options, h, constraintGraph, threadPool);
+				solver.SolveVelocities(options, h, threadPool);
 			}
 		}
 

@@ -54,6 +54,8 @@ namespace Quanta
 		for (const JointHandle joint : physicsWorld->rigidbodies.GetAttachedJoints(handle))
 			physicsWorld->joints.MarkDirty(joint);
 
+		physicsWorld->solver.MarkContactNodesDirty();
+
 		// Stop body in place
 		if (enabled)
 		{
