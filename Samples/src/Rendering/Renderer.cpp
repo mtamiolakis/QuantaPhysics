@@ -210,12 +210,20 @@ namespace QuantaRenderer
 
 	void Renderer::DrawShapes(const RenderList& list, Material& material, Material& instancedMaterial)
 	{
-		// One instanced draw per mesh and colour: opaque first, then translucent, so these blend over what's behind.
+		// One instanced draw per mesh and colour. Everything opaque first, meshes included, then the translucent shapes,
+		// so they blend over all that's behind them.
 		BuildBatches(list);
 
 		for (int pass = 0; pass < 2; pass++)
 		{
 			const bool translucentPass = pass == 1;
+
+			// Translucent shapes don't write depth: they mustn't hide each other or anything drawn after them.
+			if (translucentPass)
+			{
+				rlDrawRenderBatchActive();
+				rlDisableDepthMask();
+			}
 
 			for (const Batch& batch : batches)
 			{
@@ -225,12 +233,21 @@ namespace QuantaRenderer
 				instancedMaterial.maps[MATERIAL_MAP_DIFFUSE].color = batch.color;
 				DrawMeshInstanced(*batch.mesh, instancedMaterial, batch.transforms.data(), (int)batch.transforms.size());
 			}
-		}
 
-		for (const MeshItem& item : list.meshes)
-		{
-			material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
-			DrawMesh(*item.mesh, material, item.transform);
+			for (const MeshItem& item : list.meshes)
+			{
+				if ((item.color.a < 255) != translucentPass)
+					continue;
+
+				material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
+				DrawMesh(*item.mesh, material, item.transform);
+			}
+
+			if (translucentPass)
+			{
+				rlDrawRenderBatchActive();
+				rlEnableDepthMask();
+			}
 		}
 	}
 
