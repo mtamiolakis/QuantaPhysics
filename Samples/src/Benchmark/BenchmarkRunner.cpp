@@ -179,7 +179,7 @@ namespace QuantaRenderer
 				maxContacts = std::max(maxContacts, contacts);
 
 				// The colours of the step's last build.
-				const Quanta::ConstraintGraph::Stats& graph = world->constraintGraph.stats;
+				const Quanta::SolverColourStats& graph = world->GetSolverColourStats();
 				colourSum += graph.colours;
 				colouredItemSum += (double)graph.items;
 				serialItemSum += (double)graph.serialItems;
