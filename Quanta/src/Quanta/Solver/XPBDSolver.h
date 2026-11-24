@@ -3,6 +3,7 @@
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Collisions/Contacts/ContactSolverStorage.h>
+#include <Quanta/Solver/SolverColourStats.h>
 
 #include <memory>
 
@@ -54,6 +55,7 @@ namespace Quanta
 		// Behind a pointer: its size depends on the SIMD width the engine was built with, which this public header must not expose.
 		std::unique_ptr<SolverConstraintGraph> solverConstraints;
 
+		SolverColourStats colourStats;
 		bool contactNodesDirty = false;   // A body became kinematic or dynamic: contacts may need new colours
 		float reactionScale = 0.0f;   // Turns a joint's summed lambdas into an average force over the step: 1 / (substeps * h^2)
 		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
@@ -149,11 +151,9 @@ namespace Quanta
 		void MarkContactNodesDirty() { contactNodesDirty = true; }
 
 		// Before the substeps: points every contact lane at its bodies, whose addresses change as bodies are added, removed, slept and woken.
-		// Also writes the colouring stats shown in the samples.
-		void PrepareContacts(ConstraintGraph& graph, Collections::ThreadPool& threadPool);
+		void PrepareContacts(Collections::ThreadPool& threadPool);
 
-		// For tests and debugging. Only usable where SolverConstraintGraph.h is included, with the engine's SIMD flags.
-		const SolverConstraintGraph& GetSolverConstraints() const { return *solverConstraints; }
+		const SolverColourStats& GetColourStats() const { return colourStats; }
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
