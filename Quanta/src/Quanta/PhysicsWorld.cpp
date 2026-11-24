@@ -25,179 +25,279 @@ namespace
 #endif
 }
 
-Quanta::PhysicsWorld::PhysicsWorld()
-	:PhysicsWorld::PhysicsWorld(PhysicsWorldMemoryAllocationOptions::Default(), PhysicsWorldOptions::Default())
+namespace Quanta
 {
-	
-}
+	PhysicsWorld::PhysicsWorld()
+		:PhysicsWorld::PhysicsWorld(PhysicsWorldConfiguration::Default(), PhysicsWorldOptions::Default())
+	{}
 
-Quanta::PhysicsWorld::PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options)
-	:allocationOptions(allocOptions), softbodies(allocOptions.initialSoftbodyAllocationSize), rigidbodies(allocOptions.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(allocOptions.workerCount)
-{
-	ValidateAllocationOptions();
-	ValidateOptions();
+	PhysicsWorld::PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options)
+		:config(config), softbodies(config.initialSoftbodyAllocationSize), rigidbodies(config.initialRigidbodyAllocationSize), joints(), shapes(), colliders(), surfaceMaterials(), broadPhase(), narrowPhase(), solver(softbodies, rigidbodies, joints, contactConstraints), options(options), threadPool(config.workerCount, config.jobSystem)
+	{
+		ValidateConfiguration();
+		ValidateOptions();
+
+		// Sleeping bodies leave the solver's constraints, and waking bodies come back.
+		SoftbodyActivityHooks softbodyHooks;
+		softbodyHooks.context = &solver;
+		softbodyHooks.onSleep = [](void* context, SoftbodyHandle handle) { static_cast<XPBDSolver*>(context)->RemoveSoftbodyConstraints(handle); };
+		softbodyHooks.onWake = [](void* context, SoftbodyHandle handle) { static_cast<XPBDSolver*>(context)->AddSoftbodyConstraints(handle); };
+		activityManager.SetSoftbodyHooks(softbodyHooks);
+
+		JointHooks jointHooks;
+		jointHooks.context = &solver;
+		jointHooks.onActivated = [](void* context, JointHandle handle) { static_cast<XPBDSolver*>(context)->AddJointConstraint(handle); };
+		jointHooks.onDeactivating = [](void* context, JointHandle handle) { static_cast<XPBDSolver*>(context)->RemoveJointConstraint(handle); };
+		joints.SetHooks(jointHooks);
+
+		// Awake rigid contacts live in the solver's lanes.
+		contactConstraints.SetSolverStorage(&solver);
 
 #ifdef QT_ENABLE_DIAGNOSTICS
-	QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, allocOptions.workerCount);
+		QT_LOG_INFO("Quanta %s (%s), %d worker threads", GetVersionString(), kSimdName, config.workerCount);
 
-	const unsigned int hardwareThreads = std::thread::hardware_concurrency();   // 0 when unknown
-	if (hardwareThreads > 0 && (unsigned int)allocOptions.workerCount > hardwareThreads)
-		QT_LOG_WARNING("workerCount (%d) is above the %u hardware threads: the extra workers compete for cores and slow the step down", allocOptions.workerCount, hardwareThreads);
+		const unsigned int hardwareThreads = std::thread::hardware_concurrency();   // 0 when unknown
+		if (hardwareThreads > 0 && (unsigned int)config.workerCount > hardwareThreads)
+			QT_LOG_WARNING("workerCount (%d) is above the %u hardware threads: the extra workers compete for cores and slow the step down", config.workerCount, hardwareThreads);
 #endif
-}
-
-// Step the simulation forward.
-void Quanta::PhysicsWorld::TimeStep(float dt)
-{
-	QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
-	ValidateOptions();   // Public: they may have changed since the last step.
-
-	if (dt <= 0)
-	{
-		return;
 	}
 
-	// After the early return: every path from here reaches QT_STEP_END().
-	QT_STEP_START();
-
-	// Before solving do bookeeping:
-	// - Apply body updates
-	// - Wake all bodies, queued for waking up
+	// --- Time Stepping ---
+	void PhysicsWorld::TimeStep(float dt)
 	{
-		QT_PROFILE_SCOPE("PreSolve: Apply Changes");
-		contactCache.ClearContactEvents();
-		softbodies.ApplyPendingChanges();
-		activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
-	}
+		QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
+		ValidateOptions();   // Public: they may have changed since the last step.
 
-	// Wake all islands if sleeping is disabled.
-	{
-		QT_PROFILE_SCOPE("Wake Bodies");
-		if (!options.enableSleeping)
-			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
-	}
-
-	// Find broad phase pairs
-	{
-		QT_PROFILE_SCOPE("Broad Phase");
-		broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
-	}
-
-	{
-		QT_PROFILE_SCOPE("Narrow - Generate Rigid Contacts");
-		// Build contact lists
-		narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
-		contactCache.FlushRigid(contactConstraints);
-	}
-
-	{
-		QT_PROFILE_SCOPE("Build Colours");
-		constraintGraph.Build(rigidbodies, contactConstraints, joints);
-	}
-
-	// Solver loop
-	int subSteps = std::max(options.solverSubsteps, 1);
-	float h = dt / subSteps;
-	for (int n = 0; n < subSteps; n++)
-	{
+		if (dt <= 0)
 		{
-			QT_PROFILE_SCOPE("Integrate");
-			solver.Integrate(options, h, threadPool);
+			return;
+		}
+
+		// After the early return: every path from here reaches QT_STEP_END().
+		QT_STEP_START();
+
+		// Compute substep number and substep time.
+		int subSteps = std::max(options.solverSubsteps, 1);
+		float h = dt / subSteps;
+
+		// Before solving do bookeeping:
+		// - Wake all bodies, queued for waking up
+		// - Apply body updates, including to the bodies just woken
+		{
+			QT_PROFILE_SCOPE("PreSolve: Apply Changes");
+			contactCache.ClearContactEvents();
+			joints.ClearEvents();
+
+			activityManager.WakeMarked(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+
+			softbodies.ApplyPendingChanges([&](const SoftbodyHandle handle) { solver.UpdateSoftbodyConstraints(handle); });
+			joints.FlushDirty([&](const JointHandle handle) { solver.UpdateJointConstraint(handle); });
+		}
+
+		// Wake all islands if sleeping is disabled.
+		{
+			QT_PROFILE_SCOPE("Wake Bodies");
+			if (!options.enableSleeping)
+				activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+		}
+
+		// Find broad phase pairs
+		{
+			QT_PROFILE_SCOPE("Broad Phase");
+			broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Softbody Constraints");
-
-			// Solve constraints
-			solver.SolveSoftbodyConstraints(options, h, threadPool);
-		}
-
-		// Update only the positions of the colliders from the broadphase
-		// This is done to stabilize the collisions.
-		{
-			QT_PROFILE_SCOPE("Update Candidate Colliders");
-			colliders.UpdateCandidateRigidbodyColliderPositions(broadPhase.GetSoftPairs(), rigidbodies);
+			QT_PROFILE_SCOPE("Narrow - Generate Rigid Contacts");
+			// Build contact lists
+			narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
+			contactCache.FlushRigid(contactConstraints);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Narrow - Prepare Soft");
-			// Hashes the surface particles of the softbodies in softbody-softbody pairs (uses the pairs from the broadphase).
-			// Rebuilt every substep, from where the particles are now: then the queries need no room for the particles' motion,
-			// which is far cheaper than building once per step and growing every query by how far the particles may move.
-			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, options.softSpeculativeDistance, threadPool);
+			// Updates the softbody shapes' trees: each primitive's leaf covers where it may go during this step.
+			narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, dt, threadPool);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
-			// Build contact lists
-			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, h, threadPool);
+			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
 			contactCache.FlushSoft(contactConstraints);
 		}
 
 		{
 			QT_PROFILE_SCOPE("Wake Bodies");
-			if (options.enableSleeping)
-				activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+
+			// Woken softbodies have no contacts yet: they had no pairs while asleep. Their new contacts may wake more islands.
+			while (options.enableSleeping && activityManager.WakeBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints))
+			{
+				broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
+				narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, dt, threadPool);
+				narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
+				contactCache.FlushSoft(contactConstraints);
+			}
 		}
 
 		{
-			QT_PROFILE_SCOPE("Solve Constraints");
-			// Bodies woken this substep brought joints and contacts the colours don't know.
-			if (constraintGraph.IsStale(rigidbodies, contactConstraints, joints))
-				constraintGraph.Build(rigidbodies, contactConstraints, joints);
-
-			solver.SolveConstraints(options, h, constraintGraph, threadPool);
+			QT_PROFILE_SCOPE("Build Colours");
+			solver.PrepareContacts(threadPool);
 		}
 
+		// Clears the recorded joint reaction forces before a new step
+		solver.ClearJointReactions(subSteps, h);
+
+		// Solver loop
+		for (int n = 0; n < subSteps; n++)
 		{
-			QT_PROFILE_SCOPE("Velocity Update");
-			solver.UpdateVelocities(options, h, threadPool);
+			{
+				QT_PROFILE_SCOPE("Integrate");
+				solver.Integrate(options, h, threadPool);
+			}
+
+			{
+				QT_PROFILE_SCOPE("Solve Softbody Constraints");
+
+				// Solve constraints
+				solver.SolveSoftbodyConstraints(options, h, threadPool);
+			}
+
+			{
+				QT_PROFILE_SCOPE("Solve Constraints");
+				solver.SolveConstraints(options, h, threadPool);
+			}
+
+			{
+				QT_PROFILE_SCOPE("Velocity Update");
+				solver.UpdateVelocities(options, h, threadPool);
+			}
+
+			{
+				QT_PROFILE_SCOPE("Solve Velocities");
+				solver.SolveVelocities(options, h, threadPool);
+			}
 		}
 
+		// Joint break events.
 		{
-			QT_PROFILE_SCOPE("Solve Velocities");
-			solver.SolveVelocities(options, h, constraintGraph, threadPool);
+			QT_PROFILE_SCOPE("Joint Breaks");
+			solver.GenerateJointEvents();
 		}
+
+		// Contact events, from what touched during the substeps.
+		{
+			QT_PROFILE_SCOPE("Contact Events");
+			contactCache.GenerateContactEvents(contactConstraints, threadPool);
+		}
+
+		// Update colliders (bounds & world positions)
+		{
+			QT_PROFILE_SCOPE("Update Colliders");
+			colliders.UpdateActiveRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
+
+			colliders.UpdateActiveSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.softSpeculativeDistance, dt, threadPool);
+		}
+
+		// Detect trigger events
+		// We do not detect trigger events in the narrow pass,
+		// since users find it more convenient to receive callbacks
+		// on the main thread and not on worker threads. Additionally,
+		// testing for trigger events after solving we only test once, and we send
+		// the events based on the updated states of the colliders.
+		{
+			QT_PROFILE_SCOPE("Triggers");
+			triggers.Update(*this, threadPool);
+		}
+
+		// Sleep Bodies
+		if (options.enableSleeping)
+		{
+			{
+				QT_PROFILE_SCOPE("Update Sleep Candidates");
+				activityManager.UpdateSleepCandidates(rigidbodies, softbodies, dt, threadPool);
+			}
+
+			{
+				QT_PROFILE_SCOPE("Sleep Bodies");
+				activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+			}
+		}
+
+		QT_STEP_END();
 	}
 
-	// Contact events, from what touched during the substeps.
+	// --- Softbodies ---
+	SoftbodyHandle PhysicsWorld::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 	{
-		QT_PROFILE_SCOPE("Contact Events");
-		contactCache.GenerateContactEvents(contactConstraints, threadPool);
+		Validate(desc, spawnPose);
+
+		const SoftbodyHandle handle = softbodies.Add(desc, spawnPose);
+		solver.AddSoftbodyConstraints(handle);
+		return handle;
 	}
 
-	// Update colliders (bounds & world positions)
+	void PhysicsWorld::Remove(const SoftbodyHandle handle)
 	{
-		QT_PROFILE_SCOPE("Update Colliders");
-		colliders.UpdateActiveRigidbodyColliders(rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance, dt, threadPool);
+		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
 
-		colliders.UpdateActiveSoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.softSpeculativeDistance, dt, threadPool);
-	}
+		// Before removing the body, remove all attached joints, if any.
+		std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
 
-	// Detect trigger events
-	// We do not detect trigger events in the narrow pass,
-	// since users find it more convenient to receive callbacks
-	// on the main thread and not on worker threads. Additionally,
-	// testing for trigger events after solving we only test once, and we send
-	// the events based on the updated states of the colliders.
-	{
-		QT_PROFILE_SCOPE("Triggers");
-		triggers.Update(*this, threadPool);
-	}
-
-	// Sleep Bodies
-	if(options.enableSleeping)
-	{
+		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
 		{
-			QT_PROFILE_SCOPE("Update Sleep Candidates");
-			activityManager.UpdateSleepCandidates(rigidbodies, softbodies, dt, threadPool);
+			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
 		}
 
+		// Remove body colliders if any.
+		std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
+		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
 		{
-			QT_PROFILE_SCOPE("Sleep Bodies");
-			activityManager.SleepBodies(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+			const ColliderHandle col = attachedColliders[c];
+
+			// Remove from triggers
+			triggers.OnColliderRemoved(col);
+
+			// Remove contacts
+			contactCache.RemovePairsOf(col, contactConstraints);
+
+			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 		}
+
+		// Wake island
+		MarkToWake(handle);
+
+		// Out of the solver before its particles are freed.
+		solver.RemoveSoftbodyConstraints(handle);
+
+		// Remove the body itself.
+		softbodies.Remove(handle);
 	}
 
-	QT_STEP_END();
+	// --- Generic ---
+	void Quanta::PhysicsWorld::Clear()
+	{
+		// Solver constraints first: they point into the bodies' particles.
+		solver.ClearConstraints();
+
+		// Bodies
+		softbodies.Clear();
+		rigidbodies.Clear();
+
+		// Collisions
+		shapes.Clear();
+		colliders.Clear();
+		triggers.Clear();
+		collisionFilter.Clear();
+		surfaceMaterials.Clear();
+		broadPhase.Clear();
+		contactCache.Clear();
+		contactConstraints.Clear();
+
+		// Joints
+		joints.Clear();
+
+		// Sleeping
+		activityManager.Clear();
+	}
 }

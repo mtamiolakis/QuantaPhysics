@@ -88,4 +88,28 @@ namespace Quanta::Simd
 	}
 
 #pragma endregion
+
+#pragma region Columns
+
+	// 4 rows of 4 floats ({x, y, z, w} each, 16 bytes readable) into 4 columns: all x, all y, all z, all w.
+	// Gathers 4 items stored one after another (AoS) into wide form (SoA).
+	inline void LoadColumns(const float* const* rows, Float4& c0, Float4& c1, Float4& c2, Float4& c3)
+	{
+		c0 = LoadUnaligned(rows[0]);
+		c1 = LoadUnaligned(rows[1]);
+		c2 = LoadUnaligned(rows[2]);
+		c3 = LoadUnaligned(rows[3]);
+		Transpose(c0, c1, c2, c3);
+	}
+
+	// The reverse of LoadColumns, writing only the first 'count' rows.
+	inline void StoreColumns(Float4 c0, Float4 c1, Float4 c2, Float4 c3, float* const* rows, const int count)
+	{
+		Transpose(c0, c1, c2, c3);
+		const Float4 out[4] = { c0, c1, c2, c3 };
+		for (int i = 0; i < count; i++)
+			StoreUnaligned(out[i], rows[i]);
+	}
+
+#pragma endregion
 }

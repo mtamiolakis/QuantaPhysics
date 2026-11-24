@@ -5,9 +5,10 @@
 
 #include <QUANTA_API.h>
 
-#include <Quanta/Solver/ConstraintGraph.h>
-#include <Quanta/Solver/XPBDSolver.h>
+#include <Quanta/PhysicsWorldConfiguration.h>
 #include <Quanta/PhysicsWorldOptions.h>
+
+#include <Quanta/Solver/XPBDSolver.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
@@ -74,13 +75,13 @@ namespace Quanta
 		friend class TriggerSystem; // For overlap checks
 
 	private:
-		PhysicsWorldMemoryAllocationOptions allocationOptions;
+		PhysicsWorldConfiguration config;
 
 		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
 		bool BodyExists(const RigidbodyHandle body) const;
 		bool BodyExists(const SoftbodyHandle body) const;
 		void ValidateOptions() const;
-		void ValidateAllocationOptions() const;
+		void ValidateConfiguration() const;
 		void Validate(const RigidbodyDescription& desc, const Math::Pose& spawnPose) const;
 		void Validate(const SoftbodyDescription& desc, const Math::Pose& spawnPose) const;
 		void ValidateJointBodies(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance) const;
@@ -196,7 +197,6 @@ namespace Quanta
 		TriggerSystem triggers;
 
 		// Solving
-		ConstraintGraph constraintGraph; // Constraint coloring
 		XPBDSolver solver;
 
 		// Sleeping
@@ -206,7 +206,7 @@ namespace Quanta
 		Quanta::Collections::ThreadPool threadPool;
 
 		PhysicsWorld();
-		PhysicsWorld(const PhysicsWorldMemoryAllocationOptions& allocOptions, const PhysicsWorldOptions& options);
+		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
 
 		// Step the simulation forward.
 		void TimeStep(float dt);
@@ -216,56 +216,15 @@ namespace Quanta
 			return GetSoftbodyCount() + GetRigidbodyCount();
 		}
 
-		const PhysicsWorldMemoryAllocationOptions& GetMemoryOptions() const
+		const PhysicsWorldConfiguration& GetConfiguration() const
 		{
-			return allocationOptions;
+			return config;
 		}
 
 		// ------ Softbodies -------
-		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
-		{
-			Validate(desc, spawnPose);
-			return softbodies.Add(desc, spawnPose);
-		}
+		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 
-		void Remove(const SoftbodyHandle handle)
-		{
-			QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
-
-			// Before removing the body, remove all attached joints, if any.
-			std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
-
-			for (int j = attachedJoints.size() - 1; j >= 0; j--)
-			{
-				if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-					joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
-			}
-
-			// Remove body collider if any.
-			const SoftbodyMemoryLocation& memLoc = softbodies.handleToMemoryLocation[handle];
-			const Softbody& sb = softbodies.bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
-
-			// Remove body colliders if any.
-			std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
-			for (int c = attachedColliders.size() - 1; c >= 0; c--)
-			{
-				const ColliderHandle col = attachedColliders[c];
-
-				// Remove from triggers
-				triggers.OnColliderRemoved(col);
-
-				// Remove contacts
-				contactCache.RemovePairsOf(col, contactConstraints);
-
-				colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
-			}
-
-			// Wake island
-			MarkToWake(handle);
-
-			// Remove the body itself.
-			softbodies.Remove(handle);
-		}
+		void Remove(const SoftbodyHandle handle);
 
 		SoftbodyRef GetReference(const SoftbodyHandle handle)
 		{
@@ -605,6 +564,13 @@ namespace Quanta
 			return contactCache.GetContactEvents();
 		}
 
+		// The joints that reached their break limit in the last step.
+		// Note that they are not removed. This is left for the user to do if needed.
+		const JointEvents& GetJointEvents() const
+		{
+			return joints.GetEvents();
+		}
+
 		const TriggerEvents& GetTriggerEvents() const 
 		{ 
 			return triggers.GetEvents();
@@ -861,28 +827,12 @@ namespace Quanta
 			return contactCache.GetStats();
 		}
 
-		// Clears the simulation of all bodies.
-		void Clear()
+		const SolverColourStats& GetSolverColourStats() const
 		{
-			// Bodies
-			softbodies.Clear();
-			rigidbodies.Clear();
-
-			// Collisions
-			shapes.Clear();
-			colliders.Clear();
-			triggers.Clear();
-			collisionFilter.Clear();
-			surfaceMaterials.Clear();
-			broadPhase.Clear();
-			contactCache.Clear();
-			contactConstraints.Clear();
-
-			// Joints
-			joints.Clear();
-
-			// Sleeping
-			activityManager.Clear();
+			return solver.GetColourStats();
 		}
+
+		// Clears the simulation of all bodies.
+		void Clear();
 	};
 }

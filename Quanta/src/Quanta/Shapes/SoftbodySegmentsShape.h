@@ -4,7 +4,6 @@
 #include <Quanta/Shapes/DynamicShapeCore.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
-#include <Quanta/Collections/UniformSpatialHashGrid.h>
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
@@ -39,9 +38,7 @@ namespace Quanta
 		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
 		float averageLength = 0.0f;
 
-		Collections::UniformSpatialHashGrid hashGrid;
-
-		// Leaf i is segment i, with its exact bounds.
+		// Leaf i is segment i: its exact bounds after Refresh, its swept bounds after Prepare.
 		Collections::BoundingVolumeHierarchy tree;
 		float builtCost = 0.0f;                    // The tree's cost right after its last build
 
@@ -81,6 +78,36 @@ namespace Quanta
 					min = Simd::ToVector3(bounds.min);
 					max = Simd::ToVector3(bounds.max);
 				});
+		}
+
+		// A segment's swept ends over the step.
+		Math::Bounds SweptSegmentBounds(uint32_t s) const
+		{
+			Math::Bounds bounds = core.SweptPathBounds(segments[2 * s]);
+			const Math::Bounds b = core.SweptPathBounds(segments[2 * s + 1]);
+
+			bounds.Encapsulate(b.min);
+			bounds.Encapsulate(b.max);
+			return bounds;
+		}
+
+		void RefitSweptTree()
+		{
+			if (SegmentCount() == 0)
+				return;
+
+			tree.Refit([this](int s, Math::Vector3& min, Math::Vector3& max)
+				{
+					const Math::Bounds bounds = SweptSegmentBounds((uint32_t)s);
+					min = bounds.min;
+					max = bounds.max;
+				});
+
+			if (tree.ComputeCost() > kRebuildCostRatio * builtCost)
+			{
+				tree.Build((int)SegmentCount(), [this](int s) { return Simd::Bounds4::FromBounds(SweptSegmentBounds((uint32_t)s)); });
+				builtCost = tree.ComputeCost();
+			}
 		}
 
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
@@ -185,6 +212,7 @@ namespace Quanta
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			segments.clear();             segments.shrink_to_fit();
 			tree.Clear();
+			core.pointTree.Clear();
 			core.bounds = Math::Bounds::Zero();
 			core.accelStale = true;
 		}
@@ -207,15 +235,14 @@ namespace Quanta
 				BuildTree();
 		}
 
-		// Each substep it's queried in: positions, the tree and the points' hash.
-		// 'margin': how far beyond touching the queries look.
-		void Prepare(const SoftbodyView& view, float margin)
+		// Once per step, before being queried: both trees cover where the primitives may go during the step.
+		void Prepare(const SoftbodyView& view, float dt, const Math::Vector3& gravity)
 		{
 			core.Pack(view);
 			core.PackPrevious(view);
-			RefitTree();
-
-			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), 2.0f * core.radius + margin);
+			core.ComputeMotion(view, dt, gravity);
+			RefitSweptTree();
+			core.UpdatePointTree();
 			core.accelStale = false;
 		}
 
@@ -227,27 +254,31 @@ namespace Quanta
 		// Points: the segments' ends.
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
-		// Where the point was at the start of the substep. Valid after Prepare.
+		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		// The most any point moved this substep. Valid after Prepare.
-		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Ends that may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.
+		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
+		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
+		float GetMaxPointMotion() const { return core.maxPointMotion; }
+		const Math::Vector3& PointDisplacement(uint32_t point) const { return core.pointDisplacement[point]; }
+		Math::Bounds SweptPathBounds(uint32_t point) const { return core.SweptPathBounds(point); }
+
+		// Ends whose swept leaf overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
 			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
-			hashGrid.Query(bounds, std::forward<F>(f));
+			core.QueryPointTree(bounds, std::forward<F>(f));
 		}
 
-		// Ends that may touch the bounds: from the hash when it's current, otherwise all of them. f returns false to stop.
+		// Ends that may touch the bounds: from the tree when it's current, otherwise all of them. f returns false to stop.
 		template <typename F>
 		void ForEachCandidatePoint(const Math::Bounds& bounds, F&& f) const
 		{
 			if (!core.accelStale)
 			{
-				hashGrid.Query(bounds, std::forward<F>(f));
+				core.QueryPointTree(bounds, std::forward<F>(f));
 				return;
 			}
 

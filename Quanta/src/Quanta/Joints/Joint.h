@@ -38,6 +38,7 @@ namespace Quanta
 		Math::Vector3 localAnchorB;  // Local, in body's mass frame (world space for the world)
 
 		DistanceJointSettings settings;
+		JointBreakLimits breakLimits;
 	};
 
 	// Distance joint between a softbody particle and a rigidbody, or the world (body invalid: localAnchor is then in world space).
@@ -50,6 +51,7 @@ namespace Quanta
 		Math::Vector3 localAnchor;   // Local, in body's mass frame (world space for the world)
 
 		DistanceJointSettings settings;
+		JointBreakLimits breakLimits;
 	};
 
 	// Distance joint between two softbody particles (of the same body or of two).
@@ -62,6 +64,7 @@ namespace Quanta
 		int particleB;
 
 		DistanceJointSettings settings;
+		JointBreakLimits breakLimits;
 	};
 
 	struct FixedJoint
@@ -76,6 +79,8 @@ namespace Quanta
 
 		float linearDamping;
 		float angularDamping;
+
+		JointBreakLimits breakLimits;
 	};
 
 	struct BallJoint
@@ -93,6 +98,8 @@ namespace Quanta
 		JointLimit twistMin, twistMax;
 
 		float linearDamping = 0.0f;
+
+		JointBreakLimits breakLimits;
 
 		// Splits B's frame relative to A's into twist (about x) and swing (tilting x): relative = swing * twist.
 		// Returns the twist angle; 'outSwing' is the swing as axis * angle, in A's frame (its x is always 0).
@@ -134,6 +141,8 @@ namespace Quanta
 		JointLimit minLimit, maxLimit;
 		JointMotor motor;
 
+		JointBreakLimits breakLimits;
+
 		static float HingeAngle(const Math::Quaternion& qA, const Math::Quaternion& qB, Math::Vector3& outAxis)
 		{
 			using Math::Vector3;
@@ -160,5 +169,7 @@ namespace Quanta
 
 		JointLimit minLimit, maxLimit;
 		JointMotor motor;
+
+		JointBreakLimits breakLimits;
 	};
 }

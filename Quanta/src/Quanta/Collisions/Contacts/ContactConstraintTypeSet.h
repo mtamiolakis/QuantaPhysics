@@ -27,6 +27,14 @@ namespace Quanta
 			return index;
 		}
 
+		// For an awake rigid contact: its values are in the solver's lanes.
+		uint32_t AddHandle(ContactConstraintHandle handle)
+		{
+			const uint32_t index = Size();
+			indexToHandle.push_back(handle);
+			return index;
+		}
+
 		// Copies the body at 'sourceIndex' of another set to the end of this one, and returns its index here.
 		uint32_t AddFrom(ContactConstraintTypeSet<T>& source, const uint32_t sourceIndex)
 		{
@@ -46,18 +54,21 @@ namespace Quanta
 			}
 
 			const int lastIndex = Size() - 1;
+			const bool hasValues = !constraints.empty();   // Awake rigid contacts have only handles
 
 			// Swap if not last
 			if (index != lastIndex)
 			{
 				swappedContact = indexToHandle[lastIndex];
 
-				constraints[index] = std::move(constraints[lastIndex]);
+				if (hasValues)
+					constraints[index] = std::move(constraints[lastIndex]);
 
 				indexToHandle[index] = swappedContact;
 			}
 
-			constraints.pop_back();
+			if (hasValues)
+				constraints.pop_back();
 
 			indexToHandle.pop_back();
 

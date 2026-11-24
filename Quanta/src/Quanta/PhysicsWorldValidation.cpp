@@ -60,11 +60,13 @@ namespace Quanta
 		QT_ASSERT(options.maxParticleVelocity > 0.0f, "maxParticleVelocity must be positive");
 	}
 
-	void PhysicsWorld::ValidateAllocationOptions() const
+	void PhysicsWorld::ValidateConfiguration() const
 	{
-		QT_ASSERT(allocationOptions.initialRigidbodyAllocationSize >= 0, "initialRigidbodyAllocationSize can't be negative");
-		QT_ASSERT(allocationOptions.initialSoftbodyAllocationSize >= 0, "initialSoftbodyAllocationSize can't be negative");
-		QT_ASSERT(allocationOptions.workerCount >= 1, "workerCount must be at least 1");
+		QT_ASSERT(config.initialRigidbodyAllocationSize >= 0, "initialRigidbodyAllocationSize can't be negative");
+		QT_ASSERT(config.initialSoftbodyAllocationSize >= 0, "initialSoftbodyAllocationSize can't be negative");
+		QT_ASSERT(config.workerCount >= 1, "workerCount must be at least 1");
+		QT_ASSERT((config.jobSystem.enqueueJob == nullptr) == (config.jobSystem.finishJob == nullptr),
+			"A job system needs both enqueueJob and finishJob, or neither");
 	}
 
 	// ------ Bodies -------
@@ -143,6 +145,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const DistanceJointDescription& desc)
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		const DistanceJointEnd* ends[2] = { &desc.GetEndA(), &desc.GetEndB() };
 		for (const DistanceJointEnd* end : ends)
 		{
@@ -175,12 +178,14 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const FixedJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.GetLinearDamping()) && IsNonNegative(desc.GetAngularDamping()), "A fixed joint's damping can't be negative");
 	}
 
 	void PhysicsWorld::Validate(const BallJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		ValidateLimits(desc.swingYMin, desc.swingYMax);
 		ValidateLimits(desc.swingZMin, desc.swingZMax);
@@ -189,6 +194,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const HingeJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A hinge joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
@@ -197,6 +203,7 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const SliderJointDescription& desc) const
 	{
+		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
 		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A slider joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);

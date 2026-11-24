@@ -7,6 +7,7 @@
 #include <Quanta/Joints/JointSet.h>
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Joints/Joint.h>
+#include <Quanta/Joints/JointEvents.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
@@ -28,10 +29,37 @@
 namespace Quanta
 {
 
+	// Called when a joint enters the active set (added, or woken up) and before it leaves it (removed, or falling asleep).
+	struct JointHooks
+	{
+		void* context = nullptr;
+		void (*onActivated)(void* context, JointHandle handle) = nullptr;
+		void (*onDeactivating)(void* context, JointHandle handle) = nullptr;
+	};
+
 	class QUANTA_API JointCollection
 	{
 	private:
 		Quanta::Collections::IdPool idPool;
+
+		JointHooks hooks;
+
+		std::vector<JointHandle> dirtyJoints;   // Joints whose values changed since the last step
+		std::vector<uint8_t> isDirty;           // By joint handle
+
+		JointEvents events;
+
+		void NotifyActivated(const JointHandle handle)
+		{
+			if (hooks.onActivated != nullptr)
+				hooks.onActivated(hooks.context, handle);
+		}
+
+		void NotifyDeactivating(const JointHandle handle)
+		{
+			if (hooks.onDeactivating != nullptr)
+				hooks.onDeactivating(hooks.context, handle);
+		}
 
 		void SaveHandleToMemoryLocationMapping(JointHandle handle, JointMemoryLocation memLoc)
 		{
@@ -59,6 +87,51 @@ namespace Quanta
 			// For now use 1 set. In the future we will create more for inactive.
 			jointSets = {};
 			jointSets.push_back(JointSet());
+		}
+
+		void SetHooks(const JointHooks& newHooks) { hooks = newHooks; }
+
+		// The last step's events, valid until the next step.
+		const JointEvents& GetEvents() const { return events; }
+
+		// From the solver, adds the events.
+		void AddBreakEvent(const JointHandle handle) { events.breaks.push_back({ handle }); }
+		void ClearEvents() { events.breaks.clear(); }
+
+		// Marks a joint as changed: it's copied into the solver once, at the start of the next step.
+		void MarkDirty(const JointHandle handle)
+		{
+			const size_t index = (size_t)(int)handle;
+			if (index >= isDirty.size())
+				isDirty.resize(index + 1, 0);
+
+			if (isDirty[index] != 0)
+				return;
+
+			isDirty[index] = 1;
+			dirtyJoints.push_back(handle);
+		}
+
+		// Calls f(handle) for each joint that still exists and changed since the last call.
+		template <typename F>
+		void FlushDirty(F&& f)
+		{
+			for (const JointHandle handle : dirtyJoints)
+			{
+				isDirty[(size_t)(int)handle] = 0;
+				if (JointExists(handle))
+					f(handle);
+			}
+
+			dirtyJoints.clear();
+		}
+
+		// The joint, for changing it.
+		template <typename T>
+		T& EditJoint(const JointHandle handle)
+		{
+			MarkDirty(handle);
+			return GetInternalJoint<T>(handle);
 		}
 
 		JointSet& GetActiveSet()
@@ -123,6 +196,7 @@ namespace Quanta
 			if (a.kind == Kind::Particle && b.kind == Kind::Particle)
 			{
 				DistanceJoint_ParticleParticle joint = { a.softbody, a.particle, b.softbody, b.particle, settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleParticle>().Add(joint, handle);
 				type = JointType::DistanceParticleParticle;
 
@@ -135,6 +209,7 @@ namespace Quanta
 			{
 				const RigidbodyHandle body = rigidOf(b);
 				DistanceJoint_ParticleRigid joint = { a.softbody, a.particle, body, anchorOf(b), settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_ParticleRigid>().Add(joint, handle);
 				type = JointType::DistanceParticleRigid;
 
@@ -151,6 +226,7 @@ namespace Quanta
 				QT_ASSERT(a.kind == Kind::Rigidbody, "Unsupported distance joint ends: expected a rigidbody here");
 				const RigidbodyHandle bodyB = rigidOf(b);
 				DistanceJoint_RigidRigid joint = { a.rigidbody, anchorOf(a), bodyB, anchorOf(b), settings };
+				joint.breakLimits = { desc.breakForce, desc.breakTorque };
 				indexInTypeSet = activeSet.GetTypeSet<DistanceJoint_RigidRigid>().Add(joint, handle);
 				type = JointType::DistanceRigidRigid;
 
@@ -169,6 +245,7 @@ namespace Quanta
 			if (!desc.enableCollision && ownerB.GetOwnerType() != OwnerType::None)
 				collisionFilter.DisableJointCollisions(handle, ownerA, ownerB);
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -189,6 +266,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
 			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			// Add joint
 			int indexInTypeSet = activeSet.GetTypeSet<FixedJoint>().Add(joint, handle);
@@ -203,6 +281,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -221,6 +300,7 @@ namespace Quanta
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<BallJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::BallJoint, indexInTypeSet));
@@ -233,6 +313,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -251,6 +332,7 @@ namespace Quanta
 
 			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<HingeJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::HingeJoint, indexInTypeSet));
@@ -262,6 +344,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -280,6 +363,7 @@ namespace Quanta
 
 			SliderJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
 				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<SliderJoint>().Add(joint, handle);
 			SaveHandleToMemoryLocationMapping(handle, JointMemoryLocation(0, (int)JointType::SliderJoint, indexInTypeSet));
@@ -291,6 +375,7 @@ namespace Quanta
 			if (!desc.enableCollision && connectedBody.IsValid())
 				collisionFilter.DisableJointCollisions(handle, OwnerHandle(body), OwnerHandle(connectedBody));
 
+			NotifyActivated(handle);
 			return handle;
 		}
 
@@ -318,6 +403,7 @@ namespace Quanta
 				if (std::find(done.begin(), done.end(), handle) != done.end())
 					continue;
 				done.push_back(handle);
+				MarkDirty(handle);
 
 				const JointMemoryLocation& memLoc = handleToMemoryLocation[handle];
 				JointSet& set = jointSets[memLoc.GetSetIndex()];
@@ -377,6 +463,8 @@ namespace Quanta
 			JointMemoryLocation memLoc = handleToMemoryLocation[handle];
 			
 			QT_ASSERT(memLoc.IsValid(), "Removing a joint that doesn't exist");
+
+			NotifyDeactivating(handle);
 
 			// Remove joint from lookup arrays on connected bodies.
 			switch (memLoc.GetJointType())
@@ -457,6 +545,20 @@ namespace Quanta
 			}
 		}
 
+		JointBreakLimits& GetBreakLimits(const JointHandle handle)
+		{
+			switch (handleToMemoryLocation[handle].GetJointType())
+			{
+			case (int)JointType::DistanceParticleRigid:    return GetInternalJoint<DistanceJoint_ParticleRigid>(handle).breakLimits;
+			case (int)JointType::DistanceParticleParticle: return GetInternalJoint<DistanceJoint_ParticleParticle>(handle).breakLimits;
+			case (int)JointType::FixedJoint:               return GetInternalJoint<FixedJoint>(handle).breakLimits;
+			case (int)JointType::BallJoint:                return GetInternalJoint<BallJoint>(handle).breakLimits;
+			case (int)JointType::HingeJoint:               return GetInternalJoint<HingeJoint>(handle).breakLimits;
+			case (int)JointType::SliderJoint:              return GetInternalJoint<SliderJoint>(handle).breakLimits;
+			default:                                       return GetInternalJoint<DistanceJoint_RigidRigid>(handle).breakLimits;
+			}
+		}
+
 		// The body at the first end of a joint: always a body (the second end may be the world).
 		OwnerHandle GetFirstOwner(const JointHandle handle)
 		{
@@ -487,6 +589,9 @@ namespace Quanta
 
 			QT_ASSERT(toSetIndex < (int)jointSets.size(), "Moving a joint to a set that doesn't exist");
 
+			if (fromSetIndex == 0)
+				NotifyDeactivating(handle);
+
 			JointSet& from = jointSets[fromSetIndex];
 			JointSet& to = jointSets[toSetIndex];
 
@@ -499,6 +604,9 @@ namespace Quanta
 				handleToMemoryLocation[swapped].SetIndex(index);
 
 			location = JointMemoryLocation(toSetIndex, jointType, (int)newIndex);
+
+			if (toSetIndex == 0)
+				NotifyActivated(handle);
 		}
 
 		/// <summary>
@@ -531,6 +639,9 @@ namespace Quanta
 			jointSets.push_back(JointSet()); //TODO: Check later.
 
 			idPool.Clear();
+			ClearEvents();
+			dirtyJoints.clear();
+			isDirty.clear();
 		}
 
 		bool JointExists(const JointHandle joint) const
