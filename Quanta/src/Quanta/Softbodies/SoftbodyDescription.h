@@ -62,7 +62,7 @@ namespace Quanta {
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
-		float particleDamping = 0.05f;
+		float particleDamping = 0.1f;
 		float gravityScale = 1.0f;
 
 		float sleepVelocityThreshold = 0.1f;	// m/s: when no particle moves faster than this on average over sleepTime, the body may sleep.

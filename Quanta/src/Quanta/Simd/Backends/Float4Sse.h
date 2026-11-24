@@ -37,10 +37,10 @@ namespace Quanta::Simd
 	inline Float4 Abs(const Float4 a) { return { _mm_andnot_ps(_mm_set1_ps(-0.0f), a.v) }; }
 	inline Float4 Sqrt(const Float4 a) { return { _mm_sqrt_ps(a.v) }; }
 
-	// a * b + c. One rounding with FMA (AVX2 builds), two without: results differ slightly between builds.
+	// a * b + c. One rounding with FMA, two without: results differ slightly between builds (see QT_SIMD_FMA).
 	inline Float4 MulAdd(const Float4 a, const Float4 b, const Float4 c)
 	{
-#if defined(QT_SIMD_AVX2)
+#if defined(QT_SIMD_FMA)
 		return { _mm_fmadd_ps(a.v, b.v, c.v) };
 #else
 		return { _mm_add_ps(_mm_mul_ps(a.v, b.v), c.v) };
@@ -50,7 +50,7 @@ namespace Quanta::Simd
 	// c - a * b.
 	inline Float4 NegMulAdd(const Float4 a, const Float4 b, const Float4 c)
 	{
-#if defined(QT_SIMD_AVX2)
+#if defined(QT_SIMD_FMA)
 		return { _mm_fnmadd_ps(a.v, b.v, c.v) };
 #else
 		return { _mm_sub_ps(c.v, _mm_mul_ps(a.v, b.v)) };

@@ -21,8 +21,8 @@ namespace QuantaRenderer::Demos
 	class PhysicsDemo : public Demo
 	{
 	public:
-		PhysicsDemo(const Quanta::PhysicsWorldMemoryAllocationOptions& worldAllocOptions, const Quanta::PhysicsWorldOptions& worldOptions)
-			: Demo(), simulate(false), physicsWorld(worldAllocOptions, worldOptions)
+		PhysicsDemo(const Quanta::PhysicsWorldConfiguration& config, const Quanta::PhysicsWorldOptions& worldOptions)
+			: Demo(), simulate(false), physicsWorld(config, worldOptions)
 		{
 			// Setup Application context.
 			Application::context.physicsWorld = &physicsWorld;

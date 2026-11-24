@@ -7,35 +7,42 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/src FILES ${QUANTA_SOURCES})
 
 add_library(Quanta SHARED ${QUANTA_SOURCES})
 
+# ---- SIMD level ----
+# The instruction set flags live on their own interface target: Quanta links it privately (users of the
+# library don't inherit the flags), and the tests link it too, so they see the same SIMD headers as the engine.
 set(QUANTA_SIMD_LEVELS scalar sse4 avx2 avx512)
 if(NOT QUANTA_SIMD IN_LIST QUANTA_SIMD_LEVELS)
     message(FATAL_ERROR "QUANTA_SIMD must be one of: ${QUANTA_SIMD_LEVELS} (got '${QUANTA_SIMD}')")
 endif()
 
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" QUANTA_CPU)
-if(QUANTA_CPU MATCHES "amd64|x86_64")
+add_library(QuantaSimd INTERFACE)
 
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" QUANTA_CPU)
 if(QUANTA_SIMD STREQUAL "scalar")
-        target_compile_definitions(Quanta PRIVATE QT_SIMD_FORCE_SCALAR)
-    elseif(QUANTA_SIMD STREQUAL "sse4")
+    target_compile_definitions(QuantaSimd INTERFACE QT_SIMD_FORCE_SCALAR)
+elseif(QUANTA_CPU MATCHES "amd64|x86_64")
+    if(QUANTA_SIMD STREQUAL "sse4")
         if(NOT MSVC)
-            target_compile_options(Quanta PRIVATE -msse4.1)
+            target_compile_options(QuantaSimd INTERFACE -msse4.1)
         endif()
     elseif(QUANTA_SIMD STREQUAL "avx2")
         if(MSVC)
-            target_compile_options(Quanta PRIVATE /arch:AVX2)
+            target_compile_options(QuantaSimd INTERFACE /arch:AVX2)
         else()
-            target_compile_options(Quanta PRIVATE -mavx2 -mfma)
+            target_compile_options(QuantaSimd INTERFACE -mavx2 -mfma)
         endif()
     elseif(QUANTA_SIMD STREQUAL "avx512")
         if(MSVC)
-            target_compile_options(Quanta PRIVATE /arch:AVX512)
+            target_compile_options(QuantaSimd INTERFACE /arch:AVX512)
         else()
-            target_compile_options(Quanta PRIVATE -mavx512f -mavx512vl -mavx512bw -mavx512dq -mfma)
+            target_compile_options(QuantaSimd INTERFACE -mavx512f -mavx512vl -mavx512bw -mavx512dq -mfma)
         endif()
     endif()
 endif()
 
+target_link_libraries(Quanta PRIVATE QuantaSimd)
+
+# ---- Includes and definitions ----
 target_include_directories(Quanta PUBLIC src)
 
 target_compile_definitions(Quanta
@@ -57,7 +64,7 @@ if(MSVC)
     )
 endif()
 
-# To not break build if unsupported IPO
+# ---- Link-time optimization (skipped where the compiler doesn't support it) ----
 include(CheckIPOSupported)
 check_ipo_supported(RESULT QUANTA_IPO_SUPPORTED OUTPUT QUANTA_IPO_ERROR)
 

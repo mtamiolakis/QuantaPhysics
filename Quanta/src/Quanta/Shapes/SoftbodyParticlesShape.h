@@ -4,7 +4,6 @@
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Math/Geometry.h>
-#include <Quanta/Collections/UniformSpatialHashGrid.h>
 #include <Quanta/Utilities/SoftbodyUtilities.h>
 
 #include <Quanta/Shapes/ShapeType.h>
@@ -34,13 +33,11 @@ namespace Quanta
 		std::vector<uint32_t> requestedParticles; // The description's particles. Empty: the surface
 		float averageEdge = 0.0f;
 
-		Collections::UniformSpatialHashGrid hashGrid;
-
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
 			std::vector<uint32_t> surfaceTriangles;
 			Utilities::ComputeSurfaceTriangles(view, surfaceTriangles);
-			
+
 			std::vector<uint32_t> bodyParticles = requestedParticles;
 
 			// If not set use all particles
@@ -102,6 +99,7 @@ namespace Quanta
 			core.vertices.clear();      core.vertices.shrink_to_fit();
 			core.packed.clear();        core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
+			core.pointTree.Clear();
 			core.bounds = Math::Bounds::Zero();
 			core.accelStale = true;
 		}
@@ -120,44 +118,48 @@ namespace Quanta
 			core.accelStale = true;
 		}
 
-		// Each substep it's queried in (and before parallel queries): positions and the hash.
-		// 'margin': how far beyond touching the queries look.
-		void Prepare(const SoftbodyView& view, float margin)
+		// Once per step, before being queried: the point tree covers where the points may go during the step.
+		void Prepare(const SoftbodyView& view, float dt, const Math::Vector3& gravity)
 		{
 			core.Pack(view);
 			core.PackPrevious(view);
-			hashGrid.Build(core.packed.data(), (uint32_t)core.packed.size(), 2.0f * core.radius + margin);
+			core.ComputeMotion(view, dt, gravity);
+			core.UpdatePointTree();
 			core.accelStale = false;
 		}
-		
+
 		// ------ Data for the kernels ------
 
 		const Math::Bounds& GetBounds() const { return core.bounds; }
 		float GetRadius() const { return core.radius; }
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
-		// Where the point was at the start of the substep. Valid after Prepare.
+		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		// The most any point moved this substep. Valid after Prepare.
-		float GetMaxDisplacement() const { return core.maxDisplacement; }
 		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
 
-		// Points whose sphere may touch the bounds (not grown by the radius: the caller adds it). f may return false to stop.
+		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
+		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
+		float GetMaxPointMotion() const { return core.maxPointMotion; }
+		const Math::Vector3& PointDisplacement(uint32_t point) const { return core.pointDisplacement[point]; }
+		Math::Bounds SweptPathBounds(uint32_t point) const { return core.SweptPathBounds(point); }
+
+		// Points whose swept leaf overlaps the bounds: the caller doesn't add this shape's radius. f may return false to stop.
 		template <typename F>
 		void QueryPoints(const Math::Bounds& bounds, F&& f) const
 		{
 			QT_ASSERT(!core.accelStale, "Prepare the shape before querying it");
-			hashGrid.Query(bounds, std::forward<F>(f));
+			core.QueryPointTree(bounds, std::forward<F>(f));
 		}
 
-		// Points that may touch the bounds: from the hash when it's current, otherwise all of them.
+		// Points that may touch the bounds: from the tree when it's current, otherwise all of them.
 		// f should return false to stop.
 		template <typename F>
 		void ForEachCandidatePoint(const Math::Bounds& bounds, F&& f) const
 		{
 			if (!core.accelStale)
 			{
-				hashGrid.Query(bounds, std::forward<F>(f));
+				core.QueryPointTree(bounds, std::forward<F>(f));
 				return;
 			}
 
@@ -213,87 +215,19 @@ namespace Quanta
 					outHit.index = (int)core.vertices[i];
 				};
 
-			// Few particles, or a hash older than the positions (between steps, or never prepared): scan them all.
-			constexpr size_t kMinParticlesForGrid = 256;
-			if (core.accelStale || core.packed.size() < kMinParticlesForGrid)
+			// Positions newer than the tree (between steps, or never prepared): scan them all.
+			if (core.accelStale)
 			{
 				for (uint32_t i = 0; i < (uint32_t)core.packed.size(); i++)
 					testParticle(i);
 				return found;
 			}
 
-			// The part of the ray inside the bounds, grown by the radius: the particles' spheres are all inside.
-			Bounds grown = core.bounds;
-			grown.min -= core.radius;
-			grown.max += core.radius;
-
-			float tEnter = 0.0f;
-			float tExit = r.distance;
-			for (int axis = 0; axis < 3; axis++)
-			{
-				const float o = r.origin[axis], d = r.direction[axis];
-				if (std::abs(d) < 1e-12f)
+			core.pointTree.Raycast(r.origin, r.direction, r.distance, [&](int leaf, float& maxT)
 				{
-					if (o < grown.min[axis] || o > grown.max[axis])
-						return false;   // Parallel to this slab, and outside it
-					continue;
-				}
-
-				float t0 = (grown.min[axis] - o) / d;
-				float t1 = (grown.max[axis] - o) / d;
-				if (t0 > t1)
-					std::swap(t0, t1);
-
-				tEnter = std::fmax(tEnter, t0);
-				tExit = std::fmin(tExit, t1);
-				if (tEnter > tExit)
-					return false;
-			}
-
-			// Walk the cells along the ray, nearest first (from A Fast Voxel Traversal Algorithm, Amanatides & Woo).
-			// A sphere sticks out of its cell by up to its radius: with cells at least that large, its centre is in the cell
-			// of any point on it, or a neighbour. So each cell tests its neighbours too, and a hit found by now is final
-			// once the next cell starts beyond it.
-			const float cellSize = hashGrid.GetCellSize();
-			QT_ASSERT(cellSize >= core.radius, "The hash cells must be at least the particle radius for the raycast walk");
-
-			int cell[3];
-			hashGrid.CellOf(r.origin + tEnter * r.direction, cell[0], cell[1], cell[2]);
-
-			int step[3];
-			float tNext[3];    // Where the ray crosses into the next cell, per axis
-			float tDelta[3];   // How far along the ray one cell is, per axis
-			for (int axis = 0; axis < 3; axis++)
-			{
-				const float d = r.direction[axis];
-				if (std::abs(d) < 1e-12f)
-				{
-					step[axis] = 0;
-					tNext[axis] = std::numeric_limits<float>::infinity();
-					tDelta[axis] = std::numeric_limits<float>::infinity();
-					continue;
-				}
-
-				step[axis] = d > 0.0f ? 1 : -1;
-				const float boundary = (float)(cell[axis] + (d > 0.0f ? 1 : 0)) * cellSize;
-				tNext[axis] = (boundary - r.origin[axis]) / d;
-				tDelta[axis] = cellSize / std::abs(d);
-			}
-
-			float tCell = tEnter;   // Where the ray enters the current cell
-			while (tCell <= tExit && tCell <= best)
-			{
-				for (int dz = -1; dz <= 1; dz++)
-					for (int dy = -1; dy <= 1; dy++)
-						for (int dx = -1; dx <= 1; dx++)
-							hashGrid.QueryCell(cell[0] + dx, cell[1] + dy, cell[2] + dz, testParticle);
-
-				// Into the next cell: across whichever face the ray reaches first.
-				const int axis = tNext[0] < tNext[1] ? (tNext[0] < tNext[2] ? 0 : 2) : (tNext[1] < tNext[2] ? 1 : 2);
-				cell[axis] += step[axis];
-				tCell = tNext[axis];
-				tNext[axis] += tDelta[axis];
-			}
+					testParticle((uint32_t)leaf);
+					maxT = best;
+				});
 
 			return found;
 		}

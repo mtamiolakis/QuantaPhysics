@@ -29,6 +29,14 @@ namespace Quanta
 		ContactConstraintCollection& contacts;
 	};
 
+	/// Called as softbodies leave and enter the active set, so the solver can drop and re-add their constraints.
+	struct SoftbodyActivityHooks
+	{
+		void* context = nullptr;
+		void (*onSleep)(void* context, SoftbodyHandle handle) = nullptr;
+		void (*onWake)(void* context, SoftbodyHandle handle) = nullptr;
+	};
+
 	/// Puts islands of still bodies to sleep and wakes them again.
 	/// Every body is a node (dynamic, kinematic and soft alike), and every contact and joint links its two nodes.
 	/// An island sleeps when all its nodes are sleep candidates, in its own set in every collection,
@@ -58,6 +66,8 @@ namespace Quanta
 		// Waking
 		std::vector<uint8_t> setMarkedToWake;   // Per set index: already in setsToWake
 		std::vector<int> setsToWake;
+
+		SoftbodyActivityHooks softbodyHooks;
 
 		// ----- Activity -----
 
@@ -229,6 +239,16 @@ namespace Quanta
 				Link(RigidNode(context.rigidbodies, joint.bodyA), RigidNode(context.rigidbodies, joint.bodyB));
 		}
 
+		template <typename T>
+		void LinkRigidContacts(const ActivityContext& context)
+		{
+			for (const ContactConstraintHandle handle : context.contacts.GetActiveSet().GetTypeSet<T>().indexToHandle)
+			{
+				const ContactOwners& owners = context.contacts.GetOwners(handle);
+				Link(NodeOf(context, owners.a), NodeOf(context, owners.b));
+			}
+		}
+
 		// ----- Islands -----
 
 		int FoundIslandCount() const
@@ -274,11 +294,8 @@ namespace Quanta
 			// 2. Contacts link their two bodies
 			ContactConstraintSet& activeContactSet = contactConstraints.GetActiveSet();
 
-			for (const RigidRigidContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidContactConstraint>().constraints)
-				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
-
-			for (const RigidRigidNonConvexContactConstraint& contact : activeContactSet.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
-				Link(NodeOf(context, contact.ownerA), NodeOf(context, contact.ownerB));
+			LinkRigidContacts<RigidRigidContactConstraint>(context);
+			LinkRigidContacts<RigidRigidNonConvexContactConstraint>(context);
 
 			for (const RigidParticleContactConstraint& contact : activeContactSet.GetTypeSet<RigidParticleContactConstraint>().constraints)
 				Link(SoftNode(context.softbodies, contact.softbody), NodeOf(context, contact.rigidOwner));
@@ -386,8 +403,11 @@ namespace Quanta
 			context.colliders.MoveColliders(set.attachedColliders[index], context.broadPhase, true);
 		}
 
-		static void SleepSoftbody(ActivityContext& context, const SoftbodyHandle handle, const int setIndex)
+		void SleepSoftbody(ActivityContext& context, const SoftbodyHandle handle, const int setIndex)
 		{
+			if (softbodyHooks.onSleep != nullptr)
+				softbodyHooks.onSleep(softbodyHooks.context, handle);
+
 			context.softbodies.MoveToSet(handle, setIndex);
 
 			Softbody& body = context.softbodies.bodySets[setIndex].bodies[context.softbodies.handleToMemoryLocation[handle].GetIndex()];
@@ -395,6 +415,26 @@ namespace Quanta
 
 			MoveJoints(context, body.attachedJoints, setIndex);
 			context.colliders.MoveColliders(body.attachedColliders, context.broadPhase, true);
+		}
+
+		// The awake rigid contacts of the islands going to sleep. A contact links its two bodies, so both are in one island, or one is static.
+		template <typename T>
+		void GatherIslandContacts(const ActivityContext& context)
+		{
+			for (const ContactConstraintHandle handle : context.contacts.GetActiveSet().GetTypeSet<T>().indexToHandle)
+			{
+				const ContactOwners& owners = context.contacts.GetOwners(handle);
+
+				int node = NodeOf(context, owners.a);
+				if (node < 0)
+					node = NodeOf(context, owners.b);
+				if (node < 0)
+					continue;
+
+				const int island = rootToIsland[Find((uint32_t)node)];
+				if (island >= 0)
+					islandContacts.emplace_back(handle, island);
+			}
 		}
 
 		// Moves each island found this step into its own set in every collection, and its colliders to the static tree.
@@ -418,48 +458,9 @@ namespace Quanta
 			}
 
 			// The rigid contacts of the sleeping islands, while the node indices are still valid.
-			// A contact links its two bodies, so both are in the same island, or one of them is static.
-			{
-				islandContacts.clear();
-
-				{
-					const ContactConstraintTypeSet<RigidRigidContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidContactConstraint>();
-
-					for (size_t i = 0; i < rigid.constraints.size(); i++)
-					{
-						const RigidRigidContactConstraint& contact = rigid.constraints[i];
-
-						int node = NodeOf(context, contact.ownerA);
-						if (node < 0)
-							node = NodeOf(context, contact.ownerB);
-						if (node < 0)
-							continue;
-
-						const int island = rootToIsland[Find((uint32_t)node)];
-						if (island >= 0)
-							islandContacts.emplace_back(rigid.indexToHandle[i], island);
-					}
-				}
-
-				{
-					const ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>& rigid = context.contacts.GetActiveSet().GetTypeSet<RigidRigidNonConvexContactConstraint>();
-
-					for (size_t i = 0; i < rigid.constraints.size(); i++)
-					{
-						const RigidRigidNonConvexContactConstraint& contact = rigid.constraints[i];
-
-						int node = NodeOf(context, contact.ownerA);
-						if (node < 0)
-							node = NodeOf(context, contact.ownerB);
-						if (node < 0)
-							continue;
-
-						const int island = rootToIsland[Find((uint32_t)node)];
-						if (island >= 0)
-							islandContacts.emplace_back(rigid.indexToHandle[i], island);
-					}
-				}
-			}
+			islandContacts.clear();
+			GatherIslandContacts<RigidRigidContactConstraint>(context);
+			GatherIslandContacts<RigidRigidNonConvexContactConstraint>(context);
 
 			islandSetIndex.resize(islandCount);
 
@@ -485,11 +486,11 @@ namespace Quanta
 					else
 						SleepSoftbody(context, SoftbodyHandle(owner.GetOwnerHandle()), setIndex);
 				}
-
-				// Contacts last, by handle: their active indices change as they're moved.
-				for (const auto& [handle, island] : islandContacts)
-					context.contacts.MoveToSet(handle, islandSetIndex[island]);
 			}
+
+			// Contacts last, by handle: their active indices change as they're moved.
+			for (const auto& [handle, island] : islandContacts)
+				context.contacts.MoveToSet(handle, islandSetIndex[island]);
 		}
 
 		// ----- Waking -----
@@ -525,6 +526,9 @@ namespace Quanta
 					const SoftbodyHandle handle = sleeping.indexToHandle[n - 1];
 					context.softbodies.MoveToSet(handle, 0);
 					const int index = context.softbodies.handleToMemoryLocation[handle].GetIndex();
+
+					if (softbodyHooks.onWake != nullptr)
+						softbodyHooks.onWake(softbodyHooks.context, handle);
 
 					ResetActivity(active.activity[index]);
 					MoveJoints(context, active.bodies[index].attachedJoints, 0);
@@ -597,6 +601,11 @@ namespace Quanta
 			setIdPool.Get();   // Set 0 is the active set
 		}
 
+		void SetSoftbodyHooks(const SoftbodyActivityHooks& hooks)
+		{
+			softbodyHooks = hooks;
+		}
+
 		// End of a step: how long each awake body has stayed close to where it went still.
 		void UpdateSleepCandidates(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, const float dt, Collections::ThreadPool& threadPool)
 		{
@@ -625,25 +634,28 @@ namespace Quanta
 		}
 
 		// After the narrow phase, all sleeping colliders that are colliding with active objects are woken up.
-		void WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
+		// Returns true if any islands woke
+		bool WakeBodies(RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, JointCollection& joints, ColliderCollection& colliders, BroadPhase& broadPhase, ContactConstraintCollection& contactConstraints)
 		{
 			if (sleepingIslandCount == 0)
-				return;
+				return false;
 
 			ActivityContext context = { rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints };
 
 			ContactConstraintSet& activeContacts = contactConstraints.GetActiveSet();
 
-			for (const RigidRigidContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidContactConstraint>().constraints)
+			for (const ContactConstraintHandle handle : activeContacts.GetTypeSet<RigidRigidContactConstraint>().indexToHandle)
 			{
-				MarkToWake(SetOf(context, contact.ownerA));
-				MarkToWake(SetOf(context, contact.ownerB));
+				const ContactOwners& owners = contactConstraints.GetOwners(handle);
+				MarkToWake(SetOf(context, owners.a));
+				MarkToWake(SetOf(context, owners.b));
 			}
 
-			for (const RigidRigidNonConvexContactConstraint& contact : activeContacts.GetTypeSet<RigidRigidNonConvexContactConstraint>().constraints)
+			for (const ContactConstraintHandle handle : activeContacts.GetTypeSet<RigidRigidNonConvexContactConstraint>().indexToHandle)
 			{
-				MarkToWake(SetOf(context, contact.ownerA));
-				MarkToWake(SetOf(context, contact.ownerB));
+				const ContactOwners& owners = contactConstraints.GetOwners(handle);
+				MarkToWake(SetOf(context, owners.a));
+				MarkToWake(SetOf(context, owners.b));
 			}
 
 			for (const RigidParticleContactConstraint& contact : activeContacts.GetTypeSet<RigidParticleContactConstraint>().constraints)
@@ -688,7 +700,9 @@ namespace Quanta
 				MarkToWake(SetOf(context, OwnerHandle(contact.bodyB)));
 			}
 
+			const bool anyWoken = !setsToWake.empty();
 			WakeMarked(context);
+			return anyWoken;
 		}
 
 		// Wakes every sleeping island, when sleeping is turned off.

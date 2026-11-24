@@ -1,8 +1,8 @@
 #pragma once
 
-// Picks the SIMD backend from the compiler's own macros. premake sets the instruction set
+// Picks the SIMD backend from the compiler's own macros. The build sets the instruction set
 // (/arch:AVX2, /arch:AVX512, -mavx512f, ...), and the compiler then defines __AVX2__ / __AVX512F__.
-// Only the scalar backend has to be forced (QT_SIMD_FORCE_SCALAR, from --simd=scalar).
+// Only the scalar backend has to be forced (QT_SIMD_FORCE_SCALAR, from QUANTA_SIMD=scalar).
 
 #if defined(QT_SIMD_FORCE_SCALAR)
 #define QT_SIMD_SCALAR 1
@@ -25,8 +25,14 @@
 #endif
 
 #else
-	// Unknown architecture: fall back to plain C++.
+	// Unknown architecture: fall back to scalar.
 #define QT_SIMD_SCALAR 1
+#endif
+
+// Fused multiply-add: one rounding instead of two, so results differ slightly from builds without it.
+// Define QT_SIMD_NO_FMA to get the same numbers on every x64 instruction set (e.g. for replays across machines).
+#if defined(__AVX2__) && !defined(QT_SIMD_NO_FMA) && !defined(QT_SIMD_FORCE_SCALAR)
+#define QT_SIMD_FMA 1
 #endif
 
 namespace Quanta::Simd

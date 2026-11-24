@@ -109,4 +109,19 @@ namespace QuantaRenderer
 		SmoothShade(mesh);
 		UploadMesh(&mesh, true);   // dynamic: positions and normals are updated every frame
 	}
+
+	// Applies a uniform scale to the mesh vertices, around the mesh origin.
+	inline void ScaleMesh(Mesh& mesh, const float scale)
+	{
+		if (mesh.vertices == nullptr || mesh.vertexCount <= 0)
+			return;
+
+		const int componentCount = mesh.vertexCount * 3;
+		for (int i = 0; i < componentCount; i++)
+			mesh.vertices[i] *= scale;
+
+		// Position buffer is index 0; only update it if the mesh was uploaded
+		if (mesh.vboId != nullptr && mesh.vboId[0] != 0)
+			UpdateMeshBuffer(mesh, 0, mesh.vertices, componentCount * (int)sizeof(float), 0);
+	}
 }

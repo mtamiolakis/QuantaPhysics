@@ -91,7 +91,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.localAnchorA = BodyToMass(joint.bodyA, anchor);
 
 		WakeAffectedBodies();
@@ -104,7 +104,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.localAnchorB = BodyToMass(joint.bodyB, anchor);
 
 		WakeAffectedBodies();
@@ -127,7 +127,7 @@ namespace Quanta
 		if (!IsValid() || compliance < 0.0f)
 			return;
 
-		GetInternalJoint().compliance = compliance;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).compliance = compliance;
 
 		WakeAffectedBodies();
 	}
@@ -147,7 +147,7 @@ namespace Quanta
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		GetInternalJoint().linearDamping = damping;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).linearDamping = damping;
 	}
 
 	void BallJointRef::EnableCollision(bool enabled) const
@@ -176,7 +176,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalJoint().swingShape = shape;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).swingShape = shape;
 
 		WakeAffectedBodies();
 	}
@@ -194,7 +194,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.swingYMin = { true, restitution, yMin, compliance };
 		joint.swingYMax = { true, restitution, yMax, compliance };
 		joint.swingZMin = { true, restitution, zMin, compliance };
@@ -207,7 +207,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.swingYMin.enabled = false;
 		joint.swingYMax.enabled = false;
 		joint.swingZMin.enabled = false;
@@ -227,7 +227,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		GetInternalJoint().swingYMin = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).swingYMin = limit;
 		WakeAffectedBodies();
 	}
 
@@ -238,7 +238,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		GetInternalJoint().swingYMax = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).swingYMax = limit;
 		WakeAffectedBodies();
 	}
 
@@ -249,7 +249,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		GetInternalJoint().swingZMin = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).swingZMin = limit;
 		WakeAffectedBodies();
 	}
 
@@ -260,7 +260,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 	
-		GetInternalJoint().swingZMax = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).swingZMax = limit;
 		WakeAffectedBodies();
 	}
 
@@ -274,7 +274,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.twistMin = { true, restitution, min, compliance };
 		joint.twistMax = { true, restitution, max, compliance };
 		WakeAffectedBodies();
@@ -285,7 +285,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		BallJoint& joint = GetInternalJoint();
+		BallJoint& joint = physicsWorld->joints.EditJoint<BallJoint>(handle);
 		joint.twistMin.enabled = false;
 		joint.twistMax.enabled = false;
 		WakeAffectedBodies();
@@ -300,7 +300,7 @@ namespace Quanta
 
 		if (!IsValid())
 			return;
-		GetInternalJoint().twistMin = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).twistMin = limit;
 		WakeAffectedBodies();
 	}
 
@@ -311,7 +311,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalJoint().twistMax = limit;
+		physicsWorld->joints.EditJoint<BallJoint>(handle).twistMax = limit;
 		WakeAffectedBodies();
 	}
 

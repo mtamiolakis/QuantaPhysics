@@ -7,15 +7,74 @@
 #include <Quanta/Collisions/Contacts/ContactConstraintMemoryLocation.h>
 #include <Quanta/Collisions/Contacts/ContactConstraint.h>
 #include <Quanta/Collisions/Contacts/ContactConstraintSet.h>
+#include <Quanta/Collisions/Contacts/ContactSolverStorage.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 #include <algorithm>
+#include <type_traits>
 
 namespace Quanta
 {
+	// The two owners of a rigid contact. They never change while the contact exists.
+	struct ContactOwners
+	{
+		OwnerHandle a;
+		OwnerHandle b;
+	};
+
 	class ContactConstraintCollection
 	{
 	private:
 		Quanta::Collections::IdPool idPool;
+		ContactSolverStorage* solverStorage = nullptr;
+		std::vector<ContactOwners> handleToOwners;   // Rigid contacts only
+
+		template <typename T>
+		static constexpr bool IsRigidContact = std::is_same_v<T, RigidRigidContactConstraint> || std::is_same_v<T, RigidRigidNonConvexContactConstraint>;
+
+		static bool IsRigidType(const int type)
+		{
+			return type == (int)ContactConstraintType::RigidRigid || type == (int)ContactConstraintType::RigidRigidNonConvex;
+		}
+
+		// Sleeping copies the lane to a struct, waking copies the struct back to a lane.
+		template <typename T>
+		void MoveRigidToSet(const ContactConstraintHandle handle, const int toSetIndex)
+		{
+			ContactConstraintMemoryLocation& location = handleToMemoryLocation[handle];
+			const int type = location.GetType();
+			const int fromSetIndex = location.GetSetIndex();
+			const int index = location.GetIndex();
+
+			ContactConstraintTypeSet<T>& from = constraintSets[fromSetIndex].GetTypeSet<T>();
+			ContactConstraintTypeSet<T>& to = constraintSets[toSetIndex].GetTypeSet<T>();
+
+			uint32_t newIndex;
+			if (fromSetIndex == 0)
+			{
+				T contact;
+				solverStorage->ReadContact(handle, contact);
+				solverStorage->RemoveContact(handle);
+				newIndex = to.Add(contact, handle);
+			}
+			else if (toSetIndex == 0)
+			{
+				solverStorage->AddContact(handle, from.constraints[index]);
+				newIndex = to.AddHandle(handle);
+			}
+			else
+			{
+				newIndex = to.AddFrom(from, index);
+			}
+
+			ContactConstraintHandle swapped;
+			from.RemoveAtSwapBack(index, swapped);
+
+			if (swapped.IsValid())
+				handleToMemoryLocation[swapped].SetIndex(index);
+
+			location = ContactConstraintMemoryLocation(toSetIndex, type, (int)newIndex);
+		}
 
 		void SaveHandleToMemoryLocationMapping(ContactConstraintHandle handle, ContactConstraintMemoryLocation memLoc)
 		{
@@ -43,6 +102,26 @@ namespace Quanta
 			// For now use 1 set. In the future we will create more for inactive.
 			constraintSets = {};
 			constraintSets.push_back(ContactConstraintSet());
+		}
+
+		void SetSolverStorage(ContactSolverStorage* storage)
+		{
+			solverStorage = storage;
+		}
+
+		ContactSolverStorage& GetSolverStorage()
+		{
+			return *solverStorage;
+		}
+
+		bool IsActive(const ContactConstraintHandle handle) const
+		{
+			return handleToMemoryLocation[handle].GetSetIndex() == 0;
+		}
+
+		const ContactOwners& GetOwners(const ContactConstraintHandle handle) const
+		{
+			return handleToOwners[(size_t)(int)handle];
 		}
 
 		ContactConstraintSet& GetActiveSet()
@@ -83,7 +162,23 @@ namespace Quanta
 		{
 			const ContactConstraintHandle handle(idPool.Get());
 
-			const uint32_t index = GetActiveSet().GetTypeSet<T>().Add(contactConstraint, handle);
+			uint32_t index;
+			if constexpr (IsRigidContact<T>)
+			{
+				QT_ASSERT(solverStorage != nullptr, "Rigid contacts need the solver's storage");
+
+				if ((size_t)(int)handle >= handleToOwners.size())
+					handleToOwners.resize((size_t)(int)handle + 1);
+
+				handleToOwners[(size_t)(int)handle] = { contactConstraint.ownerA, contactConstraint.ownerB };
+				index = GetActiveSet().GetTypeSet<T>().AddHandle(handle);
+				solverStorage->AddContact(handle, contactConstraint);
+			}
+			else
+			{
+				index = GetActiveSet().GetTypeSet<T>().Add(contactConstraint, handle);
+			}
+
 			SaveHandleToMemoryLocationMapping(handle, ContactConstraintMemoryLocation(0, (int)T::Type, (int)index));
 
 			return handle;
@@ -92,6 +187,10 @@ namespace Quanta
 		void Remove(const ContactConstraintHandle handle)
 		{
 			ContactConstraintMemoryLocation memLoc = handleToMemoryLocation[handle];
+
+			// An awake rigid contact's values are in the solver.
+			if (memLoc.GetSetIndex() == 0 && IsRigidType(memLoc.GetType()))
+				solverStorage->RemoveContact(handle);
 
 			// Remove from collection
 			ContactConstraintSet& set = constraintSets[memLoc.GetSetIndex()];
@@ -117,6 +216,18 @@ namespace Quanta
 
 			if (fromSetIndex == toSetIndex)
 				return;
+
+			if (type == (int)ContactConstraintType::RigidRigid)
+			{
+				MoveRigidToSet<RigidRigidContactConstraint>(handle, toSetIndex);
+				return;
+			}
+
+			if (type == (int)ContactConstraintType::RigidRigidNonConvex)
+			{
+				MoveRigidToSet<RigidRigidNonConvexContactConstraint>(handle, toSetIndex);
+				return;
+			}
 
 			ContactConstraintSet& from = constraintSets[fromSetIndex];
 			ContactConstraintSet& to = constraintSets[toSetIndex];
@@ -161,6 +272,7 @@ namespace Quanta
 			constraintSets.clear();
 			constraintSets.push_back(ContactConstraintSet()); //TODO: Check later.
 
+			handleToOwners.clear();
 			idPool.Clear();
 		}
 

@@ -38,13 +38,6 @@ namespace Quanta
 		float compliance; // Compliance here is divided by 36 (That's because we use the volume constraint as C = 6(V-Vrest) to avoid extra divisions in the solving loop)
 	};
 
-	struct ConstraintSet
-	{
-		int solveMethod; // 0: cocnurrent solve possible, 1: sequential solve or jacobbi.
-		int startIndex;
-		int count;
-	};
-
 	// For selecting unique faces, during surface extraction for collision.
 	struct Face
 	{
@@ -110,22 +103,6 @@ namespace Quanta
 		}
 	};
 
-	struct ConstraintMemoryLocation
-	{
-		int index;
-
-		ConstraintMemoryLocation(int index)
-			: index(index)
-		{
-		}
-
-		int GetIndex() const 
-		{
-			return index;
-		}
-
-	};
-
 	struct Softbody
 	{
 		// General
@@ -140,17 +117,13 @@ namespace Quanta
 		std::vector<uint32_t> particleMaterialIndex; // The physics material for each particle.
 
 		// Distance Constraints
-		std::vector<ConstraintMemoryLocation> distanceConstraintHandleToMemoryLocation;
+		std::vector<uint32_t> distanceConstraintHandleToIndex;
 		std::vector<uint32_t> distanceConstraintHandleToMaterialIndex; // The physics material for each distance constraint.
-
-		std::vector<ConstraintSet> distanceConstraintSets;
 		std::vector<DistanceConstraint> distanceConstraints;
 
 		// Volume Constraints
-		std::vector<ConstraintMemoryLocation> volumeConstraintHandleToMemoryLocation;
+		std::vector<uint32_t> volumeConstraintHandleToIndex;
 		std::vector<uint32_t> volumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
-
-		std::vector<ConstraintSet> volumeConstraintSets;
 		std::vector<VolumeConstraint> volumeConstraints;
 
 		// Cold data
@@ -165,12 +138,7 @@ namespace Quanta
 
 		uint8_t topologyVersion = 0; // Increased when the topology changes (particles/constraints added or removed)
 
-		Softbody(const SoftbodyDescription& desc, Quanta::Math::Pose pose)
-			: Softbody(desc, pose, true, 64)
-		{
-		}
-
-		Softbody(const SoftbodyDescription& desc, const Quanta::Math::Pose& pose, bool optimize, int minConstraintsPerSet)
+		Softbody(const SoftbodyDescription& desc, const Quanta::Math::Pose& pose)
 		{
 			// Reserve memory
 			prevPos.reserve(desc.particles.size());
@@ -219,14 +187,11 @@ namespace Quanta
 				{
 					index = distanceConstraints.size();
 					distDesc = &desc.distanceConstraints[i];
-					distanceConstraintHandleToMemoryLocation.push_back(index);
+					distanceConstraintHandleToIndex.push_back(index);
 
 					distanceConstraints.push_back(DistanceConstraint{ (uint32_t)distDesc->particleAIndex, (uint32_t)distDesc->particleBIndex, distDesc->restDistance, physicsMaterials[distDesc->physicsMaterialIndex].distanceConstraintCompliance});
 					distanceConstraintHandleToMaterialIndex.push_back(distDesc->physicsMaterialIndex);
 				}
-
-				// Optimize if option is selected.
-				OptimizeDistanceConstraints(minConstraintsPerSet);
 			}
 
 			// Volume Constraints
@@ -239,14 +204,11 @@ namespace Quanta
 				{
 					index = volumeConstraints.size();
 					volDesc = &desc.volumeConstraints[i];
-					volumeConstraintHandleToMemoryLocation.push_back(index);
+					volumeConstraintHandleToIndex.push_back(index);
 
 					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance * 36.0f });
 					volumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
 				}
-
-				// Optimize if option is selected.
-				OptimizeVolumeConstraints(minConstraintsPerSet);
 			}
 
 			// Generate neighbor data
@@ -274,26 +236,25 @@ namespace Quanta
 		void ApplyMaterialProperties()
 		{
 			const SoftPhysicsMaterialDescription* mat = nullptr;
-			const ConstraintMemoryLocation* memLoc = nullptr;
 
 			// TODO: Apply materials in particles
 
 			// Apply materials in distance constraints
 			for (int distHandle = 0; distHandle < DistanceConstraintCount(); distHandle++)
 			{
-				memLoc = &distanceConstraintHandleToMemoryLocation[distHandle];
+				int index = distanceConstraintHandleToIndex[distHandle];
 				mat = &physicsMaterials[distanceConstraintHandleToMaterialIndex[distHandle]];
 
-				distanceConstraints[memLoc->GetIndex()].compliance = mat->distanceConstraintCompliance;
+				distanceConstraints[index].compliance = mat->distanceConstraintCompliance;
 			}
 
 			// Apply materials in volume constraints
 			for (int volHandle = 0; volHandle < VolumeConstraintCount(); volHandle++)
 			{
-				memLoc = &volumeConstraintHandleToMemoryLocation[volHandle];
+				int index = volumeConstraintHandleToIndex[volHandle];
 				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
 
-				volumeConstraints[memLoc->GetIndex()].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
+				volumeConstraints[index].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
 			}
 		}
 
@@ -335,183 +296,6 @@ namespace Quanta
 				vel[p] = Math::Vector3::Zero();
 				prevPos[p] = particles[p].pos;
 			}
-		}
-
-	private:
-		void OptimizeDistanceConstraints(int minSetSize)
-		{
-			// Use graph coloring to sort constraints:
-			// constraints in the same set never share a particle, so a set can be solved in parallel.
-
-			const uint32_t constraintCount = (uint32_t)distanceConstraints.size();
-
-			distanceConstraintSets.clear();
-			if (constraintCount == 0)
-				return;
-
-			// particleMark[p] == s means particle p is already used by a constraint of set s.
-			// Comparing against the set number means the marks never have to be cleared.
-			std::vector<uint32_t> particleMark(prevPos.size(), UINT32_MAX);
-
-			std::vector<uint32_t> remaining(constraintCount);
-			for (uint32_t i = 0; i < constraintCount; i++)
-				remaining[i] = i;
-
-			std::vector<uint32_t> newOrder;
-			newOrder.reserve(constraintCount);
-
-			uint32_t remainingCount = constraintCount;
-			uint32_t setIndex = 0;                    
-			uint32_t lastSetStart = constraintCount;  
-
-			while (remainingCount > 0)
-			{
-				const uint32_t setStart = (uint32_t)newOrder.size();
-				uint32_t stillUnmarked = 0;
-
-				for (uint32_t i = 0; i < remainingCount; i++)
-				{
-					const uint32_t c = remaining[i];
-					const DistanceConstraint& constraint = distanceConstraints[c];
-
-					if (particleMark[constraint.a] != setIndex && particleMark[constraint.b] != setIndex)
-					{
-						newOrder.push_back(c);                    
-						particleMark[constraint.a] = setIndex;    
-						particleMark[constraint.b] = setIndex;
-					}
-					else
-					{
-						remaining[stillUnmarked++] = c;
-					}
-				}
-
-				const uint32_t setCount = (uint32_t)newOrder.size() - setStart;
-				remainingCount = stillUnmarked;
-				setIndex++;
-
-				// Too small: stop coloring.
-				if (setCount < minSetSize)
-				{
-					lastSetStart = setStart;
-					break;
-				}
-
-				distanceConstraintSets.push_back(ConstraintSet{ 0, (int)setStart, (int)setCount });
-			}
-
-			// Last set: the small set plus everything that was never colored.
-			if (lastSetStart < constraintCount)
-			{
-				const int solveMethod = (remainingCount > 0) ? 1 : 0;
-
-				newOrder.insert(newOrder.end(), remaining.begin(), remaining.begin() + remainingCount);
-				distanceConstraintSets.push_back(ConstraintSet{ solveMethod, (int)lastSetStart, (int)(constraintCount - lastSetStart) });
-			}
-
-			// Reorder the storage so that every set is contiguous.
-			std::vector<DistanceConstraint> sorted(constraintCount);
-			std::vector<uint32_t> oldToNew(constraintCount);
-			for (uint32_t i = 0; i < constraintCount; i++)
-			{
-				sorted[i] = distanceConstraints[newOrder[i]];
-				oldToNew[newOrder[i]] = i;
-			}
-			distanceConstraints.swap(sorted);
-
-			// Fix constraint indices.
-			for (ConstraintMemoryLocation& location : distanceConstraintHandleToMemoryLocation)
-				location.index = (int)oldToNew[location.index];
-		}
-
-		void OptimizeVolumeConstraints(int minSetSize)
-		{
-			// Use graph coloring to sort constraints:
-			// constraints in the same set never share a particle, so a set can be solved in parallel.
-
-			const uint32_t constraintCount = (uint32_t)volumeConstraints.size();
-			const uint32_t minimumSetSize = minSetSize > 0 ? (uint32_t)minSetSize : 0;
-
-			volumeConstraintSets.clear();
-			if (constraintCount == 0)
-				return;
-
-			// particleMark[p] == s means particle p is already used by a constraint of set s.
-			// Comparing against the set number means the marks never have to be cleared.
-			std::vector<uint32_t> particleMark(prevPos.size(), UINT32_MAX);
-
-			std::vector<uint32_t> remaining(constraintCount);
-			for (uint32_t i = 0; i < constraintCount; i++)
-				remaining[i] = i;
-
-			std::vector<uint32_t> newOrder;
-			newOrder.reserve(constraintCount);
-
-			uint32_t remainingCount = constraintCount;
-			uint32_t setIndex = 0;
-			uint32_t lastSetStart = constraintCount;
-
-			while (remainingCount > 0)
-			{
-				const uint32_t setStart = (uint32_t)newOrder.size();
-				uint32_t stillUnmarked = 0;
-
-				for (uint32_t i = 0; i < remainingCount; i++)
-				{
-					const uint32_t c = remaining[i];
-					const VolumeConstraint& constraint = volumeConstraints[c];
-
-					// A tetrahedron fits in the set only if none of its 4 particles is used yet.
-					if (particleMark[constraint.a] != setIndex && particleMark[constraint.b] != setIndex &&
-						particleMark[constraint.c] != setIndex && particleMark[constraint.d] != setIndex)
-					{
-						newOrder.push_back(c);
-						particleMark[constraint.a] = setIndex;
-						particleMark[constraint.b] = setIndex;
-						particleMark[constraint.c] = setIndex;
-						particleMark[constraint.d] = setIndex;
-					}
-					else
-					{
-						remaining[stillUnmarked++] = c;
-					}
-				}
-
-				const uint32_t setCount = (uint32_t)newOrder.size() - setStart;
-				remainingCount = stillUnmarked;
-				setIndex++;
-
-				if (setCount < minimumSetSize)
-				{
-					lastSetStart = setStart;
-					break;
-				}
-
-				volumeConstraintSets.push_back(ConstraintSet{ 0, (int)setStart, (int)setCount });
-			}
-
-			// Last set: the small set plus everything that was never colored.
-			if (lastSetStart < constraintCount)
-			{
-				const int solveMethod = (remainingCount > 0) ? 1 : 0;
-
-				newOrder.insert(newOrder.end(), remaining.begin(), remaining.begin() + remainingCount);
-				volumeConstraintSets.push_back(ConstraintSet{ solveMethod, (int)lastSetStart, (int)(constraintCount - lastSetStart) });
-			}
-
-			// Reorder the storage so that every set is contiguous.
-			std::vector<VolumeConstraint> sorted(constraintCount);
-			std::vector<uint32_t> oldToNew(constraintCount);
-			for (uint32_t i = 0; i < constraintCount; i++)
-			{
-				sorted[i] = volumeConstraints[newOrder[i]];
-				oldToNew[newOrder[i]] = i;
-			}
-			volumeConstraints.swap(sorted);
-
-			// Fix constraint indices.
-			for (ConstraintMemoryLocation& location : volumeConstraintHandleToMemoryLocation)
-				location.index = (int)oldToNew[location.index];
 		}
 	};
 }

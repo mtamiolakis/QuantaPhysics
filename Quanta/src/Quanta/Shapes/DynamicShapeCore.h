@@ -4,6 +4,9 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Softbodies/SoftbodyView.h>
+#include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
+#include <Quanta/Simd/Float4.h>
+#include <Quanta/Simd/Bounds4.h>
 
 #include <vector>
 #include <algorithm>
@@ -23,11 +26,23 @@ namespace Quanta
 
 		std::vector<uint32_t> vertices;				// The particle indices, this shape uses.
 		std::vector<Math::Vector3> packed;          // Their particle positions packed.
-		std::vector<Math::Vector3> packedPrevious;  // Their positions at the start of the substep: for the crossing test.
-		float maxDisplacement = 0.0f;               // The most any of them moved this substep.
-		
+		std::vector<Math::Vector3> packedPrevious;  // Their positions at the start of the last substep: which side they came from.
+
 		Math::Bounds bounds = Math::Bounds::Zero(); // Broad phase bounds.
 		bool accelStale = true;                     // Is the internal acceleration structure old? If yes it needs to be updated, before queries.
+
+		// Leaf i is packed point i: its swept path over the step, grown by the shape's radius.
+		Collections::BoundingVolumeHierarchy pointTree;
+		float pointTreeBuiltCost = 0.0f;            // The tree's cost right after its last build
+
+		static constexpr float kPointTreeRebuildRatio = 1.5f;   // Rebuild when quality is 50% worse than right after a build.
+
+		// Where each point is predicted to go this step. Valid after ComputeMotion.
+		std::vector<Math::Vector3> pointDisplacement;
+		std::vector<float> pointMotion;             // How far each point may move: its displacement plus the slack.
+		float maxPointMotion = 0.0f;
+
+		static constexpr float kMotionSlack = 0.25f;   // Extra allowance, as a share of each point's predicted motion.
 
 		void Pack(const SoftbodyView& view)
 		{
@@ -36,19 +51,78 @@ namespace Quanta
 				packed[i] = view.positions[vertices[i]];
 		}
 
-		// Call after Pack: the displacement compares the current positions with the previous ones.
 		void PackPrevious(const SoftbodyView& view)
 		{
 			packedPrevious.resize(vertices.size());
-
-			float maxDisplacementSqr = 0.0f;
 			for (size_t i = 0; i < vertices.size(); i++)
-			{
 				packedPrevious[i] = view.prevPositions[vertices[i]];
-				maxDisplacementSqr = std::max(maxDisplacementSqr, (packed[i] - packedPrevious[i]).LengthSqr());
+		}
+
+		// Call after Pack: predicts each point's motion over the step.
+		void ComputeMotion(const SoftbodyView& view, float dt, const Math::Vector3& gravity)
+		{
+			const size_t count = packed.size();
+			pointDisplacement.resize(count);
+			pointMotion.resize(count);
+			maxPointMotion = 0.0f;
+
+			for (size_t i = 0; i < count; i++)
+			{
+				pointDisplacement[i] = dt * view.velocities[vertices[i]] + (dt * dt) * gravity;
+				pointMotion[i] = pointDisplacement[i].Length() * (1.0f + kMotionSlack);
+				maxPointMotion = std::max(maxPointMotion, pointMotion[i]);
+			}
+		}
+
+		// Where a point may be during the step, without its radius.
+		Math::Bounds SweptPathBounds(uint32_t point) const
+		{
+			const Math::Vector3& p = packed[point];
+
+			Math::Bounds path(p, Math::Vector3::Zero());
+			path.Encapsulate(p + pointDisplacement[point]);
+
+			const float slack = pointMotion[point] * kMotionSlack / (1.0f + kMotionSlack);
+			path.min -= slack;
+			path.max += slack;
+			return path;
+		}
+
+		// Call after ComputeMotion: refits the point tree or rebuilds it when quality dropped.
+		void UpdatePointTree()
+		{
+			const int count = (int)packed.size();
+			if (count == 0)
+			{
+				pointTree.Clear();
+				pointTreeBuiltCost = 0.0f;
+				return;
 			}
 
-			maxDisplacement = std::sqrt(maxDisplacementSqr);
+			if (pointTree.LeafCount() != count)
+			{
+				BuildPointTree();
+				return;
+			}
+
+			pointTree.Refit([this](int point, Math::Vector3& min, Math::Vector3& max)
+				{
+					const Math::Bounds path = SweptPathBounds((uint32_t)point);
+					min = path.min;
+					max = path.max;
+					min -= radius;
+					max += radius;
+				});
+
+			if (pointTree.ComputeCost() > kPointTreeRebuildRatio * pointTreeBuiltCost)
+				BuildPointTree();
+		}
+
+		// Calls f(point) for every point whose swept leaf overlaps the bounds. f may return false to stop.
+		template <typename F>
+		void QueryPointTree(const Math::Bounds& bounds, F&& f) const
+		{
+			pointTree.Query(Simd::Bounds4::FromBounds(bounds), [&](int point) { return f((uint32_t)point); });
 		}
 
 		// Bounds of the packed positions and of where each vertex will be after 'dt', grown by the radius.
@@ -70,6 +144,19 @@ namespace Quanta
 
 			bounds.min -= radius;
 			bounds.max += radius;
+		}
+
+	private:
+		void BuildPointTree()
+		{
+			pointTree.Build((int)packed.size(), [&](int point)
+				{
+					Math::Bounds leaf = SweptPathBounds((uint32_t)point);
+					leaf.min -= radius;
+					leaf.max += radius;
+					return Simd::Bounds4::FromBounds(leaf);
+				});
+			pointTreeBuiltCost = pointTree.ComputeCost();
 		}
 	};
 }

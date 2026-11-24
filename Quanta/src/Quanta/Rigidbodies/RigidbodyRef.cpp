@@ -50,6 +50,12 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, enabled);
 
+		// A kinematic body doesn't block a colour: its joints may need a new one.
+		for (const JointHandle joint : physicsWorld->rigidbodies.GetAttachedJoints(handle))
+			physicsWorld->joints.MarkDirty(joint);
+
+		physicsWorld->solver.MarkContactNodesDirty();
+
 		// Stop body in place
 		if (enabled)
 		{

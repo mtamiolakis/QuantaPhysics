@@ -14,7 +14,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	Pyramid::Pyramid()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		using namespace Quanta;
 
@@ -25,7 +25,7 @@ namespace QuantaRenderer::Demos
 		physicsWorld.options.solverSubsteps = 12;
 
 		// Floor
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
 		SpawnPyramid(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 50);
 	}

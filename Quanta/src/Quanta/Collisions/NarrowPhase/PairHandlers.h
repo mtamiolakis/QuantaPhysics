@@ -153,13 +153,11 @@ namespace Quanta::PairHandlers
 		const SoftbodyHandle handleA = ctx.colliderA.owner.GetOwnerHandle();
 		const SoftbodyHandle handleB = ctx.colliderB.owner.GetOwnerHandle();
 
-		const NeighborData* selfNeighbors = ctx.pair.First() == ctx.pair.Second() ? &ctx.narrowCtx.softbodies.GetInternalSoftbody(handleA).neighbors : nullptr;
-
 		ctx.narrowCtx.shapes.VisitDynamic(ctx.colliderA.shape, [&](const auto& shapeA)
 			{
 				ctx.narrowCtx.shapes.VisitDynamic(ctx.colliderB.shape, [&](const auto& shapeB)
 					{
-						SoftKernels::CollideSoftSoft(ctx, shapeA, handleA, shapeB, handleB, selfNeighbors);
+						SoftKernels::CollideSoftSoft(ctx, shapeA, handleA, shapeB, handleB);
 					});
 			});
 	}

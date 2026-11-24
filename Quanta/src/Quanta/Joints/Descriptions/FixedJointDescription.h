@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Joints/JointCommon.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 
 namespace Quanta
@@ -18,6 +19,10 @@ namespace Quanta
 		float angularDamping = 0.02f;
 	public:
 		bool enableCollision = false; // Should the two bodies of the constraint collide?
+
+		// The joint reports a break above this force (N) or torque (N m). Never by default.
+		float breakForce = FLT_MAX;
+		float breakTorque = FLT_MAX;
 
 		// Rigidbody glued at the local 'anchor' to the world, at 'connectedAnchor'.
 		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)

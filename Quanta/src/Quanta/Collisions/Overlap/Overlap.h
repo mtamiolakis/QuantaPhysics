@@ -242,15 +242,17 @@ namespace Quanta
 	{
 		const float radius = dynamic.GetRadius();
 
-		Math::Bounds query = shape.ComputeBounds(pose);
+		const Math::Bounds shapeBounds = shape.ComputeBounds(pose);
+		Math::Bounds query = shapeBounds;
 		query.min -= radius;
 		query.max += radius;
 
 		if (!query.Overlaps(dynamic.GetBounds()))
 			return false;
 
+		// The point leaves already include the radius. The stale path scans every point, so the check below stays.
 		bool any = false;
-		dynamic.ForEachCandidatePoint(query, [&](uint32_t point)
+		dynamic.ForEachCandidatePoint(shapeBounds, [&](uint32_t point)
 			{
 				const Math::Vector3& p = dynamic.PointPosition(point);
 				if (!query.Contains(p) || !TestOverlap(shape, pose, p, radius))

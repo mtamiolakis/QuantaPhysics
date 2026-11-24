@@ -20,7 +20,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	CollisionFiltering::CollisionFiltering()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		using namespace Quanta;
 

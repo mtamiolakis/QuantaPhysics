@@ -26,7 +26,7 @@ namespace QuantaRenderer::Demos
 	}
 
 	TerrainMesh::TerrainMesh()
-		: PhysicsDemo(Quanta::PhysicsWorldMemoryAllocationOptions::Default(), Quanta::PhysicsWorldOptions::Default())
+		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
 		using namespace Quanta;
 

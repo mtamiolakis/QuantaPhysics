@@ -236,22 +236,6 @@ namespace Quanta
 		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()].sleepCandidate;
 	}
 
-	void Quanta::SoftbodyCollection::ApplyPendingChanges()
-	{
-		// Apply material changes to bodies in active set.
-		// The material changes in bodies of other sets will be applied
-		// when they get active.
-		SoftbodySet& activeSet = GetActiveSet();
-		for (int sbi = 0; sbi < activeSet.Size(); sbi++)
-		{
-			if (activeSet.bodies[sbi].materialsChanged)
-			{
-				activeSet.bodies[sbi].materialsChanged = false;
-				activeSet.bodies[sbi].ApplyMaterialProperties();
-			}
-		}
-	}
-
 	void Quanta::SoftbodyCollection::Clear()
 	{
 		for (int i = 0; i < bodySets.size(); i++)

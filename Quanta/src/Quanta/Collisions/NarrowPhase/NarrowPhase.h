@@ -41,14 +41,14 @@ namespace Quanta
 		// Dynamic shape colliders that are about to be tested for collision.
 		std::vector<ColliderHandle> collidersToPrepare;
 
-		// (c, c) for the self-colliding softbody colliders: the broad phase never pairs a collider with itself.
+		// (c, c) for the self-colliding softbody colliders.
 		std::vector<ColliderPair> selfPairs;
 
 	public:
-		// Prepares (repacks positions, rebuilds the acceleration structure of) every dynamic shape the narrow phase will query this substep:
+		// Prepares (repacks positions, updates the acceleration structures of) every dynamic shape the narrow phase will query this step:
 		// those in broad-phase pairs, and those colliding with themselves.
 		void PrepareCandidateDynamicShapeColliders(const PhysicsWorldOptions& worldOptions, const BroadPhase& broadPhase, const ColliderCollection& colliders,
-			ShapeCollection& shapes, const SoftbodyCollection& softbodies, float margin, Collections::ThreadPool& threadPool)
+			ShapeCollection& shapes, const SoftbodyCollection& softbodies, float dt, Collections::ThreadPool& threadPool)
 		{
 			collidersToPrepare.clear();
 			selfPairs.clear();
@@ -101,9 +101,11 @@ namespace Quanta
 					for (int i = start; i < end; i++)
 					{
 						const Collider& col = colliders.colliders[collidersToPrepare[i]];
-						const SoftbodyView view = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle()).GetView();
+						const Softbody& body = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle());
+						const SoftbodyView view = body.GetView();
+						const Math::Vector3 gravity = body.gravityScale * worldOptions.gravity;
 
-						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, margin); });
+						shapes.VisitDynamic(col.shape, [&](auto& shape) { shape.Prepare(view, dt, gravity); });
 					}
 				});
 		}
@@ -138,7 +140,7 @@ namespace Quanta
 			ContactConstraintWriter writer(contactCache, contactConstraints, rigidbodies);
 
 			contactCache.PrepareAddChannels(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
-			
+
 			// Clear old contacts
 			contactCache.ClearAddStreamsOfType<RigidParticleContactConstraint>();
 			contactCache.ClearAddStreamsOfType<RigidSegmentContactConstraint>();
@@ -151,32 +153,32 @@ namespace Quanta
 			const std::vector<ColliderPair>& pairs = broadPhase.GetSoftPairs();
 
 			// Parallely detect contacts
-			const int pairCount = (int)pairs.size();
-			const int totalCount = pairCount + (int)selfPairs.size();
-
-			Utilities::ParallelFor(threadPool, totalCount, 4, [&](int start, int end, int worker, int block)
+			Utilities::ParallelFor(threadPool, (int)pairs.size(), 4, [&](int start, int end, int worker, int block)
 				{
 					for (int i = start; i < end; i++)
 					{
-						const ColliderPair& pair = i < pairCount ? pairs[i] : selfPairs[i - pairCount];
-						const Collider& colA = colliders.colliders[pair.First()];
-						const Collider& colB = colliders.colliders[pair.Second()];
-
-						PairContext c(ctx, writer, block, pair, margin, dt);
-
-						// Soft-Soft contacts (and self collision)
-						if (colA.owner.GetOwnerType() == OwnerType::Softbody && colB.owner.GetOwnerType() == OwnerType::Softbody)
-						{
-							PairHandlers::Dispatch(c);
-						}
-
-						// Soft-Rigid contacts
-						else
-						{
-							PairHandlers::Dispatch(c);
-						}
+						PairContext c(ctx, writer, block, pairs[i], margin, dt);
+						PairHandlers::Dispatch(c);
 					}
 				});
+
+			// One body's self collision can be the whole step's work: its points are shared between the workers.
+			for (const ColliderPair& pair : selfPairs)
+			{
+				const Collider& collider = colliders.colliders[pair.First()];
+				const SoftbodyHandle handle = collider.owner.GetOwnerHandle();
+				const NeighborData& neighbors = softbodies.GetInternalSoftbody(handle).neighbors;
+
+				shapes.VisitDynamic(collider.shape, [&](const auto& shape)
+					{
+						Utilities::ParallelFor(threadPool, (int)SoftKernels::SelfCollisionItemCount(shape), 32, [&](int start, int end, int worker, int block)
+							{
+								PairContext c(ctx, writer, block, pair, margin, dt);
+								for (int item = start; item < end; item++)
+									SoftKernels::CollideSelfItem(c, shape, handle, neighbors, (uint32_t)item);
+							});
+					});
+			}
 		}
 	};
 }

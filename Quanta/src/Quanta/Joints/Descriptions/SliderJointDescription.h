@@ -21,6 +21,10 @@ namespace Quanta
 		float angularDamping = 0.02f;
 		bool enableCollision = false;
 
+		// The joint reports a break above this force (N) or torque (N m). Never by default.
+		float breakForce = FLT_MAX;
+		float breakTorque = FLT_MAX;
+
 		// Distance limits along the axis, in metres, B relative to A.
 		JointLimit minLimit = {};
 		JointLimit maxLimit = {};
