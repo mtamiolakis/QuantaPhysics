@@ -33,8 +33,12 @@
 #include <Quanta/Shapes/BoxDescription.h>
 #include <Quanta/Shapes/CapsuleDescription.h>
 #include <Quanta/Shapes/SphereDescription.h>
+#include <Quanta/Shapes/ConvexHullBuilder.h>
+#include <Quanta/Shapes/ConvexHullDescription.h>
+
 #include <Quanta/Shapes/TriangleMesh.h>
 #include <Quanta/Shapes/HeightField.h>
+
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>

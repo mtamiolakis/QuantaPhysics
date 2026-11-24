@@ -227,6 +227,7 @@ namespace Quanta
 		case ShapeType::Sphere:  return TestOverlapAnyOrder(a, poseA, shapes.Get<Sphere>(b), poseB);
 		case ShapeType::Box:     return TestOverlapAnyOrder(a, poseA, shapes.Get<Box>(b), poseB);
 		case ShapeType::Capsule: return TestOverlapAnyOrder(a, poseA, shapes.Get<Capsule>(b), poseB);
+		case ShapeType::ConvexHull: return false;   // TODO: hull overlaps
 		case ShapeType::TriangleMesh: return TestOverlap(a, poseA, shapes.Get<TriangleMesh>(b), poseB);
 		case ShapeType::HeightField: return TestOverlap(a, poseA, shapes.Get<HeightField>(b), poseB);
 		default: QT_ASSERT(false, "Overlap isn't supported for this shape type"); return false;

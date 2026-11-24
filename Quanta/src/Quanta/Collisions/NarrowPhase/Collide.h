@@ -55,10 +55,11 @@ namespace Quanta
 	// nullptr: no test written yet.
 	constexpr CollideFunction collideTable[(int)ShapeType::Count][(int)ShapeType::Count] =
 	{
-		//              Sphere								Box								Capsule
-		/* Sphere  */ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test>	},
-		/* Box     */ { nullptr,							TestShapes<Box, Box, Test>,		TestShapes<Box, Capsule, Test>		},
-		/* Capsule */ { nullptr,							nullptr,						TestShapes<Capsule, Capsule, Test>	},
+		//              Sphere									Box								Capsule								 ConvexHull
+		/* Sphere		*/ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test>,	 nullptr	},
+		/* Box			*/ { nullptr,							TestShapes<Box, Box, Test>,		TestShapes<Box, Capsule, Test>,		 nullptr	},
+		/* Capsule		*/ { nullptr,							nullptr,						TestShapes<Capsule, Capsule, Test>,	 nullptr	},
+		/* ConvexHull	*/ { nullptr,							nullptr,						nullptr,							 nullptr	}
 	};
 
 	// Tests two shapes. Outputs the manifold's normal points from A towards B.
