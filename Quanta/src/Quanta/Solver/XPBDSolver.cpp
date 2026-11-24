@@ -29,8 +29,6 @@
 #include <Quanta/Collections/ThreadPool.h>
 #include <Quanta/Utilities/ParallelFor.h>
 
-#include <Quanta/Solver/ConstraintGraph.h>
-
 #include <Quanta/Platform.h>
 
 #include <Quanta/Solver/Wide/SolverConstraintGraph.h>
@@ -147,12 +145,17 @@ namespace Quanta
 
 		// Runs a pass over the bundles of the solver graph: the serial bucket first, then the colours in order.
 		// bundleCount(colour) is the colour's bundles, workCount(colour) their relative cost, solve(colour, start, end) solves the bundles [start, end).
+		// Colours with less work than minStageWork run right after the serial bucket on one thread: syncing the workers would cost more than they save.
 		template <typename BundleCount, typename WorkCount, typename SolveRange>
-		void SolveGraphColours(Collections::ThreadPool& pool, const uint32_t minWorkPerWorker, const uint32_t minWorkPerBlock, BundleCount&& bundleCount, WorkCount&& workCount, SolveRange&& solve)
+		void SolveGraphColours(Collections::ThreadPool& pool, const uint32_t minWorkPerWorker, const uint32_t minWorkPerBlock, BundleCount&& bundleCount, WorkCount&& workCount, SolveRange&& solve, const uint32_t minStageWork = 0)
 		{
 			ColourStage stages[SolverColours::kCount];
 			int stageCount = 0;
 			uint32_t largestWork = 0;
+
+			uint32_t smallColours[SolverColours::kCount];
+			uint32_t smallBundles[SolverColours::kCount];
+			int smallCount = 0;
 
 			for (uint32_t colour = 0; colour < SolverColours::kCount; colour++)
 			{
@@ -161,6 +164,13 @@ namespace Quanta
 					continue;
 
 				const uint32_t work = workCount(colour);
+				if (work < minStageWork)
+				{
+					smallColours[smallCount] = colour;
+					smallBundles[smallCount++] = bundles;
+					continue;
+				}
+
 				const uint32_t minBundlesPerBlock = std::max(1u, (uint32_t)((uint64_t)minWorkPerBlock * bundles / work));
 
 				stages[stageCount++] = { (int)colour, bundles, 0, 0, minBundlesPerBlock };
@@ -173,7 +183,14 @@ namespace Quanta
 			const int workerCount = std::clamp((int)(largestWork / minWorkPerWorker), 1, maxWorkers);
 
 			RunStages<SolverColours::kCount>(pool, stages, stageCount, workerCount,
-				[&] { if (serialBundles > 0) solve((int)SolverColours::kSerial, 0u, serialBundles); }, solve);
+				[&]
+				{
+					if (serialBundles > 0)
+						solve((int)SolverColours::kSerial, 0u, serialBundles);
+
+					for (int i = 0; i < smallCount; i++)
+						solve((int)smallColours[i], 0u, smallBundles[i]);
+				}, solve);
 		}
 
 		// The body if corrections can move it. An invalid handle for the world or a kinematic body.
@@ -402,7 +419,7 @@ namespace Quanta
 		return solverConstraints->ConsumeContactTouching(handle);
 	}
 
-	void XPBDSolver::PrepareContacts(ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	void XPBDSolver::PrepareContacts(Collections::ThreadPool& threadPool) 
 	{
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
 
@@ -417,8 +434,7 @@ namespace Quanta
 				solverConstraints->SetContactNodes(handle, ContactNodes(contactConstraintCollection.GetOwners(handle)));
 		}
 
-		ConstraintGraph::Stats stats;
-
+		SolverColourStats stats;
 		for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
 		{
 			const uint32_t bundles = constraints.ContactBundleCount(colour);
@@ -452,7 +468,7 @@ namespace Quanta
 				});
 		}
 
-		graph.stats = stats;
+		colourStats = stats;
 	}
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
@@ -1156,8 +1172,9 @@ namespace Quanta
 
 	// --- Constraint Position Solve ---
 
-	constexpr uint32_t kMinContactWorkPerWorker = 128;   // In the largest colour
-	constexpr uint32_t kMinContactWorkPerBlock = 64;
+	constexpr uint32_t kMinContactWorkPerWorker = 32;   // In the largest colour
+	constexpr uint32_t kMinContactStageWork = 160;       // Smaller colours run on one thread
+	constexpr uint32_t kMinContactWorkPerBlock = 32;
 
 	void XPBDSolver::SolveContactPositions(float h, Collections::ThreadPool& threadPool)
 	{
@@ -1172,12 +1189,13 @@ namespace Quanta
 			[&](const int colour, const uint32_t begin, const uint32_t end)
 			{
 				constraints.SolveContactRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
-			});
+			}, kMinContactStageWork);
 	}
 
 	// --- Constraint Velocity Solve ---
 
 	constexpr uint32_t kMinVelocityWorkerItems = 128;   // Velocity items are cheap: barriers cost more than the work at low counts
+	constexpr uint32_t kMinVelocityStageWork = 32;      // Smaller colours run on one thread
 
 	// Solve all velocities
 	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
@@ -1203,7 +1221,7 @@ namespace Quanta
 			[&](const int colour, const uint32_t begin, const uint32_t end)
 			{
 				constraints.SolveContactVelocityRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
-			});
+			}, kMinVelocityStageWork);
 	}
 
 	void XPBDSolver::SolveGraphVelocities(float h, Collections::ThreadPool& threadPool)

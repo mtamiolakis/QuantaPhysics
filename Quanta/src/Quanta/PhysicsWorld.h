@@ -8,7 +8,6 @@
 #include <Quanta/PhysicsWorldConfiguration.h>
 #include <Quanta/PhysicsWorldOptions.h>
 
-#include <Quanta/Solver/ConstraintGraph.h>
 #include <Quanta/Solver/XPBDSolver.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
@@ -198,7 +197,6 @@ namespace Quanta
 		TriggerSystem triggers;
 
 		// Solving
-		ConstraintGraph constraintGraph; // Constraint coloring
 		XPBDSolver solver;
 
 		// Sleeping
@@ -827,6 +825,11 @@ namespace Quanta
 		const ContactCacheStats& GetContactCacheStats() const 
 		{
 			return contactCache.GetStats();
+		}
+
+		const SolverColourStats& GetSolverColourStats() const
+		{
+			return solver.GetColourStats();
 		}
 
 		// Clears the simulation of all bodies.

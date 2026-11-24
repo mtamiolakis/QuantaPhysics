@@ -364,17 +364,31 @@ namespace Quanta
 		{
 			stats = {};
 
-			// Point count changes, before anything else moves lanes.
-			ApplyQueuedMoves<RigidRigidContactConstraint>(contactCollection);
-			ApplyQueuedMoves<RigidRigidNonConvexContactConstraint>(contactCollection);
+			{
+				QT_PROFILE_SCOPE("Flush Rigid");
 
-			// 1. Stale contacts. Backwards, since removal swaps the last contact into the removed one's place.
-			RemoveStale<RigidRigidContactConstraint>(contactCollection);
-			RemoveStale<RigidRigidNonConvexContactConstraint>(contactCollection);
 
-			// 2. New pairs from every worker.
-			stats = AddQueued<RigidRigidContactConstraint>(contactCollection) +
-				AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection);
+				{
+				QT_PROFILE_SCOPE("Moves");
+				// Point count changes, before anything else moves lanes.
+				ApplyQueuedMoves<RigidRigidContactConstraint>(contactCollection);
+				ApplyQueuedMoves<RigidRigidNonConvexContactConstraint>(contactCollection);
+				}
+
+				{
+					QT_PROFILE_SCOPE("Remove Stale");
+				// 1. Stale contacts. Backwards, since removal swaps the last contact into the removed one's place.
+				RemoveStale<RigidRigidContactConstraint>(contactCollection);
+				RemoveStale<RigidRigidNonConvexContactConstraint>(contactCollection);
+				}
+
+				{
+					QT_PROFILE_SCOPE("Add");
+				// 2. New pairs from every worker.
+				stats = AddQueued<RigidRigidContactConstraint>(contactCollection) +
+					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection);
+				}
+			}
 		}
 
 		// Flushes all queued soft-rigid & soft-soft constraints into the constraint collection.

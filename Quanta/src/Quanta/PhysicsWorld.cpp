@@ -141,7 +141,7 @@ namespace Quanta
 
 		{
 			QT_PROFILE_SCOPE("Build Colours");
-			solver.PrepareContacts(constraintGraph, threadPool);
+			solver.PrepareContacts(threadPool);
 		}
 
 		// Clears the recorded joint reaction forces before a new step
