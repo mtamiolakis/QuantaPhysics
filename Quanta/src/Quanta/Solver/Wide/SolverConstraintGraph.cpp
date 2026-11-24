@@ -209,7 +209,7 @@ namespace Quanta
 				body.particles.data(), record.volumeIds, i);
 	}
 
-	int SolverConstraintGraph::GatherJointMasks(const SolverJointNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)
+	int SolverConstraintGraph::GatherJointMasks(const SolverConstraintNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)
 	{
 		const size_t rigidCount = (size_t)(std::max((int)nodes.rigidA, (int)nodes.rigidB) + 1);
 		if (rigidCount > rigidColours.size())
@@ -254,7 +254,7 @@ namespace Quanta
 		return count;
 	}
 
-	uint32_t SolverConstraintGraph::AcquireColour(const SolverJointNodes& nodes)
+	uint32_t SolverConstraintGraph::AcquireColour(const SolverConstraintNodes& nodes)
 	{
 		uint64_t* masks[4];
 		uint64_t used = 0;
@@ -274,7 +274,7 @@ namespace Quanta
 		return (uint32_t)colour;
 	}
 
-	void SolverConstraintGraph::ReleaseColour(const uint32_t colour, const SolverJointNodes& nodes)
+	void SolverConstraintGraph::ReleaseColour(const uint32_t colour, const SolverConstraintNodes& nodes)
 	{
 		// The serial bucket doesn't reserve anything.
 		if (colour == SolverColours::kSerial)
@@ -298,5 +298,6 @@ namespace Quanta
 		softbodies.clear();
 		rigidColours.clear();
 		jointRecords.clear();
+		contactRecords.clear();
 	}
 }

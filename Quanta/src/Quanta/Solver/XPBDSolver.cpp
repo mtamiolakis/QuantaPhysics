@@ -37,14 +37,6 @@
 
 namespace Quanta
 {
-	// How far a body turned since a contact was detected.
-	static Math::Vector3 TurnSince(const RigidbodyState& body, const Math::Quaternion& atDetection)
-	{
-		const Math::Quaternion dq = body.rotation * atDetection.Conjugate();
-		const float scale = dq.w >= 0.0f ? 2.0f : -2.0f;
-		return Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
-	}
-
 	namespace
 	{
 		constexpr int kMaxColourWorkers = 64;
@@ -153,34 +145,6 @@ namespace Quanta
 			pool.Join();
 		}
 
-		// solve(colour, start, end) solves the items [start, end) of a colour.
-		template <typename SolveRange>
-		void SolveColours(const ConstraintGraph& graph, Collections::ThreadPool& pool, const uint32_t minWorkerItems, SolveRange&& solve)
-		{
-			ColourStage stages[ConstraintGraph::kColourCount];
-			int stageCount = 0;
-			uint32_t largest = 0;
-
-			for (int c = 0; c < ConstraintGraph::kColourCount; c++)
-			{
-				const uint32_t count = (uint32_t)graph.colours[c].Size();
-				if (count == 0)
-					continue;
-
-				stages[stageCount++] = { c, count, 0, 0, kMinBlockItems };
-				largest = std::max(largest, count);
-			}
-
-			const uint32_t serialCount = (uint32_t)graph.colours[ConstraintGraph::kSerial].Size();
-
-			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColourWorkers);
-			const int workerCount = std::clamp((int)(largest / minWorkerItems), 1, maxWorkers);
-
-			// The items that fit no colour first.
-			RunStages<ConstraintGraph::kColourCount>(pool, stages, stageCount, workerCount,
-				[&] { if (serialCount > 0) solve(ConstraintGraph::kSerial, 0u, serialCount); }, solve);
-		}
-	
 		// Runs a pass over the bundles of the solver graph: the serial bucket first, then the colours in order.
 		// bundleCount(colour) is the colour's bundles, workCount(colour) their relative cost, solve(colour, start, end) solves the bundles [start, end).
 		template <typename BundleCount, typename WorkCount, typename SolveRange>
@@ -223,31 +187,41 @@ namespace Quanta
 		}
 
 		template <typename T>
-		SolverJointNodes NodesOf(const RigidbodyCollection& rigidbodies, const T& joint)
+		SolverConstraintNodes NodesOf(const RigidbodyCollection& rigidbodies, const T& joint)
 		{
-			SolverJointNodes nodes;
+			SolverConstraintNodes nodes;
 			nodes.rigidA = MovingBody(rigidbodies, joint.bodyA);
 			nodes.rigidB = MovingBody(rigidbodies, joint.bodyB);
 			return nodes;
 		}
 
-		SolverJointNodes NodesOf(const RigidbodyCollection& rigidbodies, const DistanceJoint_ParticleRigid& joint)
+		SolverConstraintNodes NodesOf(const RigidbodyCollection& rigidbodies, const DistanceJoint_ParticleRigid& joint)
 		{
-			SolverJointNodes nodes;
+			SolverConstraintNodes nodes;
 			nodes.rigidB = MovingBody(rigidbodies, joint.body);
 			nodes.softA = joint.softbody;
 			nodes.particleA = joint.particle;
 			return nodes;
 		}
 
-		SolverJointNodes NodesOf(const RigidbodyCollection&, const DistanceJoint_ParticleParticle& joint)
+		SolverConstraintNodes NodesOf(const RigidbodyCollection&, const DistanceJoint_ParticleParticle& joint)
 		{
-			SolverJointNodes nodes;
+			SolverConstraintNodes nodes;
 			nodes.softA = joint.softbodyA;
 			nodes.particleA = joint.particleA;
 			nodes.softB = joint.softbodyB;
 			nodes.particleB = joint.particleB;
 			return nodes;
+		}
+
+		// The state a contact lane solves: the dummy body for a static side and for a body outside the active set.
+		RigidbodyState* ContactBody(RigidbodyCollection& rigidbodies, const OwnerHandle owner)
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return DummyRigidbody();
+
+			const RigidbodyMemoryLocation& location = rigidbodies.handleToMemoryLocation[owner.GetOwnerHandle()];
+			return location.GetSetIndex() == 0 ? &rigidbodies.GetActiveSet().currState[location.GetIndex()] : DummyRigidbody();
 		}
 
 		// Calls f(joint) with the joint as its own type.
@@ -364,6 +338,121 @@ namespace Quanta
 	void XPBDSolver::GenerateJointEvents()
 	{
 		solverConstraints->GetConstraints().ForEachBrokenJoint(1.0f / reactionScale, [&](const JointHandle handle) { jointCollection.AddBreakEvent(handle); });
+	}
+
+	// ---- Contact storage ----
+
+	SolverConstraintNodes XPBDSolver::ContactNodes(const ContactOwners& owners) const
+	{
+		SolverConstraintNodes nodes;
+		if (owners.a.GetOwnerType() == OwnerType::Rigidbody)
+			nodes.rigidA = MovingBody(rigidbodyCollection, RigidbodyHandle(owners.a.GetOwnerHandle()));
+		if (owners.b.GetOwnerType() == OwnerType::Rigidbody)
+			nodes.rigidB = MovingBody(rigidbodyCollection, RigidbodyHandle(owners.b.GetOwnerHandle()));
+		return nodes;
+	}
+
+	void XPBDSolver::AddContact(const ContactConstraintHandle handle, const RigidRigidContactConstraint& contact)
+	{
+		solverConstraints->AddContact(handle, contact, ContactNodes({ contact.ownerA, contact.ownerB }));
+	}
+
+	void XPBDSolver::AddContact(const ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact)
+	{
+		solverConstraints->AddContact(handle, contact, ContactNodes({ contact.ownerA, contact.ownerB }));
+	}
+
+	void XPBDSolver::RemoveContact(const ContactConstraintHandle handle)
+	{
+		solverConstraints->RemoveContact(handle);
+	}
+
+	void XPBDSolver::ReadContact(const ContactConstraintHandle handle, RigidRigidContactConstraint& outContact) const
+	{
+		outContact = solverConstraints->GetContact<RigidRigidContactConstraint>(handle);
+	}
+
+	void XPBDSolver::ReadContact(const ContactConstraintHandle handle, RigidRigidNonConvexContactConstraint& outContact) const
+	{
+		outContact = solverConstraints->GetContact<RigidRigidNonConvexContactConstraint>(handle);
+	}
+
+	bool XPBDSolver::TryUpdateContact(const ContactConstraintHandle handle, const RigidRigidContactConstraint& contact)
+	{
+		return solverConstraints->TryUpdateContact(handle, contact);
+	}
+
+	bool XPBDSolver::TryUpdateContact(const ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact)
+	{
+		return solverConstraints->TryUpdateContact(handle, contact);
+	}
+
+	void XPBDSolver::MoveContact(const ContactConstraintHandle handle, const RigidRigidContactConstraint& contact)
+	{
+		solverConstraints->MoveContact(handle, contact);
+	}
+
+	void XPBDSolver::MoveContact(const ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact)
+	{
+		solverConstraints->MoveContact(handle, contact);
+	}
+
+	bool XPBDSolver::ConsumeContactTouching(const ContactConstraintHandle handle)
+	{
+		return solverConstraints->ConsumeContactTouching(handle);
+	}
+
+	void XPBDSolver::PrepareContacts(ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	{
+		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
+
+		if (contactNodesDirty)
+		{
+			contactNodesDirty = false;
+
+			const ContactConstraintSet& active = contactConstraintCollection.GetActiveSet();
+			for (const ContactConstraintHandle handle : active.GetTypeSet<RigidRigidContactConstraint>().indexToHandle)
+				solverConstraints->SetContactNodes(handle, ContactNodes(contactConstraintCollection.GetOwners(handle)));
+			for (const ContactConstraintHandle handle : active.GetTypeSet<RigidRigidNonConvexContactConstraint>().indexToHandle)
+				solverConstraints->SetContactNodes(handle, ContactNodes(contactConstraintCollection.GetOwners(handle)));
+		}
+
+		ConstraintGraph::Stats stats;
+
+		for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+		{
+			const uint32_t bundles = constraints.ContactBundleCount(colour);
+			if (bundles == 0)
+				continue;
+
+			size_t items = 0;
+			constraints.ForEachContactBundle(colour, 0u, bundles, [&](const auto& bundle) { items += (size_t)bundle.count; });
+
+			stats.items += items;
+			if (colour == SolverColours::kSerial)
+			{
+				stats.serialItems = items;
+			}
+			else
+			{
+				stats.colours++;
+				stats.largestColour = std::max(stats.largestColour, items);
+			}
+
+			Utilities::ParallelFor(threadPool, (int)bundles, 32, [&](int start, int end, int, int)
+				{
+					constraints.ForEachContactBundle(colour, (uint32_t)start, (uint32_t)end, [&](auto& bundle)
+						{
+							for (int lane = 0; lane < bundle.count; lane++)
+							{
+								bundle.bodiesA[lane] = ContactBody(rigidbodyCollection, bundle.ownersA[lane]);
+								bundle.bodiesB[lane] = ContactBody(rigidbodyCollection, bundle.ownersB[lane]);
+							}
+						});
+				});
+		}
+
+		graph.stats = stats;
 	}
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
@@ -502,23 +591,23 @@ namespace Quanta
 		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection };
 
 		SolveGraphColours(threadPool, kMinSoftConstraintsPerWorker, kMinSoftConstraintsPerBlock,
-			[&](const uint32_t colour) { return constraints.BundleCount(colour); },
-			[&](const uint32_t colour) { return constraints.WorkCount(colour); },
+			[&](const uint32_t colour) { return constraints.NonContactBundleCount(colour); },
+			[&](const uint32_t colour) { return constraints.NonContactWorkCount(colour); },
 			[&](const int colour, const uint32_t begin, const uint32_t end)
 			{
 				constraints.SolveRange<Simd::FloatW>((uint32_t)colour, begin, end, worldOptions, context);
 			});
 	}
 
-	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		const float invHSqr = 1.0f / (h * h);
 
 		// Set before the workers start, read-only while they solve.
 		reversePoints = !reversePoints;
 
-		// Rigid joints and rigid contacts, by colour.
-		SolveColouredPositions(graph, threadPool, invHSqr);
+		// Rigid contacts, by colour.
+		SolveContactPositions(h, threadPool);
 
 		// TODO: Add softbodies to the graph
 		SolveRigidParticleContacts(worldOptions, invHSqr);
@@ -539,30 +628,12 @@ namespace Quanta
 		RigidbodySet& set = rigidbodyCollection.bodySets[memLoc.GetSetIndex()];
 		const uint32_t i = memLoc.GetIndex();
 
-		return { &set.currState[i], &set.vel[i], &set.prevVel[i], &set.prevPose[i], &set.invInertiaWorld[i] };
+		return { &set.currState[i], &set.prevPose[i] };
 	}
 
 	XPBDSolver::RigidAccess XPBDSolver::GetRigid(OwnerHandle owner)
 	{
 		return owner.GetOwnerType() == OwnerType::Rigidbody ? GetRigid(RigidbodyHandle(owner.GetOwnerHandle())) : RigidAccess{};
-	}
-
-	XPBDSolver::RigidAccess XPBDSolver::GetRigid(RigidbodySet& active, int32_t index)
-	{
-		if (index < 0)
-			return {};
-
-		return { &active.currState[index], &active.vel[index], &active.prevVel[index], &active.prevPose[index], &active.invInertiaWorld[index] };
-	}
-
-	ConstraintSolvers::VelocityBody XPBDSolver::RigidAccess::Velocity() const
-	{
-		return { state, vel, invInertiaWorld };
-	}
-
-	ConstraintSolvers::VelocityBody XPBDSolver::RigidAccess::PrevVelocity() const
-	{
-		return { state, prevVel, invInertiaWorld };
 	}
 
 	void XPBDSolver::SolveRigidParticleContacts(const PhysicsWorldOptions& worldOptions, float invHSqr)
@@ -1017,108 +1088,6 @@ namespace Quanta
 		}
 	}
 
-	// Patch friction (Per contact manifold, applied at the middle of the contact points).
-	template<typename T>
-	void XPBDSolver::ApplyStaticFriction(T& contact, RigidbodyState* bodyA, RigidbodyState* bodyB, const float invHSqr)
-	{
-		using Math::Vector3;
-
-		// The anchors of the touching points now, and their centres.
-		Vector3 anchorsA[4], anchorsB[4];
-		Vector3 centreA = Vector3::Zero(), centreB = Vector3::Zero(), normal = Vector3::Zero();
-		float lambdaSum = 0.0f;
-		int count = 0;
-
-		for (int i = 0; i < contact.pointCount; i++)
-		{
-			const RigidRigidContactPoint& point = contact.points[i];
-			if (point.correctionLambda <= 0.0f)
-				continue;
-
-			anchorsA[i] = bodyA != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyA, point.anchorA) : point.anchorA;
-			anchorsB[i] = bodyB != nullptr ? ConstraintSolvers::LocalToWorldPoint(*bodyB, point.anchorB) : point.anchorB;
-			centreA += anchorsA[i];
-			centreB += anchorsB[i];
-			normal += PointNormal(contact, i);
-			lambdaSum += point.correctionLambda;
-			count++;
-		}
-
-		if (count == 0)
-			return;
-
-		centreA = (1.0f / count) * centreA;
-		centreB = (1.0f / count) * centreB;
-		const Vector3 n = normal.Normalized();
-
-		// Along the surface only: how far A slid over B since anchoring.
-		const Vector3 gap = centreA - centreB;
-		const Vector3 gapTangent = gap - Vector3::Dot(gap, n) * n;
-		const float gapLength = gapTangent.Length();
-
-		const float maxLambda = contact.material.staticFriction * lambdaSum;
-		bool stuck = true;
-
-		if (gapLength >= 1e-7f)
-		{
-			// The correction it takes to close the gap, compared to what the normal push allows.
-			const Vector3 t = gapTangent / gapLength;
-			const Vector3 rA = bodyA != nullptr ? centreA - bodyA->position : Vector3::Zero();
-			const Vector3 rB = bodyB != nullptr ? centreB - bodyB->position : Vector3::Zero();
-			const ConstraintSolvers::CorrectionArm armA = ConstraintSolvers::LinearArm(bodyA, rA, t);
-			const ConstraintSolvers::CorrectionArm armB = ConstraintSolvers::LinearArm(bodyB, rB, t);
-
-			const float w = armA.w + armB.w;
-			if (w < 1e-12f)
-				return;
-
-			if (gapLength / w < maxLambda)
-			{
-				// Stick: pull the centres back together, with the arms already computed.
-				ConstraintSolvers::CorrectAlong(bodyA, armA, bodyB, armB, t, gapLength, 0.0f, invHSqr);
-			}
-			else
-			{
-				// Slip: every touching point's B anchor moves under A's, so the next substep measures only its own slide.
-				for (int i = 0; i < contact.pointCount; i++)
-				{
-					RigidRigidContactPoint& point = contact.points[i];
-					if (point.correctionLambda <= 0.0f)
-						continue;
-
-					const Vector3 newB = anchorsB[i] + gapTangent;
-					point.anchorB = bodyB != nullptr ? bodyB->rotation.Conjugate().Rotate(newB - bodyB->position) : newB;
-				}
-
-				stuck = false;
-			}
-		}
-
-		// Twist: how far A's anchors turned about the normal around their centre, relative to B's.
-		// Held up to the same budget, at the patch's radius.
-		if (stuck && count > 1)
-		{
-			float cross = 0.0f, radiusSqr = 0.0f;
-			for (int i = 0; i < contact.pointCount; i++)
-			{
-				if (contact.points[i].correctionLambda <= 0.0f)
-					continue;
-
-				const Vector3 dA = anchorsA[i] - centreA;
-				const Vector3 dB = anchorsB[i] - centreB;
-				cross += Vector3::Dot(n, Vector3::Cross(dB, dA));
-				radiusSqr += dB.LengthSqr();
-			}
-
-			if (radiusSqr > 1e-9f)
-			{
-				const float angle = cross / radiusSqr;
-				const float radius = std::sqrt(radiusSqr / count);
-				ConstraintSolvers::ApplyAngularCorrection(bodyA, bodyB, angle * n, 0.0f, invHSqr, maxLambda * radius);
-			}
-		}
-	}
-
 	void XPBDSolver::UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Softbodies.
@@ -1187,80 +1156,23 @@ namespace Quanta
 
 	// --- Constraint Position Solve ---
 
-	// Solving by color
-	constexpr uint32_t kMinPositionWorkerItems = 32;    // Per worker, in the largest colour.
-	void XPBDSolver::SolveColouredPositions(const ConstraintGraph& graph, Collections::ThreadPool& pool, float invHSqr)
+	constexpr uint32_t kMinContactWorkPerWorker = 128;   // In the largest colour
+	constexpr uint32_t kMinContactWorkPerBlock = 64;
+
+	void XPBDSolver::SolveContactPositions(float h, Collections::ThreadPool& threadPool)
 	{
 		QT_PROFILE_SCOPE("Coloured Positions");
 
-		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
-		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
+		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
+		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints };
 
-		SolveColours(graph, pool, kMinPositionWorkerItems,[&](int colour, uint32_t start, uint32_t end)
+		SolveGraphColours(threadPool, kMinContactWorkPerWorker, kMinContactWorkPerBlock,
+			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
+			[&](const uint32_t colour) { return constraints.ContactWorkCount(colour); },
+			[&](const int colour, const uint32_t begin, const uint32_t end)
 			{
-				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
-					{
-						using T = typename decltype(tag)::Type;
-
-						std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
-						for (const ConstraintGraph::Item* item = first; item != last; item++)
-							this->SolveContactPosition(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invHSqr);
-					});
+				constraints.SolveContactRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
 			});
-	}
-
-
-	template<typename T>
-	void XPBDSolver::SolveContactPosition(T& contact, const RigidAccess& a, const RigidAccess& b, float invHSqr)
-	{
-		using namespace Quanta::Math;
-
-		// A static collider has no body: its points are already in world space.
-		RigidbodyState* bodyA = a.state;  const Math::Pose* prevA = a.prevPose;
-		RigidbodyState* bodyB = b.state;  const Math::Pose* prevB = b.prevPose;
-		const Vector3 turnA = bodyA != nullptr ? TurnSince(*bodyA, contact.rotationA) : Vector3::Zero();
-		const Vector3 turnB = bodyB != nullptr ? TurnSince(*bodyB, contact.rotationB) : Vector3::Zero();
-
-		// Solve contacts, in alternating order: with one pass, the point solved last tilts the body its way.
-		for (int k = 0; k < contact.pointCount; k++)
-		{
-			const int i = reversePoints ? contact.pointCount - 1 - k : k;
-			RigidRigidContactPoint& point = contact.points[i];
-
-			// The contact moves with the centers of mass, at the offsets it was detected at.
-			const Vector3 pA = bodyA != nullptr ? bodyA->position + point.offsetA : point.offsetA;
-			const Vector3 pB = bodyB != nullptr ? bodyB->position + point.offsetB : point.offsetB;
-
-			// The depth also follows the turning, to first order.
-			const Vector3 turnedA = pA + Vector3::Cross(turnA, point.offsetA);
-			const Vector3 turnedB = pB + Vector3::Cross(turnB, point.offsetB);
-
-			const Vector3 n = PointNormal(contact, i);
-
-			// How far they overlap along the normal. A contact only pushes, never pulls.
-			const float depth = Vector3::Dot(turnedA - turnedB, n);
-			if (depth < 1e-6f)
-			{
-				point.correctionLambda = 0.0f;
-				continue;
-			}
-
-			// A moves against the normal, B along it, split by their generalized inverse masses.
-			// The offsets are from the centers of mass; a static side doesn't move, so its arm is zero.
-			const Vector3 rA = bodyA != nullptr ? point.offsetA : Vector3::Zero();
-			const Vector3 rB = bodyB != nullptr ? point.offsetB : Vector3::Zero();
-
-			point.correctionLambda = ConstraintSolvers::CorrectAlong(
-				bodyA, ConstraintSolvers::LinearArm(bodyA, rA, n),
-				bodyB, ConstraintSolvers::LinearArm(bodyB, rB, n),
-				n, depth, 0.0f, invHSqr);
-
-			// Mark the contact as solved, if we applied correction
-			if (point.correctionLambda > 0.0f)
-				point.flags |= (uint8_t)RigidRigidContactPointFlags::Solved;
-		}
-
-		ApplyStaticFriction(contact, bodyA, bodyB, invHSqr);
 	}
 
 	// --- Constraint Velocity Solve ---
@@ -1268,35 +1180,29 @@ namespace Quanta
 	constexpr uint32_t kMinVelocityWorkerItems = 128;   // Velocity items are cheap: barriers cost more than the work at low counts
 
 	// Solve all velocities
-	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, const ConstraintGraph& graph, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
 		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
 		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
 
 		SolveGraphVelocities(h, threadPool);
-		SolveColouredVelocities(graph, threadPool, h, restingSpeed);
+		SolveContactVelocities(h, restingSpeed, threadPool);
 		SolveSoftContactVelocities();
 	}
 
-	// Solving by color
-	void XPBDSolver::SolveColouredVelocities(const ConstraintGraph& graph, Collections::ThreadPool& pool, float h, float restingSpeed)
+	void XPBDSolver::SolveContactVelocities(float h, float restingSpeed, Collections::ThreadPool& threadPool)
 	{
 		QT_PROFILE_SCOPE("Coloured Velocities");
 
-		RigidbodySet& bodies = rigidbodyCollection.bodySets[0];
-		ContactConstraintSet& contactSet = contactConstraintCollection.GetActiveSet();
-		const float invH = 1.0f / h;
+		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
+		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, restingSpeed };
 
-		SolveColours(graph, pool, kMinVelocityWorkerItems, [&](int colour, uint32_t start, uint32_t end)
+		SolveGraphColours(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
+			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
+			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour) * (uint32_t)Simd::kWidth; },
+			[&](const int colour, const uint32_t begin, const uint32_t end)
 			{
-				graph.colours[colour].ForRange(start, end, [&](auto tag, const ConstraintGraph::Item* first, const ConstraintGraph::Item* last)
-					{
-						using T = typename decltype(tag)::Type;
-
-						std::vector<T>& contacts = contactSet.GetTypeSet<T>().constraints;
-						for (const ConstraintGraph::Item* item = first; item != last; item++)
-							this->SolveContactVelocity(contacts[item->index], GetRigid(bodies, item->bodyA), GetRigid(bodies, item->bodyB), invH, restingSpeed);
-					});
+				constraints.SolveContactVelocityRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
 			});
 	}
 
@@ -1426,113 +1332,6 @@ namespace Quanta
 			{
 				bodyA.vel[iA[k]] += (lambda * a[k] * wA[k]) * contact.normal;
 				bodyB.vel[iB[k]] -= (lambda * b[k] * wB[k]) * contact.normal;
-			}
-		}
-	}
-
-
-	template<typename T>
-	void XPBDSolver::SolveContactVelocity(T& contact, const RigidAccess& a, const RigidAccess& b, float invH, float restingSpeed)
-	{
-		using Math::Vector3;
-		using ConstraintSolvers::VelocityBody;
-
-		// Contacts that didn't push this substep do nothing here: skip them before looking up the bodies.
-		bool touched = false;
-		for (int i = 0; i < contact.pointCount; i++)
-			touched |= contact.points[i].correctionLambda > 0.0f;
-
-		if (!touched)
-			return;
-
-		// The bodies (not bodies for a static collider).
-		const VelocityBody va = a.Velocity(), prevA = a.PrevVelocity();
-		const VelocityBody vb = b.Velocity(), prevB = b.PrevVelocity();
-		const bool leverOnA = va.IsBody() && va.state->invMass > 0.0f;
-
-		float totalLambda = 0.0f;   // Normal corrections of the touching points
-		float leverSqr = 0.0f;      // Squared distance from the rolling body's center to the contact
-		Vector3 rollingNormal = Vector3::Zero();
-
-		for (int i = 0; i < contact.pointCount; i++)
-		{
-			const RigidRigidContactPoint& point = contact.points[i];
-
-			// Only contacts that touched in this substep.
-			if (point.correctionLambda <= 0.0f)
-				continue;
-
-			const Vector3& n = PointNormal(contact, i);
-
-			// The offsets are from the centers of mass. A static side's offset is a world point and isn't needed.
-			const Vector3 rA = va.IsBody() ? point.offsetA : Vector3::Zero();
-			const Vector3 rB = vb.IsBody() ? point.offsetB : Vector3::Zero();
-
-			totalLambda += point.correctionLambda;
-			leverSqr = std::max(leverSqr, (leverOnA ? rA : rB).LengthSqr());
-			rollingNormal += point.correctionLambda * n;
-
-			// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
-			const Vector3 v = va.PointVelocity(rA) - vb.PointVelocity(rB);
-			const float vnBefore = Vector3::Dot(prevA.PointVelocity(rA) - prevB.PointVelocity(rB), n);
-
-			const float vn = Vector3::Dot(v, n);
-			const Vector3 vt = v - vn * n;
-
-			// Friction along the surface, up to what the normal push allows.
-			const float slideSpeed = vt.Length();
-			if (slideSpeed > 1e-6f)
-			{
-				const Vector3 t = vt / slideSpeed;
-				const float wt = va.InverseMass(rA, t) + vb.InverseMass(rB, t);
-
-				if (wt > 1e-12f)
-				{
-					const float frictionImpulse = std::min(contact.material.kineticFriction * point.correctionLambda * invH, slideSpeed / wt);
-					ConstraintSolvers::ApplyVelocityImpulse(va, rA, vb, rB, -frictionImpulse * t);
-				}
-			}
-
-			// Along the normal: cancel the approach, plus restitution. The change is along n, so it uses n's inverse mass.
-			const float e = vnBefore <= restingSpeed ? 0.0f : contact.material.restitution;
-			const float dvn = -vn + std::min(-e * vnBefore, 0.0f);
-			if (std::abs(dvn) < 1e-9f)
-				continue;
-
-			const float wn = va.InverseMass(rA, n) + vb.InverseMass(rB, n);
-			if (wn < 1e-12f)
-				continue;
-
-			ConstraintSolvers::ApplyVelocityImpulse(va, rA, vb, rB, (dvn / wn) * n);
-		}
-
-		// Rolling resistance: slow the relative rolling, up to what the surfaces allow.
-		if (totalLambda > 0.0f && contact.material.rollingResistance > 0.0f)
-		{
-			// Rolling only: spin around the normal is left alone.
-			const Vector3 wRel = va.AngularVelocity() - vb.AngularVelocity();
-			const Vector3 nRoll = rollingNormal.Normalized();
-			const Vector3 rolling = wRel - Vector3::Dot(wRel, nRoll) * nRoll;
-
-			const float rollingSpeed = rolling.Length();
-			if (rollingSpeed > 1e-6f)
-			{
-				const Vector3 axis = rolling / rollingSpeed;
-
-				// How easily the two bodies turn around this axis.
-				const float kA = va.InverseMassAngular(axis);
-				const float kB = vb.InverseMassAngular(axis);
-
-				if (kA + kB > 1e-12f)
-				{
-					// The angular impulse that would stop the rolling, and the most the contact allows.
-					const float stop = rollingSpeed / (kA + kB);
-					const float allowed = contact.material.rollingResistance * (totalLambda * invH) * std::sqrt(leverSqr);
-					const Vector3 impulse = std::min(stop, allowed) * axis;
-
-					va.ApplyAngularImpulse(-impulse);
-					vb.ApplyAngularImpulse(impulse);
-				}
 			}
 		}
 	}
