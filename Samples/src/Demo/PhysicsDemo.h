@@ -232,6 +232,53 @@ namespace QuantaRenderer::Demos
 		// GPU meshes of the triangle mesh shapes drawn so far, by shape handle. Freed with the demo.
 		mutable std::unordered_map<int, Mesh> colliderMeshes;
 
+		// Each face as a fan of triangles with the face's normal, so it's drawn flat shaded.
+		static void BuildHullMesh(const Quanta::ConvexHull& hull, Mesh& mesh)
+		{
+			int triangleCount = 0;
+			for (const uint16_t first : hull.faceEdges)
+			{
+				int count = 0;
+				uint16_t e = first;
+				do
+				{
+					count++;
+					e = hull.edges[e].next;
+				} while (e != first);
+
+				triangleCount += count - 2;
+			}
+
+			mesh.triangleCount = triangleCount;
+			mesh.vertexCount = 3 * triangleCount;
+
+			// raylib frees these with its own allocator when the mesh is unloaded.
+			mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+			mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+			int written = 0;
+			for (int f = 0; f < hull.FaceCount(); f++)
+			{
+				const Quanta::Math::Vector3& normal = hull.planes[f].normal;
+				const uint16_t first = hull.faceEdges[f];
+
+				for (uint16_t e = hull.edges[first].next; hull.edges[e].next != first; e = hull.edges[e].next)
+				{
+					const Quanta::Math::Vector3 corners[3] = { hull.EdgeStart(first), hull.EdgeStart(e), hull.EdgeStart(hull.edges[e].next) };
+
+					for (int k = 0; k < 3; k++)
+					{
+						float* v = mesh.vertices + 9 * written + 3 * k;
+						float* n = mesh.normals + 9 * written + 3 * k;
+
+						v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+						n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+					}
+					written++;
+				}
+			}
+		}
+
 		// A non-convex shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
 		const Mesh& GetColliderMesh(Quanta::ShapeHandle shapeHandle) const
 		{
@@ -240,6 +287,13 @@ namespace QuantaRenderer::Demos
 				return found->second;
 
 			Mesh mesh = {};
+
+			if (shapeHandle.GetShapeType() == Quanta::ShapeType::ConvexHull)
+			{
+				BuildHullMesh(physicsWorld.shapes.Get<Quanta::ConvexHull>(shapeHandle), mesh);
+				UploadMesh(&mesh, false);
+				return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
+			}
 
 			physicsWorld.shapes.VisitNonConvex(shapeHandle, [&](const auto& shape)
 				{
@@ -336,6 +390,7 @@ namespace QuantaRenderer::Demos
 				list.shapes.push_back(item);
 				break;
 			}
+			case Quanta::ShapeType::ConvexHull:
 			case Quanta::ShapeType::TriangleMesh:
 			case Quanta::ShapeType::HeightField:
 			{
