@@ -39,9 +39,9 @@ namespace Quanta
 		}
 
 		// Computes the inertia tensor for a mass of 1.
-		Math::Matrix3x3 ComputeUnitInertiaTensor() const
+		Math::Vector3 ComputeUnitInertiaTensor() const
 		{
-			return 	Math::Matrix3x3::Diagonal(Math::Vector3::FromNumber(0.4f * radius * radius));
+			return 	Math::Vector3::FromNumber(0.4f * radius * radius);
 		}
 
 		float ComputeVolume() const
