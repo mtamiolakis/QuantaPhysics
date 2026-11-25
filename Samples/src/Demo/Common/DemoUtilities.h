@@ -118,6 +118,43 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnCapsule(physicsWorld, pose, 0.5f, 2.0f);
 	}
 
+	// A dynamic body with a convex hull collider built from all the meshes of a model file, scaled.
+	// Returns an invalid handle if the hull couldn't be built.
+	inline Quanta::RigidbodyHandle SpawnConvexHull(Quanta::PhysicsWorld* physicsWorld, const char* path, const Quanta::Math::Pose& pose,
+		float scale = 1.0f, float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		Model model = LoadModel(path);
+
+		std::vector<Math::Vector3> points;
+		for (int m = 0; m < model.meshCount; m++)
+		{
+			const Mesh& mesh = model.meshes[m];
+			for (int v = 0; v < mesh.vertexCount; v++)
+				points.push_back(scale * Math::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
+		}
+
+		UnloadModel(model);
+
+		// The hull is centred on its centre of mass: 'center' puts it back where the model has it.
+		ConvexHullBuilder builder;
+		ConvexHullDescription desc;
+		Math::Vector3 center;
+		if (points.empty() || !Succeeded(builder.Build(points, desc, center)))
+		{
+			printf("Couldn't build a convex hull from %s\n", path);
+			return {};
+		}
+
+		RigidbodyDescription rb = {};
+		rb.SetMass(mass);
+
+		const RigidbodyHandle body = physicsWorld->Add(rb, pose);
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(desc), Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+		return body;
+	}
+
 	// Spawns a triangle mesh from a given model file.
 	inline Quanta::ColliderHandle SpawnTriangleMesh(Quanta::PhysicsWorld* physicsWorld, const char* path, float scale, Quanta::Math::Vector3 position,
 		float activeEdgeAngle = 10.0f * Quanta::Math::kDegToRad, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
