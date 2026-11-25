@@ -4,6 +4,8 @@
 #include <Quanta/Shapes/ShapeCollection.h>
 #include <Quanta/Handles/ShapeHandle.h>
 
+#include <Quanta/Collisions/Distance/Gjk.h>
+
 #include <Quanta/Shapes/Sphere.h>
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
@@ -40,6 +42,12 @@ namespace Quanta
 		return Math::SphereOverlapsCapsule(poseA.position, a.radius, segA, segB, b.radius);
 	}
 
+	inline bool TestOverlap(const Sphere& a, const Math::Pose& poseA, const ConvexHull& b, const Math::Pose& poseB)
+	{
+		const DistanceOutput d = ShapeDistance(MakeProxy(a), poseA, MakeProxy(b), poseB);
+		return d.coresOverlap || d.distance <= 0.0f;
+	}
+
 	inline bool TestOverlap(const Box& a, const Math::Pose& poseA, const Box& b, const Math::Pose& poseB)
 	{
 		return Math::BoxOverlapsBox(poseA, a.halfExtents, poseB, b.halfExtents);
@@ -54,6 +62,12 @@ namespace Quanta
 		return Math::BoxOverlapsCapsule(poseA, a.halfExtents, segA, segB, b.radius);
 	}
 
+	inline bool TestOverlap(const Box& a, const Math::Pose& poseA, const ConvexHull& b, const Math::Pose& poseB)
+	{
+		const DistanceOutput d = ShapeDistance(MakeProxy(a), poseA, MakeProxy(b), poseB);
+		return d.coresOverlap || d.distance <= 0.0f;
+	}
+
 	inline bool TestOverlap(const Capsule& a, const Math::Pose& poseA, const Capsule& b, const Math::Pose& poseB)
 	{
 		// Convert capsule ends to world space.
@@ -63,6 +77,18 @@ namespace Quanta
 		const Math::Vector3 capBSegB = poseB.LocalToWorld(Math::Vector3(0.0f, b.halfHeight, 0.0f));
 
 		return Math::CapsuleOverlapsCapsule(capASegA, capASegB, a.radius, capBSegA, capBSegB, b.radius);
+	}
+
+	inline bool TestOverlap(const Capsule& a, const Math::Pose& poseA, const ConvexHull& b, const Math::Pose& poseB)
+	{
+		const DistanceOutput d = ShapeDistance(MakeProxy(a), poseA, MakeProxy(b), poseB);
+		return d.coresOverlap || d.distance <= 0.0f;
+	}
+
+	inline bool TestOverlap(const ConvexHull& a, const Math::Pose& poseA, const ConvexHull& b, const Math::Pose& poseB)
+	{
+		const DistanceOutput d = ShapeDistance(MakeProxy(a), poseA, MakeProxy(b), poseB);
+		return d.coresOverlap || d.distance <= 0.0f;
 	}
 
 	// ----- Shapes vs Softbody Particles -----
@@ -227,6 +253,7 @@ namespace Quanta
 		case ShapeType::Sphere:  return TestOverlapAnyOrder(a, poseA, shapes.Get<Sphere>(b), poseB);
 		case ShapeType::Box:     return TestOverlapAnyOrder(a, poseA, shapes.Get<Box>(b), poseB);
 		case ShapeType::Capsule: return TestOverlapAnyOrder(a, poseA, shapes.Get<Capsule>(b), poseB);
+		case ShapeType::ConvexHull: return TestOverlapAnyOrder(a, poseA, shapes.Get<ConvexHull>(b), poseB);
 		case ShapeType::TriangleMesh: return TestOverlap(a, poseA, shapes.Get<TriangleMesh>(b), poseB);
 		case ShapeType::HeightField: return TestOverlap(a, poseA, shapes.Get<HeightField>(b), poseB);
 		default: QT_ASSERT(false, "Overlap isn't supported for this shape type"); return false;
