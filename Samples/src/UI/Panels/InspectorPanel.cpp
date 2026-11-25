@@ -13,7 +13,7 @@ namespace QuantaRenderer::UI
 {
 	namespace
 	{
-		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "TriangleMesh", "HeightField", "Softbody Particles", "Softbody Segments", "Softbody Triangles"};
+		const char* kShapeTypeNames[] = { "Sphere", "Box", "Capsule", "ConvexHull", "TriangleMesh", "HeightField", "Softbody Particles", "Softbody Segments", "Softbody Triangles"};
 
 		// Names in CombineMode's order.
 		const char* const kCombineModeNames[] = { "Average", "Geometric mean", "Minimum", "Multiply", "Maximum" };
@@ -790,6 +790,12 @@ namespace QuantaRenderer::UI
 			{
 				const CapsuleDescription capsule = world.GetDescription<CapsuleDescription>(colShapeHandle);
 				Row("Shape", "Capsule  r %.3f m, length %.3f m", capsule.radius, capsule.height);
+				break;
+			}
+			case ShapeType::ConvexHull:
+			{
+				const ConvexHullDescription hull = world.GetDescription<ConvexHullDescription>(colShapeHandle);
+				Row("Shape", "Convex hull  %zu vertices, %zu faces", hull.vertices.size(), hull.faceVertexCounts.size());
 				break;
 			}
 			default:

@@ -331,7 +331,7 @@ namespace Quanta
 
 			// The part's inertia turned into the body's frame: R diag(moments) R^T.
 			const Math::Matrix3x3 R = Math::Matrix3x3::RotationMatrix(bodyLocalPose.rotation);
-			inertia = inertia + R * Math::Matrix3x3::Diagonal(partMass * shapes.ComputeUnitInertiaTensor(shape)) * R.Transposed();
+			inertia = inertia + R * (partMass * shapes.ComputeUnitInertiaTensor(shape)) * R.Transposed();
 
 			// Parallel axis: m (|d|^2 E - d d^T), d from the centre of mass to the part's centre.
 			const Vector3 d = bodyLocalPose.position - center;
