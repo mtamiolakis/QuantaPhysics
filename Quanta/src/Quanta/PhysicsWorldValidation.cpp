@@ -368,66 +368,6 @@ namespace Quanta
 		QT_ASSERT(IsValidPose(pose), "The query pose must be finite, with a non-zero rotation");
 	}
 
-	void PhysicsWorld::Validate(const ConvexHullDescription& desc) const
-	{
-		QT_ASSERT(desc.vertices.size() >= 4 && desc.vertices.size() <= 255, "A convex hull needs 4 to 255 vertices");
-		QT_ASSERT(desc.faceVertexCounts.size() >= 4, "A convex hull needs at least 4 faces");
-
-		for (const Math::Vector3& v : desc.vertices)
-			QT_ASSERT(IsFinite(v), "A convex hull vertex must be finite");
-
-#ifdef QT_ENABLE_DIAGNOSTICS
-		size_t total = 0;
-		for (const uint8_t count : desc.faceVertexCounts)
-		{
-			QT_ASSERT(count >= 3, "A convex hull face needs at least 3 vertices");
-			total += count;
-		}
-
-		QT_ASSERT(total == desc.faceIndices.size(), "A convex hull needs as many face indices as its faces have vertices");
-		if (total != desc.faceIndices.size())
-			return;
-
-		const size_t n = desc.vertices.size();
-		for (const uint8_t index : desc.faceIndices)
-			QT_ASSERT(index < n, "A convex hull face index is out of range");
-
-		// Closed: every edge used once each way, by the two faces beside it.
-		std::vector<uint8_t> uses(n * n, 0);
-		size_t start = 0;
-		for (const uint8_t count : desc.faceVertexCounts)
-		{
-			for (int i = 0; i < count; i++)
-			{
-				const uint8_t from = desc.faceIndices[start + i];
-				const uint8_t to = desc.faceIndices[start + (i + 1) % count];
-				if (from < n && to < n)
-					uses[from * n + to]++;
-			}
-			start += count;
-		}
-
-		bool closed = true;
-		for (size_t a = 0; closed && a < n; a++)
-			for (size_t b = 0; closed && b < n; b++)
-				closed = uses[a * n + b] <= 1 && uses[a * n + b] == uses[b * n + a];
-
-		QT_ASSERT(closed, "A convex hull must be closed: each edge shared by two faces, in opposite directions");
-
-		// The body takes the shape's origin as its centre of mass.
-		Math::Vector3 center;
-		const bool solid = ConvexHullBuilder::ComputeCenterOfMass(desc, center);
-		QT_ASSERT(solid, "A convex hull needs a positive volume, with faces counter-clockwise seen from outside");
-
-		Math::Bounds bounds = Math::Bounds::FromMinMax(desc.vertices[0], desc.vertices[0]);
-		for (const Math::Vector3& v : desc.vertices)
-			bounds.Encapsulate(v);
-
-		QT_ASSERT(!solid || center.Length() <= 1e-3f * (bounds.max - bounds.min).Length(),
-			"A convex hull's vertices must be relative to its centre of mass: build it with ConvexHullBuilder, or use ComputeCenterOfMass");
-#endif
-	}
-
 	// ------ Feedback logs -------
 
 	void PhysicsWorld::WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const
@@ -496,7 +436,7 @@ namespace Quanta
 			if (col.shape.IsValid() && col.shape.GetRawValue() == shape.GetRawValue())
 				users++;
 
-		static const char* const kNames[] = { "sphere", "box", "capsule", "convex hull", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
+		static const char* const kNames[] = { "sphere", "box", "capsule", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
 		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
 
 		if (users > 0)

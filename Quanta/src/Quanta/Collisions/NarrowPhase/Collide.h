@@ -4,22 +4,17 @@
 #include <Quanta/Handles/ShapeHandle.h>
 
 // Tests Shape vs Shape
-#include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/SphereBox.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/SphereConvexHull.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleCapsule.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleConvexHull.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/BoxCapsule.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxBox.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/BoxConvexHull.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/ConvexHullConvexHull.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/BoxCapsule.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/CapsuleCapsule.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereBox.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereCapsule.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/SphereSphere.h>
 
 // Tests Shape vs Non-Convex Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereMeshTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleMeshTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxMeshTriangle.h>
-#include <Quanta/Collisions/NarrowPhase/Tests/ConvexHullMeshTriangle.h>
 
 // Tests Dynamic Shape vs Non-Convex Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleMeshTriangle.h>
@@ -60,11 +55,10 @@ namespace Quanta
 	// nullptr: no test written yet.
 	constexpr CollideFunction collideTable[(int)ShapeType::Count][(int)ShapeType::Count] =
 	{
-		//              Sphere									Box								Capsule								 ConvexHull
-		/* Sphere		*/ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test>,	 TestShapes<Sphere, ConvexHull, Test>		},
-		/* Box			*/ { nullptr,							TestShapes<Box, Box, Test>,		TestShapes<Box, Capsule, Test>,		 TestShapes<Box, ConvexHull, Test>			},
-		/* Capsule		*/ { nullptr,							nullptr,						TestShapes<Capsule, Capsule, Test>,	 TestShapes<Capsule, ConvexHull, Test>		},
-		/* ConvexHull	*/ { nullptr,							nullptr,						nullptr,							 TestShapes<ConvexHull, ConvexHull, Test>	}
+		//              Sphere								Box								Capsule
+		/* Sphere  */ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test>	},
+		/* Box     */ { nullptr,							TestShapes<Box, Box, Test>,		TestShapes<Box, Capsule, Test>		},
+		/* Capsule */ { nullptr,							nullptr,						TestShapes<Capsule, Capsule, Test>	},
 	};
 
 	// Tests two shapes. Outputs the manifold's normal points from A towards B.
@@ -99,8 +93,6 @@ namespace Quanta
 			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Capsule>(shape), pose, margin, out);
 		case ShapeType::Box:     
 			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Box>(shape), pose, margin, out);
-		case ShapeType::ConvexHull:
-			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<ConvexHull>(shape), pose, margin, out);
 		default:                return false;   // TODO: Capsule & Box
 		}
 	}
