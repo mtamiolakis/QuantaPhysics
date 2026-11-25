@@ -104,7 +104,6 @@ namespace Quanta
 		void Validate(const Sphere& sphere, const Math::Pose& pose) const;
 		void Validate(const Box& box, const Math::Pose& pose) const;
 		void Validate(const Capsule& capsule, const Math::Pose& pose) const;
-		void Validate(const ConvexHullDescription& desc) const;
 
 		// ------ Feedback logs for legal but surprising input (PhysicsWorldValidation.cpp): empty without QT_ENABLE_DIAGNOSTICS ------
 		void WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const;

@@ -11,7 +11,6 @@ namespace Quanta
 		int removedContacts = 0;    // Pairs gone, or no manifold
 		int reusedPoints = 0;       // Points of the reused contacts
 		int carriedAnchors = 0;     // Of those, points that kept their anchors
-		int cachedContacts = 0;     // Kept as they were, without the narrow phase: the pair barely moved
 
 		ContactCacheStats operator+(const ContactCacheStats& rhs)
 		{
@@ -23,7 +22,6 @@ namespace Quanta
 			res.removedContacts = removedContacts + rhs.removedContacts;
 			res.reusedPoints = reusedPoints + rhs.reusedPoints;
 			res.carriedAnchors = carriedAnchors + rhs.carriedAnchors;
-			res.cachedContacts = cachedContacts + rhs.cachedContacts;
 
 			return res;
 		}

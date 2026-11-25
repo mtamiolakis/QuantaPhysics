@@ -381,15 +381,6 @@ namespace Quanta::Math
 			: col{ {m00, m10, m20}, {m01, m11, m21}, {m02,m12,m22} }
 		{}
 
-		// Creates a matrix filled with the given number
-		static Matrix3x3 FromNumber(const float number)
-		{
-			Matrix3x3 m;
-			m.col[0] = m.col[1] = m.col[2] = Math::Vector3::FromNumber(number);
-
-			return m;
-		}
-
 		// Creates a diagonal matrix from the given vector.
 		static Matrix3x3 Diagonal(const Vector3& d)
 		{
