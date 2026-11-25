@@ -29,11 +29,13 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/SpherePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsulePoint.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxPoint.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/ConvexHullPoint.h>
 
 // Tests Shape vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/ConvexHullTriangle.h>
 
 // Tests Particle vs Dynamic Shape Triangle
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleTriangle.h>
@@ -113,6 +115,7 @@ namespace Quanta
 		case ShapeType::Sphere:  return Test(shapes.Get<Sphere>(shape), pose, p, radius, margin, out);
 		case ShapeType::Box:     return Test(shapes.Get<Box>(shape), pose, p, radius, margin, out);
 		case ShapeType::Capsule: return Test(shapes.Get<Capsule>(shape), pose, p, radius, margin, out);
+		case ShapeType::ConvexHull: return Test(shapes.Get<ConvexHull>(shape), pose, p, radius, margin, out);
 		default: return false;
 		}
 	}
@@ -128,6 +131,13 @@ namespace Quanta
 		case ShapeType::Sphere:  return Test(shapes.Get<Sphere>(shape), pose, capsule, capsulePose, margin, out);
 		case ShapeType::Box:     return Test(shapes.Get<Box>(shape), pose, capsule, capsulePose, margin, out);
 		case ShapeType::Capsule: return Test(shapes.Get<Capsule>(shape), pose, capsule, capsulePose, margin, out);
+		case ShapeType::ConvexHull:
+		{
+			// The capsule-hull test's normal points from the capsule: turn it to point from the hull.
+			const bool touching = Test(capsule, capsulePose, shapes.Get<ConvexHull>(shape), pose, margin, out);
+			out.normal = -out.normal;
+			return touching;
+		}
 		default: return false;
 		}
 	}
@@ -141,6 +151,7 @@ namespace Quanta
 		case ShapeType::Sphere:		return Test(shapes.Get<Sphere>(shape), pose, a, b, c, outward, thickness, margin, out);
 		case ShapeType::Capsule:    return Test(shapes.Get<Capsule>(shape), pose, a, b, c, outward, thickness, margin, out);
 		case ShapeType::Box:		return Test(shapes.Get<Box>(shape), pose, a, b, c, outward, thickness, margin, out);
+		case ShapeType::ConvexHull:	return Test(shapes.Get<ConvexHull>(shape), pose, a, b, c, outward, thickness, margin, out);
 		default: return false;
 		}
 	}
