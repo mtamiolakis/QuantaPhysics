@@ -16,7 +16,7 @@
 #include <Demo/Softbodies/SoftbodyBowl.h>
 #include <Demo/Softbodies/SoftbodyTumbler.h>
 #include <Demo/Softbodies/SoftbodyMeshRamp.h>
-
+#include <Demo/Rigidbodies/ConvexHull.h>
 
 // Softbodies
 #include <Demo/Softbodies/MeshBinding.h>
@@ -42,6 +42,7 @@ namespace QuantaRenderer::Demos
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
 		{ "Rigidbodies", "Friction", &Create<Ramps> },
 		{ "Rigidbodies", "Stacking", &Create<Stacking> },
+		{ "Rigidbodies", "ConvexShapes", &Create<ConvexHull> },
 
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Softbodies", "Mesh Ramp", &Create<SoftbodyMeshRamp> },

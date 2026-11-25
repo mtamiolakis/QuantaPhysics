@@ -118,6 +118,142 @@ namespace QuantaRenderer::Demos::Utilities
 		return SpawnCapsule(physicsWorld, pose, 0.5f, 2.0f);
 	}
 
+	// A dynamic body with a convex hull collider built from all the meshes of a model file, scaled.
+	// Returns an invalid handle if the hull couldn't be built.
+	inline Quanta::RigidbodyHandle SpawnConvexHull(Quanta::PhysicsWorld* physicsWorld, const char* path, const Quanta::Math::Pose& pose,
+		float scale = 1.0f, float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		Model model = LoadModel(path);
+
+		std::vector<Math::Vector3> points;
+		for (int m = 0; m < model.meshCount; m++)
+		{
+			const Mesh& mesh = model.meshes[m];
+			for (int v = 0; v < mesh.vertexCount; v++)
+				points.push_back(scale * Math::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
+		}
+
+		UnloadModel(model);
+
+		// The hull is centred on its centre of mass: 'center' puts it back where the model has it.
+		ConvexHullBuilder builder;
+		ConvexHullDescription desc;
+		Math::Vector3 center;
+		if (points.empty() || !Succeeded(builder.Build(points, desc, center)))
+		{
+			printf("Couldn't build a convex hull from %s\n", path);
+			return {};
+		}
+
+		RigidbodyDescription rb = {};
+		rb.SetMass(mass);
+
+		const RigidbodyHandle body = physicsWorld->Add(rb, pose);
+		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(desc), Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+		return body;
+	}
+
+	// Spawns a triangle mesh from a given model file.
+	inline Quanta::ColliderHandle SpawnTriangleMesh(Quanta::PhysicsWorld* physicsWorld, const char* path, float scale, Quanta::Math::Vector3 position,
+		float activeEdgeAngle = 10.0f * Quanta::Math::kDegToRad, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		Model model = LoadModel(path);
+
+		TriangleMeshDescription desc;
+		desc.activeEdgeAngle = activeEdgeAngle;
+
+		for (int m = 0; m < model.meshCount; m++)
+		{
+			const Mesh& mesh = model.meshes[m];
+			const uint32_t first = (uint32_t)desc.vertices.size();
+
+			for (int v = 0; v < mesh.vertexCount; v++)
+				desc.vertices.push_back(scale * Math::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
+
+			for (int i = 0; i < 3 * mesh.triangleCount; i++)
+				desc.indices.push_back(first + (mesh.indices != nullptr ? (uint32_t)mesh.indices[i] : (uint32_t)i));
+		}
+
+		UnloadModel(model);
+
+		if (desc.vertices.empty())
+		{
+			printf("Couldn't load a triangle mesh from %s\n", path);
+			return {};
+		}
+
+		desc.Weld();
+
+		const ShapeHandle shape = physicsWorld->Add(desc);
+		return physicsWorld->Add(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
+	}
+
+	// Spawns a heightfield from an image. 'holesPath' is an optional, additional mask image for specifying holes.
+	inline Quanta::ColliderHandle SpawnHeightField(Quanta::PhysicsWorld* physicsWorld, const char* path, float cellSize, float height, Quanta::Math::Vector3 position,
+		const char* holesPath = nullptr, float activeEdgeAngle = 10.0f * Quanta::Math::kDegToRad, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		Image image = LoadImage(path);
+		if (image.data == nullptr || image.width < 2 || image.height < 2)
+		{
+			printf("Couldn't load a height map from %s\n", path);
+			UnloadImage(image);
+			return {};
+		}
+
+		// RGBA8 whatever the file's format: a 16-bit map is cut to 8 bits here.
+		Color* pixels = LoadImageColors(image);
+
+		HeightFieldDescription desc;
+		desc.countX = (uint32_t)image.width;
+		desc.countZ = (uint32_t)image.height;
+		desc.scale = Math::Vector3(cellSize, height, cellSize);
+		desc.activeEdgeAngle = activeEdgeAngle;
+		desc.heights.resize((size_t)desc.countX * desc.countZ);
+
+		for (size_t i = 0; i < desc.heights.size(); i++)
+			desc.heights[i] = (float)pixels[i].r / 255.0f;
+
+		UnloadImageColors(pixels);
+		UnloadImage(image);
+
+		if (holesPath != nullptr)
+		{
+			Image mask = LoadImage(holesPath);
+			const uint32_t cellsX = desc.countX - 1;
+			const uint32_t cellsZ = desc.countZ - 1;
+
+			const bool perCell = (uint32_t)mask.width == cellsX && (uint32_t)mask.height == cellsZ;
+			const bool perSample = (uint32_t)mask.width == desc.countX && (uint32_t)mask.height == desc.countZ;
+
+			if (mask.data != nullptr && (perCell || perSample))
+			{
+				Color* maskPixels = LoadImageColors(mask);
+				desc.holes.resize((size_t)cellsX * cellsZ);
+
+				for (uint32_t z = 0; z < cellsZ; z++)
+					for (uint32_t x = 0; x < cellsX; x++)
+						desc.holes[z * cellsX + x] = maskPixels[z * (uint32_t)mask.width + x].r < 128 ? 1 : 0;
+
+				UnloadImageColors(maskPixels);
+			}
+			else
+			{
+				printf("Couldn't use the hole mask %s: it must be %ux%u or %ux%u\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
+			}
+
+			UnloadImage(mask);
+		}
+
+		const ShapeHandle shape = physicsWorld->Add(desc);
+		return physicsWorld->Add(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
+	}
+
 	// A dynamic body with one collider of 'shape', its inertia from the shape and mass.
 	template <typename TShape>
 	inline Quanta::RigidbodyHandle SpawnShapeBody(Quanta::PhysicsWorld* physicsWorld, const TShape& shape, const Quanta::Math::Pose& pose, float mass, int layer, Quanta::SurfaceMaterialHandle material)
@@ -130,6 +266,42 @@ namespace QuantaRenderer::Demos::Utilities
 		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
 		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
+	}
+
+	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centred on 'origin' in x and z,
+	// rising from it in y. 'spacing' is the distance between neighbours' centres on each axis. 'center' is the collider's local position.
+	inline std::vector<Quanta::RigidbodyHandle> SpawnGrid(Quanta::PhysicsWorld* physicsWorld, Quanta::ShapeHandle shape, const Quanta::Math::Vector3& center,
+		const Quanta::Math::Vector3& origin, int countX, int countY, int countZ, const Quanta::Math::Vector3& spacing,
+		float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		std::vector<RigidbodyHandle> bodies;
+		bodies.reserve((size_t)countX * countY * countZ);
+
+		// Offsets so the grid is centred in x and z.
+		const float startX = origin.x - 0.5f * spacing.x * (float)(countX - 1);
+		const float startZ = origin.z - 0.5f * spacing.z * (float)(countZ - 1);
+
+		for (int y = 0; y < countY; y++)
+		{
+			for (int z = 0; z < countZ; z++)
+			{
+				for (int x = 0; x < countX; x++)
+				{
+					const Math::Vector3 position(startX + spacing.x * (float)x, origin.y + spacing.y * (float)y, startZ + spacing.z * (float)z);
+
+					RigidbodyDescription desc = {};
+					desc.SetMass(mass);
+
+					const RigidbodyHandle body = physicsWorld->Add(desc, Math::Pose(position, Math::Quaternion::Identity()));
+					physicsWorld->Add(ColliderDescription(body, shape, Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+					bodies.push_back(body);
+				}
+			}
+		}
+
+		return bodies;
 	}
 
 	// ------ Ragdoll ------

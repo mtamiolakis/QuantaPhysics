@@ -419,6 +419,9 @@ namespace Quanta
 			QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
 			Validate(desc);
 			surfaceMaterials.Update(handle, desc);
+
+			// Cached contacts carry the old material: make every pair detect again.
+			contactCache.ForceClearDetectionPoses();
 		}
 
 		void Remove(const SurfaceMaterialHandle handle)

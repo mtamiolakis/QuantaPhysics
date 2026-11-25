@@ -230,6 +230,9 @@ namespace Quanta
 
 		physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial = material;
 
+		// Cached contacts carry the old material: make every pair detect again.
+		physicsWorld->contactCache.ForceClearDetectionPoses();
+
 		WakeAffectedBodies();
 	}
 }
