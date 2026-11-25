@@ -10,7 +10,7 @@ namespace Quanta
 		Sphere,
 		Box,
 		Capsule,
-		ConvexHull,
+		//ConvexHull,
 
 		// Non-Convex
 		TriangleMesh,

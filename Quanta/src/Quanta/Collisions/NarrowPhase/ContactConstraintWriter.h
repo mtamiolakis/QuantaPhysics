@@ -17,12 +17,6 @@ namespace Quanta
 			: cache(cache), constraints(constraints), rigidbodies(rigidbodies)
 		{}
 
-		// Try to reuse the pair's last contact if its colliders barely moved since it was made.
-		bool TryReuse(const PairContext& c)
-		{
-			return cache.TryReuse(c.channel, c.pair, c.PoseA(), c.PoseB(), c.colliderA.localPose, c.colliderB.localPose);
-		}
-
 		// Convex-Convex
 		void WriteConvex(const PairContext& c, const ContactManifold& manifold)
 		{
@@ -52,7 +46,7 @@ namespace Quanta
 				cc.points[i].correctionLambda = 0.0f;
 			}
 
-			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints, ContactDetectionPose::Make(c.PoseA(), c.PoseB(), c.colliderA.localPose, c.colliderB.localPose));
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Convex-NonConvex
@@ -87,7 +81,7 @@ namespace Quanta
 				cc.points[i].triangle = p.triangle;
 			}
 
-			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints, ContactDetectionPose::Make(c.PoseA(), c.PoseB(), c.colliderA.localPose, c.colliderB.localPose));
+			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints);
 		}
 
 		// Softbody Particle - Rigid

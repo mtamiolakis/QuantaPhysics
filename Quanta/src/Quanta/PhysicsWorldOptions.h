@@ -19,8 +19,6 @@ namespace Quanta
 		float broadPhaseMargin = 0.1f;      // Broad phase: how far a collider can move before its tree bounds are updated.
 		float speculativeDistance = 0.02f;	// Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
 		float softSpeculativeDistance = 0.01f;	// The same for softbody contacts. They are rebuilt every substep, so they need less room than rigid ones (once per step).
-		float contactReuseDistance = 0.002f;	// If the relative position of two bodies compared to the last step is less than this, the narrow phase will be skipped and the last contact data will be reused.
-		float contactReuseAngle = 2.0f * Math::kDegToRad;	// If the relative angle of two bodies compared to the last step is less than this, the narrow phase will be skipped and the last contact data will be reused.
 
 		CollisionMatrix collisionMatrix;
 
@@ -49,8 +47,6 @@ namespace Quanta
 			pw.broadPhaseMargin = 0.02f;
 			pw.speculativeDistance = 0.01f;
 			pw.softSpeculativeDistance = 0.01f;
-			pw.contactReuseDistance = 0.002f;
-			pw.contactReuseAngle = 2.0f * Math::kDegToRad;
 
 			pw.collisionMatrix = CollisionMatrix();
 

@@ -11,7 +11,6 @@
 
 #include <Quanta/Collections/ThreadPool.h>
 #include <Quanta/Utilities/ParallelFor.h>
-#include <Quanta/Math/Math.h>
 
 #include <stdint.h>
 #include <vector>
@@ -21,28 +20,6 @@
 
 namespace Quanta
 {
-	// The pose that the collision detected. Used to skip narrow phase on awake non-moving piles.
-	struct ContactDetectionPose
-	{
-		Math::Vector3 offset;           // B's position minus A's, world
-		Math::Quaternion rotationA;     // World
-		Math::Quaternion rotationB;
-		Math::Pose localA;
-		Math::Pose localB;
-		uint32_t generation = 0;        // Matches the cache's while the contact may be reused
-
-		static ContactDetectionPose Make(const Math::Pose& poseA, const Math::Pose& poseB, const Math::Pose& localA, const Math::Pose& localB)
-		{
-			ContactDetectionPose pose;
-			pose.offset = poseB.position - poseA.position;
-			pose.rotationA = poseA.rotation;
-			pose.rotationB = poseB.rotation;
-			pose.localA = localA;
-			pose.localB = localB;
-			return pose;
-		}
-	};
-
 	// A storage for contacts.
 	// After narrow phase, contacts are added/updated/removed from the cache
 	// The solver then gets the contacts from the cache.
@@ -61,7 +38,6 @@ namespace Quanta
 		{
 			std::vector<T> constraints;				// Constraints.
 			std::vector<ColliderPair> pairs;		// The pair that generated the constraint.
-			std::vector<ContactDetectionPose> poses;// Where the pair's colliders were
 
 			// Existing contacts whose point count changed: moved to their new lanes on one thread.
 			std::vector<T> moves;
@@ -71,7 +47,6 @@ namespace Quanta
 			{
 				constraints.clear();
 				pairs.clear();
-				poses.clear();
 				moves.clear();
 				moveHandles.clear();
 			}
@@ -95,7 +70,6 @@ namespace Quanta
 			int reusedContacts = 0;
 			int reusedPoints = 0;
 			int carriedAnchors = 0;
-			int cachedContacts = 0;
 
 			template <typename T>
 			void Add(const T& constraint, ColliderPair pair)
@@ -104,14 +78,6 @@ namespace Quanta
 
 				stream.constraints.push_back(constraint);
 				stream.pairs.push_back(pair);
-			}
-
-			// Rigid pairs also keep the poses the contact was made at.
-			template <typename T>
-			void Add(const T& constraint, ColliderPair pair, const ContactDetectionPose& pose)
-			{
-				Add(constraint, pair);
-				std::get<ConstraintStream<T>>(streams).poses.push_back(pose);
 			}
 
 			template <typename T>
@@ -130,20 +96,13 @@ namespace Quanta
 			void Clear()
 			{
 				std::apply([](auto&... stream) { ((stream.Clear()), ...); }, streams);
-				reusedContacts = reusedPoints = carriedAnchors = cachedContacts = 0;
+				reusedContacts = reusedPoints = carriedAnchors = 0;
 			}
 		};
 
 		std::unordered_map<ColliderPair, ContactConstraintHandle, ColliderPair::Hash> pairToConstraint;	// Pair to ConstraintHandle
 		std::vector<ColliderPair> constraintToPair;		// ConstraintHandle to Pair
 		std::vector<uint8_t> constraintToPairFlags;		// ConstraintHandle to Flags
-
-		std::vector<ContactDetectionPose> constraintToPose;	// ConstraintHandle to the poses its contact was made at
-
-		uint32_t poseGeneration = 1;	// Bumped to forget every pose. Starts above the default, so new slots never match
-		bool reuseEnabled = false;
-		float reuseDistanceSqr = 0.0f;
-		float reuseCosHalfAngle = 1.0f;
 
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
 		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
@@ -162,7 +121,6 @@ namespace Quanta
 			{
 				constraintToPairFlags.resize(index + 1, 0);
 				constraintToPair.resize(index + 1);
-				constraintToPose.resize(index + 1);
 			}
 		}
 
@@ -231,7 +189,6 @@ namespace Quanta
 					EnsureHandle(handle);
 					constraintToPair[handle] = pair;
 					constraintToPairFlags[handle] = 0;
-					constraintToPose[handle] = stream.poses[i];
 
 					const bool inserted = pairToConstraint.emplace(pair, handle).second;
 				}
@@ -240,8 +197,7 @@ namespace Quanta
 				stats.reusedContacts += channel.reusedContacts;
 				stats.reusedPoints += channel.reusedPoints;
 				stats.carriedAnchors += channel.carriedAnchors;
-				stats.cachedContacts += channel.cachedContacts;
-				channel.reusedContacts = channel.reusedPoints = channel.carriedAnchors= channel.cachedContacts = 0;
+				channel.reusedContacts = channel.reusedPoints = channel.carriedAnchors = 0;
 
 				stream.Clear();
 			}
@@ -352,14 +308,10 @@ namespace Quanta
 		}
 
 		// Updates the constraint of the pair immediately if it exists or
-		// queues a new constraint to be added on the next flush. Rigid pairs also keep the poses it was made at.
+		// queues a new constraint to be added on the next flush.
 		template <typename T>
-		void UpdateOrQueueAdd(int channel, const T& constraint, ColliderPair pair, ContactConstraintCollection& contactConstraints,
-			const ContactDetectionPose& pose = {})
+		void UpdateOrQueueAdd(int channel, const T& constraint, ColliderPair pair, ContactConstraintCollection& contactConstraints)
 		{
-			ContactDetectionPose stamped = pose;
-			stamped.generation = poseGeneration;
-
 			// For now we only cache rigid-rigid pairs.
 			if constexpr (T::Type == ContactConstraintType::RigidRigid || T::Type == ContactConstraintType::RigidRigidNonConvex)
 			{
@@ -394,7 +346,6 @@ namespace Quanta
 					}
 
 					constraintToPairFlags[handle] |= Updated;
-					constraintToPose[handle] = stamped;
 
 					ContactConstraintChannel& stats = pendingAdd[channel];
 					stats.reusedContacts++;
@@ -403,60 +354,9 @@ namespace Quanta
 
 					return;
 				}
-				
-				pendingAdd[channel].Add(constraint, pair, stamped);
 			}
-			else
-			{
-				pendingAdd[channel].Add(constraint, pair);
-			}
-		}
-
-		// Keeps the pair's contact as it is, without the narrow phase, when its colliders barely moved relative to each other, didn't turn,
-		// and kept their place on their bodies since the contact was made.
-		bool TryReuse(int channel, ColliderPair pair, const Math::Pose& poseA, const Math::Pose& poseB, const Math::Pose& localA, const Math::Pose& localB)
-		{
-			if (!reuseEnabled)
-				return false;
-
-			const auto it = pairToConstraint.find(pair);
-			if (it == pairToConstraint.end())
-				return false;
-
-			const ContactConstraintHandle handle = it->second;
-			const ContactDetectionPose& detected = constraintToPose[handle];
-
-			if (detected.generation != poseGeneration)
-				return false;
-
-			if (!(localA.position == detected.localA.position) || !(localA.rotation == detected.localA.rotation) ||
-				!(localB.position == detected.localB.position) || !(localB.rotation == detected.localB.rotation))
-				return false;
-
-			if (((poseB.position - poseA.position) - detected.offset).LengthSqr() > reuseDistanceSqr)
-				return false;
-
-			if (std::abs(Math::Quaternion::Dot(poseA.rotation, detected.rotationA)) < reuseCosHalfAngle ||
-				std::abs(Math::Quaternion::Dot(poseB.rotation, detected.rotationB)) < reuseCosHalfAngle)
-				return false;
-
-			constraintToPairFlags[handle] |= Updated;
-			pendingAdd[channel].cachedContacts++;
-			return true;
-		}
-
-		// Sets how far a pair must move/turn to keep its contact.
-		void SetReuseTolerance(float distance, float angle)
-		{
-			reuseEnabled = distance > 0.0f && angle > 0.0f;
-			reuseDistanceSqr = distance * distance;
-			reuseCosHalfAngle = std::cos(0.5f * angle);
-		}
-
-		// Makes every pair regenerate contacts.
-		void ForceClearDetectionPoses()
-		{
-			poseGeneration++;
+			
+			pendingAdd[channel].Add(constraint, pair);
 		}
 
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
@@ -485,10 +385,8 @@ namespace Quanta
 				{
 					QT_PROFILE_SCOPE("Add");
 				// 2. New pairs from every worker.
-				int removed = stats.removedContacts;
 				stats = AddQueued<RigidRigidContactConstraint>(contactCollection) +
 					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection);
-				stats.removedContacts = removed;
 				}
 			}
 		}
@@ -573,7 +471,6 @@ namespace Quanta
 			pairToConstraint.clear();
 			constraintToPair.clear();
 			constraintToPairFlags.clear();
-			constraintToPose.clear();
 			stats = {};
 		}
 	};

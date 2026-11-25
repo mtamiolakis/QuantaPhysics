@@ -50,13 +50,13 @@ namespace Quanta
 		}
 
 		// Computes the inertia tensor for a mass of 1.
-		Math::Matrix3x3 ComputeUnitInertiaTensor() const
+		Math::Vector3 ComputeUnitInertiaTensor() const
 		{
 			const float xSqr = halfExtents.x * halfExtents.x;
 			const float ySqr = halfExtents.y * halfExtents.y;
 			const float zSqr = halfExtents.z * halfExtents.z;
 
-			return Math::Matrix3x3::Diagonal(Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f));
+			return Math::Vector3((ySqr + zSqr) / 3.0f, (xSqr + zSqr) / 3.0f, (xSqr + ySqr) / 3.0f);
 		}
 
 		float ComputeVolume() const

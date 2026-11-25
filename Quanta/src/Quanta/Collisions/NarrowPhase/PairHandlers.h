@@ -29,10 +29,6 @@ namespace Quanta::PairHandlers
 	// Convex - Convex 
 	inline void ConvexConvex(PairContext& ctx)
 	{
-		// Try reuse if we almost the same as last step, to skip the narrow phase entirely.
-		if (ctx.writer.TryReuse(ctx))
-			return;
-
 		const Math::Vector3 approach = GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderA.owner, ctx.dt) 
 			- GetDisplacement(ctx.narrowCtx.rigidbodies, ctx.colliderB.owner, ctx.dt);
 		ctx.margin += approach.Length();
@@ -49,10 +45,6 @@ namespace Quanta::PairHandlers
 	void CollideConvexNonConvex(PairContext& ctx, const NonConvexShape& mesh, bool meshIsA)
 	{
 		using Math::Vector3;
-
-		// Try reuse if we almost the same as last step, to skip the narrow phase entirely.
-		if (ctx.writer.TryReuse(ctx))
-			return;
 
 		const Collider& convex = meshIsA ? ctx.colliderB : ctx.colliderA;
 		const Math::Pose& meshPose = meshIsA ? ctx.PoseA() : ctx.PoseB();

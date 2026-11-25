@@ -45,7 +45,7 @@ namespace Quanta
 		}
 
 		// Computes the inertia tensor for a mass of 1.
-		Math::Matrix3x3 ComputeUnitInertiaTensor() const
+		Math::Vector3 ComputeUnitInertiaTensor() const
 		{
 			const float r2 = radius * radius;
 			const float h = 2.0f * halfHeight;   // Length of the cylindrical part
@@ -65,7 +65,7 @@ namespace Quanta
 				cylinderMass * (0.25f * r2 + h * h / 12.0f) +
 				sphereMass * (0.4f * r2 + 0.25f * h * h + 0.375f * h * radius);
 
-			return Math::Matrix3x3::Diagonal(Math::Vector3(transverse, axial, transverse));
+			return Math::Vector3(transverse, axial, transverse);
 		}
 
 		float ComputeVolume() const
