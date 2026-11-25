@@ -36,7 +36,7 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Softbodies: %d", world->GetSoftbodyCount());
 		ImGui::TextDisabled("Joints: %d", world->GetJointCount());
 		const Quanta::ContactCacheStats& s = world->GetContactCacheStats();
-		ImGui::TextDisabled("Contacts: %d (reused %d, added %d, removed %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts);
+		ImGui::TextDisabled("Contacts: %d (updated %d, added %d, removed %d, reused %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts, s.cachedContacts);
 		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.reusedPoints);
 		if (options.enableSleeping)
 		{
@@ -99,6 +99,11 @@ namespace QuantaRenderer::UI
 
 		ImGui::DragFloat("Soft speculative distance", &options.softSpeculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Softbody contacts are made this far before shapes touch.");
+
+		ImGui::DragFloat("Contact Reuse Distance", &options.contactReuseDistance, 0.00005f, 0.0f, options.speculativeDistance, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		float angle = Quanta::Math::kRadToDeg * options.contactReuseAngle;
+		ImGui::DragFloat("Contact Reuse Angle", &angle, 0.05f, 0.0f, 10.0f, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		options.contactReuseAngle = angle * Quanta::Math::kDegToRad;
 
 		if (ImGui::TreeNode("Layer collision matrix"))
 		{
