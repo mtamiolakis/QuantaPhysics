@@ -19,6 +19,7 @@
 #include <Quanta/Collisions/NarrowPhase/Tests/SphereMeshTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/CapsuleMeshTriangle.h>
 #include <Quanta/Collisions/NarrowPhase/Tests/BoxMeshTriangle.h>
+#include <Quanta/Collisions/NarrowPhase/Tests/ConvexHullMeshTriangle.h>
 
 // Tests Dynamic Shape vs Non-Convex Shape
 #include <Quanta/Collisions/NarrowPhase/Tests/ParticleMeshTriangle.h>
@@ -98,6 +99,8 @@ namespace Quanta
 			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Capsule>(shape), pose, margin, out);
 		case ShapeType::Box:     
 			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<Box>(shape), pose, margin, out);
+		case ShapeType::ConvexHull:
+			return TestMeshTriangle(a, b, c, faceNormal, shapes.Get<ConvexHull>(shape), pose, margin, out);
 		default:                return false;   // TODO: Capsule & Box
 		}
 	}

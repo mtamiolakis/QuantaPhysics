@@ -104,6 +104,7 @@ namespace Quanta::HullSatDetail
 		Vector3 p;
 		uint16_t id;
 		uint16_t tag;
+		uint16_t feature; // For triangle tests, it stores the triangle feature  it lies on.
 	};
 
 	struct ClipScratch
@@ -123,7 +124,7 @@ namespace Quanta::HullSatDetail
 	}
 
 	// Keeps the part of a polygon where dot(p, normal) <= offset.
-	inline void ClipPolygon(const std::vector<ClipVertex>& in, const Vector3& normal, float offset, uint16_t plane, std::vector<ClipVertex>& out)
+	inline void ClipPolygon(const std::vector<ClipVertex>& in, const Vector3& normal, float offset, uint16_t plane, std::vector<ClipVertex>& out, uint16_t featureMask = 0b111)
 	{
 		out.clear();
 
@@ -147,6 +148,7 @@ namespace Quanta::HullSatDetail
 				ClipVertex v;
 				v.p = current.p + t * (next.p - current.p);
 				v.id = (uint16_t)(0x80 | ((current.tag * 8 + plane) & 0x7F));
+				v.feature = (uint16_t)((current.feature | next.feature) & featureMask);
 
 				// Leaving the kept side: the next edge runs along the clip plane. Entering: along the edge it crossed.
 				v.tag = currentDistance < 0.0f ? (uint16_t)(0x100 + plane) : current.tag;
