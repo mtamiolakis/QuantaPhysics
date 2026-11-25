@@ -268,6 +268,42 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
+	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centred on 'origin' in x and z,
+	// rising from it in y. 'spacing' is the distance between neighbours' centres on each axis. 'center' is the collider's local position.
+	inline std::vector<Quanta::RigidbodyHandle> SpawnGrid(Quanta::PhysicsWorld* physicsWorld, Quanta::ShapeHandle shape, const Quanta::Math::Vector3& center,
+		const Quanta::Math::Vector3& origin, int countX, int countY, int countZ, const Quanta::Math::Vector3& spacing,
+		float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	{
+		using namespace Quanta;
+
+		std::vector<RigidbodyHandle> bodies;
+		bodies.reserve((size_t)countX * countY * countZ);
+
+		// Offsets so the grid is centred in x and z.
+		const float startX = origin.x - 0.5f * spacing.x * (float)(countX - 1);
+		const float startZ = origin.z - 0.5f * spacing.z * (float)(countZ - 1);
+
+		for (int y = 0; y < countY; y++)
+		{
+			for (int z = 0; z < countZ; z++)
+			{
+				for (int x = 0; x < countX; x++)
+				{
+					const Math::Vector3 position(startX + spacing.x * (float)x, origin.y + spacing.y * (float)y, startZ + spacing.z * (float)z);
+
+					RigidbodyDescription desc = {};
+					desc.SetMass(mass);
+
+					const RigidbodyHandle body = physicsWorld->Add(desc, Math::Pose(position, Math::Quaternion::Identity()));
+					physicsWorld->Add(ColliderDescription(body, shape, Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+					bodies.push_back(body);
+				}
+			}
+		}
+
+		return bodies;
+	}
+
 	// ------ Ragdoll ------
 
 	// The bodies and joints of a ragdoll spawned by SpawnRagdoll. Left and right are the ragdoll's own.
