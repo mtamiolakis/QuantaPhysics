@@ -26,6 +26,9 @@
 #include <Quanta/Shapes/SoftbodyParticlesShape.h>
 #include <Quanta/Shapes/SoftbodySegmentsShape.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShape.h>
+#include <Quanta/Shapes/ConvexHullDescription.h>
+#include <Quanta/Shapes/ConvexHullBuilder.h>
+#include <Quanta/Shapes/ConvexHull.h>
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
@@ -61,7 +64,7 @@ namespace Quanta
 		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order");
 	};
 
-	using AllShapes = ShapeList<Sphere, Box, Capsule, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodySegmentsShape, SoftbodyTrianglesShape>;
+	using AllShapes = ShapeList<Sphere, Box, Capsule, ConvexHull, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodySegmentsShape, SoftbodyTrianglesShape>;
 
 	class ShapeCollection
 	{
@@ -111,6 +114,13 @@ namespace Quanta
 			const int index = GetTypeSet<Capsule>().Add(desc);
 
 			return ShapeHandle(Capsule::Type, index);
+		}
+
+		ShapeHandle Add(const ConvexHullDescription& desc)
+		{
+			const int index = GetTypeSet<ConvexHull>().Add(desc);
+
+			return ShapeHandle(ConvexHull::Type, index);
 		}
 
 		ShapeHandle Add(const TriangleMeshDescription& desc)
@@ -165,6 +175,9 @@ namespace Quanta
 				case ShapeType::Capsule:
 					GetTypeSet<Capsule>().Remove(shapeIndex);
 					break;
+				case ShapeType::ConvexHull:
+					GetTypeSet<ConvexHull>().Remove(shapeIndex);
+					break;
 
 				// Non-Convex
 				case ShapeType::TriangleMesh:
@@ -196,6 +209,7 @@ namespace Quanta
 			case ShapeType::Sphere:            return GetTypeSet<Sphere>().ShapeExists(index);
 			case ShapeType::Box:               return GetTypeSet<Box>().ShapeExists(index);
 			case ShapeType::Capsule:           return GetTypeSet<Capsule>().ShapeExists(index);
+			case ShapeType::ConvexHull:        return GetTypeSet<ConvexHull>().ShapeExists(index);
 			case ShapeType::TriangleMesh:      return GetTypeSet<TriangleMesh>().ShapeExists(index);
 			case ShapeType::HeightField:       return GetTypeSet<HeightField>().ShapeExists(index);
 			case ShapeType::SoftbodyParticles: return GetTypeSet<SoftbodyParticlesShape>().ShapeExists(index);
@@ -244,6 +258,8 @@ namespace Quanta
 				return GetTypeSet<Box>().shapes[shapeIndex].ComputeBounds(worldPose);
 			case ShapeType::Capsule:
 				return GetTypeSet<Capsule>().shapes[shapeIndex].ComputeBounds(worldPose);
+			case ShapeType::ConvexHull:
+				return GetTypeSet<ConvexHull>().shapes[shapeIndex].ComputeBounds(worldPose);
 
 			case ShapeType::TriangleMesh:
 				return GetTypeSet<TriangleMesh>().shapes[shapeIndex].ComputeBounds(worldPose);
@@ -263,24 +279,20 @@ namespace Quanta
 		}
 
 		// The inertia tensor of a shape with mass of 1.
-		Quanta::Math::Vector3 ComputeUnitInertiaTensor(const ShapeHandle shape) const
+		Quanta::Math::Matrix3x3 ComputeUnitInertiaTensor(const ShapeHandle shape) const
 		{
 			switch (shape.GetShapeType())
 			{
 			case ShapeType::Sphere:
-			{
 				return Get<Sphere>(shape).ComputeUnitInertiaTensor();
-			}
 			case ShapeType::Box:
-			{
 				return Get<Box>(shape).ComputeUnitInertiaTensor();
-			}
 			case ShapeType::Capsule:
-			{
-				return Get <Capsule>(shape).ComputeUnitInertiaTensor();
-			}
+				return Get<Capsule>(shape).ComputeUnitInertiaTensor();
+			case ShapeType::ConvexHull:
+				return Get<ConvexHull>(shape).ComputeUnitInertiaTensor();
 			default:
-				return Math::Vector3::Zero();
+				return Math::Matrix3x3::FromNumber(0);
 			}
 		}
 
@@ -290,17 +302,13 @@ namespace Quanta
 			switch (shape.GetShapeType())
 			{
 			case ShapeType::Sphere:
-			{
 				return Get<Sphere>(shape).ComputeVolume();
-			}
 			case ShapeType::Box:
-			{
 				return Get<Box>(shape).ComputeVolume();
-			}
 			case ShapeType::Capsule:
-			{
-				return Get <Capsule>(shape).ComputeVolume();
-			}
+				return Get<Capsule>(shape).ComputeVolume();
+			case ShapeType::ConvexHull:
+				return Get<ConvexHull>(shape).ComputeVolume();
 			default:
 				return 0.0f;
 			}
