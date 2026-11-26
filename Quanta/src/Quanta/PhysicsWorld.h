@@ -50,6 +50,8 @@
 
 #include <Quanta/Queries/RaycastResult.h>
 #include <Quanta/Queries/RayTests.h>
+#include <Quanta/Queries/ShapecastResult.h>
+#include <Quanta/Queries/ShapecastTests.h>
 
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Softbodies/RaySoftbodyHit.h>
@@ -174,6 +176,94 @@ namespace Quanta
 					maxDistance = onHit(hit);
 					return maxDistance >= 0.0f;
 				});
+		}
+
+		// Sweeps the shape along the path against every collider it may hit, and calls onHit for each actual hit.
+		// onHit returns the distance to keep searching up to: the same value to keep everything,
+		// a shorter one to only accept nearer hits, or a negative one to stop.
+		template <typename T, typename OnHit>
+		void ShapecastQuery(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path,
+			const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit)
+		{
+			const Math::Pose start(path.origin, rotation);
+			const Math::Vector3 translation = path.distance * path.direction;
+
+			broadPhase.SweepBox(shape.ComputeBounds(start), path.direction, path.distance, [&](ColliderHandle c, float& maxDistance)
+				{
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					// Ignore trigger colliders
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					// TODO: triangle meshes and height fields (step 3), softbody shapes later. Skipped for now.
+					if (ShapeCollection::GetCategory(col.shape.GetShapeType()) != ShapeCategory::Convex)
+						return true;
+
+					const float maxFraction = path.distance > 0.0f ? maxDistance / path.distance : 0.0f;
+
+					ShapeCastHit shapeHit;
+					if (!CastConvex(shape, start, translation, maxFraction, col.shape, colliders.worldPose[c], shapes, shapeHit))
+						return true;
+
+					ShapecastResult hit;
+					hit.collider = c;
+					hit.owner = col.owner;
+					hit.distance = shapeHit.fraction * path.distance;
+					hit.worldPosition = shapeHit.point;
+					hit.worldNormal = shapeHit.normal;
+					hit.startedOverlapping = shapeHit.startedOverlapping;
+					hit.depth = shapeHit.depth;
+
+					maxDistance = onHit(hit);
+					return maxDistance >= 0.0f;
+				});
+		}
+
+		// Closest hit.
+		template <typename T>
+		bool ShapecastClosest(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			bool found = false;
+			ShapecastQuery(shape, rotation, path, layerMask, hitTriggers, [&](const ShapecastResult& h)
+				{
+					// A start overlap is as near as it gets: keep the first, stop.
+					hit = h;
+					found = true;
+					return h.startedOverlapping ? -1.0f : h.distance;
+				});
+			return found;
+		}
+
+		// Any hit: stop at the first.
+		template <typename T>
+		bool ShapecastAnyHit(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			bool found = false;
+			ShapecastQuery(shape, rotation, path, layerMask, hitTriggers, [&](const ShapecastResult& h)
+				{
+					hit = h;
+					found = true;
+					return -1.0f;
+				});
+			return found;
+		}
+
+		// Every hit, nearest first.
+		template <typename T>
+		int ShapecastAllHits(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
+		{
+			hits.clear();
+			ShapecastQuery(shape, rotation, path, layerMask, hitTriggers, [&](const ShapecastResult& h)
+				{
+					hits.push_back(h);
+					return path.distance;   // Keep the full length
+				});
+
+			std::sort(hits.begin(), hits.end(), [](const ShapecastResult& a, const ShapecastResult& b) { return a.distance < b.distance; });
+			return (int)hits.size();
 		}
 
 	public:
@@ -635,6 +725,72 @@ namespace Quanta
 			// Sort nearest - far.
 			std::sort(hits.begin(), hits.end(), [](const RaycastResult& a, const RaycastResult& b) { return a.distance < b.distance; });
 			return (int)hits.size();
+		}
+
+		// Closest hit.
+		bool Spherecast(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Sphere Cast");
+			Validate(path);
+			return ShapecastClosest(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, hit);
+		}
+
+		// Any hit: stop at the first.
+		bool SpherecastAny(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Sphere Cast Any");
+			Validate(path);
+			return ShapecastAnyHit(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, hit);
+		}
+
+		// Every hit, nearest first.
+		int SpherecastAll(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
+		{
+			QT_PROFILE_SCOPE("Sphere Cast All");
+			Validate(path);
+			return ShapecastAllHits(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, hits);
+		}
+
+		bool Capsulecast(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Capsule Cast");
+			Validate(path);
+			return ShapecastClosest(Capsule(capsule), rotation, path, layerMask, hitTriggers, hit);
+		}
+
+		bool CapsulecastAny(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Capsule Cast Any");
+			Validate(path);
+			return ShapecastAnyHit(Capsule(capsule), rotation, path, layerMask, hitTriggers, hit);
+		}
+
+		int CapsulecastAll(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
+		{
+			QT_PROFILE_SCOPE("Capsule Cast All");
+			Validate(path);
+			return ShapecastAllHits(Capsule(capsule), rotation, path, layerMask, hitTriggers, hits);
+		}
+
+		bool Boxcast(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Box Cast");
+			Validate(path);
+			return ShapecastClosest(Box(box), rotation, path, layerMask, hitTriggers, hit);
+		}
+
+		bool BoxcastAny(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
+		{
+			QT_PROFILE_SCOPE("Box Cast Any");
+			Validate(path);
+			return ShapecastAnyHit(Box(box), rotation, path, layerMask, hitTriggers, hit);
+		}
+
+		int BoxcastAll(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
+		{
+			QT_PROFILE_SCOPE("Box Cast All");
+			Validate(path);
+			return ShapecastAllHits(Box(box), rotation, path, layerMask, hitTriggers, hits);
 		}
 
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
