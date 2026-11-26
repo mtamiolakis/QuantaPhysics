@@ -17,6 +17,9 @@ namespace QuantaRenderer
 		// Capsules only: drawn from a cylinder and two spheres, which need the sizes separately.
 		float radius = 0.0f;
 		float halfHeight = 0.0f;   // half the length of the straight part.
+
+		// Many small ones(softbody particles and segments) : coarse meshes, so thousands stay cheap.
+		bool lowPoly = false;
 	};
 
 	struct ParticleItem

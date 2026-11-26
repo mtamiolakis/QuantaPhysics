@@ -69,6 +69,8 @@ namespace QuantaRenderer
 		Mesh sphere = {};
 		Mesh plane = {};
 		Mesh cylinder = {};
+		Mesh lowSphere = {};
+		Mesh lowCylinder = {};
 
 		// Single draws (surface meshes) and instanced draws (shapes).
 		Shader litShader = {};

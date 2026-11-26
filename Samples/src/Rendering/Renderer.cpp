@@ -57,6 +57,8 @@ namespace QuantaRenderer
 		sphere = GenMeshSphere(1.0f, 12, 24);
 		plane = GenMeshPlane(1.0f, 1.0f, 1, 1);
 		cylinder = GenMeshCylinder(1.0f, 1.0f, 32);  // radius 1, from y = 0 to y = 1, with end caps
+		lowSphere = GenMeshSphere(1.0f, 6, 8);
+		lowCylinder = GenMeshCylinder(1.0f, 1.0f, 8);
 
 		LoadLitShader(litShader, litLocations, Shaders::kLitVertex);
 		LoadLitShader(litInstancedShader, litInstancedLocations, Shaders::kLitInstancedVertex);
@@ -124,6 +126,8 @@ namespace QuantaRenderer
 		UnloadMesh(sphere);
 		UnloadMesh(plane);
 		UnloadMesh(cylinder);
+		UnloadMesh(lowSphere);
+		UnloadMesh(lowCylinder);
 
 		batches.clear();
 		loaded = false;
@@ -193,13 +197,21 @@ namespace QuantaRenderer
 
 		for (const ShapeItem& shape : list.shapes)
 		{
+			const Mesh* sphereMesh = shape.lowPoly ? &lowSphere : &sphere;
+
 			if (shape.kind == ShapeKind::Capsule)
 			{
 				Matrix parts[3];
 				CapsuleTransforms(shape, parts);
-				add(&cylinder, shape.color, parts[0]);
-				add(&sphere, shape.color, parts[1]);
-				add(&sphere, shape.color, parts[2]);
+				add(shape.lowPoly ? &lowCylinder : &cylinder, shape.color, parts[0]);
+				add(sphereMesh, shape.color, parts[1]);
+				add(sphereMesh, shape.color, parts[2]);
+				continue;
+			}
+
+			if (shape.kind == ShapeKind::Sphere)
+			{
+				add(sphereMesh, shape.color, shape.transform);
 				continue;
 			}
 
