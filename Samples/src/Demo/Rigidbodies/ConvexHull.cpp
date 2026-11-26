@@ -39,9 +39,8 @@ namespace QuantaRenderer::Demos
 		// Build hull
 		ConvexHullBuilder builder;
 		ConvexHullDescription desc;
-		Math::Vector3 center;
 
-		if (Succeeded(builder.Build(reinterpret_cast<Math::Vector3*>(m.meshes[0].vertices), m.meshes[0].vertexCount, desc, center)))
+		if (Succeeded(builder.Build(reinterpret_cast<Math::Vector3*>(m.meshes[0].vertices), m.meshes[0].vertexCount, desc, convexCenter)))
 		{
 			// Add the hull shape to the world
 			convexShape = physicsWorld.Add(desc);
@@ -68,6 +67,9 @@ namespace QuantaRenderer::Demos
 
 	void ConvexHull::SpawnRocks(int gridHeight)
 	{
+		if (!convexShape.IsValid())
+			return;
+
 		auto spawned = Utilities::SpawnGrid(&physicsWorld, convexShape, convexCenter, kSpawnPose.position, 15, 15, gridHeight, Quanta::Math::Vector3(.8f, .8f, .8f));
 
 		bodies.insert(bodies.begin(), spawned.begin(), spawned.end());
@@ -75,10 +77,11 @@ namespace QuantaRenderer::Demos
 	
 	void ConvexHull::RemoveRocks()
 	{
-		for (int i = bodies.size() - 1; i >= 0; i++)
+		for (int i = bodies.size() - 1; i >= 0; i--)
 		{
 			physicsWorld.Remove(bodies[i]);
 		}
+		bodies.clear();
 	}
 
 	void ConvexHull::DrawDescription()
