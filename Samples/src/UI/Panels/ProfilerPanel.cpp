@@ -208,10 +208,6 @@ namespace QuantaRenderer::UI
 			row("Not measured", other, (float)(other / step.average), &kOtherColor);
 
 		ImGui::EndTable();
-
-		// Timers nested inside each other (e.g. a scope inside "Solve") are counted twice in this sum.
-		if (measured > step.average * 1.01)
-			ImGui::TextDisabled("The timers add up to more than the step: some are timed inside others.");
 	}
 
 	void ProfilerPanel::DrawTable(const char* id, const std::vector<Entry>& entries, const std::unordered_map<std::string, History>& histories, bool perStep)
