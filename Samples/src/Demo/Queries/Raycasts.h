@@ -66,6 +66,5 @@ namespace QuantaRenderer::Demos
 		bool LoadBall();
 
 		void CastRays();
-		void DrawBallWireframe() const;
 	};
 }

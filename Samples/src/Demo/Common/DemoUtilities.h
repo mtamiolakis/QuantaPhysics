@@ -440,6 +440,8 @@ namespace QuantaRenderer::Demos::Utilities
 		return ragdoll;
 	}
 
+	// ------ Softbodies ------
+
 	// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
 	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc)
 	{
@@ -471,5 +473,39 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		return true;
+	}
+
+	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:
+	// ShapeType::SoftbodyParticles (spheres on the particles) or ShapeType::SoftbodyTriangles (the surface).
+	// Radius -1 picks it automatically. Returns an invalid handle if the import fails.
+	inline Quanta::SoftbodyHandle SpawnSoftbody(Quanta::PhysicsWorld* physicsWorld, const char* path, const Quanta::Math::Pose& pose,
+		Quanta::ShapeType shapeType = Quanta::ShapeType::SoftbodyTriangles, float scale = 1.0f, float mass = 1.0f,
+		float contactRadius = -1.0f, bool selfCollision = false)
+	{
+		using namespace Quanta;
+
+		SoftbodyDescription desc;
+		if (!ImportSoftbody(path, scale, mass, desc))
+			return {};
+
+		const SoftbodyHandle body = physicsWorld->Add(desc, pose);
+
+		ShapeHandle shape;
+		switch (shapeType)
+		{
+		case ShapeType::SoftbodyParticles:
+			shape = physicsWorld->Add(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
+			break;
+		case ShapeType::SoftbodyTriangles:
+			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, contactRadius, selfCollision));
+			break;
+		default:
+			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);
+			physicsWorld->Remove(body);
+			return {};
+		}
+
+		physicsWorld->Add(ColliderDescription(body, shape));
+		return body;
 	}
 }

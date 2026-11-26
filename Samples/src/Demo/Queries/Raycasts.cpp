@@ -160,7 +160,10 @@ namespace QuantaRenderer::Demos
 		if (type == BodyType::Rigid)
 			SpawnBox();
 		else
+		{
 			SpawnBall();
+			ballCollisionType = 0;
+		}
 	}
 
 	void Raycasts::SpawnBox()
@@ -282,27 +285,12 @@ namespace QuantaRenderer::Demos
 		if (hasBox)
 			SubmitRigidbodyColliderShapes(list, box, ORANGE);
 
-		// The renderer can't draw softbodies yet: the ball is drawn as a wireframe in DrawDebug.
-	}
-
-	void Raycasts::DrawBallWireframe() const
-	{
-		// GetReference isn't const in the engine, but this only reads.
-		const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(ball);
-
-		const Quanta::Particle* particles = ref.GetInternalParticles();
-		const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
-		const int edgeCount = ref.DistanceConstraintCount();
-
-		for (int i = 0; i < edgeCount; i++)
-			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
+		if(hasBall)
+			SubmitSoftbodyColliderShapes(list, ball, ORANGE);
 	}
 
 	void Raycasts::DrawDemoDebug()
 	{
-		if (hasBall)
-			DrawBallWireframe();
-
 		CastRays();
 
 		for (const CastRay& cast : rays)
