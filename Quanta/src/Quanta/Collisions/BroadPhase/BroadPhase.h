@@ -590,6 +590,28 @@ namespace Quanta
 			}
 		}
 
+		// Visits every collider whose proxy the box touches while moving along 'direction' (unit) for 'distance', roughly
+		// nearest first. visit(collider, maxDistance) may shorten maxDistance, and returns false to stop.
+		template <typename Visit>
+		void SweepBox(const Math::Bounds& box, const Math::Vector3& direction, float distance, Visit&& visit) const
+		{
+			float maxDistance = distance;
+			bool stopped = false;
+
+			for (const ProxyTree& proxyTree : trees)
+			{
+				proxyTree.tree.SweepBox(box, direction, maxDistance, [&](int leaf, float& maxT)
+					{
+						stopped = !visit(proxyTree.colliders[leaf].collider, maxT);
+						maxDistance = maxT;
+						return !stopped;
+					});
+
+				if (stopped)
+					return;
+			}
+		}
+
 		void Validate() const
 		{
 			for (const ProxyTree& proxyTree : trees)

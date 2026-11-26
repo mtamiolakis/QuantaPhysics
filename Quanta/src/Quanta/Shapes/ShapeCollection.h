@@ -314,6 +314,22 @@ namespace Quanta
 			}
 		}
 
+		// Calls f with the convex shape the handle points at, as its own type.
+		template <typename F>
+		void VisitConvex(const ShapeHandle handle, F&& f) const
+		{
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::Sphere:     f(Get<Sphere>(handle)); break;
+			case ShapeType::Box:        f(Get<Box>(handle)); break;
+			case ShapeType::Capsule:    f(Get<Capsule>(handle)); break;
+			case ShapeType::ConvexHull: f(Get<ConvexHull>(handle)); break;
+			default:
+				QT_ASSERT(false, "Not a convex shape");
+				break;
+			}
+		}
+
 		// ----- Non-Convex Shapes -----
 
 		// Calls f with the non-convex shape the handle points at, as its own type.
