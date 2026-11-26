@@ -23,6 +23,7 @@
 
 // Queries
 #include <Demo/Queries/Raycasts.h>
+#include <Demo/Queries/Shapecasts.h>
 #include <Demo/Queries/Overlaps.h>
 
 #include <iterator>
@@ -49,6 +50,7 @@ namespace QuantaRenderer::Demos
 
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
+		{ "Queries", "Shapecasts", &Create<Shapecasts> },
 
 		{ "Benchmark", "Ragdoll Tumbler", &Create<RagdollTumbler>},
 		{ "Benchmark", "Rigidbody Pile", &Create<RigidbodyPile> },
