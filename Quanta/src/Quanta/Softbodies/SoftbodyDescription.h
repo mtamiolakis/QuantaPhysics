@@ -35,10 +35,23 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 	};
 
+	struct DihedralBendConstraintDescription
+	{
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+		int particleCIndex = 0;
+		int particleDIndex = 0;
+
+		float restAngle = 0; // Dihedral bend angle, in radians
+
+		int physicsMaterialIndex = 0;
+	};
+
 	struct QUANTA_API SoftPhysicsMaterialDescription {
 
 		float volumeConstraintCompliance;
 		float distanceConstraintCompliance;
+		float dihedralBendConstraintCompliance;
 
 		static SoftPhysicsMaterialDescription Default()
 		{
@@ -46,6 +59,7 @@ namespace Quanta {
 
 			m.volumeConstraintCompliance = 0.001f;
 			m.distanceConstraintCompliance = 0.001f;
+			m.dihedralBendConstraintCompliance = 0.001f;
 
 			return m;
 		}
@@ -60,6 +74,8 @@ namespace Quanta {
 		
 		std::vector<VolumeConstraintDescription> volumeConstraints;
 
+		std::vector<DihedralBendConstraintDescription> dihedralBendConstraints;
+
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		float particleDamping = 0.1f;
@@ -72,6 +88,7 @@ namespace Quanta {
 			this->particles = {};
 			this->distanceConstraints = {};
 			this->volumeConstraints = {};
+			this->dihedralBendConstraints = {};
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
