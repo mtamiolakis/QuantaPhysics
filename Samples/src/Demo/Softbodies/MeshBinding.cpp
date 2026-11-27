@@ -35,7 +35,7 @@ namespace QuantaRenderer::Demos
 		SoftbodyDescription softbodyDesc;
 		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, kSoftbodyScale, 1.0f, softbodyDesc);
 
-		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.0000001f;
+		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.1f;
 		softbodyDesc.physicsMaterials[0].volumeConstraintCompliance = 0.0f;
 
 
