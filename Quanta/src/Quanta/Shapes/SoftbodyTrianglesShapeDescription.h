@@ -15,6 +15,7 @@ namespace Quanta
 		SoftbodyHandle body;
 		float contactRadius = -1.0f;        // The surface's thickness. -1.0f for automatic
 		bool selfCollision = false;
+		bool doubleSided = false;
 		std::vector<uint32_t> triangles;    // 3 particle indices each, wound outwards. Empty: the body's surface
 
 		/// <summary>
@@ -23,8 +24,9 @@ namespace Quanta
 		/// <param name="body">The softbody to get triangles from.</param>
 		/// <param name="contactRadius">The triangle thickness. Use -1.0f for automatic thickness.</param>
 		/// <param name="selfCollision">Whether collision should happen, between the primitives of this shape.</param>
-		SoftbodyTrianglesShapeDescription(SoftbodyHandle body, float contactRadius = -1.0f, bool selfCollision = false)
-			: body(body), contactRadius(contactRadius), selfCollision(selfCollision)
+		/// <param name="doubleSided">Whether the triangles should collide from both sides or not.</param>
+		SoftbodyTrianglesShapeDescription(SoftbodyHandle body, float contactRadius = -1.0f, bool selfCollision = false, bool doubleSided = false)
+			: body(body), contactRadius(contactRadius), selfCollision(selfCollision), doubleSided(doubleSided)
 		{}
 
 		/// <summary>
@@ -34,8 +36,9 @@ namespace Quanta
 		/// <param name="triangles">The softbody to get triangles from.</param>
 		/// <param name="contactRadius">The triangle thickness. Use -1.0f for automatic thickness.</param>
 		/// <param name="selfCollision">Whether collision should happen, between the primitives of this shape.</param>
-		SoftbodyTrianglesShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& triangles, float contactRadius = -1.0f, bool selfCollision = false)
-			: body(body), contactRadius(contactRadius), selfCollision(selfCollision), triangles(triangles)
+		/// <param name="doubleSided">Whether the triangles should collide from both sides or not.</param>
+		SoftbodyTrianglesShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& triangles, float contactRadius = -1.0f, bool selfCollision = false, bool doubleSided = false)
+			: body(body), contactRadius(contactRadius), selfCollision(selfCollision), triangles(triangles), doubleSided(doubleSided)
 		{}
 	};
 }
