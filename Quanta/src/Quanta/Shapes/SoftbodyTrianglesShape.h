@@ -8,6 +8,7 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
+#include <Quanta/Collisions/Distance/ShapeProxy.h>
 
 #include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
 #include <Quanta/Simd/Float4.h>
@@ -268,6 +269,21 @@ namespace Quanta
 		// Just for uniformity with rigid shapes.
 		Math::Vector3 ComputeUnitInertiaTensor() const { return Math::Vector3::Zero(); }
 		float ComputeVolume() const { return 0.0f; }
+
+		// Calls f(triangle, maxT) for every triangle the box may touch while moving along a unit direction for maxT. f may lower maxT.
+		template <typename F>
+		void SweepElements(const Math::Bounds& box, const Math::Vector3& direction, float maxT, F&& f) const
+		{
+			const Math::Vector3 r(core.radius, core.radius, core.radius);
+			tree.SweepBox(Math::Bounds::FromMinMax(box.min - r, box.max + r), direction, maxT, [&](int leaf, float& t) { f((uint32_t)leaf, t); });
+		}
+
+		// A triangle as a shape cast proxy
+		ShapeProxy ElementProxy(uint32_t triangle) const
+		{
+			const Math::Vector3 corners[3] = { core.packed[triangles[3 * triangle]], core.packed[triangles[3 * triangle + 1]], core.packed[triangles[3 * triangle + 2]] };
+			return ShapeProxy::FromInline(corners, 3, core.radius);
+		}
 
 		// The nearest triangle the ray hits (Möller-Trumbore, two-sided: rays may hit the surface from inside a cavity too).
 		// worldPose is not used: the packed positions are in world space. The hit's index is the triangle's, in this shape.

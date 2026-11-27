@@ -7,6 +7,7 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
+#include <Quanta/Collisions/Distance/ShapeProxy.h>
 
 #include <Quanta/Collections/BinaryBVH/BinaryBVH.h>
 #include <Quanta/Simd/Float4.h>
@@ -310,6 +311,27 @@ namespace Quanta
 		// Just for uniformity with rigid shapes.
 		Math::Vector3 ComputeUnitInertiaTensor() const { return Math::Vector3::Zero(); }
 		float ComputeVolume() const { return 0.0f; }
+
+		// Calls f(segment, maxT) for every segment the box may touch while moving along a unit direction for maxT. f may lower maxT.
+		template <typename F>
+		void SweepElements(const Math::Bounds& box, const Math::Vector3& direction, float maxT, F&& f) const
+		{
+			if (SegmentCount() == 0)
+				return;
+
+			// The leaves' bounds are exact: grow the box by the radius, so the tube around them is found too.
+			const Math::Vector3 r(core.radius, core.radius, core.radius);
+			tree.SweepBox(Math::Bounds::FromMinMax(box.min - r, box.max + r), direction, maxT, [&](int leaf, float& t) { f((uint32_t)leaf, t); });
+		}
+
+		// A segment as a shape cast proxy
+		ShapeProxy ElementProxy(uint32_t segment) const
+		{
+			uint32_t v0, v1;
+			SegmentEnds(segment, v0, v1);
+			const Math::Vector3 ends[2] = { core.packed[v0], core.packed[v1] };
+			return ShapeProxy::FromInline(ends, 2, core.radius);
+		}
 
 		// The nearest point the ray hits on the tube: each segment is a capsule. Rays starting inside the tube don't hit it.
 		// worldPose is not used: the packed positions are in world space.

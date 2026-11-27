@@ -8,6 +8,7 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
+#include <Quanta/Collisions/Distance/ShapeProxy.h>
 
 #include <algorithm>
 #include <Quanta/Diagnostics/Assert.h>
@@ -173,6 +174,29 @@ namespace Quanta
 		// Just for uniformity with rigid shapes.
 		Math::Vector3 ComputeUnitInertiaTensor() const { return Math::Vector3::Zero(); }
 		float ComputeVolume() const { return 0.0f; }
+
+		// Calls f(particle, maxT) for every particle the box may touch while moving along a unit direction for maxT.
+		// f may lower maxT. A stale tree (between steps, or never prepared): every particle.
+		template <typename F>
+		void SweepElements(const Math::Bounds& box, const Math::Vector3& direction, float maxT, F&& f) const
+		{
+			if (core.accelStale)
+			{
+				float t = maxT;
+				for (uint32_t i = 0; i < (uint32_t)core.packed.size(); i++)
+					f(i, t);
+				return;
+			}
+
+			const Math::Vector3 r(core.radius, core.radius, core.radius);
+			core.pointTree.SweepBox(Math::Bounds::FromMinMax(box.min - r, box.max + r), direction, maxT, [&](int leaf, float& t) { f((uint32_t)leaf, t); });
+		}
+
+		// A particle as a shape cast proxy.
+		ShapeProxy ElementProxy(uint32_t particle) const
+		{
+			return ShapeProxy::FromInline(&core.packed[particle], 1, core.radius);
+		}
 
 		// The nearest particle the ray hits, each a sphere of 'particleRadius'. For this shape, worldPose is not used:
 		// the packed positions are already in world space. Rays starting inside a particle don't hit it.
