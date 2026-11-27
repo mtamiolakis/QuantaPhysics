@@ -264,7 +264,8 @@ namespace Quanta
 	void SoftbodyRef::SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const
 	{
 		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
-		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's compliances can't be negative");
+		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.volumeConstraintCompliance)
+			&& Validation::IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's compliances can't be negative");
 
 		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
 			return;
