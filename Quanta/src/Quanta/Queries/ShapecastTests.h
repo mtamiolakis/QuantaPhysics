@@ -14,6 +14,7 @@ namespace Quanta
 		Math::Vector3 normal;           // World, unit, out of the collider towards the cast shape
 		float depth = 0.0f;             // How far inside the collider the shape started, if it did
 		bool startedOverlapping = false;
+		int triangle = -1;              // Mesh and height field hits
 	};
 
 	namespace ShapecastDetail
@@ -61,10 +62,137 @@ namespace Quanta
 			out.normal = length > 1e-12f ? -translation / length : Math::Vector3(0.0f, 1.0f, 0.0f);
 			out.depth = 0.0f;
 		}
-	}
+	
+		template <typename T, typename NonConvexShape>
+		bool CastNonConvexMesh(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
+			const NonConvexShape& mesh, const Math::Pose& meshPose, ShapecastHit& out)
+		{
+			using Math::Vector3;
 
-	// Casts a sphere, capsule or box from 'start' along 'translation' (world, up to maxFraction of it) against one convex collider.
-	// False if it misses.
+			// Meshes are only moved and turned, so fractions are the same in their space.
+			const Math::Pose localStart = meshPose.WorldToLocal(start);
+			const Vector3 localTranslation = meshPose.DirectionWorldToLocal(translation);
+			const float length = localTranslation.Length();
+			const Vector3 direction = length > 1e-12f ? localTranslation / length : Vector3(0.0f, 1.0f, 0.0f);
+			const ShapeProxy proxy = MakeProxy(shape);
+
+			bool hit = false;
+			float best = maxFraction;
+
+			mesh.SweepTriangles(shape.ComputeBounds(localStart), direction, maxFraction * length, [&](uint32_t t, float& maxT)
+				{
+					if (!mesh.HasTriangle(t))
+						return;
+
+					Vector3 v[3];
+					mesh.GetTriangle(t, v[0], v[1], v[2]);
+					const Vector3 n = mesh.TriangleNormal(t);
+
+					// One-sided: a shape that starts behind the triangle passes through it.
+					if (Vector3::Dot(localStart.position - v[0], n) < 0.0f)
+						return;
+
+					const CastOutput cast = Shapecast(ShapeProxy::FromInline(v, 3, 0.0f), Math::Pose::Identity(), proxy, localStart, localTranslation, best);
+					if (!cast.hit)
+						return;
+
+					ShapecastHit candidate;
+					candidate.fraction = cast.fraction;
+					candidate.point = cast.point;
+					candidate.normal = cast.normal;
+					candidate.startedOverlapping = cast.startedOverlapping;
+					candidate.triangle = (int)t;
+
+					if (cast.startedOverlapping)
+					{
+						// The narrow phase's mesh test knows the normal and depth.
+						ContactManifold manifold;
+						if (TestMeshTriangle(v[0], v[1], v[2], n, shape, localStart, 0.0f, manifold) && manifold.pointCount > 0)
+						{
+							int deepest = 0;
+							for (int i = 1; i < manifold.pointCount; i++)
+								if (manifold.points[i].depth > manifold.points[deepest].depth)
+									deepest = i;
+
+							candidate.normal = manifold.normal;
+							candidate.point = manifold.points[deepest].point;
+							candidate.depth = manifold.points[deepest].depth;
+						}
+						else
+						{
+							candidate.normal = n;
+						}
+					}
+					else
+					{
+						// On an inactive edge or corner: push along the face, as the contacts do.
+						Vector3 bar;
+						Math::ClosestPointOnTriangle(cast.point, v[0], v[1], v[2], bar);
+						if (!mesh.IsFeatureActive(t, TriangleFeature::FromBarycentric(bar)))
+							candidate.normal = n;
+					}
+
+					// The earliest hit, among start overlaps, the deepest.
+					const bool earlier = !hit || candidate.fraction < out.fraction;
+					const bool deeper = hit && candidate.startedOverlapping && out.startedOverlapping && candidate.depth > out.depth;
+					if (earlier || deeper)
+					{
+						out = candidate;
+						hit = true;
+						best = candidate.fraction;
+						maxT = best * length;
+					}
+				});
+
+			if (!hit)
+				return false;
+
+			// Back to world space.
+			out.point = meshPose.LocalToWorld(out.point);
+			out.normal = meshPose.DirectionLocalToWorld(out.normal);
+			return true;
+		}
+	
+		template <typename T, typename DynamicShape>
+		bool CastDynamicShape(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
+			const DynamicShape& soft, ShapecastHit& out)
+		{
+			using Math::Vector3;
+
+			const float length = translation.Length();
+			const Vector3 direction = length > 1e-12f ? translation / length : Vector3(0.0f, 1.0f, 0.0f);
+			const ShapeProxy proxy = MakeProxy(shape);
+
+			bool hit = false;
+			float best = maxFraction;
+
+			soft.SweepElements(shape.ComputeBounds(start), direction, maxFraction * length, [&](uint32_t element, float& maxT)
+				{
+					const CastOutput cast = Shapecast(soft.ElementProxy(element), Math::Pose::Identity(), proxy, start, translation, best);
+					if (!cast.hit || (hit && cast.fraction >= out.fraction))
+						return;
+
+					out.fraction = cast.fraction;
+					out.point = cast.point;
+					out.normal = cast.normal;
+					out.depth = 0.0f;
+					out.startedOverlapping = cast.startedOverlapping;
+
+					// TODO: the normal and depth from the soft contact tests, with the element details.
+					if (cast.startedOverlapping)
+						out.normal = -direction;
+
+					hit = true;
+					best = cast.fraction;
+					maxT = best * length;
+				});
+
+			return hit;
+		}
+}
+
+	// Casts a primitive shape from 'start' along 'translation' (world, up to maxFraction of it) against one convex collider.
+	// Returns false if it misses.
 	template <typename T>
 	bool CastConvex(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
 		ShapeHandle target, const Math::Pose& targetPose, const ShapeCollection& shapes, ShapecastHit& out)
@@ -86,6 +214,38 @@ namespace Quanta
 
 				if (cast.startedOverlapping)
 					ShapecastDetail::FillStartOverlap(targetShape, targetPose, shape, start, translation, out);
+			});
+
+		return hit;
+	}
+
+	// Casts a primitive shape against a non-convex shape (TriangleMesh, HeightField), in its space.
+	// Returns false if it misses.
+	template <typename T>
+	bool CastNonConvex(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
+		ShapeHandle target, const Math::Pose& targetPose, const ShapeCollection& shapes, ShapecastHit& out)
+	{
+		bool hit = false;
+
+		shapes.VisitNonConvex(target, [&](const auto& mesh)
+			{
+				hit = ShapecastDetail::CastNonConvexMesh(shape, start, translation, maxFraction, mesh, targetPose, out);
+			});
+
+		return hit;
+	}
+
+	// Casts a primitive shape against a dynamic collision shape (softbody collider), in world space.
+	// Returns false if it misses.
+	template <typename T>
+	bool CastDynamic(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
+		ShapeHandle target, const ShapeCollection& shapes, ShapecastHit& out)
+	{
+		bool hit = false;
+
+		shapes.VisitDynamic(target, [&](const auto& soft)
+			{
+				hit = ShapecastDetail::CastDynamicShape(shape, start, translation, maxFraction, soft, out);
 			});
 
 		return hit;

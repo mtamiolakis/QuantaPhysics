@@ -159,6 +159,14 @@ namespace Quanta
 			return found;
 		}
 
+		// Sweeps a local box along a local unit direction for maxT, calling f(triangle, maxT) for every triangle whose bounds it
+		// touches, roughly nearest first. f may lower maxT (float&) to skip farther triangles.
+		template <typename F>
+		void SweepTriangles(const Math::Bounds& localBox, const Math::Vector3& direction, float maxT, F&& f) const
+		{
+			tree.SweepBox(localBox, direction, maxT, [&](int leaf, float& t) { f((uint32_t)leaf, t); });
+		}
+
 	private:
 		// Keeps the non-degenerate triangles, with their normals.
 		void BuildTriangles(const std::vector<uint32_t>& source)

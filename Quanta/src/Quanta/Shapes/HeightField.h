@@ -302,6 +302,21 @@ namespace Quanta
 			}
 		}
 
+		// Every triangle of the cells under the whole swept box. Lowering maxT doesn't skip any yet.
+		// TODO: walk the cells along the sweep (2D DDA, as Raycast does).
+		template <typename F>
+		void SweepTriangles(const Math::Bounds& localBox, const Math::Vector3& direction, float maxT, F&& f) const
+		{
+			const Math::Vector3 end = maxT * direction;
+			const Math::Vector3 lo(
+				std::min(localBox.min.x, localBox.min.x + end.x), std::min(localBox.min.y, localBox.min.y + end.y), std::min(localBox.min.z, localBox.min.z + end.z));
+			const Math::Vector3 hi(
+				std::max(localBox.max.x, localBox.max.x + end.x), std::max(localBox.max.y, localBox.max.y + end.y), std::max(localBox.max.z, localBox.max.z + end.z));
+
+			float t = maxT;
+			QueryTriangles(Math::Bounds::FromMinMax(lo, hi), [&](uint32_t triangle) { f(triangle, t); });
+		}
+
 	private:
 		// f may return void (never stops) or bool (false stops).
 		template <typename F>

@@ -198,14 +198,20 @@ namespace Quanta
 					if (!hitTriggers && col.GetIsTrigger())
 						return true;
 
-					// TODO: triangle meshes and height fields (step 3), softbody shapes later. Skipped for now.
-					if (ShapeCollection::GetCategory(col.shape.GetShapeType()) != ShapeCategory::Convex)
-						return true;
-
+					const ShapeCategory category = ShapeCollection::GetCategory(col.shape.GetShapeType());
 					const float maxFraction = path.distance > 0.0f ? maxDistance / path.distance : 0.0f;
+					const Math::Pose& colliderPose = colliders.worldPose[c];
 
 					ShapecastHit shapeHit;
-					if (!CastConvex(shape, start, translation, maxFraction, col.shape, colliders.worldPose[c], shapes, shapeHit))
+					bool touched = false;
+					if (category == ShapeCategory::Convex)
+						touched = CastConvex(shape, start, translation, maxFraction, col.shape, colliderPose, shapes, shapeHit);
+					else if (category == ShapeCategory::NonConvex)
+						touched = CastNonConvex(shape, start, translation, maxFraction, col.shape, colliderPose, shapes, shapeHit);
+					else
+						touched = CastDynamic(shape, start, translation, maxFraction, col.shape, shapes, shapeHit);
+
+					if (!touched)
 						return true;
 
 					ShapecastResult hit;
@@ -216,6 +222,7 @@ namespace Quanta
 					hit.worldNormal = shapeHit.normal;
 					hit.startedOverlapping = shapeHit.startedOverlapping;
 					hit.depth = shapeHit.depth;
+					hit.index = shapeHit.triangle;
 
 					maxDistance = onHit(hit);
 					return maxDistance >= 0.0f;
