@@ -35,13 +35,12 @@ namespace Quanta
 		DynamicShapeCore core;
 
 	private:
-		float requestedRadius = -1.0f;
+		float requestedRadius = 0.0f;
 		std::vector<uint32_t> requestedTriangles;   // The description's, in body particles. Empty: the surface
 
 		bool doubleSided = false;                      // Whether the shape should collide from both sides of the triangle
 
 		std::vector<uint32_t> triangles;            // 3 per triangle: indices into core.vertices / core.packed
-		float averageEdge = 0.0f;
 
 		// Leaf i is triangle i: its exact bounds after Refresh, its swept bounds after Prepare.
 		Collections::BoundingVolumeHierarchy tree;
@@ -127,8 +126,7 @@ namespace Quanta
 				triangles[i] = vertexOf[bodyTriangles[i]];
 			}
 
-			averageEdge = Utilities::ComputeAverageEdgeLength(view, bodyTriangles);
-			core.radius = requestedRadius < 0.0f ? 0.05f * averageEdge : requestedRadius; // TODO: Adjust percentage of edge length based on if the bodies pass through each other.
+			core.radius = requestedRadius;
 
 			core.attachedVersion = topologyVersion;
 			core.Pack(view);

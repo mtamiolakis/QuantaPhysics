@@ -30,15 +30,11 @@ namespace Quanta
 		DynamicShapeCore core;
 
 	private:
-		float requestedRadius = -1.0f;
+		float requestedRadius = 0.0f;
 		std::vector<uint32_t> requestedParticles; // The description's particles. Empty: the surface
-		float averageEdge = 0.0f;
 
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
-			std::vector<uint32_t> surfaceTriangles;
-			Utilities::ComputeSurfaceTriangles(view, surfaceTriangles);
-
 			std::vector<uint32_t> bodyParticles = requestedParticles;
 
 			// If not set use all particles
@@ -56,8 +52,7 @@ namespace Quanta
 				core.vertices = bodyParticles;
 			}
 
-			averageEdge = Utilities::ComputeAverageEdgeLength(view, surfaceTriangles);
-			core.radius = requestedRadius < 0.0f ? 0.6f * averageEdge : requestedRadius; // 0.6f to have some overlap between particles
+			core.radius = requestedRadius;
 			core.attachedVersion = topologyVersion;
 			core.Pack(view);
 			core.ComputeBounds(view, 0.0f);

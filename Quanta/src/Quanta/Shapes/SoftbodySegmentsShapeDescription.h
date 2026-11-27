@@ -14,7 +14,7 @@ namespace Quanta
 		static constexpr ShapeType Type = ShapeType::SoftbodySegments;
 
 		SoftbodyHandle body;
-		float contactRadius = -1.0f;        // The capsules' radius. -1.0f for automatic
+		float contactRadius = 0.0f;         // The capsules' radius, in metres (positive)
 		bool selfCollision = false;
 		std::vector<uint32_t> segments;     // 2 particle indices each, at least the diameter long (self collision only skips neighbouring segments). If left empty consecutive particles (0-1, 1-2, ...) will be used.
 
@@ -22,9 +22,9 @@ namespace Quanta
 		/// A tube through the softbody's particles, in order.
 		/// </summary>
 		/// <param name="body">The softbody to get particles from.</param>
-		/// <param name="contactRadius">The capsules' radius. Use -1.0f for automatic radius.</param>
+		/// <param name="contactRadius">The capsules' radius, in metres (positive).</param>
 		/// <param name="selfCollision">Whether the body should collide with itself.</param>
-		SoftbodySegmentsShapeDescription(SoftbodyHandle body, float contactRadius = -1.0f, bool selfCollision = false)
+		SoftbodySegmentsShapeDescription(SoftbodyHandle body, float contactRadius, bool selfCollision = false)
 			: body(body), contactRadius(contactRadius), selfCollision(selfCollision)
 		{}
 
@@ -33,9 +33,9 @@ namespace Quanta
 		/// </summary>
 		/// <param name="body">The softbody to get particles from.</param>
 		/// <param name="segments">2 particle indices per segment.</param>
-		/// <param name="contactRadius">The capsules' radius. Use -1.0f for automatic radius.</param>
+		/// <param name="contactRadius">The capsules' radius, in metres (positive).</param>
 		/// <param name="selfCollision">Whether the body should collide with itself.</param>
-		SoftbodySegmentsShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& segments, float contactRadius = -1.0f, bool selfCollision = false)
+		SoftbodySegmentsShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& segments, float contactRadius, bool selfCollision = false)
 			: body(body), contactRadius(contactRadius), selfCollision(selfCollision), segments(segments)
 		{}
 	};
