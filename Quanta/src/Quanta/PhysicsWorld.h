@@ -204,7 +204,7 @@ namespace Quanta
 
 					const float maxFraction = path.distance > 0.0f ? maxDistance / path.distance : 0.0f;
 
-					ShapeCastHit shapeHit;
+					ShapecastHit shapeHit;
 					if (!CastConvex(shape, start, translation, maxFraction, col.shape, colliders.worldPose[c], shapes, shapeHit))
 						return true;
 

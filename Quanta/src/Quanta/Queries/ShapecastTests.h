@@ -1,13 +1,13 @@
 #pragma once
 
-#include <Quanta/Collisions/Distance/ShapeCast.h>
+#include <Quanta/Collisions/Distance/Shapecast.h>
 #include <Quanta/Collisions/NarrowPhase/Collide.h>
 #include <Quanta/Shapes/ShapeCollection.h>
 
 namespace Quanta
 {
 	// One shape cast against one collider.
-	struct ShapeCastHit
+	struct ShapecastHit
 	{
 		float fraction = 0.0f;          // Along the translation
 		Math::Vector3 point;            // World, on the collider's surface
@@ -16,7 +16,7 @@ namespace Quanta
 		bool startedOverlapping = false;
 	};
 
-	namespace ShapeCastDetail
+	namespace ShapecastDetail
 	{
 		// The contact manifold of two concretely typed convex shapes, with the normal from A towards B, whatever their order.
 		// The narrow phase's tests take the lower shape type first, so a reversed pair runs the other way and turns the normal.
@@ -40,7 +40,7 @@ namespace Quanta
 		// The normal and depth of a cast shape that starts inside a collider: the narrow phase knows, GJK doesn't.
 		template <typename Target, typename T>
 		void FillStartOverlap(const Target& target, const Math::Pose& targetPose, const T& shape, const Math::Pose& start,
-			const Math::Vector3& translation, ShapeCastHit& out)
+			const Math::Vector3& translation, ShapecastHit& out)
 		{
 			ContactManifold manifold;
 			if (CollidePair(target, targetPose, shape, start, manifold) && manifold.pointCount > 0)
@@ -67,13 +67,13 @@ namespace Quanta
 	// False if it misses.
 	template <typename T>
 	bool CastConvex(const T& shape, const Math::Pose& start, const Math::Vector3& translation, float maxFraction,
-		ShapeHandle target, const Math::Pose& targetPose, const ShapeCollection& shapes, ShapeCastHit& out)
+		ShapeHandle target, const Math::Pose& targetPose, const ShapeCollection& shapes, ShapecastHit& out)
 	{
 		bool hit = false;
 
 		shapes.VisitConvex(target, [&](const auto& targetShape)
 			{
-				const CastOutput cast = ShapeCast(MakeProxy(targetShape), targetPose, MakeProxy(shape), start, translation, maxFraction);
+				const CastOutput cast = Shapecast(MakeProxy(targetShape), targetPose, MakeProxy(shape), start, translation, maxFraction);
 				if (!cast.hit)
 					return;
 
@@ -85,7 +85,7 @@ namespace Quanta
 				out.startedOverlapping = cast.startedOverlapping;
 
 				if (cast.startedOverlapping)
-					ShapeCastDetail::FillStartOverlap(targetShape, targetPose, shape, start, translation, out);
+					ShapecastDetail::FillStartOverlap(targetShape, targetPose, shape, start, translation, out);
 			});
 
 		return hit;

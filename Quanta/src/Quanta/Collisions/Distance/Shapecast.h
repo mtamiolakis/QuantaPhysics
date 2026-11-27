@@ -29,7 +29,7 @@ namespace Quanta
 	// Sweeps B along 'translation' (world) from poseB, without turning, against A at poseA, up to maxFraction of the translation.
 	// Conservative advancement: step by how far B can surely move before touching, from the GJK distance, until it's close enough.
 	// Shapes with radii stop touching; shapes without stop kSlop apart, since GJK can't measure point sets touching.
-	inline CastOutput ShapeCast(const ShapeProxy& a, const Math::Pose& poseA, const ShapeProxy& b, const Math::Pose& poseB,
+	inline CastOutput Shapecast(const ShapeProxy& a, const Math::Pose& poseA, const ShapeProxy& b, const Math::Pose& poseB,
 		const Math::Vector3& translation, float maxFraction = 1.0f)
 	{
 		using Math::Vector3;
