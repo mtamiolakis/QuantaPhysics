@@ -267,7 +267,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodyParticlesShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.particleRadius) && desc.particleRadius != 0.0f, "The particle radius must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.particleRadius) && desc.particleRadius > 0.0f, "The particle radius must be positive");
 
 		if (!BodyExists(desc.body))
 			return;
@@ -280,7 +280,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodySegmentsShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius != 0.0f, "The segment radius must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The segment radius must be positive");
 		QT_ASSERT(desc.segments.size() % 2 == 0, "Segments need 2 particle indices each");
 
 		if (!BodyExists(desc.body))
@@ -299,7 +299,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodyTrianglesShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius != 0.0f, "The triangle thickness must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The triangle thickness must be positive");
 		QT_ASSERT(desc.triangles.size() % 3 == 0, "Triangles need 3 particle indices each");
 
 		if (!BodyExists(desc.body))

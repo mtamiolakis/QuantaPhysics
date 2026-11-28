@@ -483,6 +483,20 @@ namespace Quanta::Math
 		return PointBoxDistanceSqLocal(localP, boxHalfExtents);
 	}
 
+	// Signed dihedral angle in (-pi, pi] across edge ab, between triangles abc and abd. 0 when they lie flat.
+	inline float DihedralAngle(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
+	{
+		const Vector3 e = b - a;
+		const Vector3 n1 = Vector3::Cross(c - a, e);
+		const Vector3 n2 = Vector3::Cross(e, d - a);
+
+		const float length = e.Length();
+		if (length < 1e-6f)
+			return 0.0f;
+
+		return std::atan2(Vector3::Dot(Vector3::Cross(n1, n2), e) / length, Vector3::Dot(n1, n2));
+	}
+
 #pragma region OverlapTests
 
 	// Checks if two spheres overlap

@@ -57,9 +57,9 @@ namespace Quanta {
 		{
 			SoftPhysicsMaterialDescription m;
 
-			m.volumeConstraintCompliance = 0.001f;
-			m.distanceConstraintCompliance = 0.001f;
-			m.dihedralBendConstraintCompliance = 0.001f;
+			m.volumeConstraintCompliance = 0.0001f;
+			m.distanceConstraintCompliance = 0.1f;
+			m.dihedralBendConstraintCompliance = 100.0f;
 
 			return m;
 		}

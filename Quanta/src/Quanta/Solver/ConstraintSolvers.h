@@ -378,6 +378,48 @@ namespace Quanta::ConstraintSolvers
 		d.pos += lambda * d.invMass * gD;
 	}
 
+	// Solves one dihedral bend constraint: C = angle - restAngle, across edge ab between triangles abc and abd.
+	inline void SolveDihedralBendConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restAngle, float compliance, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+
+		const Vector3 e = b.pos - a.pos;
+		const Vector3 n1 = Vector3::Cross(c.pos - a.pos, e);
+		const Vector3 n2 = Vector3::Cross(e, d.pos - a.pos);
+
+		const float eLengthSqr = e.LengthSqr();
+		const float n1LengthSqr = n1.LengthSqr();
+		const float n2LengthSqr = n2.LengthSqr();
+		if (eLengthSqr < 1e-12f || n1LengthSqr < 1e-12f || n2LengthSqr < 1e-12f)
+			return;   // A collapsed edge or triangle, skip.
+
+		const float eLength = std::sqrt(eLengthSqr);
+		const Vector3 m1 = (1.0f / n1LengthSqr) * n1;
+		const Vector3 m2 = (1.0f / n2LengthSqr) * n2;
+
+		const Vector3 gC = eLength * m1;
+		const Vector3 gD = eLength * m2;
+		const Vector3 gA = (Vector3::Dot(c.pos - b.pos, e) / eLength) * m1 + (Vector3::Dot(d.pos - b.pos, e) / eLength) * m2;
+		const Vector3 gB = -(gA + gC + gD);
+
+		const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() + c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();
+		if (w == 0.0f)
+			return;
+
+		// The short way round to the rest angle.
+		const float angle = std::atan2(Vector3::Dot(Vector3::Cross(n1, n2), e) / eLength, Vector3::Dot(n1, n2));
+		float error = angle - restAngle;
+		if (error > Math::kPi) error -= 2.0f * Math::kPi;
+		if (error < -Math::kPi) error += 2.0f * Math::kPi;
+
+		const float lambda = -error / (w + compliance * invDtSqr);
+
+		a.pos += lambda * a.invMass * gA;
+		b.pos += lambda * b.invMass * gB;
+		c.pos += lambda * c.invMass * gC;
+		d.pos += lambda * d.invMass * gD;
+	}
+
 	// ------------------ Distance joints ---------------
 	// Each keeps the distance between its two points within [minDistance, maxDistance]: when it's outside,
 	// the points are pulled to the nearest end of the range along the line between them.
