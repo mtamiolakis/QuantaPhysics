@@ -98,6 +98,12 @@ namespace Quanta {
 			return true;
 		}
 
+		void ClearForces()
+		{
+			for (Softbody& body : bodies)
+				body.ClearForces();
+		}
+
 		void Clear()
 		{
 			bodies.clear();

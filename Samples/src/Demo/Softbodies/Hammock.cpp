@@ -37,12 +37,11 @@ namespace QuantaRenderer::Demos
 		physicsWorld.options.solverSubsteps = 6;
 
 		// Where the camera starts: beside the row.
-		Application::context.cameraView.position = { 0.0f , 8.0f, 15.0f };
-		Application::context.cameraView.target = { 0.0f, 0.0f, 0.0f };
+		Application::context.cameraView.position = { 0.0f , 11.0f, 13.0f };
+		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
 		// Floor
 		staticColliders.push_back(Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize));
-		
 
 		// --- Cloth 1 ---
 		// Ball

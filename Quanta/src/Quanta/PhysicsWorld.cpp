@@ -182,6 +182,7 @@ namespace Quanta
 		{
 			QT_PROFILE_SCOPE("Clear Forces");
 			rigidbodies.GetActiveSet().ClearForces();
+			softbodies.GetActiveSet().ClearForces();
 		}
 
 		// Joint break events.

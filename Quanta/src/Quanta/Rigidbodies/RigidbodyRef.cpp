@@ -605,7 +605,7 @@ namespace Quanta
 	}
 
 	// Changes the linear velocity as if a push 'impulse' (mass * velocity, world space) was applied at the center of mass.
-	void RigidbodyRef::ApplyLinearImpulse(const Math::Vector3& impulse, bool wake = true) const
+	void RigidbodyRef::ApplyLinearImpulse(const Math::Vector3& impulse, bool wake) const
 	{
 		if (!IsValid())
 			return;
@@ -623,7 +623,7 @@ namespace Quanta
 	}
 
 	// Changes the angular velocity as if a twist 'impulse' (world space) was applied to the body.
-	void RigidbodyRef::ApplyAngularImpulse(const Math::Vector3& impulse, bool wake = true) const
+	void RigidbodyRef::ApplyAngularImpulse(const Math::Vector3& impulse, bool wake) const
 	{
 		if (!IsValid())
 			return;
@@ -645,7 +645,7 @@ namespace Quanta
 	}
 
 	// Applies 'impulse' at 'worldPoint'.
-	void RigidbodyRef::ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint, bool wake = true) const
+	void RigidbodyRef::ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint, bool wake) const
 	{
 		if (!IsValid())
 			return;

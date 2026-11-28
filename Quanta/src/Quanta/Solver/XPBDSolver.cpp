@@ -577,14 +577,17 @@ namespace Quanta
 	{
 		float maxVelSqr = worldOptions.maxParticleVelocity * worldOptions.maxParticleVelocity;
 
-		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
+		const Math::Vector3 bodyDeltaVelocity = h * (body.gravityScale * worldOptions.gravity + body.appliedAcceleration);
+		const bool hasParticleForces = !body.particleForces.empty();
 
 		for (int p = 0; p < body.particles.size(); p++)
 		{
 			if (body.particles[p].invMass == 0)
 				continue;
 
-			body.vel[p] += gravityForce;
+			body.vel[p] += bodyDeltaVelocity;
+			if (hasParticleForces)
+				body.vel[p] += (h * body.particles[p].invMass) * body.particleForces[p];
 
 			// Apply velocity clamping
 			const float velSqr = body.vel[p].LengthSqr();
