@@ -235,6 +235,7 @@ namespace QuantaRenderer::Demos
 		mutable std::unordered_map<int, Mesh> colliderMeshes;
 
 		mutable std::unordered_map<int, Mesh> softMeshes;   // Softbody triangle shapes, rewritten every frame
+		mutable std::vector<Quanta::Math::Vector3> softPointNormals;   // Scratch: area-weighted normal per shape point
 
 		// Each face as a fan of triangles with the face's normal, so it's drawn flat shaded.
 		static void BuildHullMesh(const Quanta::ConvexHull& hull, Mesh& mesh)
@@ -362,27 +363,68 @@ namespace QuantaRenderer::Demos
 		}
 
 		// A softbody triangles shape as a flat shaded mesh in world space, rewritten every frame. Built again only when
-		// its triangle count changes.
+		// its triangle count changes. Drawn as the collision surface: each triangle moved out by the thickness along its normal.
+		// Double-sided shapes get each triangle twice: the back one reversed, moved the other way, with a flipped normal.
 		const Mesh& UpdateSoftTriangleMesh(const Quanta::Collider& collider) const
 		{
 			const auto& shape = physicsWorld.shapes.Get<Quanta::SoftbodyTrianglesShape>(collider.shape);
 			const std::vector<Quanta::Particle>& particles = SoftParticles(collider);
 			const int triangleCount = (int)shape.TriangleCount();
+			const bool doubleSided = shape.IsDoubleSided();
+			const int drawnCount = doubleSided ? 2 * triangleCount : triangleCount;
+			const float thickness = shape.GetRadius();
 
 			Mesh& mesh = softMeshes[collider.shape.GetRawValue()];
-			if (mesh.triangleCount != triangleCount)
+			if (mesh.triangleCount != drawnCount)
 			{
 				if (mesh.vboId != nullptr)
 					UnloadMesh(mesh);
 
 				mesh = {};
-				mesh.triangleCount = triangleCount;
-				mesh.vertexCount = 3 * triangleCount;
+				mesh.triangleCount = drawnCount;
+				mesh.vertexCount = 3 * drawnCount;
 
 				// raylib frees these with its own allocator when the mesh is unloaded.
 				mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 				UploadMesh(&mesh, true);   // Dynamic: rewritten every frame
+			}
+
+			// Writes one drawn triangle.
+			auto writeTriangle = [&](int drawn, const Quanta::Math::Vector3* corners, const Quanta::Math::Vector3& normal)
+				{
+					for (int k = 0; k < 3; k++)
+					{
+						float* v = mesh.vertices + 9 * drawn + 3 * k;
+						float* n = mesh.normals + 9 * drawn + 3 * k;
+
+						v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+						n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+					}
+				};
+
+			// Each point's normal: the sum of its triangles' area-weighted normals. Moving every corner along its point's
+			// normal keeps neighbouring triangles joined, where moving each triangle along its own normal leaves gaps at folds.
+			softPointNormals.assign(shape.PointCount(), Quanta::Math::Vector3(0.0f, 0.0f, 0.0f));
+			for (int t = 0; t < triangleCount; t++)
+			{
+				uint32_t v0, v1, v2;
+				shape.TriangleCorners((uint32_t)t, v0, v1, v2);
+
+				const Quanta::Math::Vector3& a = particles[shape.PointParticle(v0)].pos;
+				const Quanta::Math::Vector3& b = particles[shape.PointParticle(v1)].pos;
+				const Quanta::Math::Vector3& c = particles[shape.PointParticle(v2)].pos;
+
+				const Quanta::Math::Vector3 cross = Quanta::Math::Vector3::Cross(b - a, c - a);
+				softPointNormals[v0] += cross;
+				softPointNormals[v1] += cross;
+				softPointNormals[v2] += cross;
+			}
+
+			for (Quanta::Math::Vector3& n : softPointNormals)
+			{
+				const float length = n.Length();
+				n = length > 1e-12f ? n / length : Quanta::Math::Vector3(0.0f, 1.0f, 0.0f);
 			}
 
 			for (int t = 0; t < triangleCount; t++)
@@ -399,13 +441,20 @@ namespace QuantaRenderer::Demos
 				const float length = normal.Length();
 				normal = length > 1e-12f ? normal / length : Quanta::Math::Vector3(0.0f, 1.0f, 0.0f);
 
-				for (int k = 0; k < 3; k++)
+				// Each corner moved out by the thickness along its point's normal.
+				const Quanta::Math::Vector3 offset[3] =
 				{
-					float* v = mesh.vertices + 9 * t + 3 * k;
-					float* n = mesh.normals + 9 * t + 3 * k;
+					thickness * softPointNormals[v0], thickness * softPointNormals[v1], thickness * softPointNormals[v2]
+				};
 
-					v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
-					n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+				const Quanta::Math::Vector3 front[3] = { corners[0] + offset[0], corners[1] + offset[1], corners[2] + offset[2] };
+				writeTriangle(t, front, normal);
+
+				// The back: the same corners wound the other way, moved and facing the other way.
+				if (doubleSided)
+				{
+					const Quanta::Math::Vector3 back[3] = { corners[0] - offset[0], corners[2] - offset[2], corners[1] - offset[1] };
+					writeTriangle(triangleCount + t, back, -normal);
 				}
 			}
 
