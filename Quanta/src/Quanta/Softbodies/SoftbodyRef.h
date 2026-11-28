@@ -18,6 +18,7 @@ namespace Quanta
 	struct Particle;
 	struct DistanceConstraint;
 	struct VolumeConstraint;
+	struct DihedralBendConstraint;
 
 	struct Sphere;
 	struct Box;
