@@ -183,6 +183,8 @@ namespace Quanta
 
 		int VolumeConstraintCount() const;
 
+		int DihedralBendConstraintCount() const;
+
 		// --- Sleeping ---
 
 		// Returns true if this body is under the required threshold to sleep.

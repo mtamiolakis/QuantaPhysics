@@ -175,7 +175,7 @@ float ShadowFactor(vec3 n, vec3 l)
 
 void main()
 {
-    vec3 n = normalize(fragNormal);
+    vec3 n = normalize(gl_FrontFacing ? fragNormal : -fragNormal);
     vec3 l = -lightDir;
     vec3 v = normalize(viewPos - fragPosition);
 

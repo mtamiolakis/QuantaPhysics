@@ -74,3 +74,5 @@
 #include <Quanta/Shapes/ConvexHullBuilder.h>
 #include <Quanta/Softbodies/ClothBuilder.h>
 #include <Quanta/Utilities/TetrahedralMesh.h>
+#include <Quanta/Utilities/TetrahedralMeshEmbedding.h>
+#include <Quanta/Utilities/TriangleMeshEmbedding.h>
