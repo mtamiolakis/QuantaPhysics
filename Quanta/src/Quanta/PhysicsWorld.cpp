@@ -179,6 +179,11 @@ namespace Quanta
 			}
 		}
 
+		{
+			QT_PROFILE_SCOPE("Clear Forces");
+			rigidbodies.GetActiveSet().ClearForces();
+		}
+
 		// Joint break events.
 		{
 			QT_PROFILE_SCOPE("Joint Breaks");

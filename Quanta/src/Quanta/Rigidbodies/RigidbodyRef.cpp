@@ -11,6 +11,27 @@
 
 namespace Quanta
 {
+	namespace
+	{
+		// The forces to add to, or nullptr when the call should be ignored: kinematic, or asleep without 'wake'.
+		RigidbodyForces* Forces(PhysicsWorld& world, RigidbodyHandle handle, bool wake)
+		{
+			RigidbodyCollection& bodies = world.rigidbodies;
+			if (bodies.GetInternalBodyState(handle).invMass == 0.0f)
+				return nullptr;
+
+			if (bodies.IsRigidbodySleeping(handle))
+			{
+				if (!wake)
+					return nullptr;
+				world.MarkToWake(handle);
+			}
+
+			const RigidbodyMemoryLocation& location = bodies.GetMemoryLocation(handle);
+			return &bodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()];
+		}
+	}
+
 	RigidbodyRef::RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld)
 		: handle(handle), physicsWorld(physicsWorld)
 	{}
@@ -528,10 +549,68 @@ namespace Quanta
 		return GetPointVelocity(GetPose().LocalToWorld(localPoint));
 	}
 
-	// Changes the linear velocity as if a push 'impulse' (mass * velocity, world space) was applied at the center of mass.
-	void RigidbodyRef::ApplyLinearImpulse(const Math::Vector3& impulse) const
+	void RigidbodyRef::ApplyForce(const Math::Vector3& force, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
+
+		if (!IsValid())
+			return;
+
+		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+			forces->force += force;
+	}
+
+	void RigidbodyRef::ApplyForceAtPoint(const Math::Vector3& force, const Math::Vector3& worldPoint, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force) && Validation::IsFinite(worldPoint), "The force and point must be finite");
+
+		if (!IsValid())
+			return;
+
+		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+		{
+			const Math::Vector3& center = physicsWorld->rigidbodies.GetInternalBodyState(handle).position;
+			forces->force += force;
+			forces->torque += Math::Vector3::Cross(worldPoint - center, force);
+		}
+	}
+
+	void RigidbodyRef::ApplyTorque(const Math::Vector3& torque, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(torque), "The torque must be finite");
+
+		if (!IsValid())
+			return;
+
+		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+			forces->torque += torque;
+	}
+
+	Math::Vector3 RigidbodyRef::GetAppliedForce() const
 	{
 		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		const RigidbodyMemoryLocation& location = physicsWorld->rigidbodies.GetMemoryLocation(handle);
+		return physicsWorld->rigidbodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()].force;
+	}
+
+	Math::Vector3 RigidbodyRef::GetAppliedTorque() const
+	{
+		if (!IsValid())
+			return Math::Vector3::Zero();
+
+		const RigidbodyMemoryLocation& location = physicsWorld->rigidbodies.GetMemoryLocation(handle);
+		return physicsWorld->rigidbodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()].torque;
+	}
+
+	// Changes the linear velocity as if a push 'impulse' (mass * velocity, world space) was applied at the center of mass.
+	void RigidbodyRef::ApplyLinearImpulse(const Math::Vector3& impulse, bool wake = true) const
+	{
+		if (!IsValid())
+			return;
+
+		if (!wake && physicsWorld->rigidbodies.IsRigidbodySleeping(handle))
 			return;
 
 		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
@@ -539,13 +618,17 @@ namespace Quanta
 		// v += impulse / mass
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += state.invMass * impulse;
 
-		WakeUp();
+		if (wake)
+			WakeUp();
 	}
 
 	// Changes the angular velocity as if a twist 'impulse' (world space) was applied to the body.
-	void RigidbodyRef::ApplyAngularImpulse(const Math::Vector3& impulse) const
+	void RigidbodyRef::ApplyAngularImpulse(const Math::Vector3& impulse, bool wake = true) const
 	{
 		if (!IsValid())
+			return;
+
+		if (!wake && physicsWorld->rigidbodies.IsRigidbodySleeping(handle))
 			return;
 
 		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
@@ -557,21 +640,22 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += deltaAngularVel;
 
-		WakeUp();
+		if (wake)
+			WakeUp();
 	}
 
 	// Applies 'impulse' at 'worldPoint'.
-	void RigidbodyRef::ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint) const
+	void RigidbodyRef::ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint, bool wake = true) const
 	{
 		if (!IsValid())
 			return;
 
 		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
-		ApplyLinearImpulse(impulse);
+		ApplyLinearImpulse(impulse, wake);
 
 		// The off-center part of the push acts as a twist: r x impulse.
-		ApplyAngularImpulse(Math::Vector3::Cross(worldPoint - state.position, impulse));
+		ApplyAngularImpulse(Math::Vector3::Cross(worldPoint - state.position, impulse), wake);
 	}
 
 	int RigidbodyRef::GetAttachedJointCount() const

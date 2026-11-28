@@ -507,11 +507,15 @@ namespace Quanta
 						RigidbodyState& state = active.currState[rbi];
 						RigidbodyVelocity& velocity = active.vel[rbi];
 
-						// Gravity only acts on dynamic bodies.
 						// Kinematic bodies (infinite mass) just follow the velocity they were given.
 						if (state.invMass != 0)
 						{
-							velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
+							const RigidbodyForces& applied = active.forces[rbi];
+							velocity.linearVel += h * (state.gravityScale * worldOptions.gravity + state.invMass * applied.force);
+
+							// w += h * I^-1 * torque, with the inverse inertia diagonal in the mass frame.
+							const Math::Vector3 localTorque = state.rotation.Conjugate().Rotate(applied.torque);
+							velocity.angularVel += h * state.rotation.Rotate(localTorque * state.invInertia);
 
 							// Apply velocity clamping
 							const float velSqr = velocity.linearVel.LengthSqr();
