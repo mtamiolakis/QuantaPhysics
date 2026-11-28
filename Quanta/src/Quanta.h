@@ -45,6 +45,12 @@
 // Materials
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
 
+// Debug view
+#include <Quanta/DebugDraw/Color.h>
+#include <Quanta/DebugDraw/DebugColors.h>
+#include <Quanta/DebugDraw/DebugDrawSettings.h>
+#include <Quanta/DebugDraw/DebugRenderer.h>
+
 // Refs
 #include <Quanta/Softbodies/SoftbodyRef.h>
 #include <Quanta/Rigidbodies/RigidbodyRef.h>

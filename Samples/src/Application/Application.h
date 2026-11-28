@@ -7,6 +7,7 @@
 #include <Demo/Demo.h>
 #include <Input/InputDispatcher.h>
 #include <Rendering/Renderer.h>
+#include <Rendering/RaylibDebugRenderer.h>
 #include <Rendering/RenderList.h>
 #include <UI/ImGuiInputLayer.h>
 #include <UI/Panels/Panel.h>
@@ -29,9 +30,6 @@ namespace QuantaRenderer
 		void BuildDefaultLayout(unsigned int dockId);
 		void DrawMainMenuBar();
 
-		// Debug view: the bounds of every broad phase proxy in the current world. Call inside BeginMode3D.
-		void DrawBroadPhaseBounds() const;
-
 		// The selected collider's bounds, in yellow. Call inside BeginMode3D.
 		void DrawSelection() const;
 
@@ -47,6 +45,7 @@ namespace QuantaRenderer
 		InputDispatcher input;
 
 		Renderer renderer;
+		RaylibDebugRenderer debugRenderer;
 		RenderList renderList;
 
 		std::vector<std::unique_ptr<UI::Panel>> panels;
