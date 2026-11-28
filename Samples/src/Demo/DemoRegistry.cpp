@@ -13,13 +13,15 @@
 #include <Demo/Rigidbodies/RagdollTumbler.h>
 #include <Demo/Rigidbodies/RigidbodyPile.h>
 #include <Demo/Rigidbodies/TerrainMesh.h>
-#include <Demo/Softbodies/SoftbodyBowl.h>
-#include <Demo/Softbodies/SoftbodyTumbler.h>
-#include <Demo/Softbodies/SoftbodyMeshRamp.h>
 #include <Demo/Rigidbodies/ConvexHull.h>
 
 // Softbodies
 #include <Demo/Softbodies/MeshBinding.h>
+#include <Demo/Softbodies/SoftbodyMeshRamp.h>
+#include <Demo/Softbodies/SoftbodyBowl.h>
+#include <Demo/Softbodies/SoftbodyTumbler.h>
+#include <Demo/Softbodies/Cloth.h>
+#include <Demo/Softbodies/Hammock.h>
 
 // Queries
 #include <Demo/Queries/Raycasts.h>
@@ -47,6 +49,8 @@ namespace QuantaRenderer::Demos
 
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Softbodies", "Mesh Ramp", &Create<SoftbodyMeshRamp> },
+		{ "Softbodies", "Cloth", &Create<Cloth> },
+		{ "Softbodies", "Hammock", &Create<Hammock> },
 
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },

@@ -207,7 +207,7 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		// RGBA8 whatever the file's format: a 16-bit map is cut to 8 bits here.
-		Color* pixels = LoadImageColors(image);
+		::Color* pixels = LoadImageColors(image);
 
 		HeightFieldDescription desc;
 		desc.countX = (uint32_t)image.width;
@@ -233,7 +233,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 			if (mask.data != nullptr && (perCell || perSample))
 			{
-				Color* maskPixels = LoadImageColors(mask);
+				::Color* maskPixels = LoadImageColors(mask);
 				desc.holes.resize((size_t)cellsX * cellsZ);
 
 				for (uint32_t z = 0; z < cellsZ; z++)
@@ -477,10 +477,10 @@ namespace QuantaRenderer::Demos::Utilities
 
 	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:
 	// ShapeType::SoftbodyParticles (spheres on the particles) or ShapeType::SoftbodyTriangles (the surface).
-	// Radius -1 picks it automatically. Returns an invalid handle if the import fails.
+	// A radius of 0 or less uses SoftContactRadius. Returns an invalid handle if the import fails.
 	inline Quanta::SoftbodyHandle SpawnSoftbody(Quanta::PhysicsWorld* physicsWorld, const char* path, const Quanta::Math::Pose& pose,
-		Quanta::ShapeType shapeType = Quanta::ShapeType::SoftbodyTriangles, float scale = 1.0f, float mass = 1.0f,
-		float contactRadius = -1.0f, bool selfCollision = false)
+		Quanta::ShapeType shapeType, float scale, float mass,
+		float contactRadius, bool selfCollision = false)
 	{
 		using namespace Quanta;
 

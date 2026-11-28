@@ -18,6 +18,7 @@ namespace Quanta
 	struct Particle;
 	struct DistanceConstraint;
 	struct VolumeConstraint;
+	struct DihedralBendConstraint;
 
 	struct Sphere;
 	struct Box;
@@ -114,6 +115,39 @@ namespace Quanta
 		void SetRestVolume(float restVolume) const;
 	};
 
+	class QUANTA_API DihedralBendConstraintRef
+	{
+	private:
+		SoftbodyHandle handle;
+		PhysicsWorld* physicsWorld;
+		int index;
+
+		Softbody& GetConstraintBody() const;
+
+		DihedralBendConstraint& GetInternalConstraint() const;
+
+	public:
+		DihedralBendConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
+
+		bool IsValid() const;
+
+		int GetMaterialIndex() const;
+
+		void SetMaterial(int newMaterialIndex) const;
+
+		int GetParticleAIndex() const;
+
+		int GetParticleBIndex() const;
+
+		int GetParticleCIndex() const;
+
+		int GetParticleDIndex() const;
+
+		float GetRestAngle() const;
+
+		void SetRestAngle(float restAngle) const;
+	};
+
 	class QUANTA_API SoftbodyRef
 	{
 	private:
@@ -148,6 +182,8 @@ namespace Quanta
 		int DistanceConstraintCount() const;
 
 		int VolumeConstraintCount() const;
+
+		int DihedralBendConstraintCount() const;
 
 		// --- Sleeping ---
 

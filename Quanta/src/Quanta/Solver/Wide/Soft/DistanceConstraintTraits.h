@@ -8,6 +8,7 @@
 
 namespace Quanta
 {
+	// Softbody distance constraint solved wide.
 	template <>
 	struct SolverConstraintTraits<DistanceConstraint>
 	{

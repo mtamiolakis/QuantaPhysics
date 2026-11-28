@@ -71,6 +71,9 @@
 
 namespace Quanta
 {
+	class DebugRenderer;
+	struct DebugDrawSettings;
+
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
 	{
@@ -998,6 +1001,11 @@ namespace Quanta
 		{
 			return solver.GetColourStats();
 		}
+
+		// ------ Debug view -------
+
+		// Draws the world as 'settings' says. Call between steps not during them.
+		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;
 
 		// Clears the simulation of all bodies.
 		void Clear();

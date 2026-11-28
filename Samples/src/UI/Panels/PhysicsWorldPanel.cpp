@@ -64,8 +64,7 @@ namespace QuantaRenderer::UI
 
 		ImGui::Checkbox("Solve Distance Constraints", &options.solveDistanceConstraints);
 		ImGui::Checkbox("Solve Volume Constraints", &options.solveVolumeConstraints);
-
-
+		ImGui::Checkbox("Solve Dihedral Bend Constraints", &options.solveDihedralBendConstraints);
 
 		ImGui::SeparatorText("Forces");
 

@@ -107,6 +107,7 @@ namespace Quanta
 		{
 			QT_ASSERT(IsNonNegative(material.distanceConstraintCompliance), "A soft physics material's distance compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's volume compliance can't be negative");
+			QT_ASSERT(IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's dihedral bend compliance can't be negative");
 		}
 
 		const size_t particleCount = desc.particles.size();
@@ -129,6 +130,17 @@ namespace Quanta
 				"A volume constraint uses the same particle twice");
 			QT_ASSERT(IsFinite(c.restVolume), "A volume constraint's rest volume must be finite");
 			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A volume constraint's material index is out of range");
+		}
+
+		for (const DihedralBendConstraintDescription& c : desc.dihedralBendConstraints)
+		{
+			QT_ASSERT(IsIndex(c.particleAIndex, particleCount) && IsIndex(c.particleBIndex, particleCount)
+				&& IsIndex(c.particleCIndex, particleCount) && IsIndex(c.particleDIndex, particleCount), "A dihedral bend constraint's particle index is out of range");
+			QT_ASSERT(c.particleAIndex != c.particleBIndex && c.particleAIndex != c.particleCIndex && c.particleAIndex != c.particleDIndex
+				&& c.particleBIndex != c.particleCIndex && c.particleBIndex != c.particleDIndex && c.particleCIndex != c.particleDIndex,
+				"A dihedral bend constraint uses the same particle twice");
+			QT_ASSERT(IsFinite(c.restAngle) && std::abs(c.restAngle) <= Math::kPi + 1e-4f, "A dihedral bend constraint's rest angle must be in [-pi, pi]");
+			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A dihedral bend constraint's material index is out of range");
 		}
 	}
 
@@ -255,7 +267,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodyParticlesShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.particleRadius) && desc.particleRadius != 0.0f, "The particle radius must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.particleRadius) && desc.particleRadius > 0.0f, "The particle radius must be positive");
 
 		if (!BodyExists(desc.body))
 			return;
@@ -268,7 +280,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodySegmentsShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius != 0.0f, "The segment radius must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The segment radius must be positive");
 		QT_ASSERT(desc.segments.size() % 2 == 0, "Segments need 2 particle indices each");
 
 		if (!BodyExists(desc.body))
@@ -287,7 +299,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const SoftbodyTrianglesShapeDescription& desc)
 	{
 		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
-		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius != 0.0f, "The triangle thickness must be positive, or negative for automatic");
+		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The triangle thickness must be positive");
 		QT_ASSERT(desc.triangles.size() % 3 == 0, "Triangles need 3 particle indices each");
 
 		if (!BodyExists(desc.body))
