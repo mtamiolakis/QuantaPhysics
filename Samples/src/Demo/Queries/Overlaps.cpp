@@ -256,7 +256,7 @@ namespace QuantaRenderer::Demos
 			ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, ballSurfaceParticles, ballParticleRadius));
 			break;
 		case BallCollider::SurfaceTriangles:
-			ballShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(ball));   // The surface, with the automatic thickness
+			ballShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(ball, ballParticleRadius));
 			break;
 		}
 

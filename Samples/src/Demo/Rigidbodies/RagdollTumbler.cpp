@@ -83,7 +83,7 @@ namespace QuantaRenderer::Demos
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.Add(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
 
-		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, Color color, bool drawn)
+		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, ::Color color, bool drawn)
 			{
 				const ColliderHandle collider = physicsWorld.Add(ColliderDescription(drum, physicsWorld.Add(BoxDescription(size)), localPose));
 				if (drawn)
