@@ -18,7 +18,7 @@ namespace QuantaRenderer
 		float shadowSoftness = 0.03f;	// penumbra width per metre between occluder and receiver; 0 = hard
 
 		bool debugView = false; // Debug view, from the engine (PhysicsWorld::DebugDraw)
-		bool hideScene = false; // When debug view enabled, hides the scene, submitted by the demos
+		bool hideScene = true; // When debug view enabled, hides the scene, submitted by the demos
 		Quanta::DebugDrawSettings debugDraw;
 	};
 }
