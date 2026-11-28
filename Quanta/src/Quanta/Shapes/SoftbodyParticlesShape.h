@@ -82,10 +82,6 @@ namespace Quanta
 
 			core.collider = collider;
 			BuildPrimitives(view, topologyVersion);
-
-			if (core.radius <= 0.0f)
-				QT_LOG_WARNING("Particles shape of softbody %d: the automatic radius is 0 because the body has no surface triangles, so its particles collide with nothing. Set particleRadius",
-					(int)core.body);
 		}
 
 		// When its collider is removed: frees the per-body data. The shape can then be attached again.
