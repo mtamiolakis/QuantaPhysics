@@ -123,6 +123,14 @@ namespace Quanta
 		return GetInternalBody().VolumeConstraintCount();
 	}
 
+	int SoftbodyRef::DihedralBendConstraintCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return GetInternalBody().DihedralBendConstraintCount();
+	}
+
 	// --- Sleeping ---
 
 	bool SoftbodyRef::IsSleepCandidate() const

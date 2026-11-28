@@ -252,7 +252,14 @@ namespace QuantaRenderer
 					continue;
 
 				material.maps[MATERIAL_MAP_DIFFUSE].color = item.color;
+
+				if (item.doubleSided)
+					rlDisableBackfaceCulling();
+
 				DrawMesh(*item.mesh, material, item.transform);
+
+				if (item.doubleSided)
+					rlEnableBackfaceCulling();
 			}
 
 			if (translucentPass)
