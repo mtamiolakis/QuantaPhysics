@@ -23,6 +23,21 @@
 
 namespace Quanta
 {
+	namespace
+	{
+		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
+		bool AcceptsForce(PhysicsWorld& world, SoftbodyHandle handle, bool wake)
+		{
+			if (world.softbodies.IsSoftbodySleeping(handle))
+			{
+				if (!wake)
+					return false;
+				world.MarkToWake(handle);
+			}
+			return true;
+		}
+	}
+
 	// ========= Softbody Ref ===========
 
 	SoftbodyRef::SoftbodyRef()
@@ -284,6 +299,45 @@ namespace Quanta
 		WakeUp();
 	}
 
+	void SoftbodyRef::ApplyForce(const Math::Vector3& force, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
+
+		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float mass = body.ComputeFreeMass();
+		if (mass <= 0.0f)
+			return;
+
+		body.appliedForce += force;
+		body.appliedAcceleration += (1.0f / mass) * force;
+	}
+
+	Math::Vector3 SoftbodyRef::GetAppliedForce() const
+	{
+		return IsValid() ? GetInternalBody().appliedForce : Math::Vector3::Zero();
+	}
+
+	void SoftbodyRef::ApplyImpulse(const Math::Vector3& impulse, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
+
+		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float mass = body.ComputeFreeMass();
+		if (mass <= 0.0f)
+			return;
+
+		const Math::Vector3 deltaVelocity = (1.0f / mass) * impulse;
+		for (size_t p = 0; p < body.particles.size(); p++)
+			if (body.particles[p].invMass > 0.0f)
+				body.vel[p] += deltaVelocity;
+	}
+
 	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
 	{
 		static const std::vector<JointHandle> kNoJoints;
@@ -419,6 +473,30 @@ namespace Quanta
 	Math::Vector3 ParticleRef::GetPosition() const
 	{
 		return IsValid() ? GetInternalParticle().pos : Math::Vector3::Zero();
+	}
+
+	void ParticleRef::ApplyForce(const Math::Vector3& force, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
+
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		Softbody& body = GetParticleBody();
+		if (body.particleForces.empty())
+			body.particleForces.assign(body.particles.size(), Math::Vector3::Zero());
+
+		body.particleForces[index] += force;
+	}
+
+	void ParticleRef::ApplyImpulse(const Math::Vector3& impulse, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
+
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		GetParticleBody().vel[index] += GetInternalParticle().invMass * impulse;
 	}
 
 	// ========= Distance Constraint Ref ===========

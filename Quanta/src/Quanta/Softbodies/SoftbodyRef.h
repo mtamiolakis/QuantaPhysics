@@ -51,6 +51,12 @@ namespace Quanta
 		float GetInvMass() const;
 
 		Math::Vector3 GetPosition() const;
+
+		// Applies 'force' (N, world space) to this particle for the next step. Ignored if the particle is pinned.
+		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
+
+		// Changes this particle's velocity as if 'impulse' (N·s, world space) was applied. Ignored if the particle is pinned.
+		void ApplyImpulse(const Math::Vector3& impulse, bool wake = true) const;
 	};
 
 	class QUANTA_API DistanceConstraintRef
@@ -194,6 +200,15 @@ namespace Quanta
 
 		// Wakes up this body, if asleep, at the next time step.
 		void WakeUp() const;
+
+		// Applies 'force' (N, world space) to the whole body for the next step, spread over its particles by mass.
+		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
+
+		// The force applied to the whole body so far for the next step.
+		Math::Vector3 GetAppliedForce() const;
+
+		// Changes the whole body's velocity as if 'impulse' (N·s, world space) was applied, spread over its particles by mass.
+		void ApplyImpulse(const Math::Vector3& impulse, bool wake = true) const;
 
 		float GetSleepVelocityThreshold() const;
 

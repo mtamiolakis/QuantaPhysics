@@ -117,6 +117,11 @@ namespace Quanta
 		float particleDamping;
 		float gravityScale;
 
+		// Forces applied by the user this step, cleared after each step.
+		Math::Vector3 appliedForce = Math::Vector3::Zero();          // On the whole body, for read-back
+		Math::Vector3 appliedAcceleration = Math::Vector3::Zero();   // appliedForce spread by mass: the same for every free particle
+		std::vector<Math::Vector3> particleForces;                   // Per particle. Empty when none were applied
+
 		// Particles
 		std::vector<Quanta::Math::Vector3> prevPos; // Curr position
 		std::vector<Particle> particles; // Predicted position with invMass
@@ -341,6 +346,23 @@ namespace Quanta
 				vel[p] = Math::Vector3::Zero();
 				prevPos[p] = particles[p].pos;
 			}
+		}
+	
+		// The mass of the particles that can move (pinned particles have none).
+		float ComputeFreeMass() const
+		{
+			float mass = 0.0f;
+			for (const Particle& p : particles)
+				if (p.invMass > 0.0f)
+					mass += 1.0f / p.invMass;
+			return mass;
+		}
+
+		void ClearForces()
+		{
+			appliedForce = Math::Vector3::Zero();
+			appliedAcceleration = Math::Vector3::Zero();
+			particleForces.clear();
 		}
 	};
 }
