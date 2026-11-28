@@ -461,6 +461,7 @@ namespace Quanta
 
 		body.distanceConstraintHandleToMaterialIndex[index] = newMaterialIndex;
 		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].distanceConstraintCompliance;
+		physicsWorld->solver.UpdateDistanceConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -580,6 +581,97 @@ namespace Quanta
 
 		GetInternalConstraint().restVolume6 = restVolume * 6.0f;
 		physicsWorld->solver.UpdateVolumeConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	// ========= Dihedral Bend Constraint Ref ===========
+
+	Softbody& DihedralBendConstraintRef::GetConstraintBody() const
+	{
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
+	}
+
+	DihedralBendConstraint& DihedralBendConstraintRef::GetInternalConstraint() const
+	{
+		Softbody& body = GetConstraintBody();
+		return body.dihedralConstraints[body.dihedralConstraintHandleToIndex[index]];
+	}
+
+	DihedralBendConstraintRef::DihedralBendConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(constraintIndex)
+	{}
+
+	bool DihedralBendConstraintRef::IsValid() const
+	{
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && (size_t)index < GetConstraintBody().dihedralConstraintHandleToIndex.size();
+	}
+
+	int DihedralBendConstraintRef::GetMaterialIndex() const
+	{
+		if (!IsValid())
+			return -1;
+
+		Softbody& body = GetConstraintBody();
+
+		return body.dihedralConstraintHandleToMaterialIndex[index];
+	}
+
+	void DihedralBendConstraintRef::SetMaterial(int newMaterialIndex) const
+	{
+		if (!IsValid())
+			return;
+
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
+		Softbody& body = GetConstraintBody();
+		if (!Validation::IsIndex(newMaterialIndex, body.physicsMaterials.size()))
+			return;
+
+		body.dihedralConstraintHandleToMaterialIndex[index] = newMaterialIndex;
+		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].dihedralBendConstraintCompliance;
+		physicsWorld->solver.UpdateDihedralBendConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	int DihedralBendConstraintRef::GetParticleAIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().a : -1;
+	}
+
+	int DihedralBendConstraintRef::GetParticleBIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().b : -1;
+	}
+
+	int DihedralBendConstraintRef::GetParticleCIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().c : -1;
+	}
+
+	int DihedralBendConstraintRef::GetParticleDIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().d : -1;
+	}
+
+	float DihedralBendConstraintRef::GetRestAngle() const
+	{
+		return IsValid() ? GetInternalConstraint().restAngle : 0.0f;
+	}
+
+	void DihedralBendConstraintRef::SetRestAngle(float restAngle) const
+	{
+		QT_ASSERT(Validation::IsFinite(restAngle) && std::abs(restAngle) <= Math::kPi + 1e-4f, "The rest angle must be in [-pi, pi]");
+
+		if (!IsValid())
+			return;
+
+		GetInternalConstraint().restAngle = restAngle;
+		physicsWorld->solver.UpdateDihedralBendConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}
