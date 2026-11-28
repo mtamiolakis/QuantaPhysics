@@ -121,7 +121,7 @@ namespace QuantaRenderer::Demos
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.Add(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
 
-		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, Color color, bool drawn)
+		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, ::Color color, bool drawn)
 			{
 				const ColliderHandle collider = physicsWorld.Add(ColliderDescription(drum, physicsWorld.Add(BoxDescription(size)), localPose));
 				if (drawn)
@@ -274,11 +274,12 @@ namespace QuantaRenderer::Demos
 		instance.type = typeIndex;
 		instance.body = physicsWorld.Add(type.desc, qm::Pose(origin, rotation));
 
+		const ShapeType shapeType = collisionType == 0 || collisionType == 1 ? ShapeType::SoftbodyParticles : ShapeType::SoftbodyTriangles;
+		const float radius = contactRadius;
+
 		if (collisionType == 0)
 		{
-			instance.shape = autoContactRadius
-				? physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body))
-				: physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, contactRadius));
+			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, radius));
 		}
 		else if (collisionType == 1)
 		{
@@ -289,15 +290,11 @@ namespace QuantaRenderer::Demos
 			std::vector<uint32_t> shapePart;
 			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
 
-			instance.shape = autoContactRadius
-				? physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart))
-				: physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart, contactRadius));
+			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
 		}
 		else
 		{
-			instance.shape = autoContactRadius
-				? physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body))
-				: physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, contactRadius));
+			instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, radius));
 		}
 
 		physicsWorld.Add(ColliderDescription(instance.body, instance.shape));
@@ -398,13 +395,9 @@ namespace QuantaRenderer::Demos
 		ImGui::Combo("Type", &selectedType, typeNames, kTypeCount + 1);
 		ImGui::Combo("Collision", &collisionType, kCollisionTypeNames, IM_ARRAYSIZE(kCollisionTypeNames));
 
-		ImGui::Checkbox("Automatic Contact Radius", &autoContactRadius);
+		ImGui::SliderFloat("Thickness", &contactRadius, 0.005f, 0.1f, "%.3f m");
+		ImGui::SetItemTooltip("The particle radius, or the surface thickness for triangles.");
 
-		if (!autoContactRadius)
-		{
-			ImGui::SliderFloat("Thickness", &contactRadius, 0.005f, 0.1f, "%.3f m");
-			ImGui::SetItemTooltip("The particle radius, or the surface thickness for triangles.");
-		}
 		ImGui::TextDisabled("Applied to the next spawns.");
 
 		ImGui::SeparatorText("Softbodies");

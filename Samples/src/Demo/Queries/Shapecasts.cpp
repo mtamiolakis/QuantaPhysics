@@ -197,7 +197,7 @@ namespace QuantaRenderer::Demos
 
 		ball = physicsWorld.Add(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
 
-		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball));
+		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, 0.02f));
 
 		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
 
@@ -215,9 +215,12 @@ namespace QuantaRenderer::Demos
 		physicsWorld.Remove(ballCollider);
 		physicsWorld.Remove(ballShape);
 
+		const float particleRadius = 0.02f;
+		const float triangleThickness = 0.01f;
+
 		if (type == 0)
 		{
-			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball));
+			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, particleRadius));
 		}
 		else if (type == 1)
 		{
@@ -228,11 +231,11 @@ namespace QuantaRenderer::Demos
 			std::vector<uint32_t> surfPart;
 			bodyRef.ComputeTriangleParticles(surfTri, surfPart);
 
-			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart));
+			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart, particleRadius));
 		}
 		else if (type == 2)
 		{
-			ballShape = physicsWorld.Add(Quanta::SoftbodyTrianglesShapeDescription(ball));
+			ballShape = physicsWorld.Add(Quanta::SoftbodyTrianglesShapeDescription(ball, triangleThickness));
 		}
 
 		ballCollider = physicsWorld.Add(Quanta::ColliderDescription(ball, ballShape));

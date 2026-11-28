@@ -167,7 +167,7 @@ namespace QuantaRenderer::Demos
 		instance.body = physicsWorld.Add(torusDesc, qm::Pose(center, qm::Quaternion::Identity()));
 
 		// Its surface triangles collide: the mesh against their corners.
-		instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body));
+		instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, 0.01f));
 		physicsWorld.Add(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
