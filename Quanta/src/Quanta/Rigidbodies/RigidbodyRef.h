@@ -159,14 +159,27 @@ namespace Quanta
 		/// <returns>The velocity of that point, in world space.</returns>
 		Math::Vector3 GetLocalPointVelocity(const Math::Vector3& localPoint) const;
 
+		// Applies 'force' (N, world space) at the center of mass for the next step.
+		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
+
+		// Applies 'force' (N, world space) at 'worldPoint' for the next step: the force, plus its twist around the center of mass.
+		void ApplyForceAtPoint(const Math::Vector3& force, const Math::Vector3& worldPoint, bool wake = true) const;
+
+		// Applies 'torque' (N·m, world space) for the next step.
+		void ApplyTorque(const Math::Vector3& torque, bool wake = true) const;
+
+		// The force and torque applied so far for the next step.
+		Math::Vector3 GetAppliedForce() const;
+		Math::Vector3 GetAppliedTorque() const;
+
 		// Changes the linear velocity as if a push 'impulse' (mass * velocity, world space) was applied at the center of mass.
-		void ApplyLinearImpulse(const Math::Vector3& impulse) const;
+		void ApplyLinearImpulse(const Math::Vector3& impulse, bool wake = true) const;
 
 		// Changes the angular velocity as if a twist 'impulse' (world space) was applied to the body.
-		void ApplyAngularImpulse(const Math::Vector3& impulse) const;
+		void ApplyAngularImpulse(const Math::Vector3& impulse, bool wake = true) const;
 
 		// Applies 'impulse' at 'worldPoint'.
-		void ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint) const;
+		void ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint, bool wake = true) const;
 	
 		int GetAttachedJointCount() const;
 
