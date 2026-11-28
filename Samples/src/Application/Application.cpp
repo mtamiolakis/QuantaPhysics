@@ -99,8 +99,10 @@ namespace QuantaRenderer
 			if (restore >= 0)
 				pendingDemoIndex = restore;
 
+			const bool drawScene = !(viewSettings.debugView && viewSettings.hideScene);
+
 			renderList.Clear();
-			if (demo)
+			if (demo && drawScene)
 				demo->Submit(renderList);
 
 			// The shadow map is its own render target: drawn before the frame starts.
@@ -118,8 +120,8 @@ namespace QuantaRenderer
 			if (demo)
 				demo->DrawDebug();
 
-			if (viewSettings.showBroadPhaseBounds)
-				DrawBroadPhaseBounds();
+			if (viewSettings.debugView && context.physicsWorld)
+				context.physicsWorld->DebugDraw(debugRenderer, viewSettings.debugDraw);
 
 			DrawSelection();
 			EndMode3D();
@@ -161,27 +163,6 @@ namespace QuantaRenderer
 		// The selected collider's broad phase bounds.
 		const Quanta::Collider& collider = world->colliders.colliders[context.selectedCollider];
 		DrawBounds(world->broadPhase.GetBounds(collider.broadPhaseProxy), YELLOW);
-	}
-
-	void Application::DrawBroadPhaseBounds() const
-	{
-		const Quanta::PhysicsWorld* world = context.physicsWorld;
-		if (world == nullptr)
-			return;
-
-		world->broadPhase.ForEachProxyBounds([](const Quanta::Math::Bounds& b, bool isStatic)
-			{
-				DrawBounds(b, isStatic ? Fade(LIGHTGRAY, 0.6f) : LIME);
-			});
-
-		if (!viewSettings.showBroadPhaseTree)
-			return;
-
-		// Internal nodes, coloured by depth: the hue turns as the tree goes down.
-		world->broadPhase.ForEachTreeNodeBounds([](const Quanta::Math::Bounds& b, int depth, bool isStatic)
-			{
-				DrawBounds(b, Fade(ColorFromHSV((float)((depth * 37) % 360), 0.8f, 1.0f), isStatic ? 0.25f : 0.5f));
-			});
 	}
 
 	void Application::LoadDemo(int index)

@@ -58,7 +58,7 @@ namespace QuantaRenderer::Demos
 		// Now add the body to the physics world
 		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
 
-		auto descPart = SoftbodyParticlesShapeDescription(softbody, -1.0f, false);
+		auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f, false);
 
 		ShapeHandle shape = physicsWorld.Add(descPart);
 

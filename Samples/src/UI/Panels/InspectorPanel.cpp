@@ -662,6 +662,8 @@ namespace QuantaRenderer::UI
 		Row("Particles", "%d", ref.ParticleCount());
 		Row("Distance constraints", "%d", ref.DistanceConstraintCount());
 		Row("Volume constraints", "%d", ref.VolumeConstraintCount());
+		Row("DihedralBend constraints", "%d", ref.DihedralBendConstraintCount());
+
 
 		// Where it is: the average of its particles. Moving a whole softbody has no engine function yet: read-only.
 		const Particle* particles = ref.GetInternalParticles();
@@ -707,6 +709,9 @@ namespace QuantaRenderer::UI
 
 			changed |= ImGui::DragFloat("Volume compliance", &material.volumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 			ImGui::SetItemTooltip("Resistance to being compressed: 0 keeps its volume exactly, larger squishes more easily.");
+
+			changed |= ImGui::DragFloat("Dihedral Bend compliance", &material.dihedralBendConstraintCompliance, 1.0f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its triangles angles exactly, larger bends more easily.");
 
 			if (changed)
 				ref.SetMaterial(m, material);

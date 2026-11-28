@@ -38,6 +38,14 @@ namespace Quanta
 		float compliance; // Compliance here is divided by 36 (That's because we use the volume constraint as C = 6(V-Vrest) to avoid extra divisions in the solving loop)
 	};
 
+	struct DihedralBendConstraint
+	{
+		uint32_t a, b, c, d; // a,b the shared edge and c, d the opposite corners
+
+		float restAngle; // signed dihedral angle (radians)
+		float compliance;
+	};
+
 	// For selecting unique faces, during surface extraction for collision.
 	struct Face
 	{
@@ -126,6 +134,11 @@ namespace Quanta
 		std::vector<uint32_t> volumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
 		std::vector<VolumeConstraint> volumeConstraints;
 
+		// Dihedral Bend Constraints
+		std::vector<uint32_t> dihedralConstraintHandleToIndex;
+		std::vector<uint32_t> dihedralConstraintHandleToMaterialIndex;  // The physics material for each dihedral bend constraint.
+		std::vector<DihedralBendConstraint> dihedralConstraints;
+
 		// Cold data
 		bool materialsChanged = false;
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
@@ -146,6 +159,7 @@ namespace Quanta
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			volumeConstraints.reserve(desc.volumeConstraints.size());
+			dihedralConstraints.reserve(desc.dihedralBendConstraints.size());
 
 			// Add data from description
 			particleDamping = desc.particleDamping;
@@ -211,6 +225,23 @@ namespace Quanta
 				}
 			}
 
+			// Dihedral Bending Constraints
+			{
+				int index = 0;
+				const DihedralBendConstraintDescription* cdesc = nullptr;
+
+				// Add constraints into one big set.
+				for (int i = 0; i < desc.dihedralBendConstraints.size(); i++)
+				{
+					index = dihedralConstraints.size();
+					cdesc = &desc.dihedralBendConstraints[i];
+					dihedralConstraintHandleToIndex.push_back(index);
+
+					dihedralConstraints.push_back(DihedralBendConstraint{ (uint32_t)cdesc->particleAIndex, (uint32_t)cdesc->particleBIndex, (uint32_t)cdesc->particleCIndex, (uint32_t)cdesc->particleDIndex, cdesc->restAngle, physicsMaterials[cdesc->physicsMaterialIndex].dihedralBendConstraintCompliance });
+					dihedralConstraintHandleToMaterialIndex.push_back(cdesc->physicsMaterialIndex);
+				}
+			}
+
 			// Generate neighbor data
 			neighbors.Build(distanceConstraints, particles.size());
 		}
@@ -228,6 +259,11 @@ namespace Quanta
 		inline int VolumeConstraintCount() const
 		{
 			return volumeConstraints.size();
+		}
+
+		inline int DihedralBendConstraintCount() const
+		{
+			return dihedralConstraints.size();
 		}
 
 		/// <summary>
@@ -255,6 +291,15 @@ namespace Quanta
 				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
 
 				volumeConstraints[index].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
+			}
+
+			// Apply materials in dihedral bend constraints
+			for (int constraintHandle = 0; constraintHandle < DihedralBendConstraintCount(); constraintHandle++)
+			{
+				int index = dihedralConstraintHandleToIndex[constraintHandle];
+				mat = &physicsMaterials[dihedralConstraintHandleToMaterialIndex[constraintHandle]];
+
+				dihedralConstraints[index].compliance = mat->dihedralBendConstraintCompliance;
 			}
 		}
 

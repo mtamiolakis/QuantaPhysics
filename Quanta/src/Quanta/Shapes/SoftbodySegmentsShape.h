@@ -33,11 +33,10 @@ namespace Quanta
 		DynamicShapeCore core;
 
 	private:
-		float requestedRadius = -1.0f;
+		float requestedRadius = 0.0f;
 		std::vector<uint32_t> requestedSegments;   // The description's, in body particles. Empty: consecutive particles
 
 		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
-		float averageLength = 0.0f;
 
 		// Leaf i is segment i: its exact bounds after Refresh, its swept bounds after Prepare.
 		Collections::BoundingVolumeHierarchy tree;
@@ -144,12 +143,7 @@ namespace Quanta
 				segments[i] = vertexOf[particle];
 			}
 
-			float totalLength = 0.0f;
-			for (size_t i = 0; i + 1 < bodySegments.size(); i += 2)
-				totalLength += (view.positions[bodySegments[i + 1]] - view.positions[bodySegments[i]]).Length();
-
-			averageLength = SegmentCount() > 0 ? totalLength / (float)SegmentCount() : 0.0f;
-			core.radius = requestedRadius < 0.0f ? 0.5f * averageLength : requestedRadius;
+			core.radius = requestedRadius;
 
 			core.attachedVersion = topologyVersion;
 			core.Pack(view);

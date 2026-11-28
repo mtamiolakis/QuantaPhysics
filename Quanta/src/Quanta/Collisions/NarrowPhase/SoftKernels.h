@@ -287,7 +287,7 @@ namespace Quanta::SoftKernels
 				const float length = cross.Length();
 				if (length < 1e-12f)
 					return true;   // Collapsed triangle
-				const Vector3 outward = cross / length;
+				Vector3 outward = cross / length;
 
 				const Vector3& aPrevious = tris.PointPreviousPosition(v0);
 				const Vector3& bPrevious = tris.PointPreviousPosition(v1);
@@ -296,7 +296,14 @@ namespace Quanta::SoftKernels
 				// Where the triangle faced at the start of the last substep; the current facing if it was collapsed then.
 				const Vector3 previousCross = Vector3::Cross(bPrevious - aPrevious, cPrevious - aPrevious);
 				const float previousLength = previousCross.Length();
-				const Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
+				Vector3 previousOutward = previousLength > 1e-12f ? previousCross / previousLength : outward;
+
+				// Double-sided: the side the particle came from is this triangle's front.
+				if (tris.IsDoubleSided() && Vector3::Dot(pPrevious - aPrevious, previousOutward) < 0.0f)
+				{
+					outward = -outward;
+					previousOutward = -previousOutward;
+				}
 
 				const float triangleMotion = std::max(tris.PointMotion(v0), std::max(tris.PointMotion(v1), tris.PointMotion(v2)));
 
@@ -544,8 +551,13 @@ namespace Quanta::SoftKernels
 							if (testedCount < kMaxEdges)
 								tested[testedCount++] = key;
 
+							// Double-sided: the side the mesh edge is on is this triangle's front.
+							Vector3 edgeOutward = outward;
+							if (soft.IsDoubleSided() && Vector3::Dot(0.5f * (mesh.Vertex(i0) + mesh.Vertex(i1)) - a, outward) < 0.0f)
+								edgeOutward = -outward;
+
 							TriangleContact hit;
-							if (!TestMeshEdgeTriangle(mesh.Vertex(i0), mesh.Vertex(i1), a, b, c, outward, thickness, ctx.margin + motion, hit))
+							if (!TestMeshEdgeTriangle(mesh.Vertex(i0), mesh.Vertex(i1), a, b, c, edgeOutward, thickness, ctx.margin + motion, hit))
 								continue;
 
 							// A hit at a corner is that particle's vertex contact, already made.
@@ -628,7 +640,11 @@ namespace Quanta::SoftKernels
 				const float area2 = cross.Length();
 				if (area2 < 1e-12f)
 					return true;   // Collapsed triangle
-				const Vector3 outward = cross / area2;
+				Vector3 outward = cross / area2;
+
+				// Double-sided: the side the rigid shape's centre is on is this triangle's front.
+				if (soft.IsDoubleSided() && Vector3::Dot(rigidPose.position - a, outward) < 0.0f)
+					outward = -outward;
 
 				TriangleContactManifold hits;
 				const float motion = std::max(soft.PointMotion(v0), std::max(soft.PointMotion(v1), soft.PointMotion(v2)));

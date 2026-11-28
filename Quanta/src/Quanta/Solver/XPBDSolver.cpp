@@ -293,6 +293,11 @@ namespace Quanta
 		solverConstraints->UpdateSoftbodyConstraints(handle, softbodyCollection.GetInternalSoftbody(handle));
 	}
 
+	void XPBDSolver::UpdateDihedralBendConstraint(const SoftbodyHandle handle, const int constraintHandle)
+	{
+		solverConstraints->UpdateDihedralBendConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
+	}
+
 	void XPBDSolver::AddJointConstraint(const JointHandle handle)
 	{
 		if (jointCollection.handleToMemoryLocation[handle].GetSetIndex() != 0)

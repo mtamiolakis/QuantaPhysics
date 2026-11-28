@@ -43,6 +43,7 @@ namespace QuantaRenderer
 		const Mesh* mesh;
 		Matrix transform;
 		Color color;
+		bool doubleSided = false;
 	};
 
 	struct RenderList
