@@ -4,6 +4,18 @@
 
 namespace QuantaRenderer::UI
 {
+	namespace
+	{
+		void EditColor(const char* label, Quanta::Color& color)
+		{
+			float v[4] = { color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f };
+			if (ImGui::ColorEdit4(label, v, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar))
+				color = Quanta::Color::FromFloats(v[0], v[1], v[2], v[3]);
+		}
+
+		const char* const kViewNames[] = { "Colliders", "Activity", "Velocity", "Mass", "Bounds", "Material", "Softbody material", "Layer", "Body" };
+	}
+
 	void ViewPanel::DrawContent(ApplicationContext& context)
 	{
 		float background[3] =
@@ -37,10 +49,45 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Debug");
 
-		ImGui::Checkbox("Broad phase bounds", &settings.showBroadPhaseBounds);
+		ImGui::Checkbox("Debug view", &settings.debugView);
+		if (!settings.debugView)
+			return;
 
-		ImGui::BeginDisabled(!settings.showBroadPhaseBounds);
-		ImGui::Checkbox("Broad phase tree", &settings.showBroadPhaseTree);
-		ImGui::EndDisabled();
+		ImGui::Checkbox("Hide scene", &settings.hideScene);
+		ImGui::SetItemTooltip("Draw only the debug view, without the demo's meshes and shadows.");
+
+		Quanta::DebugDrawSettings& s = settings.debugDraw;
+
+		int view = (int)s.view;
+		if (ImGui::Combo("View", &view, kViewNames, IM_ARRAYSIZE(kViewNames)))
+			s.view = (Quanta::DebugView)view;
+
+		if (s.view == Quanta::DebugView::Velocity)
+			ImGui::SliderFloat("Max speed", &s.maxSpeed, 0.1f, 100.0f, "%.1f m/s", ImGuiSliderFlags_Logarithmic);
+		if (s.view == Quanta::DebugView::Mass)
+			ImGui::SliderFloat("Max mass", &s.maxMass, 0.1f, 1000.0f, "%.1f kg", ImGuiSliderFlags_Logarithmic);
+
+		if (ImGui::TreeNode("Colors"))
+		{
+			Quanta::DebugColors& c = s.colors;
+
+			EditColor("Dynamic", c.dynamicBody);
+			EditColor("Static", c.staticBody);
+			EditColor("Kinematic", c.kinematicBody);
+			EditColor("Trigger", c.trigger);
+			EditColor("Softbody", c.softbody);
+			EditColor("Bounds", c.bounds);
+			EditColor("Awake", c.awake);
+			EditColor("Sleep candidate", c.sleepCandidate);
+			EditColor("Sleeping", c.sleeping);
+			EditColor("Cold", c.cold);
+			EditColor("Hot", c.hot);
+			EditColor("Neutral", c.neutral);
+
+			if (ImGui::Button("Reset colors"))
+				c = Quanta::DebugColors();
+
+			ImGui::TreePop();
+		}
 	}
 }
