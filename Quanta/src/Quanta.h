@@ -33,7 +33,6 @@
 #include <Quanta/Shapes/BoxDescription.h>
 #include <Quanta/Shapes/CapsuleDescription.h>
 #include <Quanta/Shapes/SphereDescription.h>
-#include <Quanta/Shapes/ConvexHullBuilder.h>
 #include <Quanta/Shapes/ConvexHullDescription.h>
 
 #include <Quanta/Shapes/TriangleMesh.h>
@@ -66,4 +65,6 @@
 #include <Quanta/Handles/OwnerHandle.h>
 
 // Utilities
+#include <Quanta/Shapes/ConvexHullBuilder.h>
+#include <Quanta/Softbodies/ClothBuilder.h>
 #include <Quanta/Utilities/TetrahedralMesh.h>
