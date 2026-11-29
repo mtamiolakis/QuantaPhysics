@@ -348,6 +348,18 @@ namespace Quanta
 			}
 		}
 	
+		// Adds 'force' to particle 'p' for the next step (Kinematic particles ignore this)
+		void AddParticleForce(uint32_t p, const Math::Vector3& force)
+		{
+			if (particles[p].invMass == 0.0f)
+				return;
+
+			if (particleForces.empty())
+				particleForces.assign(particles.size(), Math::Vector3::Zero());
+
+			particleForces[p] += force;
+		}
+
 		// The mass of the particles that can move (pinned particles have none).
 		float ComputeFreeMass() const
 		{
