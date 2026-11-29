@@ -73,6 +73,8 @@ namespace Quanta
 			return;
 		}
 
+		lastTimeStep = dt;
+
 		// After the early return: every path from here reaches QT_STEP_END().
 		QT_STEP_START();
 

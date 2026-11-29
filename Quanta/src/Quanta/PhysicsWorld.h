@@ -279,6 +279,8 @@ namespace Quanta
 	public:
 		PhysicsWorldOptions options;
 
+		float lastTimeStep = 1.0f / 60.0f;
+
 		// Body Collections
 		SoftbodyCollection softbodies;
 		RigidbodyCollection rigidbodies;
