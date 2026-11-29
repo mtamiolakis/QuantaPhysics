@@ -4,6 +4,7 @@
 #include <Quanta/Diagnostics/Validation.h>
 
 #include <Quanta/PhysicsWorld.h>
+#include <Quanta/Forces/FluidForce.h>
 
 namespace Quanta
 {
@@ -234,5 +235,13 @@ namespace Quanta
 		physicsWorld->contactCache.ForceClearDetectionPoses();
 
 		WakeAffectedBodies();
+	}
+
+	void ColliderRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
+	{
+		if (!IsValid())
+			return;
+		
+		Quanta::ApplyFluidForce(*physicsWorld, handle, flow, wake);
 	}
 }

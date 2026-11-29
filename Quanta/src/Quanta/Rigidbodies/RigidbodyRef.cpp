@@ -8,6 +8,7 @@
 #include <Quanta/Handles/JointHandle.h>
 
 #include <Quanta/ActivityManager/BodyActivity.h>
+#include <Quanta/Forces/FluidForce.h>
 
 namespace Quanta
 {
@@ -549,6 +550,50 @@ namespace Quanta
 		return GetPointVelocity(GetPose().LocalToWorld(localPoint));
 	}
 
+	int RigidbodyRef::GetAttachedJointCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return (int)physicsWorld->rigidbodies.GetAttachedJoints(handle).size();
+	}
+
+	JointHandle RigidbodyRef::GetAttachedJoint(int jointIndex) const
+	{
+		if (!IsValid())
+			return JointHandle();
+
+		const auto& joints = physicsWorld->rigidbodies.GetAttachedJoints(handle);
+
+		if (jointIndex < 0 || jointIndex >= (int)joints.size())
+			return JointHandle();
+
+		return joints[jointIndex];
+	}
+	
+	int RigidbodyRef::GetColliderCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return (int)physicsWorld->rigidbodies.GetAttachedColliders(handle).size();
+	}
+
+	ColliderHandle RigidbodyRef::GetCollider(int colliderIndex) const
+	{
+		if (!IsValid())
+			return ColliderHandle();
+
+		const auto& colliders = physicsWorld->rigidbodies.GetAttachedColliders(handle);
+
+		if (colliderIndex < 0 || colliderIndex >= (int)colliders.size())
+			return ColliderHandle();
+
+		return colliders[colliderIndex];
+	}
+
+	// --- Forces ---
+
 	void RigidbodyRef::ApplyForce(const Math::Vector3& force, bool wake) const
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
@@ -658,45 +703,12 @@ namespace Quanta
 		ApplyAngularImpulse(Math::Vector3::Cross(worldPoint - state.position, impulse), wake);
 	}
 
-	int RigidbodyRef::GetAttachedJointCount() const
+	void RigidbodyRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
 	{
 		if (!IsValid())
-			return 0;
+			return;
 
-		return (int)physicsWorld->rigidbodies.GetAttachedJoints(handle).size();
-	}
-
-	JointHandle RigidbodyRef::GetAttachedJoint(int jointIndex) const
-	{
-		if (!IsValid())
-			return JointHandle();
-
-		const auto& joints = physicsWorld->rigidbodies.GetAttachedJoints(handle);
-
-		if (jointIndex < 0 || jointIndex >= (int)joints.size())
-			return JointHandle();
-
-		return joints[jointIndex];
-	}
-	
-	int RigidbodyRef::GetColliderCount() const
-	{
-		if (!IsValid())
-			return 0;
-
-		return (int)physicsWorld->rigidbodies.GetAttachedColliders(handle).size();
-	}
-
-	ColliderHandle RigidbodyRef::GetCollider(int colliderIndex) const
-	{
-		if (!IsValid())
-			return ColliderHandle();
-
-		const auto& colliders = physicsWorld->rigidbodies.GetAttachedColliders(handle);
-
-		if (colliderIndex < 0 || colliderIndex >= (int)colliders.size())
-			return ColliderHandle();
-
-		return colliders[colliderIndex];
+		for (const ColliderHandle collider : physicsWorld->rigidbodies.GetAttachedColliders(handle))
+			Quanta::ApplyFluidForce(*physicsWorld, collider, flow, wake);
 	}
 }

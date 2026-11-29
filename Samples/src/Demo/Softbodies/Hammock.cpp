@@ -210,7 +210,7 @@ namespace QuantaRenderer::Demos
 
 			// 4. Collision
 			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, false));
-			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false));
+			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false, true));
 			physicsWorld.Add(ColliderDescription(cloth, clothShape));
 		}
 

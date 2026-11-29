@@ -15,6 +15,7 @@ namespace Quanta
 	struct ColliderHandle;
 	struct JointHandle;
 	struct BodyActivity;
+	struct FluidFlow;
 
 	class QUANTA_API RigidbodyRef
 	{
@@ -159,6 +160,16 @@ namespace Quanta
 		/// <returns>The velocity of that point, in world space.</returns>
 		Math::Vector3 GetLocalPointVelocity(const Math::Vector3& localPoint) const;
 
+		int GetAttachedJointCount() const;
+
+		JointHandle GetAttachedJoint(int jointIndex) const;
+
+		int GetColliderCount() const;
+
+		ColliderHandle GetCollider(int colliderIndex) const;
+
+		// --- Forces ---
+		
 		// Applies 'force' (N, world space) at the center of mass for the next step.
 		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
 
@@ -180,14 +191,9 @@ namespace Quanta
 
 		// Applies 'impulse' at 'worldPoint'.
 		void ApplyImpulseAtPoint(const Math::Vector3& impulse, const Math::Vector3& worldPoint, bool wake = true) const;
-	
-		int GetAttachedJointCount() const;
-
-		JointHandle GetAttachedJoint(int jointIndex) const;
-
-		int GetColliderCount() const;
-
-		ColliderHandle GetCollider(int colliderIndex) const;
+		 
+		// Applies the fluid's drag and lift to this body's colliders for the next step.
+		void ApplyFluidForce(const FluidFlow& flow, bool wake = true) const;
 	};
 
 }
