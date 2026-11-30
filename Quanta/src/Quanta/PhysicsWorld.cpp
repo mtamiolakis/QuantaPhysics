@@ -67,7 +67,6 @@ namespace Quanta
 	void PhysicsWorld::TimeStep(float dt)
 	{
 		QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
-		ValidateOptions();   // Public: they may have changed since the last step.
 
 		if (dt <= 0)
 		{
