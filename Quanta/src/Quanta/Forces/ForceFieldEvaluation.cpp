@@ -6,12 +6,28 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 
 namespace Quanta
 {
 	namespace
 	{
 		using Math::Vector3;
+
+		bool IsAcceleration(const FieldEffect& effect)
+		{
+			return effect.type != FieldEffect::Type::Force && effect.type != FieldEffect::Type::RadialForce;
+		}
+
+		bool IsDirectional(const FieldEffect& effect)
+		{
+			return effect.type == FieldEffect::Type::Force || effect.type == FieldEffect::Type::Acceleration || effect.type == FieldEffect::Type::Gravity;
+		}
+
+		bool IsGravity(const FieldEffect& effect)
+		{
+			return effect.type == FieldEffect::Type::Gravity || effect.type == FieldEffect::Type::RadialGravity;
+		}
 
 		// The field's strength at 'point': 0 outside, up to 1 inside.
 		float Scale(const ForceFieldDescription& field, const Vector3& point)
@@ -44,17 +60,12 @@ namespace Quanta
 		Vector3 Push(const ForceFieldDescription& field, const Vector3& point)
 		{
 			const FieldEffect& effect = field.effect;
-			if (effect.type == FieldEffect::Type::Force || effect.type == FieldEffect::Type::Acceleration)
+			if (IsDirectional(effect))
 				return field.region.pose.rotation.Rotate(effect.vector);
 
 			const Vector3 offset = point - field.region.pose.position;
 			const float length = offset.Length();
 			return length > 1e-6f ? (effect.strength / length) * offset : Vector3::Zero();
-		}
-
-		bool IsAcceleration(const FieldEffect& effect)
-		{
-			return effect.type == FieldEffect::Type::Acceleration || effect.type == FieldEffect::Type::RadialAcceleration;
 		}
 
 		// Rigid bodies are inside by their centre of mass.
@@ -102,6 +113,85 @@ namespace Quanta
 					body.AddParticleForce(p, (scale * perMass / invMass) * Push(field, position));
 			}
 		}
+	
+		// --- Gravity Fields ---
+
+		// The gravity fields covering a body or particle: the highest priority wins, equal ones add up.
+		struct GravitySum
+		{
+			bool covered = false;
+			int priority = 0;
+			Vector3 gravity = Vector3::Zero();
+
+			void Add(int fieldPriority, const Vector3& fieldGravity)
+			{
+				if (!covered || fieldPriority > priority)
+				{
+					covered = true;
+					priority = fieldPriority;
+					gravity = fieldGravity;
+				}
+				else if (fieldPriority == priority)
+					gravity = gravity + fieldGravity;
+			}
+		};
+
+		using RigidGravity = std::unordered_map<int, GravitySum>;
+		using SoftGravity = std::unordered_map<int, std::vector<GravitySum>>;   // Per particle
+
+		void GatherRigidbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle, RigidGravity& sums)
+		{
+			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
+			if (state.invMass == 0.0f)
+				return;
+
+			const float scale = Scale(field, state.position);
+			if (scale > 0.0f)
+				sums[handle].Add(field.effect.priority, scale * Push(field, state.position));
+		}
+
+		void GatherSoftbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, SoftbodyHandle handle, SoftGravity& sums)
+		{
+			const Softbody& body = world.softbodies.GetInternalSoftbody(handle);
+
+			std::vector<GravitySum>& particles = sums[handle];
+			particles.resize(body.particles.size());
+
+			for (uint32_t p = 0; p < (uint32_t)body.particles.size(); p++)
+			{
+				if (body.particles[p].invMass == 0.0f)
+					continue;
+
+				const Vector3& position = body.particles[p].pos;
+				const float scale = Scale(field, position);
+				if (scale > 0.0f)
+					particles[p].Add(field.effect.priority, scale * Push(field, position));
+			}
+		}
+
+		// Swaps world gravity for the field's: the solver still adds gravityScale * world gravity.
+		void ApplyGravity(PhysicsWorld& world, const RigidGravity& rigid, const SoftGravity& soft)
+		{
+			const Vector3& worldGravity = world.GetWorldOptions().gravity;
+
+			for (const auto& [handle, sum] : rigid)
+			{
+				const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(RigidbodyHandle(handle));
+				const Vector3 force = (state.gravityScale / state.invMass) * (sum.gravity - worldGravity);
+				RigidbodyRef(RigidbodyHandle(handle), &world).ApplyForce(force, false);
+			}
+
+			for (const auto& [handle, particles] : soft)
+			{
+				Softbody& body = world.softbodies.GetInternalSoftbody(SoftbodyHandle(handle));
+				for (uint32_t p = 0; p < (uint32_t)particles.size(); p++)
+				{
+					if (particles[p].covered)
+						body.AddParticleForce(p, (body.gravityScale / body.particles[p].invMass) * (particles[p].gravity - worldGravity));
+				}
+			}
+		}
+
 	}
 
 	void ApplyForceFields(PhysicsWorld& world)
@@ -113,6 +203,8 @@ namespace Quanta
 		// TODO: Split the bodies across workers if we detect spikes in the profiler.
 		std::vector<int> rigid;
 		std::vector<int> soft;
+		RigidGravity rigidGravity;
+		SoftGravity softGravity;
 
 		for (const ForceFieldDescription& field : fields)
 		{
@@ -140,11 +232,24 @@ namespace Quanta
 			std::sort(soft.begin(), soft.end());
 			soft.erase(std::unique(soft.begin(), soft.end()), soft.end());
 
+			if (IsGravity(field.effect))
+			{
+				for (const int body : rigid)
+					GatherRigidbodyGravity(world, field, RigidbodyHandle(body), rigidGravity);
+
+				for (const int body : soft)
+					GatherSoftbodyGravity(world, field, SoftbodyHandle(body), softGravity);
+
+				continue;
+			}
+
 			for (const int body : rigid)
 				ApplyToRigidbody(world, field, RigidbodyHandle(body));
 
 			for (const int body : soft)
 				ApplyToSoftbody(world, field, SoftbodyHandle(body));
 		}
+
+		ApplyGravity(world, rigidGravity, softGravity);
 	}
 }

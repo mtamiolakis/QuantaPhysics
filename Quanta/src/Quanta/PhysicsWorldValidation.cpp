@@ -363,7 +363,7 @@ namespace Quanta
 		QT_ASSERT(region.type != FieldRegion::Type::Box || IsPositive(region.halfExtents), "A box force field needs half extents > 0");
 
 		const FieldEffect& effect = desc.effect;
-		QT_ASSERT(effect.type <= FieldEffect::Type::RadialAcceleration, "Unknown force field effect");
+		QT_ASSERT(effect.type <= FieldEffect::Type::RadialGravity, "Unknown force field effect");
 		QT_ASSERT(IsFinite(effect.vector) && IsFinite(effect.strength), "The force field's effect must be finite");
 
 		QT_ASSERT(desc.falloff <= FieldFalloff::Linear, "Unknown force field falloff");

@@ -72,11 +72,16 @@ namespace Quanta
 	// The effect of the force field
 	struct FieldEffect
 	{
-		enum class Type { Force, Acceleration, RadialForce, RadialAcceleration };
+		enum class Type { Force, Acceleration, RadialForce, RadialAcceleration, Gravity, RadialGravity };
 
 		Type type = Type::Force;
 		Math::Vector3 vector = Math::Vector3::Zero();   // Directional: N or m/s^2, in the region's frame
 		float strength = 0.0f;                          // Radial: N or m/s^2 away from the region's centre, negative pulls in
+
+		// For gravity effects only. When two or more effect areas overlap, the one with the highest priority will win.
+		// Fields with the same priority add up.
+		int priority = 0;
+															
 
 		// The same force on every body, whatever its mass.
 		static FieldEffect Force(const Math::Vector3& force)
@@ -108,6 +113,26 @@ namespace Quanta
 			FieldEffect effect;
 			effect.type = Type::RadialAcceleration;
 			effect.strength = strength;
+			return effect;
+		}
+
+		// Replaces world gravity inside the region, scaled by each body's gravity scale.
+		static FieldEffect Gravity(const Math::Vector3& gravity, int priority = 0)
+		{
+			FieldEffect effect;
+			effect.type = Type::Gravity;
+			effect.vector = gravity;
+			effect.priority = priority;
+			return effect;
+		}
+
+		// Gravity away from the region's centre, negative pulls in.
+		static FieldEffect RadialGravity(float strength, int priority = 0)
+		{
+			FieldEffect effect;
+			effect.type = Type::RadialGravity;
+			effect.strength = strength;
+			effect.priority = priority;
 			return effect;
 		}
 	};

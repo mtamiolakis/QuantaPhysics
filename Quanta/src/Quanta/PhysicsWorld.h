@@ -325,15 +325,22 @@ namespace Quanta
 
 		void SetWorldOptions(const PhysicsWorldOptions& worldOptions)
 		{
+			const bool matrixChanged = worldOptions.collisionMatrix != options.collisionMatrix;
+
 			bool shouldWake =
 				worldOptions.gravity != options.gravity ||
-				worldOptions.collisionMatrix != options.collisionMatrix ||
+				matrixChanged ||
 				worldOptions.solveDistanceConstraints != options.solveDistanceConstraints ||
 				worldOptions.solveVolumeConstraints != options.solveVolumeConstraints ||
 				worldOptions.solveDihedralBendConstraints != options.solveDihedralBendConstraints ||
 				!worldOptions.enableSleeping;
 
 			options = worldOptions;
+
+			ValidateOptions();
+
+			if (matrixChanged)
+				MarkAllForPairSearch();
 
 			if (shouldWake)
 				WakeAll();
@@ -627,6 +634,16 @@ namespace Quanta
 			{
 				for (const ColliderHandle collider : softbodies.GetAttachedColliders(SoftbodyHandle(owner.GetOwnerHandle())))
 					MarkForPairSearch(collider);
+			}
+		}
+
+		// Every collider searches its pairs again. Used when the collision matrix changes: blocked pairs end on their own, allowed ones are found here.
+		void MarkAllForPairSearch()
+		{
+			for (int i = 0; i < (int)colliders.colliders.size(); i++)
+			{
+				if (colliders.ColliderExists(ColliderHandle(i)))
+					MarkForPairSearch(ColliderHandle(i));
 			}
 		}
 

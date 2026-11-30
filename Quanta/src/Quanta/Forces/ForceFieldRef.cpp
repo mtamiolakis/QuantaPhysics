@@ -17,7 +17,7 @@ namespace Quanta
 
 		bool IsValidEffect(const FieldEffect& effect)
 		{
-			return effect.type <= FieldEffect::Type::RadialAcceleration && Validation::IsFinite(effect.vector) && Validation::IsFinite(effect.strength);
+			return effect.type <= FieldEffect::Type::RadialGravity && Validation::IsFinite(effect.vector) && Validation::IsFinite(effect.strength);
 		}
 	}
 
