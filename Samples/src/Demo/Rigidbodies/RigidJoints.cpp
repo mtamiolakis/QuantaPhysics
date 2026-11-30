@@ -97,7 +97,9 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { -2.0f, 9.0f, 24.0f };
 		Application::context.cameraView.target = { -2.0f, 2.5f, 0.0f };
 
-		physicsWorld.options.solverSubsteps = 24; // For better stability.
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 24; // better stability
+		physicsWorld.SetWorldOptions(options);
 
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 

@@ -272,7 +272,7 @@ namespace QuantaRenderer::Demos
 		ImGui::SeparatorText("Benchmark");
 
 		const int statics = (int)pegs.size() + (int)walls.size() + 1;
-		ImGui::Text("%d bodies, %d static colliders, %d substeps", (int)bodies.size(), statics, physicsWorld.options.solverSubsteps);
+		ImGui::Text("%d bodies, %d static colliders, %d substeps", (int)bodies.size(), statics, physicsWorld.GetWorldOptions().solverSubsteps);
 		ImGui::Text("Pairs: %d", (int)physicsWorld.broadPhase.GetRigidPairs().size());
 		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps.");

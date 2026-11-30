@@ -21,4 +21,20 @@ namespace Quanta
 
 		bool ShouldCollide(int a, int b) const { return (masks[a] >> b) & 1u; }
 	};
+
+	inline bool operator==(const CollisionMatrix& lhs, const CollisionMatrix& rhs)
+	{
+		for (int i = 0; i < 32; i++)
+		{
+			if (lhs.masks[i] != rhs.masks[i])
+				return false;
+		}
+
+		return true;
+	}
+
+	inline bool operator!=(const CollisionMatrix& lhs, const CollisionMatrix& rhs)
+	{
+		return !(lhs == rhs);
+	}
 }

@@ -34,7 +34,9 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 		namespace qm = Quanta::Math;
 
-		physicsWorld.options.solverSubsteps = 6;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// Where the camera starts: beside the row.
 		Application::context.cameraView.position = { 0.0f , 11.0f, 13.0f };

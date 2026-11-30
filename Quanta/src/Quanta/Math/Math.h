@@ -113,6 +113,11 @@ namespace Quanta::Math
 		return lhs.x == rhs && lhs.y == rhs && lhs.z == rhs;
 	}
 
+	inline bool operator!=(const Vector3& lhs, const Vector3& rhs)
+	{
+		return !(lhs == rhs);
+	}
+
 	inline bool operator<(const Vector3& lhs, const float rhs)
 	{
 		return lhs.x < rhs && lhs.y < rhs && lhs.z < rhs;

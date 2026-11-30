@@ -137,7 +137,11 @@ namespace QuantaRenderer
 		// Measure the scene's full work: with sleeping, settled bodies would drop out and the result would depend on
 		// when they happened to fall asleep. The world is the demo's own, so this ends with the demo.
 		if (world != nullptr)
-			world->options.enableSleeping = false;
+		{
+			Quanta::PhysicsWorldOptions options = world->GetWorldOptions();
+			options.enableSleeping = false;
+			world->SetWorldOptions(options);
+		}
 
 		stepsDone = 0;
 		stepTimes.clear();
@@ -149,7 +153,7 @@ namespace QuantaRenderer
 		rigidbodyCount = softbodyCount = particleCount = jointCount = 0;
 		stageSums.clear();
 
-		substeps = world != nullptr ? world->options.solverSubsteps : 0;
+		substeps = world != nullptr ? world->GetWorldOptions().solverSubsteps : 0;
 		workers = world != nullptr ? world->threadPool.GetWorkerCount() : 0;
 
 		state = State::Run;
