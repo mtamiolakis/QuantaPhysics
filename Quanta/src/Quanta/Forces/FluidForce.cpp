@@ -162,32 +162,18 @@ namespace Quanta
 		{
 			for (size_t f = 0; f < hull.faceEdges.size(); f++)
 			{
-				// Fan from the face's first corner: its area and centroid.
-				const uint16_t first = hull.faceEdges[f];
-				const Vector3& a = hull.vertices[hull.edges[first].origin];
-
-				float area = 0.0f;
-				Vector3 centroid = Vector3::Zero();
-				for (uint16_t e = hull.edges[first].next; hull.edges[e].next != first; e = hull.edges[e].next)
-				{
-					const Vector3& b = hull.vertices[hull.edges[e].origin];
-					const Vector3& c = hull.vertices[hull.edges[hull.edges[e].next].origin];
-					const float triangleArea = 0.5f * Vector3::Cross(b - a, c - a).Length();
-
-					area += triangleArea;
-					centroid += (triangleArea / 3.0f) * (a + b + c);
-				}
-
+				Vector3 centroid;
+				const float area = hull.ComputeFaceArea(f, centroid);
 				if (area <= 0.0f)
 					continue;
 
-				const Vector3 center = pose.LocalToWorld(centroid * (1.0f / area));
+				const Vector3 center = pose.LocalToWorld(centroid);
 				const Vector3 normal = pose.rotation.Rotate(hull.planes[f].normal);
 				push.Add(PanelForce(flow, push.VelocityAt(center), normal, area, false), center);
 			}
 		}
 
-		// ---- Soft shapes ----
+		// ---- Dynamic (softbody) shapes ----
 
 		void AddShapeForce(const SoftbodyParticlesShape& shape, const FluidFlow& flow, const Softbody& body, std::vector<Vector3>& forces)
 		{

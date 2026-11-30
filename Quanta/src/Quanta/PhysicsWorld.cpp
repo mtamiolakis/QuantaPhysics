@@ -7,6 +7,7 @@
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Version.h>
 #include <Quanta/Simd/SimdConfig.h>
+#include <Quanta/Forces/ForceFieldEvaluation.h>
 
 #include <thread>
 
@@ -101,6 +102,12 @@ namespace Quanta
 			QT_PROFILE_SCOPE("Wake Bodies");
 			if (!options.enableSleeping)
 				activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+		}
+
+		// Apply all forces of the force fields.
+		{
+			QT_PROFILE_SCOPE("Force Fields");
+			ApplyForceFields(*this);
 		}
 
 		// Find broad phase pairs
@@ -302,6 +309,9 @@ namespace Quanta
 		broadPhase.Clear();
 		contactCache.Clear();
 		contactConstraints.Clear();
+
+		// Forces
+		forceFields.Clear();
 
 		// Joints
 		joints.Clear();

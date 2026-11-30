@@ -352,6 +352,23 @@ namespace Quanta
 		}
 	}
 
+	// ------ Forces -------
+
+	void PhysicsWorld::Validate(const ForceFieldDescription& desc) const
+	{
+		const FieldRegion& region = desc.region;
+		QT_ASSERT(region.type <= FieldRegion::Type::Box, "Unknown force field region");
+		QT_ASSERT(IsValidPose(region.pose), "The force field's pose must be finite, with a non-zero rotation");
+		QT_ASSERT(region.type != FieldRegion::Type::Sphere || IsPositive(region.radius), "A sphere force field needs a radius > 0");
+		QT_ASSERT(region.type != FieldRegion::Type::Box || IsPositive(region.halfExtents), "A box force field needs half extents > 0");
+
+		const FieldEffect& effect = desc.effect;
+		QT_ASSERT(effect.type <= FieldEffect::Type::RadialAcceleration, "Unknown force field effect");
+		QT_ASSERT(IsFinite(effect.vector) && IsFinite(effect.strength), "The force field's effect must be finite");
+
+		QT_ASSERT(desc.falloff <= FieldFalloff::Linear, "Unknown force field falloff");
+	}
+
 	// ------ Queries -------
 
 	void PhysicsWorld::Validate(const Math::Ray& ray) const

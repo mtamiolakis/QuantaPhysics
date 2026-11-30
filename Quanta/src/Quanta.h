@@ -69,6 +69,12 @@
 #include <Quanta/Handles/ShapeHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
 #include <Quanta/Handles/OwnerHandle.h>
+#include <Quanta/Handles/ForceFieldHandle.h>
+
+// Forces
+#include <Quanta/Forces/Explosion.h>
+#include <Quanta/Forces/FluidFlow.h>
+#include <Quanta/Forces/ForceFieldDescription.h>
 
 // Utilities
 #include <Quanta/Shapes/ConvexHullBuilder.h>
