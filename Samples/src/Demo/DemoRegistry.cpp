@@ -23,6 +23,7 @@
 #include <Demo/Softbodies/Cloth.h>
 #include <Demo/Softbodies/Hammock.h>
 
+#include <Demo/Forces/MagnetCrane.h>
 // Queries
 #include <Demo/Queries/Raycasts.h>
 #include <Demo/Queries/Shapecasts.h>
@@ -52,6 +53,7 @@ namespace QuantaRenderer::Demos
 		{ "Softbodies", "Cloth", &Create<Cloth> },
 		{ "Softbodies", "Hammock", &Create<Hammock> },
 
+		{ "Forces", "MagnetCrane", &Create<MagnetCrane> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Queries", "Shapecasts", &Create<Shapecasts> },
