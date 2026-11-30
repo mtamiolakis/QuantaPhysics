@@ -17,6 +17,10 @@ namespace Quanta
 		constexpr float kTolerance = 1e-4f;
 	}
 
+	DistanceJointRef::DistanceJointRef()
+		: JointRefBase(JointHandle(), nullptr)
+	{}
+
 	DistanceJointRef::DistanceJointRef(JointHandle handle, PhysicsWorld* physicsWorld)
 		: JointRefBase(handle, physicsWorld)
 	{}
