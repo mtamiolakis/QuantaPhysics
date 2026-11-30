@@ -32,6 +32,10 @@ namespace Quanta
 			return &bodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()];
 		}
 	}
+	
+	RigidbodyRef::RigidbodyRef()
+		: handle(), physicsWorld(nullptr)
+	{}
 
 	RigidbodyRef::RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld)
 		: handle(handle), physicsWorld(physicsWorld)
@@ -55,6 +59,11 @@ namespace Quanta
 	bool RigidbodyRef::IsValid() const
 	{
 		return physicsWorld!=nullptr && physicsWorld->rigidbodies.RigidbodyExists(handle);
+	}
+
+	RigidbodyHandle RigidbodyRef::GetHandle() const
+	{
+		return handle;
 	}
 
 	bool RigidbodyRef::IsKinematic() const

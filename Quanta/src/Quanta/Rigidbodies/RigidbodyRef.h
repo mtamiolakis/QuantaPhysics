@@ -30,6 +30,7 @@ namespace Quanta
 		void UpdateMassProperties() const;
 
 	public:
+		RigidbodyRef();
 
 		RigidbodyRef(RigidbodyHandle handle, PhysicsWorld* physicsWorld);
 
