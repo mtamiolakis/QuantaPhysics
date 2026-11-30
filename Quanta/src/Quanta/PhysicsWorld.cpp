@@ -97,13 +97,6 @@ namespace Quanta
 			joints.FlushDirty([&](const JointHandle handle) { solver.UpdateJointConstraint(handle); });
 		}
 
-		// Wake all islands if sleeping is disabled.
-		{
-			QT_PROFILE_SCOPE("Wake Bodies");
-			if (!options.enableSleeping)
-				activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
-		}
-
 		// Apply all forces of the force fields.
 		{
 			QT_PROFILE_SCOPE("Force Fields");

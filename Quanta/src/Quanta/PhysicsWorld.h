@@ -81,10 +81,11 @@ namespace Quanta
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
 	{
-		friend class TriggerSystem; // For overlap checks
+		friend class TriggerSystem; // For overlap checks and collision matrix access
 
 	private:
 		PhysicsWorldConfiguration config;
+		PhysicsWorldOptions options;
 
 		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
 		bool BodyExists(const RigidbodyHandle body) const;
@@ -282,8 +283,6 @@ namespace Quanta
 		}
 
 	public:
-		PhysicsWorldOptions options;
-
 		float lastTimeStep = 1.0f / 60.0f;
 
 		// Body Collections
@@ -318,6 +317,27 @@ namespace Quanta
 
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
+
+		const PhysicsWorldOptions& GetWorldOptions() const
+		{
+			return options;
+		}
+
+		void SetWorldOptions(const PhysicsWorldOptions& worldOptions)
+		{
+			bool shouldWake =
+				worldOptions.gravity != options.gravity ||
+				worldOptions.collisionMatrix != options.collisionMatrix ||
+				worldOptions.solveDistanceConstraints != options.solveDistanceConstraints ||
+				worldOptions.solveVolumeConstraints != options.solveVolumeConstraints ||
+				worldOptions.solveDihedralBendConstraints != options.solveDihedralBendConstraints ||
+				!worldOptions.enableSleeping;
+
+			options = worldOptions;
+
+			if (shouldWake)
+				WakeAll();
+		}
 
 		// Step the simulation forward.
 		void TimeStep(float dt);

@@ -22,7 +22,9 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		physicsWorld.options.solverSubsteps = 6;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// Where the camera starts: beside the row.
 		Application::context.cameraView.position = { 0.0f , 8.0f, 15.0f };
@@ -58,7 +60,8 @@ namespace QuantaRenderer::Demos
 		// Now add the body to the physics world
 		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
 
-		auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f, false);
+		//auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f, false);
+		auto descPart = SoftbodyTrianglesShapeDescription(softbody, 0.02f, false);
 
 		ShapeHandle shape = physicsWorld.Add(descPart);
 

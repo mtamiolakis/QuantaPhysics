@@ -60,14 +60,17 @@ namespace QuantaRenderer::Demos
 
 
 		// Adjust collision matrix
-		physicsWorld.options.collisionMatrix.Set(1, 2, false);
-		physicsWorld.options.collisionMatrix.Set(1, 3, false);
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
 
-		physicsWorld.options.collisionMatrix.Set(2, 3, false);
-		physicsWorld.options.collisionMatrix.Set(2, 1, false);
+		options.collisionMatrix.Set(1, 2, false);
+		options.collisionMatrix.Set(1, 3, false);
 
-		physicsWorld.options.collisionMatrix.Set(3, 2, false);
-		physicsWorld.options.collisionMatrix.Set(3, 1, false);
+		options.collisionMatrix.Set(2, 3, false);
+		options.collisionMatrix.Set(2, 1, false);
+
+		options.collisionMatrix.Set(3, 2, false);
+		options.collisionMatrix.Set(3, 1, false);
+		physicsWorld.SetWorldOptions(options);
 	}
 
 	void CollisionFiltering::Submit(RenderList& list)

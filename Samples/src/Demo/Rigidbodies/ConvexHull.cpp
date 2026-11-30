@@ -24,8 +24,10 @@ namespace QuantaRenderer::Demos
 		// Where the camera starts: beside the row.
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 2.0f, 0.0f };
-
-		physicsWorld.options.solverSubsteps = 4;
+		
+		PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 4;
+		physicsWorld.SetWorldOptions(options);
 
 		// Floor
 		//floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
