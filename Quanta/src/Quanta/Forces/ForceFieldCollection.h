@@ -30,11 +30,6 @@ namespace Quanta
 			return handle;
 		}
 
-		void Update(const ForceFieldHandle handle, const ForceFieldDescription& desc)
-		{
-			fields[handleToIndex[handle]] = desc;
-		}
-
 		void Remove(const ForceFieldHandle handle)
 		{
 			// The last field moves into the freed slot.
@@ -53,6 +48,11 @@ namespace Quanta
 		}
 
 		const ForceFieldDescription& GetDescription(const ForceFieldHandle handle) const
+		{
+			return fields[handleToIndex[handle]];
+		}
+
+		ForceFieldDescription& GetInternalField(const ForceFieldHandle handle)
 		{
 			return fields[handleToIndex[handle]];
 		}

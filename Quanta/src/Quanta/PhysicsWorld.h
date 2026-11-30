@@ -40,6 +40,7 @@
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
 
 #include <Quanta/Forces/ForceFieldCollection.h>
+#include <Quanta/Forces/ForceFieldRef.h>
 
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/ColliderPair.h>
@@ -1027,22 +1028,9 @@ namespace Quanta
 			return forceFields.Add(desc);
 		}
 
-		// Changes a field, waking the sleeping bodies in both its old and new region.
-		void Update(ForceFieldHandle handle, const ForceFieldDescription& desc)
+		ForceFieldRef GetReference(ForceFieldHandle handle)
 		{
-			QT_ASSERT(forceFields.FieldExists(handle), "Updating a force field that doesn't exist");
-			Validate(desc);
-			MarkToWakeInRegion(forceFields.GetDescription(handle));
-			MarkToWakeInRegion(desc);
-			forceFields.Update(handle, desc);
-		}
-
-		// Removes a field, waking the sleeping bodies it covered.
-		void Remove(ForceFieldHandle handle)
-		{
-			QT_ASSERT(forceFields.FieldExists(handle), "Removing a force field that doesn't exist");
-			MarkToWakeInRegion(forceFields.GetDescription(handle));
-			forceFields.Remove(handle);
+			return ForceFieldRef(handle, this);
 		}
 
 		ForceFieldDescription GetDescription(ForceFieldHandle handle) const
@@ -1054,6 +1042,14 @@ namespace Quanta
 		bool FieldExists(ForceFieldHandle handle) const
 		{
 			return forceFields.FieldExists(handle);
+		}
+
+		// Removes a field, waking the sleeping bodies it covered.
+		void Remove(ForceFieldHandle handle)
+		{
+			QT_ASSERT(forceFields.FieldExists(handle), "Removing a force field that doesn't exist");
+			MarkToWakeInRegion(forceFields.GetDescription(handle));
+			forceFields.Remove(handle);
 		}
 
 		// ------ Debug view & Statistics -------
