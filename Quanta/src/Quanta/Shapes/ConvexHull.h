@@ -213,6 +213,29 @@ namespace Quanta
 			return true;
 		}
 
+		// A face's area, with its centroid (local space) through 'outCentroid'.
+		float ComputeFaceArea(size_t face, Math::Vector3& outCentroid) const
+		{
+			// Fan from the face's first corner.
+			const uint16_t first = faceEdges[face];
+			const Math::Vector3& a = vertices[edges[first].origin];
+
+			float area = 0.0f;
+			Math::Vector3 centroid = Math::Vector3::Zero();
+			for (uint16_t e = edges[first].next; edges[e].next != first; e = edges[e].next)
+			{
+				const Math::Vector3& b = vertices[edges[e].origin];
+				const Math::Vector3& c = vertices[edges[edges[e].next].origin];
+				const float triangleArea = 0.5f * Math::Vector3::Cross(b - a, c - a).Length();
+
+				area += triangleArea;
+				centroid += (triangleArea / 3.0f) * (a + b + c);
+			}
+
+			outCentroid = area > 0.0f ? centroid * (1.0f / area) : a;
+			return area;
+		}
+
 	private:
 		// The first face to use an edge makes both half-edges; the face on the other side finds its own as the twin.
 		void BuildEdges(const ConvexHullDescription& desc)

@@ -5,6 +5,7 @@
 
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Forces/FluidForce.h>
+#include <Quanta/Forces/ExplosionImpulse.h>
 
 namespace Quanta
 {
@@ -243,5 +244,13 @@ namespace Quanta
 			return;
 		
 		Quanta::ApplyFluidForce(*physicsWorld, handle, flow, wake);
+	}
+
+	void ColliderRef::ApplyExplosion(const Explosion& explosion) const
+	{
+		if (!IsValid())
+			return;
+
+		Quanta::ApplyExplosion(*physicsWorld, handle, explosion);
 	}
 }
