@@ -23,8 +23,10 @@
 #include <Demo/Softbodies/Cloth.h>
 #include <Demo/Softbodies/Hammock.h>
 
+// Forces
 #include <Demo/Forces/MagnetCrane.h>
 #include <Demo/Forces/Fluids.h>
+#include <Demo/Forces/Planetoids.h>
 // Queries
 #include <Demo/Queries/Raycasts.h>
 #include <Demo/Queries/Shapecasts.h>
@@ -56,6 +58,7 @@ namespace QuantaRenderer::Demos
 
 		{ "Forces", "MagnetCrane", &Create<MagnetCrane> },
 		{ "Forces", "Fluids", &Create<Fluids> },
+		{ "Forces", "Planetoids", &Create<Planetoids> },
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
 		{ "Queries", "Shapecasts", &Create<Shapecasts> },
