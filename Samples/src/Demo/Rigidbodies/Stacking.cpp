@@ -27,9 +27,9 @@ namespace QuantaRenderer::Demos
 		physicsWorld.SetWorldOptions(options);
 
 		// Floor
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.0f, 0.0f), kFloorSize, kFloorSize);
 
-		SpawnTower(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 20);
+		SpawnTower(Math::Pose({0.0f, 0.01f, 0.0f}, Math::Quaternion::Identity()), 20);
 	}
 
 	void Stacking::Submit(RenderList& list)

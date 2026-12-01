@@ -606,7 +606,7 @@ namespace QuantaRenderer::Demos
 		float stepMilliseconds = 0.0f;
 		float lastStepMilliseconds = 0.0f;
 
-		float grabCompliance = 0.01f;              // 0: rigid; higher: a softer, springy pull
+		float grabCompliance = 0.005f;              // 0: rigid; higher: a softer, springy pull
 		bool grabbing = false;
 		Quanta::JointHandle grabJoint = -1;
 		float grabDistance = 0.0f;                 // From the camera, kept while grabbing
