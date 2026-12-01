@@ -3,6 +3,7 @@
 
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Rigidbodies/RigidbodyRef.h>
+#include <Quanta/Forces/FluidForce.h>
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +28,11 @@ namespace Quanta
 		bool IsGravity(const FieldEffect& effect)
 		{
 			return effect.type == FieldEffect::Type::Gravity || effect.type == FieldEffect::Type::RadialGravity;
+		}
+
+		bool IsFluid(const FieldEffect& effect)
+		{
+			return effect.type == FieldEffect::Type::Fluid;
 		}
 
 		// The field's strength at 'point': 0 outside, up to 1 inside.
@@ -192,6 +198,20 @@ namespace Quanta
 			}
 		}
 
+		// Colliders are inside by the centre of their bounds.
+		void ApplyFluid(PhysicsWorld& world, const ForceFieldDescription& field, ColliderHandle collider)
+		{
+			const Collider& col = world.colliders.GetInternalCollider(collider);
+			const Vector3 center = world.broadPhase.GetBounds(col.broadPhaseProxy).Center();
+
+			const float scale = Scale(field, center);
+			if (scale <= 0.0f)
+				return;
+
+			FluidFlow flow = field.effect.flow;
+			flow.velocity = scale * field.region.pose.rotation.Rotate(flow.velocity);
+			ApplyFluidForce(world, collider, flow, false);
+		}
 	}
 
 	void ApplyForceFields(PhysicsWorld& world)
@@ -203,6 +223,7 @@ namespace Quanta
 		// TODO: Split the bodies across workers if we detect spikes in the profiler.
 		std::vector<int> rigid;
 		std::vector<int> soft;
+		std::vector<ColliderHandle> fluidColliders;
 		RigidGravity rigidGravity;
 		SoftGravity softGravity;
 
@@ -210,6 +231,9 @@ namespace Quanta
 		{
 			rigid.clear();
 			soft.clear();
+			fluidColliders.clear();
+
+			const bool fluid = IsFluid(field.effect);
 
 			// Awake colliders only: sleeping bodies stay asleep until the field changes.
 			world.broadPhase.QueryActive(field.region.ComputeBounds(), [&](const ColliderHandle handle)
@@ -218,13 +242,23 @@ namespace Quanta
 					if (col.GetIsTrigger() || !field.layerMask.CheckLayer(col.GetLayer()))
 						return true;
 
-					if (col.owner.GetOwnerType() == OwnerType::Rigidbody)
+					if (fluid)
+						fluidColliders.push_back(handle);
+					else if (col.owner.GetOwnerType() == OwnerType::Rigidbody)
 						rigid.push_back(col.owner.GetOwnerHandle());
 					else if (col.owner.GetOwnerType() == OwnerType::Softbody)
 						soft.push_back(col.owner.GetOwnerHandle());
 
 					return true;
 				});
+
+			if (fluid)
+			{
+				for (const ColliderHandle collider : fluidColliders)
+					ApplyFluid(world, field, collider);
+
+				continue;
+			}
 
 			// A body with several colliders is pushed once.
 			std::sort(rigid.begin(), rigid.end());

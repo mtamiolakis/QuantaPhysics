@@ -2,6 +2,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collisions/LayerMask.h>
+#include <Quanta/Forces/FluidFlow.h>
 
 #include <cmath>
 
@@ -72,7 +73,7 @@ namespace Quanta
 	// The effect of the force field
 	struct FieldEffect
 	{
-		enum class Type { Force, Acceleration, RadialForce, RadialAcceleration, Gravity, RadialGravity };
+		enum class Type { Force, Acceleration, RadialForce, RadialAcceleration, Gravity, RadialGravity, Fluid };
 
 		Type type = Type::Force;
 		Math::Vector3 vector = Math::Vector3::Zero();   // Directional: N or m/s^2, in the region's frame
@@ -81,7 +82,8 @@ namespace Quanta
 		// For gravity effects only. When two or more effect areas overlap, the one with the highest priority will win.
 		// Fields with the same priority add up.
 		int priority = 0;
-															
+					
+		FluidFlow flow;                                 // Fluid only: its velocity is in the region's frame
 
 		// The same force on every body, whatever its mass.
 		static FieldEffect Force(const Math::Vector3& force)
@@ -133,6 +135,15 @@ namespace Quanta
 			effect.type = Type::RadialGravity;
 			effect.strength = strength;
 			effect.priority = priority;
+			return effect;
+		}
+
+		// Wind or water: drag and lift on every collider inside, by its shape. Falloff slows the flow towards the edge.
+		static FieldEffect Fluid(const FluidFlow& flow)
+		{
+			FieldEffect effect;
+			effect.type = Type::Fluid;
+			effect.flow = flow;
 			return effect;
 		}
 	};
