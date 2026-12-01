@@ -63,7 +63,7 @@ namespace QuantaRenderer::Demos
 		// Rocks
 		for (int i = 0; i < bodies.size(); i++)
 		{
-			SubmitRigidbodyColliderShapes(list, bodies[i], GRAY);
+			SubmitRigidbodyColliderShapes(list, bodies[i], BROWN);
 		}
 	}
 
