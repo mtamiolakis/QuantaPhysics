@@ -84,6 +84,7 @@ namespace Quanta
 		int priority = 0;
 					
 		FluidFlow flow;                                 // Fluid only: its velocity is in the region's frame
+		bool buoyancy = true;                           // Fluid only: floats what's lighter than the fluid. Box regions have their top face as the surface
 
 		// The same force on every body, whatever its mass.
 		static FieldEffect Force(const Math::Vector3& force)
@@ -138,12 +139,14 @@ namespace Quanta
 			return effect;
 		}
 
-		// Wind or water: drag and lift on every collider inside, by its shape. Falloff slows the flow towards the edge.
-		static FieldEffect Fluid(const FluidFlow& flow)
+		// Wind or water: drag and lift on every collider inside, by its shape, and buoyancy unless turned off.
+		// Falloff slows the flow towards the edge.
+		static FieldEffect Fluid(const FluidFlow& flow, bool buoyancy = true)
 		{
 			FieldEffect effect;
 			effect.type = Type::Fluid;
 			effect.flow = flow;
+			effect.buoyancy = buoyancy;
 			return effect;
 		}
 	};

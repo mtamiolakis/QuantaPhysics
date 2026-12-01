@@ -368,8 +368,8 @@ namespace Quanta
 
 		const FluidFlow& flow = effect.flow;
 		QT_ASSERT(effect.type != FieldEffect::Type::Fluid ||
-			(IsFinite(flow.velocity) && IsNonNegative(flow.density) && IsNonNegative(flow.drag) && IsFinite(flow.lift) && IsPositive(flow.maxSpeed)),
-			"A fluid field needs a finite flow, with density and drag >= 0 and maxSpeed > 0");
+			(IsFinite(flow.velocity) && IsNonNegative(flow.density) && IsNonNegative(flow.drag) && IsFinite(flow.lift) && IsPositive(flow.maxSpeed) && IsNonNegative(flow.angularDrag)),
+			"A fluid field needs a finite flow, with density, drag and angularDrag >= 0 and maxSpeed > 0");
 
 		QT_ASSERT(desc.falloff <= FieldFalloff::Linear, "Unknown force field falloff");
 	}
