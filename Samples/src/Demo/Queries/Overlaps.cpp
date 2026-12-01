@@ -124,9 +124,6 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 9.0f, 7.0f, 11.0f };
 		Application::context.cameraView.target = { 0.0f, 1.5f, 0.0f };
 
-		// No gravity: the softbody ball floats in place. Everything else is static.
-		physicsWorld.options.gravity = Math::Vector3::Zero();
-
 		SpawnScene();
 
 		ballLoaded = LoadBall();
@@ -228,7 +225,9 @@ namespace QuantaRenderer::Demos
 		if (largest <= 0.0f)
 			return false;
 
-		return ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
+		bool success = ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
+		ballDescription.gravityScale = 0;
+		return success;
 	}
 
 	void Overlaps::SetBallCollider(BallCollider type)
@@ -381,6 +380,10 @@ namespace QuantaRenderer::Demos
 		}
 
 		// The ball is drawn as a wireframe in DrawDebug.
+		if (ballLoaded)
+		{
+			SubmitColliderShape(list, ballCollider, IsHit(ballCollider) ? kHitColor : SKYBLUE);
+		}
 	}
 
 	void Overlaps::DrawProbe(Color color) const
@@ -437,17 +440,6 @@ namespace QuantaRenderer::Demos
 
 	void Overlaps::DrawDemoDebug()
 	{
-		if (ballLoaded)
-		{
-			// Red while the world query reports the ball.
-			DrawBallWireframe(IsHit(ballCollider) ? Fade(kHitColor, 0.7f) : Fade(SKYBLUE, 0.6f));
-
-			// The particles inside the probe. GetReference isn't const in the engine, but this only reads.
-			const Quanta::Particle* particles = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(ball).GetInternalParticles();
-			for (uint32_t p : overlappedParticles)
-				DrawSphere(ToRaylib(particles[p].pos), 0.04f, YELLOW);
-		}
-
 		DrawProbe(hits.empty() ? LIME : kHitColor);
 	}
 

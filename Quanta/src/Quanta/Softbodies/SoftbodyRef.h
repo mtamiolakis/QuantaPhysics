@@ -27,6 +27,7 @@ namespace Quanta
 	struct JointHandle;
 
 	struct BodyActivity;
+	struct FluidFlow;
 
 	class PhysicsWorld;
 
@@ -51,6 +52,12 @@ namespace Quanta
 		float GetInvMass() const;
 
 		Math::Vector3 GetPosition() const;
+
+		// Applies 'force' (N, world space) to this particle for the next step. Ignored if the particle is pinned.
+		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
+
+		// Changes this particle's velocity as if 'impulse' (N·s, world space) was applied. Ignored if the particle is pinned.
+		void ApplyImpulse(const Math::Vector3& impulse, bool wake = true) const;
 	};
 
 	class QUANTA_API DistanceConstraintRef
@@ -301,6 +308,22 @@ namespace Quanta
 		/// </summary>
 		/// <param name="triangles">3 particle indices per triangle, e.g. from ComputeSurfaceTriangles.</param>
 		float ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const;
+
+		// --- Forces ---
+
+		// Applies 'force' (N, world space) to the whole body for the next step, spread over its particles by mass.
+		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
+
+		// The force applied to the whole body so far for the next step.
+		Math::Vector3 GetAppliedForce() const;
+
+		// Changes the whole body's velocity as if 'impulse' (N·s, world space) was applied, spread over its particles by mass.
+		void ApplyImpulse(const Math::Vector3& impulse, bool wake = true) const;
+
+		// Applies the fluid's drag and lift to this body's colliders for the next step.
+		void ApplyFluidForce(const FluidFlow& flow, bool wake = true) const;
+
+		// --- Queries ---
 
 		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;

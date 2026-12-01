@@ -14,6 +14,8 @@ namespace Quanta
 	class QUANTA_API DistanceJointRef : public JointRefBase
 	{
 	public:
+		DistanceJointRef();
+
 		DistanceJointRef(JointHandle handle, PhysicsWorld* physicsWorld);
 
 		// Is the handle valid (the joint exists and is a distance joint)?

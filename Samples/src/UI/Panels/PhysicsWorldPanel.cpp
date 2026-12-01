@@ -27,7 +27,8 @@ namespace QuantaRenderer::UI
 			return;
 		}
 
-		Quanta::PhysicsWorldOptions& options = world->options;
+		Quanta::PhysicsWorldOptions options = world->GetWorldOptions();
+		bool optionsChanged = false;
 
 		ImGui::SeparatorText("World Stats");
 
@@ -57,82 +58,95 @@ namespace QuantaRenderer::UI
 
 		ImGui::TextDisabled("%.1f steps per second", 1.0f / context.fixedDt);
 
-		ImGui::SliderInt("Substeps", &options.solverSubsteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::SliderInt("Substeps", &options.solverSubsteps, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Solver substeps per fixed step. More substeps make stiffer, more stable contacts and constraints.");
 
 		ImGui::TextDisabled("Substep: %.3f ms", 1000.0f * context.fixedDt / options.solverSubsteps);
 
-		ImGui::Checkbox("Solve Distance Constraints", &options.solveDistanceConstraints);
-		ImGui::Checkbox("Solve Volume Constraints", &options.solveVolumeConstraints);
-		ImGui::Checkbox("Solve Dihedral Bend Constraints", &options.solveDihedralBendConstraints);
+		optionsChanged |= ImGui::Checkbox("Solve Distance Constraints", &options.solveDistanceConstraints);
+		optionsChanged |= ImGui::Checkbox("Solve Volume Constraints", &options.solveVolumeConstraints);
+		optionsChanged |= ImGui::Checkbox("Solve Dihedral Bend Constraints", &options.solveDihedralBendConstraints);
 
 		ImGui::SeparatorText("Forces");
 
-		if (ImGui::DragFloat3("Gravity", &options.gravity.x, 0.05f, -100.0f, 100.0f, "%.2f"))
-			world->WakeAll();
+		optionsChanged |= ImGui::DragFloat3("Gravity", &options.gravity.x, 0.05f, -100.0f, 100.0f, "%.2f");
 
 		ImGui::SeparatorText("Limits");
 
-		ImGui::DragFloat("Max velocity", &options.maxLinearVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Max velocity", &options.maxLinearVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Rigidbody velocities above this are clamped.");
-		ImGui::DragFloat("Max angular velocity", &options.maxAngularVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Max angular velocity", &options.maxAngularVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Rigidbody angular velocities above this are clamped.");
-		ImGui::DragFloat("Max particle velocity", &options.maxParticleVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Max particle velocity", &options.maxParticleVelocity, 0.1f, 0.0f, 1000.0f, "%.1f m/s", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Softbody particle velocities above this are clamped.");
 
 		ImGui::SeparatorText("Sleeping");
-		ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
+		optionsChanged |= ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
 
 		ImGui::SeparatorText("Collisions");
 
 
 		if (ImGui::DragFloat("Broad phase margin", &options.broadPhaseMargin, 0.001f, 0.0f, 0.5f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
 		{
+			optionsChanged = true;
 			options.speculativeDistance = std::min(options.broadPhaseMargin, options.speculativeDistance);
 			options.softSpeculativeDistance = std::min(options.broadPhaseMargin, options.softSpeculativeDistance);
 		}
 		ImGui::SetItemTooltip("Grows every collider's bounds: pairs are found a little before they touch.");
 
-		ImGui::DragFloat("Speculative distance", &options.speculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Speculative distance", &options.speculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Contacts are made this far before shapes touch. Larger: steadier stacks, more contacts.");
 
-		ImGui::DragFloat("Soft speculative distance", &options.softSpeculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Soft speculative distance", &options.softSpeculativeDistance, 0.0005f, 0.0f, options.broadPhaseMargin, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Softbody contacts are made this far before shapes touch.");
 
-		ImGui::DragFloat("Contact Reuse Distance", &options.contactReuseDistance, 0.00005f, 0.0f, options.speculativeDistance, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Contact Reuse Distance", &options.contactReuseDistance, 0.00005f, 0.0f, options.speculativeDistance, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		float angle = Quanta::Math::kRadToDeg * options.contactReuseAngle;
-		ImGui::DragFloat("Contact Reuse Angle", &angle, 0.05f, 0.0f, 10.0f, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
+		optionsChanged |= ImGui::DragFloat("Contact Reuse Angle", &angle, 0.05f, 0.0f, 10.0f, "%.4f m", ImGuiSliderFlags_AlwaysClamp);
 		options.contactReuseAngle = angle * Quanta::Math::kDegToRad;
 
 		if (ImGui::TreeNode("Layer collision matrix"))
 		{
-			DrawCollisionMatrix(options.collisionMatrix, context);
+			optionsChanged |= DrawCollisionMatrix(options.collisionMatrix, context);
 			ImGui::TreePop();
 		}
 
 		ImGui::SeparatorText("Additional settings");
-		ImGui::Checkbox("Use gyroscopic term", &options.useGyroscopicTerm);
+		optionsChanged |= ImGui::Checkbox("Use gyroscopic term", &options.useGyroscopicTerm);
 
 		ImGui::Spacing();
 		if (ImGui::Button("Reset to engine defaults"))
 		{
 			options = Quanta::PhysicsWorldOptions::Default();
-			world->WakeAll();
+			optionsChanged = true;
 		}
 		ImGui::SetItemTooltip("Resets the world options above, including the collision matrix. The fixed time step is kept.");
+
+		if (optionsChanged)
+		{
+			world->SetWorldOptions(options);
+		}
 	}
 
-	void PhysicsWorldPanel::DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context)
+	bool PhysicsWorldPanel::DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context)
 	{
+		bool matrixChanged = false;
+
 		ImGui::Checkbox("Show All layers", &showAllLayers);
 
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Enable all"))
+		{
 			for (uint32_t& mask : matrix.masks) mask = 0xFFFFFFFFu;
+			matrixChanged = true;
+		}
 
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Disable all"))
+		{
 			for (uint32_t& mask : matrix.masks) mask = 0u;
+			matrixChanged = true;
+		}
 
 		// The layers to show, and their labels.
 		std::vector<int> layers;
@@ -148,7 +162,7 @@ namespace QuantaRenderer::UI
 
 		const int count = (int)layers.size();
 		if (count == 0)
-			return;
+			return false;
 
 		// Not NoHostExtendX: the angled column names lean to the right past the last column,
 		// and a table only as wide as its columns would clip them.
@@ -188,7 +202,10 @@ namespace QuantaRenderer::UI
 
 					bool collide = matrix.ShouldCollide(a, b);
 					if (ImGui::Checkbox("##collide", &collide))
+					{
 						matrix.Set(a, b, collide);   // sets both directions
+						matrixChanged = true;
+					}
 
 					ImGui::SetItemTooltip("%s / %s", labels[r].c_str(), labels[count - 1 - c].c_str());
 					ImGui::PopID();
@@ -199,5 +216,7 @@ namespace QuantaRenderer::UI
 		}
 
 		ImGui::PopStyleVar();
+
+		return matrixChanged;
 	}
 }

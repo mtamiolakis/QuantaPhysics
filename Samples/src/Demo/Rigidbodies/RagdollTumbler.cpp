@@ -63,7 +63,9 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 15.0f, 20.0f };
 		Application::context.cameraView.target = { 0.0f, 8.0f, 0.0f };
 
-		physicsWorld.options.solverSubsteps = 12;   // ragdolls in a pile need a few substeps to stay stable
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 12;
+		physicsWorld.SetWorldOptions(options);
 
 		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize);
 
@@ -250,7 +252,7 @@ namespace QuantaRenderer::Demos
 		ImGui::SeparatorText("Benchmark");
 		const int bodies = (int)ragdolls.size() * Utilities::Ragdoll::PartCount + 1;
 		const int joints = (int)ragdolls.size() * Utilities::Ragdoll::JointCount + 1;
-		ImGui::Text("%d bodies, %d joints, %d substeps", bodies, joints, physicsWorld.options.solverSubsteps);
+		ImGui::Text("%d bodies, %d joints, %d substeps", bodies, joints, physicsWorld.GetWorldOptions().solverSubsteps);
 		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 

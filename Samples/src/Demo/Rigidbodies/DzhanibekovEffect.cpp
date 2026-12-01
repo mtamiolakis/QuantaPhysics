@@ -30,8 +30,10 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.target = { 0.0f, kSpawnPose.position.y, 0.0f };
 
 		// Disable gravity, enable gyroscopic term
-		physicsWorld.options.gravity = Quanta::Math::Vector3::Zero();
-		physicsWorld.options.useGyroscopicTerm = true;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.gravity = Quanta::Math::Vector3::Zero();
+		options.useGyroscopicTerm = true;
+		physicsWorld.SetWorldOptions(options);
 
 		// Floor
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);

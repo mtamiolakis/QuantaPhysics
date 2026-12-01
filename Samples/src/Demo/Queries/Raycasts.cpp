@@ -109,9 +109,6 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 8.0f, 6.0f, 10.0f };
 		Application::context.cameraView.target = { 0.0f, 2.5f, 0.0f };
 
-		// No gravity: the softbody ball floats in place. The box is kinematic and isn't affected anyway.
-		physicsWorld.options.gravity = Math::Vector3::Zero();
-
 		//floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
 		ballLoaded = LoadBall();
@@ -134,7 +131,9 @@ namespace QuantaRenderer::Demos
 		if (largest <= 0.0f)
 			return false;
 
-		return ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
+		bool success = ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
+		ballDescription.gravityScale = 0;
+		return success;
 	}
 
 	void Raycasts::SetBodyType(BodyType type)
@@ -191,7 +190,7 @@ namespace QuantaRenderer::Demos
 
 		ball = physicsWorld.Add(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
 
-		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, 0.02f));
+		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, 0.085f));
 
 		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
 
@@ -209,7 +208,7 @@ namespace QuantaRenderer::Demos
 		physicsWorld.Remove(ballCollider);
 		physicsWorld.Remove(ballShape);
 
-		const float particleRadius = 0.02f;
+		const float particleRadius = 0.085f;
 		const float triangleThickness = 0.01f;
 
 		if (type == 0)

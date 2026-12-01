@@ -633,7 +633,7 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Velocity: %.3f", body.GetAngularVelocity().Length() + body.GetLinearVelocity().Length());
 
 		// ----- Sleeping -----
-		if (world.options.enableSleeping)
+		if (world.GetWorldOptions().enableSleeping)
 		{
 			ImGui::Separator();
 			Row("Sleep Candidate: ", world.IsSleepCandidate(RigidbodyHandle(bodyHandle)) ? "yes" : "no");
@@ -722,7 +722,7 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Compliance changes apply at the next step.");
 
 		// ----- Sleeping -----
-		if (world.options.enableSleeping)
+		if (world.GetWorldOptions().enableSleeping)
 		{
 			ImGui::Separator();
 			Row("Sleep Candidate: ", world.IsSleepCandidate(SoftbodyHandle(bodyHandle)) ? "yes" : "no");

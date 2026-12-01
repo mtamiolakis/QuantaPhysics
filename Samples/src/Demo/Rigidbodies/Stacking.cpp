@@ -22,12 +22,14 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
-		physicsWorld.options.solverSubsteps = 4;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// Floor
-		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kFloorSize, kFloorSize);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.0f, 0.0f), kFloorSize, kFloorSize);
 
-		SpawnTower(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 20);
+		SpawnTower(Math::Pose({0.0f, 0.01f, 0.0f}, Math::Quaternion::Identity()), 20);
 	}
 
 	void Stacking::Submit(RenderList& list)

@@ -12,6 +12,8 @@
 namespace Quanta
 {
 	class PhysicsWorld;
+	struct FluidFlow;
+	struct Explosion;
 
 	class QUANTA_API ColliderRef
 	{
@@ -51,6 +53,12 @@ namespace Quanta
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;
+
+		// Applies the fluid's drag and lift to this collider's body for the next step. Ignored for statics and triggers.
+		void ApplyFluidForce(const FluidFlow& flow, bool wake = true) const;
+
+		// Pushes this collider's body as if the explosion went off, waking it if needed.
+		void ApplyExplosion(const Explosion& explosion) const;
 	};
 
 }

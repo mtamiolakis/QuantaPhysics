@@ -20,7 +20,8 @@ namespace QuantaRenderer::UI
 
 	private:
 		// A triangle of checkboxes, one per pair of layers, like Unity's layer collision matrix.
-		void DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context);
+		// Returns true if matrix was changed
+		bool DrawCollisionMatrix(Quanta::CollisionMatrix& matrix, const ApplicationContext& context);
 
 		bool showAllLayers = false;
 	};

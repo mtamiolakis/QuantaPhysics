@@ -78,7 +78,9 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 18.0f, 30.0f };
 		Application::context.cameraView.target = { 0.0f, 3.0f, -3.7f };
 
-		physicsWorld.options.solverSubsteps = 6;
+		PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// The ramp, welded: an importer may split vertices along seams, and the collision mesh needs triangles that
 		// share their vertices to find which edges are inner edges.

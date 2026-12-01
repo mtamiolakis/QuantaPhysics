@@ -26,6 +26,8 @@ namespace Quanta {
 		std::vector<RigidbodyState> currState;
 		std::vector<RigidbodyVelocity> vel;
 
+		std::vector<RigidbodyForces> forces; // Per-step forces, cleared after each step.
+
 		std::vector<Math::Pose> prevPose;		// Previous step pose.
 		std::vector<RigidbodyVelocity> prevVel; // Previous step velocity.
 
@@ -82,6 +84,7 @@ namespace Quanta {
 			currState.reserve(expectedBodyCount);
 			prevPose.reserve(expectedBodyCount);
 			vel.reserve(expectedBodyCount);
+			forces.reserve(expectedBodyCount);
 			prevVel.reserve(expectedBodyCount);
 			activity.reserve(expectedBodyCount);
 			invInertiaWorld.reserve(expectedBodyCount);
@@ -121,6 +124,7 @@ namespace Quanta {
 
 			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia, desc.linearDamping, desc.angularDamping, desc.gravityScale });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
+			forces.push_back({ Math::Vector3::Zero(), Math::Vector3::Zero() });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));
 			prevVel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			activity.push_back(BodyActivity(desc.sleepVelocityThreshold, desc.sleepTime));
@@ -147,6 +151,7 @@ namespace Quanta {
 
 			currState.push_back(source.currState[sourceIndex]);
 			vel.push_back(source.vel[sourceIndex]);
+			forces.push_back(source.forces[sourceIndex]);
 			prevPose.push_back(source.prevPose[sourceIndex]);
 			prevVel.push_back(source.prevVel[sourceIndex]);
 			activity.push_back(source.activity[sourceIndex]);
@@ -185,6 +190,7 @@ namespace Quanta {
 
 				currState[index] = std::move(currState[lastIndex]);
 				vel[index] = std::move(vel[lastIndex]);
+				forces[index] = forces[lastIndex];
 				prevVel[index] = std::move(prevVel[lastIndex]);
 				collisionDetectionMode[index] = std::move(collisionDetectionMode[lastIndex]);
 				localMassPose[index] = std::move(localMassPose[lastIndex]);
@@ -201,6 +207,7 @@ namespace Quanta {
 
 			currState.pop_back();
 			vel.pop_back();
+			forces.pop_back();
 			prevVel.pop_back();
 			prevPose.pop_back();
 			activity.pop_back();
@@ -217,12 +224,19 @@ namespace Quanta {
 			return true;
 		}
 
+		// Clears all object forces.
+		void ClearForces()
+		{
+			std::fill(forces.begin(), forces.end(), RigidbodyForces{ Math::Vector3::Zero(), Math::Vector3::Zero() });
+		}
+
 		void Clear()
 		{
 			indexToHandle.clear();
 
 			currState.clear();
 			vel.clear();
+			forces.clear();
 			prevPose.clear();
 			prevVel.clear();
 			activity.clear();
