@@ -363,10 +363,13 @@ namespace Quanta
 		QT_ASSERT(region.type != FieldRegion::Type::Box || IsPositive(region.halfExtents), "A box force field needs half extents > 0");
 
 		const FieldEffect& effect = desc.effect;
-		QT_ASSERT(effect.type <= FieldEffect::Type::RadialGravity, "Unknown force field effect");
+		QT_ASSERT(effect.type <= FieldEffect::Type::Fluid, "Unknown force field effect");
 		QT_ASSERT(IsFinite(effect.vector) && IsFinite(effect.strength), "The force field's effect must be finite");
 
-		QT_ASSERT(desc.falloff <= FieldFalloff::Linear, "Unknown force field falloff");
+		const FluidFlow& flow = effect.flow;
+		QT_ASSERT(effect.type != FieldEffect::Type::Fluid ||
+			(IsFinite(flow.velocity) && IsNonNegative(flow.density) && IsNonNegative(flow.drag) && IsFinite(flow.lift) && IsPositive(flow.maxSpeed)),
+			"A fluid field needs a finite flow, with density and drag >= 0 and maxSpeed > 0");
 	}
 
 	// ------ Queries -------

@@ -17,7 +17,12 @@ namespace Quanta
 
 		bool IsValidEffect(const FieldEffect& effect)
 		{
-			return effect.type <= FieldEffect::Type::RadialGravity && Validation::IsFinite(effect.vector) && Validation::IsFinite(effect.strength);
+			const FluidFlow& flow = effect.flow;
+			const bool validFlow = effect.type != FieldEffect::Type::Fluid ||
+				(Validation::IsFinite(flow.velocity) && Validation::IsNonNegative(flow.density) && Validation::IsNonNegative(flow.drag) &&
+					Validation::IsFinite(flow.lift) && Validation::IsPositive(flow.maxSpeed));
+
+			return effect.type <= FieldEffect::Type::Fluid && Validation::IsFinite(effect.vector) && Validation::IsFinite(effect.strength) && validFlow;
 		}
 	}
 
