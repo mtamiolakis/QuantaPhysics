@@ -7,6 +7,7 @@
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Version.h>
 #include <Quanta/Simd/SimdConfig.h>
+#include <Quanta/Forces/ForceFieldEvaluation.h>
 
 #include <thread>
 
@@ -66,12 +67,13 @@ namespace Quanta
 	void PhysicsWorld::TimeStep(float dt)
 	{
 		QT_ASSERT(Validation::IsNonNegative(dt), "The time step must be finite and not negative");
-		ValidateOptions();   // Public: they may have changed since the last step.
 
 		if (dt <= 0)
 		{
 			return;
 		}
+
+		lastTimeStep = dt;
 
 		// After the early return: every path from here reaches QT_STEP_END().
 		QT_STEP_START();
@@ -94,11 +96,10 @@ namespace Quanta
 			joints.FlushDirty([&](const JointHandle handle) { solver.UpdateJointConstraint(handle); });
 		}
 
-		// Wake all islands if sleeping is disabled.
+		// Apply all forces of the force fields.
 		{
-			QT_PROFILE_SCOPE("Wake Bodies");
-			if (!options.enableSleeping)
-				activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+			QT_PROFILE_SCOPE("Force Fields");
+			ApplyForceFields(*this);
 		}
 
 		// Find broad phase pairs
@@ -177,6 +178,12 @@ namespace Quanta
 				QT_PROFILE_SCOPE("Solve Velocities");
 				solver.SolveVelocities(options, h, threadPool);
 			}
+		}
+
+		{
+			QT_PROFILE_SCOPE("Clear Forces");
+			rigidbodies.GetActiveSet().ClearForces();
+			softbodies.GetActiveSet().ClearForces();
 		}
 
 		// Joint break events.
@@ -294,6 +301,9 @@ namespace Quanta
 		broadPhase.Clear();
 		contactCache.Clear();
 		contactConstraints.Clear();
+
+		// Forces
+		forceFields.Clear();
 
 		// Joints
 		joints.Clear();

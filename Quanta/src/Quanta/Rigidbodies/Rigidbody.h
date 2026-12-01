@@ -27,6 +27,13 @@ namespace Quanta
 		Math::Vector3 angularVel;
 	};
 
+	// Forces applied by the user this step, in world space. Cleared after each step.
+	struct RigidbodyForces
+	{
+		Math::Vector3 force;    // At the center of mass
+		Math::Vector3 torque;
+	};
+
 	// Cold data properties.
 	// Not used by the solver, but needed to revert changes
 	struct RigidbodyDescriptionProperties

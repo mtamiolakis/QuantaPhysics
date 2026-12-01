@@ -20,9 +20,25 @@
 #include <Quanta/Collisions/Overlap/Overlap.h>
 
 #include <Quanta/Utilities/SoftbodyUtilities.h>
+#include <Quanta/Forces/FluidForce.h>
 
 namespace Quanta
 {
+	namespace
+	{
+		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
+		bool AcceptsForce(PhysicsWorld& world, SoftbodyHandle handle, bool wake)
+		{
+			if (world.softbodies.IsSoftbodySleeping(handle))
+			{
+				if (!wake)
+					return false;
+				world.MarkToWake(handle);
+			}
+			return true;
+		}
+	}
+
 	// ========= Softbody Ref ===========
 
 	SoftbodyRef::SoftbodyRef()
@@ -327,6 +343,56 @@ namespace Quanta
 		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
 	}
 
+	// --- Forces ---
+
+	void SoftbodyRef::ApplyForce(const Math::Vector3& force, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
+
+		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float mass = body.ComputeFreeMass();
+		if (mass <= 0.0f)
+			return;
+
+		body.appliedForce += force;
+		body.appliedAcceleration += (1.0f / mass) * force;
+	}
+
+	Math::Vector3 SoftbodyRef::GetAppliedForce() const
+	{
+		return IsValid() ? GetInternalBody().appliedForce : Math::Vector3::Zero();
+	}
+
+	void SoftbodyRef::ApplyImpulse(const Math::Vector3& impulse, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
+
+		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float mass = body.ComputeFreeMass();
+		if (mass <= 0.0f)
+			return;
+
+		const Math::Vector3 deltaVelocity = (1.0f / mass) * impulse;
+		for (size_t p = 0; p < body.particles.size(); p++)
+			if (body.particles[p].invMass > 0.0f)
+				body.vel[p] += deltaVelocity;
+	}
+
+	void SoftbodyRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
+	{
+		if (!IsValid())
+			return;
+
+		for (const ColliderHandle collider : GetInternalBody().attachedColliders)
+			Quanta::ApplyFluidForce(*physicsWorld, collider, flow, wake);
+	}
+
 	// The particles of the body inside the shape, each grown by the radius.Appends to out, returns how many it added.
 	template <typename T>
 	static int QueryBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out)
@@ -419,6 +485,26 @@ namespace Quanta
 	Math::Vector3 ParticleRef::GetPosition() const
 	{
 		return IsValid() ? GetInternalParticle().pos : Math::Vector3::Zero();
+	}
+
+	void ParticleRef::ApplyForce(const Math::Vector3& force, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
+
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		GetParticleBody().AddParticleForce(index, force);
+	}
+
+	void ParticleRef::ApplyImpulse(const Math::Vector3& impulse, bool wake) const
+	{
+		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
+
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+			return;
+
+		GetParticleBody().vel[index] += GetInternalParticle().invMass * impulse;
 	}
 
 	// ========= Distance Constraint Ref ===========

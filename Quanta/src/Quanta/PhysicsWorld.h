@@ -39,6 +39,9 @@
 #include <Quanta/SurfaceMaterials/SurfaceMaterialDescription.h>
 #include <Quanta/SurfaceMaterials/SurfaceMaterialCollection.h>
 
+#include <Quanta/Forces/ForceFieldCollection.h>
+#include <Quanta/Forces/ForceFieldRef.h>
+
 #include <Quanta/Collisions/BroadPhase/BroadPhase.h>
 #include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/NarrowPhase/NarrowPhase.h>
@@ -66,6 +69,7 @@
 #include <Quanta/Collisions/Contacts/ContactCacheStats.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
+#include <Quanta/Forces/Explosion.h>
 
 #include <type_traits>
 
@@ -77,10 +81,11 @@ namespace Quanta
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
 	{
-		friend class TriggerSystem; // For overlap checks
+		friend class TriggerSystem; // For overlap checks and collision matrix access
 
 	private:
 		PhysicsWorldConfiguration config;
+		PhysicsWorldOptions options;
 
 		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
 		bool BodyExists(const RigidbodyHandle body) const;
@@ -105,6 +110,7 @@ namespace Quanta
 		void Validate(const SoftbodyTrianglesShapeDescription& desc);
 		void Validate(const SurfaceMaterialDescription& desc) const;
 		void Validate(const ColliderDescription& desc) const;
+		void Validate(const ForceFieldDescription& desc) const;
 		void Validate(const Math::Ray& ray) const;
 		void Validate(const Sphere& sphere, const Math::Pose& pose) const;
 		void Validate(const Box& box, const Math::Pose& pose) const;
@@ -277,7 +283,7 @@ namespace Quanta
 		}
 
 	public:
-		PhysicsWorldOptions options;
+		float lastTimeStep = 1.0f / 60.0f;
 
 		// Body Collections
 		SoftbodyCollection softbodies;
@@ -297,6 +303,9 @@ namespace Quanta
 		CollisionFilter collisionFilter;
 		TriggerSystem triggers;
 
+		// Forces 
+		ForceFieldCollection forceFields;
+
 		// Solving
 		XPBDSolver solver;
 
@@ -308,6 +317,34 @@ namespace Quanta
 
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
+
+		const PhysicsWorldOptions& GetWorldOptions() const
+		{
+			return options;
+		}
+
+		void SetWorldOptions(const PhysicsWorldOptions& worldOptions)
+		{
+			const bool matrixChanged = worldOptions.collisionMatrix != options.collisionMatrix;
+
+			bool shouldWake =
+				worldOptions.gravity != options.gravity ||
+				matrixChanged ||
+				worldOptions.solveDistanceConstraints != options.solveDistanceConstraints ||
+				worldOptions.solveVolumeConstraints != options.solveVolumeConstraints ||
+				worldOptions.solveDihedralBendConstraints != options.solveDihedralBendConstraints ||
+				!worldOptions.enableSleeping;
+
+			options = worldOptions;
+
+			ValidateOptions();
+
+			if (matrixChanged)
+				MarkAllForPairSearch();
+
+			if (shouldWake)
+				WakeAll();
+		}
 
 		// Step the simulation forward.
 		void TimeStep(float dt);
@@ -597,6 +634,16 @@ namespace Quanta
 			{
 				for (const ColliderHandle collider : softbodies.GetAttachedColliders(SoftbodyHandle(owner.GetOwnerHandle())))
 					MarkForPairSearch(collider);
+			}
+		}
+
+		// Every collider searches its pairs again. Used when the collision matrix changes: blocked pairs end on their own, allowed ones are found here.
+		void MarkAllForPairSearch()
+		{
+			for (int i = 0; i < (int)colliders.colliders.size(); i++)
+			{
+				if (colliders.ColliderExists(ColliderHandle(i)))
+					MarkForPairSearch(ColliderHandle(i));
 			}
 		}
 
@@ -987,11 +1034,62 @@ namespace Quanta
 				});
 		}
 
+		// Marks the sleeping bodies in a field's region, on the layers it affects.
+		void MarkToWakeInRegion(const ForceFieldDescription& desc)
+		{
+			broadPhase.QueryStatic(desc.region.ComputeBounds(), [&](const ColliderHandle handle)
+				{
+					const Collider& col = colliders.GetInternalCollider(handle);
+					if (!col.GetIsTrigger() && desc.layerMask.CheckLayer(col.GetLayer()))
+						MarkToWake(col.owner);
+
+					return true;
+				});
+		}
+
 		void WakeAll()
 		{
 			activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
 		}
 
+		// ------ Forces -------
+
+		// Pushes every body within the explosion's radius and falloff away from its centre, once, waking them.
+		void Explode(const Explosion& explosion);
+
+		// Adds a region that pushes or pulls the bodies inside it every step, waking the sleeping ones it covers.
+		ForceFieldHandle Add(const ForceFieldDescription& desc)
+		{
+			Validate(desc);
+			MarkToWakeInRegion(desc);
+			return forceFields.Add(desc);
+		}
+
+		ForceFieldRef GetReference(ForceFieldHandle handle)
+		{
+			return ForceFieldRef(handle, this);
+		}
+
+		ForceFieldDescription GetDescription(ForceFieldHandle handle) const
+		{
+			QT_ASSERT(forceFields.FieldExists(handle), "The force field doesn't exist");
+			return forceFields.GetDescription(handle);
+		}
+
+		bool FieldExists(ForceFieldHandle handle) const
+		{
+			return forceFields.FieldExists(handle);
+		}
+
+		// Removes a field, waking the sleeping bodies it covered.
+		void Remove(ForceFieldHandle handle)
+		{
+			QT_ASSERT(forceFields.FieldExists(handle), "Removing a force field that doesn't exist");
+			MarkToWakeInRegion(forceFields.GetDescription(handle));
+			forceFields.Remove(handle);
+		}
+
+		// ------ Debug view & Statistics -------
 		const ContactCacheStats& GetContactCacheStats() const 
 		{
 			return contactCache.GetStats();
@@ -1001,8 +1099,6 @@ namespace Quanta
 		{
 			return solver.GetColourStats();
 		}
-
-		// ------ Debug view -------
 
 		// Draws the world as 'settings' says. Call between steps not during them.
 		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;

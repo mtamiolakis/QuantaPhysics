@@ -368,7 +368,7 @@ namespace QuantaRenderer::Demos
 		int particles = 0;
 		for (const Instance& instance : instances)
 			particles += physicsWorld.GetReference(instance.body).ParticleCount();
-		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.options.solverSubsteps);
+		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.GetWorldOptions().solverSubsteps);
 		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 

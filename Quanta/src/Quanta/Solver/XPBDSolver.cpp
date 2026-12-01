@@ -507,11 +507,15 @@ namespace Quanta
 						RigidbodyState& state = active.currState[rbi];
 						RigidbodyVelocity& velocity = active.vel[rbi];
 
-						// Gravity only acts on dynamic bodies.
 						// Kinematic bodies (infinite mass) just follow the velocity they were given.
 						if (state.invMass != 0)
 						{
-							velocity.linearVel += h * state.gravityScale * worldOptions.gravity;
+							const RigidbodyForces& applied = active.forces[rbi];
+							velocity.linearVel += h * (state.gravityScale * worldOptions.gravity + state.invMass * applied.force);
+
+							// w += h * I^-1 * torque, with the inverse inertia diagonal in the mass frame.
+							const Math::Vector3 localTorque = state.rotation.Conjugate().Rotate(applied.torque);
+							velocity.angularVel += h * state.rotation.Rotate(localTorque * state.invInertia);
 
 							// Apply velocity clamping
 							const float velSqr = velocity.linearVel.LengthSqr();
@@ -573,14 +577,17 @@ namespace Quanta
 	{
 		float maxVelSqr = worldOptions.maxParticleVelocity * worldOptions.maxParticleVelocity;
 
-		Math::Vector3 gravityForce = h * body.gravityScale * worldOptions.gravity;
+		const Math::Vector3 bodyDeltaVelocity = h * (body.gravityScale * worldOptions.gravity + body.appliedAcceleration);
+		const bool hasParticleForces = !body.particleForces.empty();
 
 		for (int p = 0; p < body.particles.size(); p++)
 		{
 			if (body.particles[p].invMass == 0)
 				continue;
 
-			body.vel[p] += gravityForce;
+			body.vel[p] += bodyDeltaVelocity;
+			if (hasParticleForces)
+				body.vel[p] += (h * body.particles[p].invMass) * body.particleForces[p];
 
 			// Apply velocity clamping
 			const float velSqr = body.vel[p].LengthSqr();

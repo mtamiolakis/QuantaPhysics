@@ -34,15 +34,16 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 		namespace qm = Quanta::Math;
 
-		physicsWorld.options.solverSubsteps = 6;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// Where the camera starts: beside the row.
-		Application::context.cameraView.position = { 0.0f , 8.0f, 15.0f };
-		Application::context.cameraView.target = { 0.0f, 0.0f, 0.0f };
+		Application::context.cameraView.position = { 0.0f , 11.0f, 13.0f };
+		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
 		// Floor
 		staticColliders.push_back(Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize));
-		
 
 		// --- Cloth 1 ---
 		// Ball
@@ -211,7 +212,7 @@ namespace QuantaRenderer::Demos
 
 			// 4. Collision
 			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, false));
-			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false));
+			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false, true));
 			physicsWorld.Add(ColliderDescription(cloth, clothShape));
 		}
 

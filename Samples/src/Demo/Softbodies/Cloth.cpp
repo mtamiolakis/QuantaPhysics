@@ -30,7 +30,9 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 		namespace qm = Quanta::Math;
 
-		physicsWorld.options.solverSubsteps = 6;
+		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
+		options.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(options);
 
 		// Where the camera starts: beside the row.
 		Application::context.cameraView.position = { 0.0f , 8.0f, 15.0f };
@@ -148,8 +150,8 @@ namespace QuantaRenderer::Demos
 			cloths.push_back(cloth);
 
 			// 4. Collision
-			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, true));
-			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.05f, false));
+			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, true)); // More stable
+			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.03f, true, true));
 			physicsWorld.Add(ColliderDescription(cloth, clothShape));
 		}
 

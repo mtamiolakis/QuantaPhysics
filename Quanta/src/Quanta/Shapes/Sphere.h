@@ -75,6 +75,9 @@ namespace Quanta
 
 			if (t < 0.0f) t = 0.0f; // Ray inside the sphere
 
+			if (t > r.distance)
+				return false;
+
 			outHit.distance = t;
 			outHit.worldPosition = r.origin + t * r.direction;
 			outHit.worldNormal = (outHit.worldPosition - worldPose.position) * (1.0f / radius);
