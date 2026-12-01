@@ -16,7 +16,7 @@ namespace QuantaRenderer::Demos
 	MagnetCrane::MagnetCrane()
 		: PhysicsDemo(Quanta::PhysicsWorldConfiguration::Default(), Quanta::PhysicsWorldOptions::Default())
 	{
-		Application::context.cameraView.position = { 0.0f, 6.0f, -16.0f };
+		Application::context.cameraView.position = { 0.0f, 6.0f, 16.0f };
 		Application::context.cameraView.target = { 0.0f, 2.0f, 0.0f };
 
 		staticColliders.push_back(physicsWorld.GetReference(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
@@ -43,10 +43,10 @@ namespace QuantaRenderer::Demos
 		}
 
 		// Apply crane pos
-		craneRef.SetPosition({ -cranePos, 0.0f, 0.0f });
+		craneRef.SetPosition({ cranePos, 0.0f, 0.0f });
 
 		// The magnet hangs cableLength below the beam. Kinematic, moved by velocity so the held crates are carried along.
-		const qm::Vector3 magnetTarget = qm::Vector3(-cranePos, 0.0f, 0.0f) + kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
+		const qm::Vector3 magnetTarget = qm::Vector3(cranePos, 0.0f, 0.0f) + kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
 		magnetRef.SetLinearVelocity((magnetTarget - magnetRef.GetPosition()) * (1.0f / dt));
 
 		// Update field position
@@ -114,13 +114,13 @@ namespace QuantaRenderer::Demos
 	void MagnetCrane::Submit(RenderList& list)
 	{
 		for (const auto col : staticColliders)
-			SubmitColliderShape(list, col.GetHandle(), GRAY);
+			SubmitColliderShape(list, col.GetHandle(), DARKBROWN);
 
 		// Crane
-		SubmitRigidbodyColliderShapes(list, craneRef.GetHandle(), YELLOW);
+		SubmitRigidbodyColliderShapes(list, craneRef.GetHandle(), ORANGE);
 
 		// Magnet
-		SubmitRigidbodyColliderShapes(list, magnetRef.GetHandle(), DARKGRAY);
+		SubmitRigidbodyColliderShapes(list, magnetRef.GetHandle(), GRAY);
 
 		// Boxes
 		for (const auto rb : rigidbodies)
@@ -129,7 +129,7 @@ namespace QuantaRenderer::Demos
 			auto colHandle = rb.GetCollider(0);
 			auto colRef = physicsWorld.GetReference(colHandle);
 
-			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), colRef.GetLayer() == 2 ? DARKGRAY : RAYWHITE);
+			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), colRef.GetLayer() == 2 ? GRAY : RAYWHITE);
 		}
 
 		//for (const auto sb : softbodies)
