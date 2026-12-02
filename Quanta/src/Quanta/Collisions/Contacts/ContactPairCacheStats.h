@@ -3,7 +3,7 @@
 namespace Quanta
 {
 	// How the last rigid flush went.
-	struct ContactCacheStats
+	struct ContactPairCacheStats
 	{
 		int contacts = 0;           // Rigid contacts after the flush
 		int updatedContacts = 0;    // Found in the cache and updated in place
@@ -13,9 +13,9 @@ namespace Quanta
 		int carriedAnchors = 0;     // Of those, points that kept their anchors
 		int reusedContacts = 0;     // Kept as they were, without the narrow phase: the pair barely moved
 
-		ContactCacheStats operator+(const ContactCacheStats& rhs)
+		ContactPairCacheStats operator+(const ContactPairCacheStats& rhs)
 		{
-			ContactCacheStats res = {};
+			ContactPairCacheStats res = {};
 
 			res.contacts = contacts + rhs.contacts;
 			res.updatedContacts = updatedContacts + rhs.updatedContacts;
