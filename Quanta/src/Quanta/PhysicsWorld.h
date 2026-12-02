@@ -130,11 +130,14 @@ namespace Quanta
 			if (!RaycastShape(r, col.shape, colliders.worldPose[colHandle], shapes, shapeHit))
 				return false;
 
+			hit.world = this;
 			hit.collider = colHandle;
 			hit.owner = col.owner;
+			hit.shape = col.shape;
 			hit.distance = shapeHit.distance;
 			hit.worldPosition = shapeHit.worldPosition;
 			hit.worldNormal = shapeHit.worldNormal;
+			hit.feature = QueryResult::FeatureOf(col.shape.GetShapeType());
 			hit.index = shapeHit.index;
 			hit.barycentric = shapeHit.barycentric;
 
@@ -224,13 +227,16 @@ namespace Quanta
 						return true;
 
 					ShapecastResult hit;
+					hit.world = this;
 					hit.collider = c;
 					hit.owner = col.owner;
+					hit.shape = col.shape;
 					hit.distance = shapeHit.fraction * path.distance;
 					hit.worldPosition = shapeHit.point;
 					hit.worldNormal = shapeHit.normal;
 					hit.startedOverlapping = shapeHit.startedOverlapping;
 					hit.depth = shapeHit.depth;
+					hit.feature = QueryResult::FeatureOf(col.shape.GetShapeType());
 					hit.index = shapeHit.triangle;
 
 					maxDistance = onHit(hit);

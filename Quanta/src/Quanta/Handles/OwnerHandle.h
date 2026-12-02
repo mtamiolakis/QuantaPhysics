@@ -4,18 +4,10 @@
 
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
+#include <Quanta/Collisions/OwnerType.h>
 
 namespace Quanta
 {
-	enum class OwnerType : uint16_t
-	{
-		None = 0,
-		Rigidbody = 1,
-		Softbody = 2,
-		//Static = 3,
-		Count
-	};
-
 	// A handle storing information for the collider owener type and its handle
 	struct OwnerHandle 
 	{

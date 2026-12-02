@@ -19,11 +19,11 @@ TEST_SUITE("Raycasts")
 
 		RaycastResult hit;
 		REQUIRE(ctx.world.Raycast(Math::Ray(Vector3(0.0f, 5.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 10.0f), LayerMask::All(), false, hit));
-		CHECK(hit.collider == ground);
+		CHECK(hit.GetCollider() == ground);
 		CHECK(hit.distance == doctest::Approx(5.0f).epsilon(1e-4));
 		CHECK(std::abs(hit.worldPosition.y) < 1e-4f);
 		CHECK(hit.worldNormal.y == doctest::Approx(1.0f));
-		CHECK(hit.owner.GetOwnerType() == OwnerType::None);
+		CHECK(hit.GetColliderOwnerType() == OwnerType::None);
 	}
 
 	TEST_CASE("A ray that points away or is too short misses")
@@ -60,10 +60,10 @@ TEST_SUITE("Raycasts")
 		RaycastResult hit;
 
 		REQUIRE(ctx.world.Raycast(down, LayerMask::All(), false, hit));
-		CHECK(hit.collider == ground);
+		CHECK(hit.GetCollider() == ground);
 
 		REQUIRE(ctx.world.Raycast(down, LayerMask::All(), true, hit));
-		CHECK(hit.collider == trigger);
+		CHECK(hit.GetCollider() == trigger);
 		CHECK(hit.distance == doctest::Approx(2.5f).epsilon(1e-4));
 	}
 
@@ -79,9 +79,9 @@ TEST_SUITE("Raycasts")
 		const int count = ctx.world.RaycastAll(Math::Ray(Vector3::Zero(), Vector3(1.0f, 0.0f, 0.0f), 10.0f), LayerMask::All(), false, hits);
 
 		REQUIRE(count == 3);
-		CHECK(hits[0].collider == near);
-		CHECK(hits[1].collider == mid);
-		CHECK(hits[2].collider == far);
+		CHECK(hits[0].GetCollider() == near);
+		CHECK(hits[1].GetCollider() == mid);
+		CHECK(hits[2].GetCollider() == far);
 		CHECK(hits[0].distance == doctest::Approx(1.5f).epsilon(1e-4));
 		CHECK(hits[2].distance == doctest::Approx(5.5f).epsilon(1e-4));
 	}
@@ -95,7 +95,7 @@ TEST_SUITE("Raycasts")
 		RaycastResult hit;
 		REQUIRE(ctx.world.Raycast(Math::Ray(Vector3::Zero(), Vector3(0.0f, 0.0f, 1.0f), 10.0f), LayerMask::All(), false, hit));
 		CHECK(hit.distance == doctest::Approx(4.5f).epsilon(1e-4));
-		CHECK(hit.owner.GetOwnerType() == OwnerType::Rigidbody);
+		CHECK(hit.GetColliderOwnerType() == OwnerType::Rigidbody);
 	}
 }
 
