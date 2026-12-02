@@ -92,10 +92,10 @@ namespace Quanta
 				ConstraintStream<SegmentSegmentContactConstraint>
 					> streams;
 
-			int reusedContacts = 0;
-			int reusedPoints = 0;
+			int updatedContacts = 0;
+			int updatedPoints = 0;
 			int carriedAnchors = 0;
-			int cachedContacts = 0;
+			int reusedContacts = 0;
 
 			template <typename T>
 			void Add(const T& constraint, ColliderPair pair)
@@ -130,7 +130,7 @@ namespace Quanta
 			void Clear()
 			{
 				std::apply([](auto&... stream) { ((stream.Clear()), ...); }, streams);
-				reusedContacts = reusedPoints = carriedAnchors = cachedContacts = 0;
+				updatedContacts = updatedPoints = carriedAnchors = reusedContacts = 0;
 			}
 		};
 
@@ -237,11 +237,11 @@ namespace Quanta
 				}
 
 				stats.addedContacts += (int)stream.constraints.size();
-				stats.reusedContacts += channel.reusedContacts;
-				stats.reusedPoints += channel.reusedPoints;
+				stats.updatedContacts += channel.updatedContacts;
+				stats.updatedPoints += channel.updatedPoints;
 				stats.carriedAnchors += channel.carriedAnchors;
-				stats.cachedContacts += channel.cachedContacts;
-				channel.reusedContacts = channel.reusedPoints = channel.carriedAnchors= channel.cachedContacts = 0;
+				stats.reusedContacts += channel.reusedContacts;
+				channel.updatedContacts = channel.updatedPoints = channel.carriedAnchors= channel.reusedContacts = 0;
 
 				stream.Clear();
 			}
@@ -397,8 +397,8 @@ namespace Quanta
 					constraintToPose[handle] = stamped;
 
 					ContactConstraintChannel& stats = pendingAdd[channel];
-					stats.reusedContacts++;
-					stats.reusedPoints += constraint.pointCount;
+					stats.updatedContacts++;
+					stats.updatedPoints += constraint.pointCount;
 					stats.carriedAnchors += carried;
 
 					return;
@@ -441,7 +441,7 @@ namespace Quanta
 				return false;
 
 			constraintToPairFlags[handle] |= Updated;
-			pendingAdd[channel].cachedContacts++;
+			pendingAdd[channel].reusedContacts++;
 			return true;
 		}
 
