@@ -14,7 +14,8 @@ namespace Quanta
 		Math::Vector3 normal;           // World, unit, out of the collider towards the cast shape
 		float depth = 0.0f;             // How far inside the collider the shape started, if it did
 		bool startedOverlapping = false;
-		int triangle = -1;              // Mesh and height field hits
+		int index = -1;                                      // Mesh, height field and softbody hits: the triangle, segment or particle
+		Math::Vector3 barycentric = Math::Vector3::Zero();   // Triangle and segment hits: the corners' weights at the point
 	};
 
 	namespace ShapecastDetail
@@ -101,7 +102,8 @@ namespace Quanta
 					candidate.point = cast.point;
 					candidate.normal = cast.normal;
 					candidate.startedOverlapping = cast.startedOverlapping;
-					candidate.triangle = (int)t;
+					candidate.index = (int)t;
+					Math::ClosestPointOnTriangle(candidate.point, v[0], v[1], v[2], candidate.barycentric);   // The corners' weights at the hit point
 
 					if (cast.startedOverlapping)
 					{
@@ -117,6 +119,7 @@ namespace Quanta
 							candidate.normal = manifold.normal;
 							candidate.point = manifold.points[deepest].point;
 							candidate.depth = manifold.points[deepest].depth;
+							Math::ClosestPointOnTriangle(candidate.point, v[0], v[1], v[2], candidate.barycentric);
 						}
 						else
 						{
@@ -126,9 +129,7 @@ namespace Quanta
 					else
 					{
 						// On an inactive edge or corner: push along the face, as the contacts do.
-						Vector3 bar;
-						Math::ClosestPointOnTriangle(cast.point, v[0], v[1], v[2], bar);
-						if (!mesh.IsFeatureActive(t, TriangleFeature::FromBarycentric(bar)))
+						if (!mesh.IsFeatureActive(t, TriangleFeature::FromBarycentric(candidate.barycentric)))
 							candidate.normal = n;
 					}
 
@@ -177,8 +178,8 @@ namespace Quanta
 					out.normal = cast.normal;
 					out.depth = 0.0f;
 					out.startedOverlapping = cast.startedOverlapping;
+					soft.ElementHit(element, cast.point, out.index, out.barycentric);
 
-					// TODO: the normal and depth from the soft contact tests, with the element details.
 					if (cast.startedOverlapping)
 						out.normal = -direction;
 

@@ -10,9 +10,10 @@
 #include <Quanta/Shapes/ShapeCategory.h>
 #include <Quanta/Collisions/Distance/ShapeProxy.h>
 
-#include <algorithm>
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Diagnostics/Log.h>
+
+#include <algorithm>
 #include <limits>
 
 namespace Quanta
@@ -187,6 +188,13 @@ namespace Quanta
 		ShapeProxy ElementProxy(uint32_t particle) const
 		{
 			return ShapeProxy::FromInline(&core.packed[particle], 1, core.radius);
+		}
+
+		// A shape cast's hit on a particle: its index in the body, as raycasts report. Particles have no corner weights.
+		void ElementHit(uint32_t particle, const Math::Vector3& point, int& outIndex, Math::Vector3& outBarycentric) const
+		{
+			outIndex = (int)core.vertices[particle];
+			outBarycentric = Math::Vector3::Zero();
 		}
 
 		// The nearest particle the ray hits, each a sphere of 'particleRadius'. For this shape, worldPose is not used:
