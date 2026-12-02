@@ -7,7 +7,7 @@
 #include <cfloat>
 #include <cmath>
 #include <algorithm>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta
 {

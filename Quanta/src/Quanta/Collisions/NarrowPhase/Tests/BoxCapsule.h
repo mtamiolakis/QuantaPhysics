@@ -6,7 +6,7 @@
 #include <Quanta/Shapes/Box.h>
 #include <Quanta/Shapes/Capsule.h>
 
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta
 {

@@ -5,7 +5,7 @@
 #include <Quanta/Joints/JointType.h>
 #include <Quanta/Joints/JointCommon.h>
 
-#include <float.h>
+#include <cfloat>
 
 namespace Quanta
 {

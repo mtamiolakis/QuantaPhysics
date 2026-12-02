@@ -7,7 +7,7 @@
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 
 #include <Quanta/Diagnostics/Assert.h>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta
 {

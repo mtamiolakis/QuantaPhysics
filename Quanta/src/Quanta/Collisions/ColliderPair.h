@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Quanta/Handles/ColliderHandle.h>
-#include <stdint.h>
+#include <cstdint>
 #include <utility>
 
 namespace Quanta

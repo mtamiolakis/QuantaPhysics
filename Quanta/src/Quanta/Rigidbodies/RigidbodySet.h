@@ -14,7 +14,7 @@
 #include <Quanta/ActivityManager/BodyActivity.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
 
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta {
 

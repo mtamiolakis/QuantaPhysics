@@ -2,7 +2,7 @@
 
 #include <Quanta/Collections/BinaryBVH/NodeChild.h>
 
-#include <stdint.h>
+#include <cstdint>
 #include <Quanta/Diagnostics/Assert.h>
 
 namespace Quanta::Collections

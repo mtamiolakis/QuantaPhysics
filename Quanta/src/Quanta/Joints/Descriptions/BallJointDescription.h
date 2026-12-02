@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdint.h>
+#include <cstdint>
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
