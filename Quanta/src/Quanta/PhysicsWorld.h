@@ -237,7 +237,8 @@ namespace Quanta
 					hit.startedOverlapping = shapeHit.startedOverlapping;
 					hit.depth = shapeHit.depth;
 					hit.feature = QueryResult::FeatureOf(col.shape.GetShapeType());
-					hit.index = shapeHit.triangle;
+					hit.index = shapeHit.index;
+					hit.barycentric = shapeHit.barycentric;
 
 					maxDistance = onHit(hit);
 					return maxDistance >= 0.0f;
