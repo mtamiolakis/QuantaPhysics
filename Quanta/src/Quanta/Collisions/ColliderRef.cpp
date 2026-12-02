@@ -230,6 +230,22 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
+	bool ColliderRef::GetEnableContactEvents() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->colliders.GetInternalCollider(handle).GetEnableContactEvents();
+	}
+
+	void ColliderRef::SetEnableContactEvents(bool enable) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->colliders.GetInternalCollider(handle).SetEnableContactEvents(enable);
+	}
+
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const
 	{
 		if (!IsValid())

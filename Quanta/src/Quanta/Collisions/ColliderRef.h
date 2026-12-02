@@ -61,6 +61,9 @@ namespace Quanta
 		
 		bool GetIsTrigger() const;
 		void SetIsTrigger(bool trigger) const;
+
+		bool GetEnableContactEvents() const;
+		void SetEnableContactEvents(bool enable) const;
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;

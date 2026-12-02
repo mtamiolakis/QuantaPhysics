@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ContactConstraintHandle.h>
 #include <Quanta/Collisions/Contacts/ContactConstraint.h>
 #include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
@@ -54,6 +55,7 @@ namespace Quanta
 		{
 			Updated = 1 << 0,   // The narrow phase found this pair's manifold this step
 			WasTouching = 1 << 1,   // Touched during the previous step: for begin and end events
+			EventsEnabled = 1 << 2,   // Either collider wants begin and end events. Set when the contact is created
 		};
 
 		template <typename T>
@@ -215,7 +217,7 @@ namespace Quanta
 
 		// Adds all data from the streams to the collection
 		template <typename T>
-		ContactPairCacheStats AddQueued(ContactConstraintCollection& contactCollection)
+		ContactPairCacheStats AddQueued(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
 			ContactPairCacheStats stats = {};
 
@@ -227,11 +229,15 @@ namespace Quanta
 				{
 					const ContactConstraintHandle handle = contactCollection.Add(stream.constraints[i]);
 					const ColliderPair pair = stream.pairs[i];
+					
+					const bool events = colliders.GetInternalCollider(pair.First()).GetEnableContactEvents() ||
+						colliders.GetInternalCollider(pair.Second()).GetEnableContactEvents();
 
 					EnsureHandle(handle);
 					constraintToPair[handle] = pair;
 					constraintToPairFlags[handle] = 0;
 					constraintToPose[handle] = stream.poses[i];
+					constraintToPairFlags[handle] = events ? EventsEnabled : 0;
 
 					const bool inserted = pairToConstraint.emplace(pair, handle).second;
 				}
@@ -296,6 +302,9 @@ namespace Quanta
 					{
 						const ContactConstraintHandle handle = rigid.indexToHandle[i];
 						uint8_t& flag = constraintToPairFlags[handle];
+
+						if (!(flag & EventsEnabled))
+							continue;
 
 						const bool touching = storage.ConsumeContactTouching(handle);
 						const bool wasTouching = (flag & WasTouching) != 0;
@@ -460,7 +469,7 @@ namespace Quanta
 		}
 
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
-		void FlushRigid(ContactConstraintCollection& contactCollection)
+		void FlushRigid(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
 			stats = {};
 
@@ -486,8 +495,8 @@ namespace Quanta
 					QT_PROFILE_SCOPE("Add");
 				// 2. New pairs from every worker.
 				int removed = stats.removedContacts;
-				stats = AddQueued<RigidRigidContactConstraint>(contactCollection) +
-					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection);
+				stats = AddQueued<RigidRigidContactConstraint>(contactCollection, colliders) +
+					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection, colliders);
 				stats.removedContacts = removed;
 				}
 			}
