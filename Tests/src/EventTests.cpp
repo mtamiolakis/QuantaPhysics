@@ -24,6 +24,7 @@ TEST_SUITE("Events")
 		const ColliderHandle ground = ctx.AddGround();
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 2.0f, 0.0f), 0.5f);
 		const ColliderHandle ballCollider = ctx.ColliderOf(ball);
+		ctx.world.GetReference(ballCollider).SetEnableContactEvents(true);
 
 		const bool began = ctx.SimulateUntil(2.0f, [&] { return Contains(ctx.world.GetContactEvents().begin, ballCollider, ground); });
 		REQUIRE(began);

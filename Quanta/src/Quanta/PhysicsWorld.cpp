@@ -113,7 +113,7 @@ namespace Quanta
 			// Build contact lists
 			contactCache.SetReuseTolerance(options.contactReuseDistance, options.contactReuseAngle);
 			narrowPhase.GenerateRigidContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.speculativeDistance, dt, threadPool);
-			contactCache.FlushRigid(contactConstraints);
+			contactCache.FlushRigid(contactConstraints, colliders);
 		}
 
 		{
