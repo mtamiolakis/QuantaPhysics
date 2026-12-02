@@ -10,7 +10,7 @@
 
 #include <Quanta/Handles/SoftbodyHandle.h>
 
-#include <assert.h>
+#include <cassert>
 
 namespace Quanta {
 

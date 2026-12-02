@@ -6,7 +6,7 @@
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <vector>
-#include <assert.h>
+#include <cassert>
 #include <string>
 #include <cctype>
 #include <fstream>

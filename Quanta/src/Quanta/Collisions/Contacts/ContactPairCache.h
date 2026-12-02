@@ -13,7 +13,7 @@
 #include <Quanta/Utilities/ParallelFor.h>
 #include <Quanta/Math/Math.h>
 
-#include <stdint.h>
+#include <cstdint>
 #include <vector>
 #include <tuple>
 #include <utility>

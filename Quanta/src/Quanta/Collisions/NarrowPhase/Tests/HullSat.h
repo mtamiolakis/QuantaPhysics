@@ -10,7 +10,7 @@
 #include <vector>
 #include <cfloat>
 #include <cmath>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta::HullSatDetail
 {

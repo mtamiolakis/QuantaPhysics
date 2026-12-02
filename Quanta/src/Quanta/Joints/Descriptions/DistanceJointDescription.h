@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdint.h>
+#include <cstdint>
 #include <Quanta/Diagnostics/Assert.h>
 #include <utility>
 

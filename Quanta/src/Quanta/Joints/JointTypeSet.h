@@ -3,7 +3,7 @@
 #include <QUANTA_API.h>
 
 #include <vector>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta
 {

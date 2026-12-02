@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Quanta/Math/Math.h>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Quanta::TriangleFeature
 {
