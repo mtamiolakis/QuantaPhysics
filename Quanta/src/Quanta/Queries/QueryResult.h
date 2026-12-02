@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
-
+#include <QUANTA_API.h>
+#include <Quanta/Handles/SurfaceMaterialHandle.h>
 #include <Quanta/Handles/OwnerHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/ShapeHandle.h>
@@ -9,6 +9,8 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Math/Math.h>
 #include <Quanta/Diagnostics/Assert.h>
+
+#include <cstdint>
 
 namespace Quanta
 {
@@ -25,7 +27,7 @@ namespace Quanta
 	};
 
 	// Common base for RaycastResult and ShapecastResult
-	struct QueryResult
+	struct QUANTA_API QueryResult
 	{
 		friend class PhysicsWorld;
 
@@ -34,6 +36,9 @@ namespace Quanta
 		HitFeature feature = HitFeature::Shape;
 		int index = -1;                                 // The triangle, particle or segment hit
 		Math::Vector3 barycentric = Math::Vector3::Zero();   // barycentric weights for the hit element
+
+		// Asserts, and returns false, if the collider has changed since this query happened.
+		bool IsColliderUnchanged() const;
 
 	protected:
 		ColliderHandle collider;
@@ -108,10 +113,13 @@ namespace Quanta
 			return feature == HitFeature::SoftSegment ? index : -1;
 		}
 
-		// The corner weights at the hit point: three for triangles, (1 - t, t, 0) for segments.
-		// Asserts, and returns zero, for shape and particle hits.
+		// The corner weights at the hit point: three for triangles, (1 - t, t, 0) for segments, (1, 0, 0) for particles.
+		// Asserts, and returns zero, for shape hits.
 		Math::Vector3 GetBarycentric() const
 		{
+			if (feature == HitFeature::SoftParticle)
+				return Math::Vector3(1.0f, 0.0f, 0.0f);
+
 			const bool valid = feature == HitFeature::Triangle || feature == HitFeature::SoftTriangle || feature == HitFeature::SoftSegment;
 			QT_ASSERT(valid, "The hit has no corner weights");
 			return valid ? barycentric : Math::Vector3::Zero();
@@ -130,5 +138,21 @@ namespace Quanta
 			default:                            return HitFeature::Shape;
 			}
 		}
+
+		// --- Helpers, computed on request, when needed ---
+
+		// The hit's particles, in the softbody: 1 for particles, 2 for segments, 3 for triangles.
+		// Asserts, and returns 0, for other hits.
+		int GetParticles(int outParticles[3]) const;
+
+		// The velocity of the hit point.
+		Math::Vector3 GetPointVelocity() const;
+
+		// The surface material of the hit collider.
+		SurfaceMaterialHandle GetSurfaceMaterial() const;
+
+		// The hit triangle's corners, in world space (for TriangleMesh, HeightField and SoftbodyTriangles shapes).
+		// Asserts, and returns false, for hits that are not on triangles.
+		bool GetTriangle(Math::Vector3& outA, Math::Vector3& outB, Math::Vector3& outC) const;
 	};
 }
