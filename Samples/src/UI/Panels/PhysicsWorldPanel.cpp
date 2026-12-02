@@ -37,8 +37,8 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Softbodies: %d", world->GetSoftbodyCount());
 		ImGui::TextDisabled("Joints: %d", world->GetJointCount());
 		const Quanta::ContactCacheStats& s = world->GetContactCacheStats();
-		ImGui::TextDisabled("Contacts: %d (updated %d, added %d, removed %d, reused %d)", s.contacts, s.reusedContacts, s.addedContacts, s.removedContacts, s.cachedContacts);
-		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.reusedPoints);
+		ImGui::TextDisabled("Contacts: %d (updated %d, added %d, removed %d, reused %d)", s.contacts, s.updatedContacts, s.addedContacts, s.removedContacts, s.reusedContacts);
+		ImGui::TextDisabled("Anchors carried: %d / %d points", s.carriedAnchors, s.updatedPoints);
 		if (options.enableSleeping)
 		{
 			ImGui::TextDisabled("Islands: %d", world->GetSleepingIslandCount());
