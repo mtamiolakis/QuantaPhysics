@@ -71,7 +71,7 @@ TEST_SUITE("Softbodies")
 
 		// Under 15 m/s (maxParticleVelocity), so nothing is clamped.
 		const Vector3 start = spawn + Vector3(0.125f, 0.125f, 0.125f);   // the corners' average
-		const Vector3 expected = TestContext::PredictPosition(start, Vector3::Zero(), ctx.world.options.gravity, 1.0f);
+		const Vector3 expected = TestContext::PredictPosition(start, Vector3::Zero(), ctx.world.GetWorldOptions().gravity, 1.0f);
 		CHECK(std::abs(Centroid(ctx, tet).y - expected.y) < 0.05f);
 
 		for (const DistanceConstraintDescription& c : desc.distanceConstraints)
@@ -165,8 +165,8 @@ TEST_SUITE("Softbodies")
 		// Straight down: particle 2 at (0, 0.5, 0) is the first one in the way.
 		RaycastResult hit;
 		REQUIRE(ctx.world.Raycast(Math::Ray(Vector3(0.0f, 3.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 10.0f), LayerMask::All(), false, hit));
-		CHECK(hit.owner.GetOwnerType() == OwnerType::Softbody);
-		CHECK(hit.GetHitObjectType() == ObjectType::SoftbodyParticle);
+		CHECK(hit.GetColliderOwnerType() == OwnerType::Softbody);
+		CHECK(hit.GetFeature() == HitFeature::SoftParticle);
 		CHECK(hit.GetParticleIndex() == 2);
 		CHECK(hit.distance == doctest::Approx(3.0f - 0.5f - 0.1f).epsilon(1e-3));
 	}

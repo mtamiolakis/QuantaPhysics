@@ -227,7 +227,7 @@ namespace QuantaRenderer::Demos
 			if (!physicsWorld.Raycast(ToEngineRay(r), Quanta::LayerMask::All(), true, hit))
 				return false;
 
-			handle = hit.collider;
+			handle = hit.GetCollider();
 			return true;
 		}
 
@@ -638,10 +638,10 @@ namespace QuantaRenderer::Demos
 
 			const Math::Vector3 point = hit.worldPosition;
 
-			if (hit.owner.GetOwnerType() == OwnerType::Rigidbody)
+			if (hit.GetColliderOwnerType() == OwnerType::Rigidbody)
 			{
 				// Kinematic bodies don't respond to joints.
-				const RigidbodyHandle body = hit.owner.GetOwnerHandle();
+				const RigidbodyHandle body = hit.GetRigidbody();
 				const RigidbodyRef bodyRef = physicsWorld.GetReference(body);
 				if (bodyRef.IsKinematic())
 					return false;
@@ -653,9 +653,9 @@ namespace QuantaRenderer::Demos
 				grabJoint = physicsWorld.Add(desc);
 				grabbedRigidbody = body;
 			}
-			else if (hit.owner.GetOwnerType() == OwnerType::Softbody)
+			else if (hit.GetColliderOwnerType() == OwnerType::Softbody)
 			{
-				const SoftbodyHandle body = hit.owner.GetOwnerHandle();
+				const SoftbodyHandle body = hit.GetSoftbody();
 				const int particle = NearestFreeParticle(body, point);
 				if (particle < 0)
 					return false;
