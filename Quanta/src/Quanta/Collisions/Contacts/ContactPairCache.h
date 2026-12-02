@@ -6,7 +6,7 @@
 #include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
 #include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/Contacts/ContactMatching.h>
-#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Collisions/Contacts/ContactEvents.h>
 
 #include <Quanta/Collections/ThreadPool.h>
@@ -150,7 +150,7 @@ namespace Quanta
 
 		std::vector<ContactEvents> eventsPerBlock; // Added by multiple threads.
 		ContactEvents contactEvents;
-		ContactCacheStats stats;
+		ContactPairCacheStats stats;
 
 		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
 
@@ -215,9 +215,9 @@ namespace Quanta
 
 		// Adds all data from the streams to the collection
 		template <typename T>
-		ContactCacheStats AddQueued(ContactConstraintCollection& contactCollection)
+		ContactPairCacheStats AddQueued(ContactConstraintCollection& contactCollection)
 		{
-			ContactCacheStats stats = {};
+			ContactPairCacheStats stats = {};
 
 			for (ContactConstraintChannel& channel : pendingAdd)
 			{
@@ -556,7 +556,7 @@ namespace Quanta
 			}
 		}
 
-		const ContactCacheStats& GetStats() const
+		const ContactPairCacheStats& GetStats() const
 		{
 			return stats;
 		}

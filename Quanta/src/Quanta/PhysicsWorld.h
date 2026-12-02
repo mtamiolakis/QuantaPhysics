@@ -66,7 +66,7 @@
 #include <Quanta/Collections/ThreadPool.h>
 
 #include <Quanta/Collisions/TriggerSystem.h>
-#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
 #include <Quanta/Forces/Explosion.h>
@@ -1090,7 +1090,7 @@ namespace Quanta
 		}
 
 		// ------ Debug view & Statistics -------
-		const ContactCacheStats& GetContactCacheStats() const 
+		const ContactPairCacheStats& GetContactCacheStats() const 
 		{
 			return contactCache.GetStats();
 		}

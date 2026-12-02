@@ -7,7 +7,7 @@
 #include <Quanta/PhysicsWorldOptions.h>
 #include <Quanta/JobSystem.h>
 #include <Quanta/PhysicsWorld.h>
-#include <Quanta/Collisions/Contacts/ContactCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Assert.h>
 
