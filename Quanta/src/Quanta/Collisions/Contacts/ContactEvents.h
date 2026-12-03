@@ -2,7 +2,7 @@
 
 #include <QUANTA_API.h>
 #include <Quanta/Collisions/ColliderPair.h>
-#include <Quanta/Collisions/Contacts/ContactInfo.h>
+#include <Quanta/Collisions/Contacts/ContactPoint.h>
 
 #include <vector>
 
