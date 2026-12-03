@@ -166,7 +166,7 @@ namespace Quanta
 
 			{
 				QT_PROFILE_SCOPE("Solve Constraints");
-				solver.SolveConstraints(options, h, threadPool);
+				solver.SolveConstraints(options, h, n == 0, threadPool);
 			}
 
 			{
