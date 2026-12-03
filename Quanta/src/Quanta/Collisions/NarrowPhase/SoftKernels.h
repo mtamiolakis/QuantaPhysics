@@ -200,7 +200,7 @@ namespace Quanta::SoftKernels
 					normal = d / length;
 				}
 
-				ctx.writer.WriteParticleSegment(ctx, pointsHandle, points.PointParticle(point), segsHandle, particle0, particle1, t, normal, distance);
+				ctx.writer.WriteParticleSegment(ctx, pointsHandle, points.PointParticle(point), segsHandle, s, particle0, particle1, t, normal, distance);
 			});
 	}
 
@@ -242,6 +242,7 @@ namespace Quanta::SoftKernels
 		struct Candidate
 		{
 			float gap;
+			uint32_t triangle;
 			uint32_t corners[3];
 			Vector3 bar;
 			Vector3 normal;
@@ -326,12 +327,12 @@ namespace Quanta::SoftKernels
 					slot--;
 				}
 
-				closest[slot] = { gap, { i0, i1, i2 }, bar, normal };
+				closest[slot] = { gap, t, { i0, i1, i2 }, bar, normal };
 				return true;
 			});
 
 		for (int i = 0; i < count; i++)
-			ctx.writer.WriteParticleTriangle(ctx, pointsHandle, particle, trisHandle, closest[i].corners, closest[i].bar, closest[i].normal, thickness);
+			ctx.writer.WriteParticleTriangle(ctx, pointsHandle, particle, trisHandle, closest[i].triangle, closest[i].corners, closest[i].bar, closest[i].normal, thickness);
 	}
 
 	// Points of one shape against the triangles of another.
@@ -415,6 +416,7 @@ namespace Quanta::SoftKernels
 					Vector3 point;
 					Vector3 normal;
 					float depth;
+					uint32_t triangle;
 				};
 
 				Hit hits[kMaxHits];
@@ -436,6 +438,7 @@ namespace Quanta::SoftKernels
 							hit.normal = face;
 
 						hit.depth = radius - Vector3::Dot(local - hit.point, hit.normal);
+						hit.triangle = t;
 
 						// A hit pushing the same way as one already found: keep the deeper.
 						for (int h = 0; h < hitCount; h++)
@@ -472,7 +475,7 @@ namespace Quanta::SoftKernels
 					contact.normal = meshPose.DirectionLocalToWorld(hits[h].normal);
 					contact.depth = hits[h].depth;
 
-					ctx.writer.WriteParticleRigid(ctx, softHandle, particle, radius, meshCollider, contact);
+					ctx.writer.WriteParticleRigid(ctx, softHandle, particle, radius, meshCollider, contact, hits[h].triangle);
 				}
 			});
 	}
@@ -521,6 +524,7 @@ namespace Quanta::SoftKernels
 				query.max += reach + motion;
 
 				TriangleContact hits[kMaxHits];
+				uint32_t hitTriangles[kMaxHits];
 				int hitCount = 0;
 
 				uint64_t tested[kMaxEdges];
@@ -572,7 +576,10 @@ namespace Quanta::SoftKernels
 								if (Vector3::Dot(hits[h].normal, hit.normal) > kSameDirection)
 								{
 									if (hit.depth > hits[h].depth)
+									{
 										hits[h] = hit;
+										hitTriangles[h] = m;
+									}
 									merged = true;
 								}
 							}
@@ -581,7 +588,8 @@ namespace Quanta::SoftKernels
 
 							if (hitCount < kMaxHits)
 							{
-								hits[hitCount++] = hit;
+								hits[hitCount] = hit;
+								hitTriangles[hitCount++] = m;
 								continue;
 							}
 
@@ -591,7 +599,10 @@ namespace Quanta::SoftKernels
 								if (hits[h].depth < hits[shallowest].depth)
 									shallowest = h;
 							if (hit.depth > hits[shallowest].depth)
+							{
 								hits[shallowest] = hit;
+								hitTriangles[shallowest] = m;
+							}
 						}
 
 						return true;
@@ -605,7 +616,7 @@ namespace Quanta::SoftKernels
 					contact.point = meshPose.LocalToWorld(contact.point);
 					contact.normal = meshPose.DirectionLocalToWorld(contact.normal);
 
-					ctx.writer.WriteTriangleRigid(ctx, softHandle, corners, thickness, meshCollider, contact);
+					ctx.writer.WriteTriangleRigid(ctx, softHandle, t, corners, thickness, meshCollider, contact, hitTriangles[h]);
 				}
 
 				return true;
@@ -661,7 +672,7 @@ namespace Quanta::SoftKernels
 						continue;
 
 					const uint32_t corners[3] = { soft.PointParticle(v0), soft.PointParticle(v1), soft.PointParticle(v2) };
-					ctx.writer.WriteTriangleRigid(ctx, softHandle, corners, thickness, rigid, hit);
+					ctx.writer.WriteTriangleRigid(ctx, softHandle, t, corners, thickness, rigid, hit);
 				}
 
 				return true;
@@ -717,6 +728,7 @@ namespace Quanta::SoftKernels
 					Vector3 point;    // On the mesh's surface
 					Vector3 normal;   // From the mesh towards the segment
 					float depth;
+					uint32_t triangle;
 				};
 
 				Hit hits[kMaxHits];
@@ -741,6 +753,7 @@ namespace Quanta::SoftKernels
 							hit.point = point.point + (0.5f * point.depth) * manifold.normal;
 							hit.normal = manifold.normal;
 							hit.depth = point.depth;
+							hit.triangle = t;
 
 							// On an inactive edge or corner, push along the face: a smooth surface has no edges to catch on.
 							if (!mesh.IsFeatureActive(t, point.featureId))
@@ -795,7 +808,7 @@ namespace Quanta::SoftKernels
 					contact.normal = meshPose.DirectionLocalToWorld(hits[h].normal);
 					contact.depth = hits[h].depth;
 
-					ctx.writer.WriteSegmentRigid(ctx, softHandle, particle0, particle1, t, radius, meshCollider, contact);
+					ctx.writer.WriteSegmentRigid(ctx, softHandle, s, particle0, particle1, t, radius, meshCollider, contact, hits[h].triangle);
 				}
 
 				return true;
@@ -856,7 +869,7 @@ namespace Quanta::SoftKernels
 					if (t < kEnd || t > 1.0f - kEnd)
 						continue;
 
-					ctx.writer.WriteSegmentRigid(ctx, softHandle, soft.PointParticle(v0), soft.PointParticle(v1), t, radius, rigid, hit);
+					ctx.writer.WriteSegmentRigid(ctx, softHandle, s, soft.PointParticle(v0), soft.PointParticle(v1), t, radius, rigid, hit);
 				}
 
 				return true;
@@ -950,8 +963,8 @@ namespace Quanta::SoftKernels
 					normal = d / length;
 				}
 
-				ctx.writer.WriteSegmentSegment(ctx, handleA, particleA0, particleA1, s,
-					handleB, shapeB.PointParticle(b0), shapeB.PointParticle(b1), t, normal, distance);
+				ctx.writer.WriteSegmentSegment(ctx, handleA, segmentA, particleA0, particleA1, s,
+					handleB, segmentB, shapeB.PointParticle(b0), shapeB.PointParticle(b1), t, normal, distance);
 				return true;
 			});
 	}
