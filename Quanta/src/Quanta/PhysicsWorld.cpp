@@ -243,6 +243,19 @@ namespace Quanta
 		{
 			QT_PROFILE_SCOPE("Contact Events");
 			contactCache.GenerateContactEvents(contactConstraints, this, threadPool);
+
+			contactCache.GenerateSoftContactEvents(contactConstraints, colliders, this, [&](const OwnerHandle owner)
+				{
+					switch (owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+						return !rigidbodies.IsRigidbodySleeping(RigidbodyHandle(owner.GetOwnerHandle()));
+					case OwnerType::Softbody:
+						return !softbodies.IsSoftbodySleeping(SoftbodyHandle(owner.GetOwnerHandle()));
+					default:
+						return false;   // Static
+					}
+				});
 		}
 
 		// Update colliders (bounds & world positions)

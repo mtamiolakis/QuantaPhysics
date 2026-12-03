@@ -705,6 +705,7 @@ namespace Quanta
 				particle.pos += depth * contact.normal;
 				contact.correctionLambda = depth / particle.invMass;
 			}
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: undo the slide since the start of the substep, clamped ----
 			const Vector3 onRigidNow = rigid != nullptr ? ConstraintSolvers::LocalToWorldPoint(*rigid, contact.localPointRigid) : contact.localPointRigid;
@@ -783,6 +784,7 @@ namespace Quanta
 				ConstraintSolvers::ApplyArm(*rigid, arm, contact.normal, -lambda);
 
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the slide of the segment point against the rigid point, since the start of the substep ----
 			const Vector3 segmentNow = b[0] * p[0]->pos + b[1] * p[1]->pos;
@@ -859,6 +861,7 @@ namespace Quanta
 				ConstraintSolvers::ApplyArm(*rigid, arm, contact.normal, -lambda);
 
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the slide of the triangle point against the rigid point, since the start of the substep ----
 			const Vector3 triNow = b[0] * p[0]->pos + b[1] * p[1]->pos + b[2] * p[2]->pos;
@@ -925,6 +928,7 @@ namespace Quanta
 				c[k]->pos -= (lambda * b[k] * c[k]->invMass) * contact.normal;
 
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the particle's slide over the triangle point since the start of the substep ----
 			const Vector3 triNow = b[0] * c[0]->pos + b[1] * c[1]->pos + b[2] * c[2]->pos;
@@ -981,6 +985,7 @@ namespace Quanta
 				e[k]->pos -= (lambda * b[k] * e[k]->invMass) * contact.normal;
 
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the particle's slide over the segment point since the start of the substep ----
 			const Vector3 segmentNow = b[0] * e[0]->pos + b[1] * e[1]->pos;
@@ -1034,6 +1039,7 @@ namespace Quanta
 			a.pos += (lambda * a.invMass) * n;
 			b.pos -= (lambda * b.invMass) * n;
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the relative slide since the start of the substep, clamped ----
 			const Vector3 slide = (a.pos - bodyA.prevPos[contact.particleA]) - (b.pos - bodyB.prevPos[contact.particleB]);
@@ -1091,6 +1097,7 @@ namespace Quanta
 			}
 
 			contact.correctionLambda = lambda;
+			contact.totalCorrectionLambda += contact.correctionLambda;
 
 			// ---- Friction: the relative slide of the two points since the start of the substep ----
 			const Vector3 onANow = a[0] * pA[0]->pos + a[1] * pA[1]->pos;
