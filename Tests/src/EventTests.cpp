@@ -32,11 +32,26 @@ namespace
 			[&](const ContactEndEvent& e) { return Matches(e.GetColliderA(), e.GetColliderB(), a, b); });
 	}
 
-	float TotalNormalImpulse(const ContactInfo& info)
+	// The points of their contact now, normals from a to b.
+	std::vector<ContactPointInfo> Points(const PhysicsWorld& world, const ColliderHandle a, const ColliderHandle b)
+	{
+		std::vector<ContactPointInfo> points(world.GetContactPointCount(a, b));
+		points.resize(world.GetContactPoints(a, b, points.data(), (int)points.size()));
+		return points;
+	}
+
+	std::vector<ContactPointInfo> Points(const ContactBeginEvent& e)
+	{
+		std::vector<ContactPointInfo> points(e.GetContactPointCount());
+		points.resize(e.GetContactPoints(points.data(), (int)points.size()));
+		return points;
+	}
+
+	float TotalNormalImpulse(const std::vector<ContactPointInfo>& points)
 	{
 		float total = 0.0f;
-		for (int i = 0; i < info.pointCount; i++)
-			total += info.points[i].normalImpulse;
+		for (const ContactPointInfo& p : points)
+			total += p.normalImpulse;
 		return total;
 	}
 }
@@ -70,8 +85,7 @@ TEST_SUITE("Events")
 		CHECK_FALSE(began);
 
 		// The contact is there to poll even without events.
-		ContactInfo info;
-		CHECK(ctx.world.GetContact(ballCollider, ground, info));
+		CHECK(ctx.world.GetContactPointCount(ballCollider, ground) > 0);
 	}
 
 	TEST_CASE("A begin event reads its contact, lower handle first")
@@ -90,15 +104,16 @@ TEST_SUITE("Events")
 		CHECK(begin->GetOther(ballCollider) == ground);
 		CHECK(begin->GetOther(ground) == ballCollider);
 
-		ContactInfo info;
-		REQUIRE(begin->GetContact(info));
-		REQUIRE(info.pointCount > 0);
-		CHECK(info.colliderA == begin->GetColliderA());
-		CHECK(info.colliderB == begin->GetColliderB());
+		const std::vector<ContactPointInfo> points = Points(*begin);
+		REQUIRE(!points.empty());
+		CHECK(points.size() == (size_t)begin->GetContactPointCount());
 
-		// The landing pushed.
-		CHECK(begin->GetTotalNormalImpulse() > 0.0f);
-		CHECK(begin->GetTotalNormalImpulse() == doctest::Approx(TotalNormalImpulse(info)));
+		// Same points as polling the world from A to B, and the landing pushed.
+		const std::vector<ContactPointInfo> polled = Points(ctx.world, begin->GetColliderA(), begin->GetColliderB());
+		REQUIRE(polled.size() == points.size());
+		CHECK(polled[0].normal.y == doctest::Approx(points[0].normal.y));
+		CHECK(TotalNormalImpulse(points) > 0.0f);
+		CHECK(TotalNormalImpulse(points) == doctest::Approx(TotalNormalImpulse(polled)));
 	}
 
 	TEST_CASE("Polled normals point from the first collider to the second")
@@ -110,20 +125,17 @@ TEST_SUITE("Events")
 
 		ctx.Simulate(1.0f);
 
-		ContactInfo fromBall;
-		REQUIRE(ctx.world.GetContact(ballCollider, ground, fromBall));
-		REQUIRE(fromBall.pointCount > 0);
-		CHECK(fromBall.colliderA == ballCollider);
-		CHECK(fromBall.points[0].normal.y == doctest::Approx(-1.0f).epsilon(0.01));
+		const std::vector<ContactPointInfo> fromBall = Points(ctx.world, ballCollider, ground);
+		REQUIRE(!fromBall.empty());
+		CHECK(fromBall[0].normal.y == doctest::Approx(-1.0f).epsilon(0.01));
 
-		ContactInfo fromGround;
-		REQUIRE(ctx.world.GetContact(ground, ballCollider, fromGround));
-		CHECK(fromGround.colliderA == ground);
-		CHECK(fromGround.points[0].normal.y == doctest::Approx(1.0f).epsilon(0.01));
+		const std::vector<ContactPointInfo> fromGround = Points(ctx.world, ground, ballCollider);
+		REQUIRE(!fromGround.empty());
+		CHECK(fromGround[0].normal.y == doctest::Approx(1.0f).epsilon(0.01));
 
 		// Under the ball, touching.
-		CHECK(fromBall.points[0].position.y == doctest::Approx(0.0f).epsilon(0.02));
-		CHECK(std::abs(fromBall.points[0].separation) < 0.02f);
+		CHECK(fromBall[0].position.y == doctest::Approx(0.0f).epsilon(0.02));
+		CHECK(std::abs(fromBall[0].separation) < 0.02f);
 	}
 
 	TEST_CASE("Resting impulse is the weight over the step for any substep count")
@@ -142,9 +154,9 @@ TEST_SUITE("Events")
 
 			ctx.Simulate(1.0f);
 
-			ContactInfo info;
-			REQUIRE(ctx.world.GetContact(ctx.ColliderOf(ball), ground, info));
-			CHECK(TotalNormalImpulse(info) == doctest::Approx(mass * options.gravity.Length() * TestContext::kDt).epsilon(0.1));
+			const std::vector<ContactPointInfo> points = Points(ctx.world, ctx.ColliderOf(ball), ground);
+			REQUIRE(!points.empty());
+			CHECK(TotalNormalImpulse(points) == doctest::Approx(mass * options.gravity.Length() * TestContext::kDt).epsilon(0.1));
 		}
 	}
 
@@ -156,9 +168,10 @@ TEST_SUITE("Events")
 
 		ctx.Step();
 
-		ContactInfo info;
-		CHECK_FALSE(ctx.world.GetContact(ctx.ColliderOf(ball), ground, info));
-		CHECK(info.pointCount == 0);
+		CHECK(ctx.world.GetContactPointCount(ctx.ColliderOf(ball), ground) == 0);
+
+		ContactPointInfo point;
+		CHECK(ctx.world.GetContactPoints(ctx.ColliderOf(ball), ground, &point, 1) == 0);
 	}
 
 	TEST_CASE("A begin event of a removed collider has no contact")
@@ -177,9 +190,10 @@ TEST_SUITE("Events")
 		const ContactBeginEvent* begin = FindBegin(ctx.world.GetContactEvents(), ballCollider, ground);
 		REQUIRE(begin != nullptr);
 
-		ContactInfo info;
-		CHECK_FALSE(begin->GetContact(info));
-		CHECK(begin->GetTotalNormalImpulse() == 0.0f);
+		CHECK(begin->GetContactPointCount() == 0);
+
+		ContactPointInfo point;
+		CHECK(begin->GetContactPoints(&point, 1) == 0);
 
 		// And it ends with the next step's events.
 		ctx.Step();
@@ -195,10 +209,57 @@ TEST_SUITE("Events")
 		const bool slept = ctx.SimulateUntil(5.0f, [&] { return ctx.Body(ball).IsSleeping(); });
 		REQUIRE(slept);
 
-		ContactInfo info;
-		REQUIRE(ctx.world.GetContact(ctx.ColliderOf(ball), ground, info));
-		CHECK(info.pointCount > 0);
-		CHECK(TotalNormalImpulse(info) > 0.0f);
+		const std::vector<ContactPointInfo> points = Points(ctx.world, ctx.ColliderOf(ball), ground);
+		REQUIRE(!points.empty());
+		CHECK(TotalNormalImpulse(points) > 0.0f);
+	}
+
+	TEST_CASE("Contact points fill up to the capacity")
+	{
+		TestContext ctx;
+		const ColliderHandle ground = ctx.AddGround();
+		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 0.6f, 0.0f), Vector3(1.0f, 1.0f, 1.0f));
+		const ColliderHandle boxCollider = ctx.ColliderOf(box);
+
+		ctx.Simulate(1.0f);
+
+		// A box resting on its face has a point under each corner.
+		REQUIRE(ctx.world.GetContactPointCount(boxCollider, ground) == 4);
+
+		ContactPointInfo points[2];
+		CHECK(ctx.world.GetContactPoints(boxCollider, ground, points, 2) == 2);
+	}
+
+	TEST_CASE("Mesh contact points name their triangle")
+	{
+		TestContext ctx;
+
+		// A flat 10x10 quad: triangle 0 is the x > z half.
+		const std::vector<Vector3> vertices = { Vector3(-5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, 5.0f), Vector3(-5.0f, 0.0f, 5.0f) };
+		const ShapeHandle shape = ctx.world.Add(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
+		const ColliderHandle mesh = ctx.world.Add(ColliderDescription(shape, At(Vector3::Zero())));
+
+		const RigidbodyHandle box = ctx.AddBox(Vector3(2.0f, 0.6f, -2.0f), Vector3(1.0f, 1.0f, 1.0f));
+		const ColliderHandle boxCollider = ctx.ColliderOf(box);
+
+		ctx.Simulate(1.0f);
+
+		const std::vector<ContactPointInfo> points = Points(ctx.world, boxCollider, mesh);
+		REQUIRE(!points.empty());
+
+		const Vector3 a = vertices[0], b = vertices[2], c = vertices[1];
+		for (const ContactPointInfo& p : points)
+		{
+			CHECK(p.featureA.feature == HitFeature::Shape);
+			CHECK(p.featureB.feature == HitFeature::Triangle);
+			CHECK(p.featureB.index == 0);
+
+			// The barycentric rebuilds the point on the triangle.
+			const Vector3& bar = p.featureB.barycentric;
+			CHECK(bar.x + bar.y + bar.z == doctest::Approx(1.0f));
+			const Vector3 onTriangle = bar.x * a + bar.y * b + bar.z * c;
+			CHECK((onTriangle - p.position).Length() < 0.02f);
+		}
 	}
 
 	TEST_CASE("A body falling through a trigger enters and leaves it once")
