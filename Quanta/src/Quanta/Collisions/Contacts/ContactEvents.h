@@ -21,12 +21,12 @@ namespace Quanta
 		// The other collider of the pair, given one of them.
 		ColliderHandle GetOther(const ColliderHandle self) const { return pair.Other(self); }
 
-		// The contact now, with normals from A towards B.
-		// Returns false if the contact no longer exists.
-		bool GetContact(ContactInfo& outInfo) const;
+		// The number of points of the contact now: 0 if the contact is gone.
+		int GetContactPointCount() const;
 
-		// Ns - The sum of the points' push during the last step. 0 if the contact is gone.
-		float GetTotalNormalImpulse() const;
+		// Fills up to 'capacity' points of the contact now, with normals from A towards B.
+		// Returns the number written: 0 if the contact is gone.
+		int GetContactPoints(ContactPointInfo* outPoints, int capacity) const;
 
 	private:
 		friend class ContactPairCache;

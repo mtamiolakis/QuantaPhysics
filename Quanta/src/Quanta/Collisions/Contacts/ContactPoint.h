@@ -24,14 +24,4 @@ namespace Quanta
 		ContactFeature featureA;
 		ContactFeature featureB;
 	};
-
-	// The contact between two colliders.
-	// TODO: Removed once GetContactPoints replaces GetContact.
-	struct ContactInfo
-	{
-		ColliderHandle colliderA;
-		ColliderHandle colliderB;
-		int pointCount = 0;
-		ContactPointInfo points[4];
-	};
 }

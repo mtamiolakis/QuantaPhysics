@@ -290,8 +290,9 @@ namespace Quanta
 			return (int)hits.size();
 		}
 
-		// Fills the ContactInfo from the contact.
-		void ReadContact(ContactConstraintHandle handle, ColliderHandle a, ColliderHandle b, ContactInfo& outInfo) const;
+		// Writes up to 'capacity' points of the contact.
+		// Returns the number written.
+		int ReadContactPoints(ContactConstraintHandle handle, ColliderHandle a, ColliderHandle b, ContactPointInfo* outPoints, int capacity) const;
 
 	public:
 		float lastTimeStep = 1.0f / 60.0f;
@@ -726,9 +727,12 @@ namespace Quanta
 			return contactCache.GetContactEvents();
 		}
 
-		// The contact between two colliders as it was at the end of the last step.
-		// False if they have no contact.
-		bool GetContact(ColliderHandle a, ColliderHandle b, ContactInfo& outInfo) const;
+		// The number of points of the contact between two colliders at the end of the last step: 0 if they have no contact.
+		int GetContactPointCount(ColliderHandle a, ColliderHandle b) const;
+
+		// Fills up to 'capacity' points of their contact as it was at the end of the last step.
+		// Returns the number written.
+		int GetContactPoints(ColliderHandle a, ColliderHandle b, ContactPointInfo* outPoints, int capacity) const;
 
 		// The joints that reached their break limit in the last step.
 		// Note that they are not removed. This is left for the user to do if needed.

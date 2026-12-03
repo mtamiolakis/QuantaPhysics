@@ -3,12 +3,14 @@
 #include "PhysicsWorld.h"
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Math/Geometry.h>
 #include <Quanta/Profiler/Profiler.h>
 #include <Quanta/Diagnostics/Validation.h>
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Version.h>
 #include <Quanta/Simd/SimdConfig.h>
 #include <Quanta/Forces/ForceFieldEvaluation.h>
+#include <Quanta/Collisions/ColliderElements.h>
 
 #include <thread>
 
@@ -42,24 +44,34 @@ namespace Quanta
 			return state.position + state.rotation.Rotate(anchor);
 		}
 
+		// The contact's points, with normals from its A to its B.
 		template <typename T>
-		void FillContactInfo(const T& contact, const RigidbodyCollection& rigidbodies, const float invH, const bool flip, ContactInfo& outInfo)
+		int FillContactPoints(const T& contact, const RigidbodyCollection& rigidbodies, const float invH, ContactPointInfo* outPoints, const int capacity)
 		{
-			outInfo.pointCount = contact.pointCount;
+			const int count = std::min(contact.pointCount, capacity);
 
-			for (int i = 0; i < contact.pointCount; i++)
+			for (int i = 0; i < count; i++)
 			{
 				const RigidRigidContactPoint& point = contact.points[i];
 				const Math::Vector3 onA = AnchorToWorld(rigidbodies, contact.ownerA, point.anchorA);
 				const Math::Vector3 onB = AnchorToWorld(rigidbodies, contact.ownerB, point.anchorB);
 				const Math::Vector3& normal = PointNormal(contact, i);
 
-				ContactPointInfo& info = outInfo.points[i];
+				ContactPointInfo& info = outPoints[i];
+				info = {};
 				info.position = 0.5f * (onA + onB);
-				info.normal = flip ? -normal : normal;
+				info.normal = normal;
 				info.separation = Math::Vector3::Dot(onB - onA, normal);
 				info.normalImpulse = point.totalCorrectionLambda * invH;
 			}
+
+			return count;
+		}
+
+		bool IsMeshShape(const ShapeHandle& shape)
+		{
+			const ShapeType type = shape.GetShapeType();
+			return type == ShapeType::TriangleMesh || type == ShapeType::HeightField;
 		}
 	}
 
@@ -318,33 +330,70 @@ namespace Quanta
 	}
 
 	// --- Contacts ---
-	void PhysicsWorld::ReadContact(const ContactConstraintHandle handle, const ColliderHandle a, const ColliderHandle b, ContactInfo& outInfo) const
+	int PhysicsWorld::ReadContactPoints(const ContactConstraintHandle handle, const ColliderHandle a, const ColliderHandle b, ContactPointInfo* outPoints, const int capacity) const
 	{
-		outInfo.colliderA = a;
-		outInfo.colliderB = b;
-
-		// Contacts are stored with the lower handle as A, normals pointing from it.
-		const bool flip = b < a;
 		const float invH = (float)std::max(options.solverSubsteps, 1) / lastTimeStep;
 
+		int count = 0;
 		if (contactConstraints.GetType(handle) == ContactConstraintType::RigidRigid)
-			FillContactInfo(contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle), rigidbodies, invH, flip, outInfo);
+		{
+			count = FillContactPoints(contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle), rigidbodies, invH, outPoints, capacity);
+		}
 		else
-			FillContactInfo(contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle), rigidbodies, invH, flip, outInfo);
+		{
+			const RigidRigidNonConvexContactConstraint contact = contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle);
+			count = FillContactPoints(contact, rigidbodies, invH, outPoints, capacity);
+
+			// The mesh side names the triangle each point is on.
+			const ColliderPair pair(a, b);
+			const bool meshIsA = IsMeshShape(colliders.GetInternalCollider(pair.First()).shape);
+			const ColliderHandle mesh = meshIsA ? pair.First() : pair.Second();
+			for (int i = 0; i < count; i++)
+			{
+				ContactFeature& feature = meshIsA ? outPoints[i].featureA : outPoints[i].featureB;
+				feature.feature = HitFeature::Triangle;
+				feature.index = (int)contact.points[i].triangle;
+
+				Math::Vector3 corners[3];
+				if (GetColliderElementTriangle(*this, mesh, HitFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
+					Math::ClosestPointOnTriangle(outPoints[i].position, corners[0], corners[1], corners[2], feature.barycentric);
+			}
+		}
+
+		// Contacts are stored with the lower handle as A: flip to go from a to b.
+		if (b < a)
+		{
+			for (int i = 0; i < count; i++)
+			{
+				outPoints[i].normal = -outPoints[i].normal;
+				std::swap(outPoints[i].featureA, outPoints[i].featureB);
+			}
+		}
+
+		return count;
 	}
 
-	bool PhysicsWorld::GetContact(const ColliderHandle a, const ColliderHandle b, ContactInfo& outInfo) const
+	int PhysicsWorld::GetContactPointCount(const ColliderHandle a, const ColliderHandle b) const
 	{
-		outInfo = {};
-		outInfo.colliderA = a;
-		outInfo.colliderB = b;
-
 		ContactConstraintHandle handle;
 		if (!contactCache.TryGetContact(ColliderPair(a, b), handle))
-			return false;
+			return 0;
 
-		ReadContact(handle, a, b, outInfo);
-		return true;
+		if (contactConstraints.GetType(handle) == ContactConstraintType::RigidRigid)
+			return contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle).pointCount;
+
+		return contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle).pointCount;
+	}
+
+	int PhysicsWorld::GetContactPoints(const ColliderHandle a, const ColliderHandle b, ContactPointInfo* outPoints, const int capacity) const
+	{
+		QT_ASSERT(capacity >= 0 && (outPoints != nullptr || capacity == 0), "The output needs room for 'capacity' points");
+
+		ContactConstraintHandle handle;
+		if (capacity <= 0 || !contactCache.TryGetContact(ColliderPair(a, b), handle))
+			return 0;
+
+		return ReadContactPoints(handle, a, b, outPoints, capacity);
 	}
 
 	// --- Generic ---

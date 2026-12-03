@@ -4,21 +4,13 @@
 
 namespace Quanta
 {
-	bool ContactBeginEvent::GetContact(ContactInfo& outInfo) const
+	int ContactBeginEvent::GetContactPointCount() const
 	{
-		return world->GetContact(pair.First(), pair.Second(), outInfo);
+		return world->GetContactPointCount(pair.First(), pair.Second());
 	}
 
-	float ContactBeginEvent::GetTotalNormalImpulse() const
+	int ContactBeginEvent::GetContactPoints(ContactPointInfo* outPoints, const int capacity) const
 	{
-		ContactInfo info;
-		if (!GetContact(info))
-			return 0.0f;
-
-		float total = 0.0f;
-		for (int i = 0; i < info.pointCount; i++)
-			total += info.points[i].normalImpulse;
-
-		return total;
+		return world->GetContactPoints(pair.First(), pair.Second(), outPoints, capacity);
 	}
 }
