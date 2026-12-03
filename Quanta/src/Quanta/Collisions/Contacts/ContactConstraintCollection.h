@@ -109,6 +109,11 @@ namespace Quanta
 			solverStorage = storage;
 		}
 
+		const ContactSolverStorage& GetSolverStorage() const
+		{
+			return *solverStorage;
+		}
+
 		ContactSolverStorage& GetSolverStorage()
 		{
 			return *solverStorage;
@@ -153,7 +158,38 @@ namespace Quanta
 		T& GetInternalContactConstraint(ContactConstraintHandle handle)
 		{
 			ContactConstraintMemoryLocation memLoc = handleToMemoryLocation[handle];
+			QT_ASSERT(!IsRigidContact<T> || memLoc.GetSetIndex() != 0, "Awake rigid contacts live in the solver's lanes: use ReadContactConstraint");
 			return constraintSets[memLoc.GetSetIndex()].GetTypeSet<T>().constraints[memLoc.GetIndex()];
+		}
+
+		template <typename T>
+		const T& GetInternalContactConstraint(ContactConstraintHandle handle) const
+		{
+			const ContactConstraintMemoryLocation memLoc = handleToMemoryLocation[handle];
+			QT_ASSERT(!IsRigidContact<T> || memLoc.GetSetIndex() != 0, "Awake rigid contacts live in the solver's lanes: use ReadContactConstraint");
+			return constraintSets[memLoc.GetSetIndex()].GetTypeSet<T>().constraints[memLoc.GetIndex()];
+		}
+
+		// A copy of the contact (either from the solver lanes, or directly from the collection).
+		template <typename T>
+		T ReadContactConstraint(ContactConstraintHandle handle) const
+		{
+			if constexpr (IsRigidContact<T>)
+			{
+				if (IsActive(handle))
+				{
+					T contact;
+					solverStorage->ReadContact(handle, contact);
+					return contact;
+				}
+			}
+
+			return GetInternalContactConstraint<T>(handle);
+		}
+
+		ContactConstraintType GetType(const ContactConstraintHandle handle) const
+		{
+			return (ContactConstraintType)handleToMemoryLocation[handle].GetType();
 		}
 
 		// Adds the constraint to a set (the active one by default) and returns its handle.

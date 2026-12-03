@@ -148,7 +148,7 @@ namespace Quanta
 		float reuseCosHalfAngle = 1.0f;
 
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
-		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
+		std::vector<ContactEndEvent> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
 
 		std::vector<ContactEvents> eventsPerBlock; // Added by multiple threads.
 		ContactEvents contactEvents;
@@ -187,7 +187,7 @@ namespace Quanta
 				const ColliderPair pair = constraintToPair[handle];
 
 				if (flag & WasTouching)
-					contactEvents.end.push_back(pair);
+					contactEvents.end.push_back(ContactEndEvent(pair));
 
 				pairToConstraint.erase(pair);
 
@@ -281,7 +281,7 @@ namespace Quanta
 		}
 	
 		template <typename T>
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, const PhysicsWorld* physicsWorld, Collections::ThreadPool& threadPool)
 		{
 			ContactConstraintTypeSet<T>& rigid = contactCollection.GetActiveSet().GetTypeSet<T>();
 			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
@@ -310,9 +310,9 @@ namespace Quanta
 						const bool wasTouching = (flag & WasTouching) != 0;
 
 						if (touching && !wasTouching)
-							events.begin.push_back(constraintToPair[handle]);
+							events.begin.push_back(ContactBeginEvent(physicsWorld, constraintToPair[handle]));
 						else if (!touching && wasTouching)
-							events.end.push_back(constraintToPair[handle]);
+							events.end.push_back(ContactEndEvent(constraintToPair[handle]));
 
 						if (touching)
 							flag |= WasTouching;
@@ -526,10 +526,21 @@ namespace Quanta
 			pendingEnd.clear();
 		}
 
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, const PhysicsWorld* physicsWorld, Collections::ThreadPool& threadPool)
 		{
-			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, threadPool);
-			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, threadPool);
+			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, physicsWorld, threadPool);
+			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, physicsWorld, threadPool);
+		}
+
+		// The pair's contact, if it has one.
+		bool TryGetContact(const ColliderPair pair, ContactConstraintHandle& outHandle) const
+		{
+			const auto it = pairToConstraint.find(pair);
+			if (it == pairToConstraint.end())
+				return false;
+
+			outHandle = it->second;
+			return true;
 		}
 
 		const ContactEvents& GetContactEvents() const
@@ -554,7 +565,7 @@ namespace Quanta
 				const ContactConstraintHandle handle = it->second;
 
 				if (constraintToPairFlags[handle] & WasTouching)
-					pendingEnd.push_back(pair);
+					pendingEnd.push_back(ContactEndEvent(pair));
 
 				pairToConstraint.erase(it);
 				constraintToPairFlags[handle] = 0;

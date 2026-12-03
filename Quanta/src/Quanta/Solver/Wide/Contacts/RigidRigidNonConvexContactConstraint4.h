@@ -111,7 +111,7 @@ namespace Quanta
 		{
 			for (int i = 0; i < kPoints; i++)
 			{
-				if (data.points[i].maxLambda[lane] > 0.0f)
+				if (data.points[i].totalLambda[lane] > 0.0f)
 					return true;
 			}
 

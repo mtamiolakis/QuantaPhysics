@@ -16,7 +16,7 @@ namespace Quanta
 		Vector3Lanes<W> offsetA;     // World offset from the center of mass at detection, or a world point for a static side
 		Vector3Lanes<W> offsetB;
 		float lambda[W];             // This substep's normal correction.
-		float maxLambda[W];			 // The largest lambda of the step.
+		float totalLambda[W];			 // The sum of the step's lambdas.
 		int32_t featureId[W];
 
 		void Set(const int lane, const RigidRigidContactPoint& point)
@@ -26,7 +26,7 @@ namespace Quanta
 			offsetA.Set(lane, point.offsetA);
 			offsetB.Set(lane, point.offsetB);
 			lambda[lane] = point.correctionLambda;
-			maxLambda[lane] = point.maxCorrectionLambda;
+			totalLambda[lane] = point.totalCorrectionLambda;
 			featureId[lane] = point.featureId;
 		}
 
@@ -37,7 +37,7 @@ namespace Quanta
 			point.offsetA = offsetA.Get(lane);
 			point.offsetB = offsetB.Get(lane);
 			point.correctionLambda = lambda[lane];
-			point.maxCorrectionLambda = maxLambda[lane];
+			point.totalCorrectionLambda = totalLambda[lane];
 			point.featureId = (uint16_t)featureId[lane];
 		}
 
@@ -49,7 +49,7 @@ namespace Quanta
 			offsetA.Set(lane, Math::Vector3::Zero());
 			offsetB.Set(lane, Math::Vector3::Zero());
 			lambda[lane] = 0.0f;
-			maxLambda[lane] = 0.0f;
+			totalLambda[lane] = 0.0f;
 			featureId[lane] = 0;
 		}
 	};
