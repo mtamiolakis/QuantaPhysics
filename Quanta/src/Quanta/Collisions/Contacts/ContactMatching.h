@@ -58,8 +58,6 @@ namespace Quanta
                         anchorsCarried++;
                     }
 
-                    // Keep the flags, minus this step's Solved.
-                    point.flags = previous.flags & (uint8_t)~(uint8_t)RigidRigidContactPointFlags::Solved;
                     break;
                 }
             }

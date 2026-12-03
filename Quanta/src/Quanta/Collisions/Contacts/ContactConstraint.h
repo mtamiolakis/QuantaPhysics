@@ -50,10 +50,10 @@ namespace Quanta
 		Math::Vector3 offsetB;	// The contact pt as a world offset from the body's center of mass at detection.
 
 		uint16_t featureId;	// A per pair unique id based on which shape primitives collide.
-		uint8_t	 flags;		// Various flags (see RigidRigidContactPointFlags)
 
 		// Solver extras
 		float correctionLambda;			// Size of this substep's positional correction due to contact solving (0 when the contact wasn't touching) - Added by the solver.
+		float maxCorrectionLambda;		// The largest correction during the last step - Added by the solver.
 	};
 
 	// Rigid-Rigid contact with 1-4 contact points

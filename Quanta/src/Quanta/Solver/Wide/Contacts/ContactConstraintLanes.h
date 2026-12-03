@@ -15,8 +15,8 @@ namespace Quanta
 		Vector3Lanes<W> anchorB;
 		Vector3Lanes<W> offsetA;     // World offset from the center of mass at detection, or a world point for a static side
 		Vector3Lanes<W> offsetB;
-		float lambda[W];             // This substep's normal correction. 0 when not touching
-		float solved[W];             // 1 once the point pushed during this step
+		float lambda[W];             // This substep's normal correction.
+		float maxLambda[W];			 // The largest lambda of the step.
 		int32_t featureId[W];
 
 		void Set(const int lane, const RigidRigidContactPoint& point)
@@ -26,7 +26,7 @@ namespace Quanta
 			offsetA.Set(lane, point.offsetA);
 			offsetB.Set(lane, point.offsetB);
 			lambda[lane] = point.correctionLambda;
-			solved[lane] = (point.flags & (uint8_t)RigidRigidContactPointFlags::Solved) != 0 ? 1.0f : 0.0f;
+			maxLambda[lane] = point.maxCorrectionLambda;
 			featureId[lane] = point.featureId;
 		}
 
@@ -37,7 +37,7 @@ namespace Quanta
 			point.offsetA = offsetA.Get(lane);
 			point.offsetB = offsetB.Get(lane);
 			point.correctionLambda = lambda[lane];
-			point.flags = solved[lane] != 0.0f ? (uint8_t)RigidRigidContactPointFlags::Solved : (uint8_t)0;
+			point.maxCorrectionLambda = maxLambda[lane];
 			point.featureId = (uint16_t)featureId[lane];
 		}
 
@@ -49,7 +49,7 @@ namespace Quanta
 			offsetA.Set(lane, Math::Vector3::Zero());
 			offsetB.Set(lane, Math::Vector3::Zero());
 			lambda[lane] = 0.0f;
-			solved[lane] = 0.0f;
+			maxLambda[lane] = 0.0f;
 			featureId[lane] = 0;
 		}
 	};

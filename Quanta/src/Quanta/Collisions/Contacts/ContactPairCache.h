@@ -306,7 +306,7 @@ namespace Quanta
 						if (!(flag & EventsEnabled))
 							continue;
 
-						const bool touching = storage.ConsumeContactTouching(handle);
+						const bool touching = storage.WasContactSolved(handle);
 						const bool wasTouching = (flag & WasTouching) != 0;
 
 						if (touching && !wasTouching)

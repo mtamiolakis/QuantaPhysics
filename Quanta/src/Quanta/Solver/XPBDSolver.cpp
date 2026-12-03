@@ -419,9 +419,9 @@ namespace Quanta
 		solverConstraints->MoveContact(handle, contact);
 	}
 
-	bool XPBDSolver::ConsumeContactTouching(const ContactConstraintHandle handle)
+	bool XPBDSolver::WasContactSolved(const ContactConstraintHandle handle)
 	{
-		return solverConstraints->ConsumeContactTouching(handle);
+		return solverConstraints->WasContactSolved(handle);
 	}
 
 	void XPBDSolver::PrepareContacts(Collections::ThreadPool& threadPool) 
@@ -627,7 +627,7 @@ namespace Quanta
 			});
 	}
 
-	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, bool firstSubstep, Collections::ThreadPool& threadPool)
 	{
 		const float invHSqr = 1.0f / (h * h);
 
@@ -635,7 +635,7 @@ namespace Quanta
 		reversePoints = !reversePoints;
 
 		// Rigid contacts, by colour.
-		SolveContactPositions(h, threadPool);
+		SolveContactPositions(h, firstSubstep, threadPool);
 
 		// TODO: Add softbodies to the graph
 		SolveRigidParticleContacts(worldOptions, invHSqr);
@@ -1188,12 +1188,12 @@ namespace Quanta
 	constexpr uint32_t kMinContactStageWork = 160;       // Smaller colours run on one thread
 	constexpr uint32_t kMinContactWorkPerBlock = 32;
 
-	void XPBDSolver::SolveContactPositions(float h, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveContactPositions(float h, bool firstSubstep, Collections::ThreadPool& threadPool)
 	{
 		QT_PROFILE_SCOPE("Coloured Positions");
 
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
-		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints };
+		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, 0.0f,  firstSubstep };
 
 		SolveGraphColours(threadPool, kMinContactWorkPerWorker, kMinContactWorkPerBlock,
 			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
@@ -1212,20 +1212,17 @@ namespace Quanta
 	// Solve all velocities
 	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
 	{
-		// Below this approach speed a contact doesn't bounce: it's resting, and bouncing would make it jitter.
-		const float restingSpeed = 2.0f * worldOptions.gravity.Length() * h;
-
 		SolveGraphVelocities(h, threadPool);
-		SolveContactVelocities(h, restingSpeed, threadPool);
+		SolveContactVelocities(h, worldOptions.restitutionThreshold, threadPool);
 		SolveSoftContactVelocities();
 	}
 
-	void XPBDSolver::SolveContactVelocities(float h, float restingSpeed, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveContactVelocities(float h, float restitutionThreshold, Collections::ThreadPool& threadPool)
 	{
 		QT_PROFILE_SCOPE("Coloured Velocities");
 
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
-		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, restingSpeed };
+		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, restitutionThreshold };
 
 		SolveGraphColours(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
 			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
