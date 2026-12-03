@@ -86,7 +86,7 @@ namespace Quanta
 		template <int W>
 		static bool Solved(const Data<W>& data, const int lane)
 		{
-			return data.point.maxLambda[lane] > 0.0f;
+			return data.point.totalLambda[lane] > 0.0f;
 		}
 
 		static bool Enabled(const PhysicsWorldOptions&) { return true; }

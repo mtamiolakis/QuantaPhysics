@@ -117,9 +117,9 @@ namespace Quanta::ContactConstraintSolve
 		const F size = Simd::Abs(lambda);
 		Simd::StoreUnaligned(size, point.lambda);
 
-		// The largest push this step: the first substep starts it over.
-		const F largest = firstSubstep ? size : Simd::Max(size, Ops::Load(point.maxLambda));
-		Simd::StoreUnaligned(largest, point.maxLambda);
+		// The push over the whole step: the first substep starts it over.
+		const F total = firstSubstep ? size : size + Ops::Load(point.totalLambda);
+		Simd::StoreUnaligned(total, point.totalLambda);
 	}
 
 	// ---- Velocity pass ----

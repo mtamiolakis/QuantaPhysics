@@ -16,7 +16,7 @@ namespace Quanta
 		SoftbodyCollection* softbodies = nullptr;
 		bool reversePoints = false;   // Flips to mark that we solve the contacts in reverse order for this substep. (This stabilizes big stacks)
 		float restingSpeed = 0.0f;    // Below this approach speed a contact doesn't bounce
-		bool firstSubstep = false;	  // The contacts' largest push starts over on the first substep of a step
+		bool firstSubstep = false;	  // Each contact's push total starts over on the first substep of a step
 
 		// The body's state. nullptr for the world or a body outside the active set.
 		RigidbodyState* State(const RigidbodyHandle body) const

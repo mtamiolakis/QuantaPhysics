@@ -2,6 +2,7 @@
 
 #include "PhysicsWorld.h"
 
+#include <Quanta/Math/Math.h>
 #include <Quanta/Profiler/Profiler.h>
 #include <Quanta/Diagnostics/Validation.h>
 #include <Quanta/Diagnostics/Log.h>
@@ -26,8 +27,42 @@ namespace
 #endif
 }
 
+
 namespace Quanta
 {
+	namespace
+	{
+		// A contact anchor in world space: local to a rigidbody, already in world space for a static side.
+		Math::Vector3 AnchorToWorld(const RigidbodyCollection& rigidbodies, const OwnerHandle owner, const Math::Vector3& anchor)
+		{
+			if (owner.GetOwnerType() != OwnerType::Rigidbody)
+				return anchor;
+
+			const RigidbodyState& state = rigidbodies.GetInternalBodyState(RigidbodyHandle(owner.GetOwnerHandle()));
+			return state.position + state.rotation.Rotate(anchor);
+		}
+
+		template <typename T>
+		void FillContactInfo(const T& contact, const RigidbodyCollection& rigidbodies, const float invH, const bool flip, ContactInfo& outInfo)
+		{
+			outInfo.pointCount = contact.pointCount;
+
+			for (int i = 0; i < contact.pointCount; i++)
+			{
+				const RigidRigidContactPoint& point = contact.points[i];
+				const Math::Vector3 onA = AnchorToWorld(rigidbodies, contact.ownerA, point.anchorA);
+				const Math::Vector3 onB = AnchorToWorld(rigidbodies, contact.ownerB, point.anchorB);
+				const Math::Vector3& normal = PointNormal(contact, i);
+
+				ContactPointInfo& info = outInfo.points[i];
+				info.position = 0.5f * (onA + onB);
+				info.normal = flip ? -normal : normal;
+				info.separation = Math::Vector3::Dot(onB - onA, normal);
+				info.normalImpulse = point.totalCorrectionLambda * invH;
+			}
+		}
+	}
+
 	PhysicsWorld::PhysicsWorld()
 		:PhysicsWorld::PhysicsWorld(PhysicsWorldConfiguration::Default(), PhysicsWorldOptions::Default())
 	{}
@@ -195,7 +230,7 @@ namespace Quanta
 		// Contact events, from what touched during the substeps.
 		{
 			QT_PROFILE_SCOPE("Contact Events");
-			contactCache.GenerateContactEvents(contactConstraints, threadPool);
+			contactCache.GenerateContactEvents(contactConstraints, this, threadPool);
 		}
 
 		// Update colliders (bounds & world positions)
@@ -280,6 +315,36 @@ namespace Quanta
 
 		// Remove the body itself.
 		softbodies.Remove(handle);
+	}
+
+	// --- Contacts ---
+	void PhysicsWorld::ReadContact(const ContactConstraintHandle handle, const ColliderHandle a, const ColliderHandle b, ContactInfo& outInfo) const
+	{
+		outInfo.colliderA = a;
+		outInfo.colliderB = b;
+
+		// Contacts are stored with the lower handle as A, normals pointing from it.
+		const bool flip = b < a;
+		const float invH = (float)std::max(options.solverSubsteps, 1) / lastTimeStep;
+
+		if (contactConstraints.GetType(handle) == ContactConstraintType::RigidRigid)
+			FillContactInfo(contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle), rigidbodies, invH, flip, outInfo);
+		else
+			FillContactInfo(contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle), rigidbodies, invH, flip, outInfo);
+	}
+
+	bool PhysicsWorld::GetContact(const ColliderHandle a, const ColliderHandle b, ContactInfo& outInfo) const
+	{
+		outInfo = {};
+		outInfo.colliderA = a;
+		outInfo.colliderB = b;
+
+		ContactConstraintHandle handle;
+		if (!contactCache.TryGetContact(ColliderPair(a, b), handle))
+			return false;
+
+		ReadContact(handle, a, b, outInfo);
+		return true;
 	}
 
 	// --- Generic ---

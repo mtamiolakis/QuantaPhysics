@@ -67,6 +67,7 @@
 
 #include <Quanta/Collisions/TriggerSystem.h>
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
+#include <Quanta/Collisions/Contacts/ContactInfo.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
 #include <Quanta/Forces/Explosion.h>
@@ -288,6 +289,9 @@ namespace Quanta
 			std::sort(hits.begin(), hits.end(), [](const ShapecastResult& a, const ShapecastResult& b) { return a.distance < b.distance; });
 			return (int)hits.size();
 		}
+
+		// Fills the ContactInfo from the contact.
+		void ReadContact(ContactConstraintHandle handle, ColliderHandle a, ColliderHandle b, ContactInfo& outInfo) const;
 
 	public:
 		float lastTimeStep = 1.0f / 60.0f;
@@ -721,6 +725,10 @@ namespace Quanta
 		{
 			return contactCache.GetContactEvents();
 		}
+
+		// The contact between two colliders as it was at the end of the last step.
+		// False if they have no contact.
+		bool GetContact(ColliderHandle a, ColliderHandle b, ContactInfo& outInfo) const;
 
 		// The joints that reached their break limit in the last step.
 		// Note that they are not removed. This is left for the user to do if needed.

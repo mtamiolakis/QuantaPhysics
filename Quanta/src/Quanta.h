@@ -76,6 +76,11 @@
 #include <Quanta/Forces/FluidFlow.h>
 #include <Quanta/Forces/ForceFieldDescription.h>
 
+// Contacts
+#include <Quanta/Collisions/TriggerEvents.h>
+#include <Quanta/Collisions/Contacts/ContactEvents.h>
+#include <Quanta/Collisions/Contacts/ContactInfo.h>
+
 // Utilities
 #include <Quanta/Shapes/ConvexHullBuilder.h>
 #include <Quanta/Softbodies/ClothBuilder.h>
