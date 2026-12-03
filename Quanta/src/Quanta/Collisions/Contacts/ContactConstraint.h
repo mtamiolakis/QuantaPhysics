@@ -34,12 +34,6 @@ namespace Quanta
 
 	// --- Rigid - Rigid ---
 
-	// Rigid-Rigid Convex
-	enum RigidRigidContactPointFlags : uint8_t
-	{
-		Solved = 1 << 0,  // Was this contact point solved during the current step? (Persists across substeps, reset at the start of the step)
-	};
-
 	// A contact point for a rigid contact manifold
 	struct RigidRigidContactPoint
 	{

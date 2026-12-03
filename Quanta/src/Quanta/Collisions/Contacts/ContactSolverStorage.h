@@ -26,7 +26,7 @@ namespace Quanta
 		virtual void MoveContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) = 0;
 		virtual void MoveContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) = 0;
 
-		// Whether any point pushed during this step. Clears that for the next step. Safe in parallel for different contacts.
+		// Whether any point pushed during this step.
 		virtual bool WasContactSolved(const ContactConstraintHandle handle) = 0;
 	};
 }
