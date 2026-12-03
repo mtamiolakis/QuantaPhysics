@@ -80,7 +80,7 @@
 #include <Quanta/Collisions/HitFeature.h>
 #include <Quanta/Collisions/TriggerEvents.h>
 #include <Quanta/Collisions/Contacts/ContactEvents.h>
-#include <Quanta/Collisions/Contacts/ContactInfo.h>
+#include <Quanta/Collisions/Contacts/ContactPoint.h>
 
 // Utilities
 #include <Quanta/Shapes/ConvexHullBuilder.h>

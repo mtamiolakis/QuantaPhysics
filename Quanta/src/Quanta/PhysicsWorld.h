@@ -67,7 +67,7 @@
 
 #include <Quanta/Collisions/TriggerSystem.h>
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
-#include <Quanta/Collisions/Contacts/ContactInfo.h>
+#include <Quanta/Collisions/Contacts/ContactPoint.h>
 
 #include <Quanta/ActivityManager/ActivityManager.h>
 #include <Quanta/Forces/Explosion.h>

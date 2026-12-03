@@ -2,6 +2,7 @@
 #include "QueryResult.h"
 
 #include <Quanta/PhysicsWorld.h>
+#include <Quanta/Collisions/ColliderElements.h>
 
 namespace Quanta
 {
@@ -23,35 +24,9 @@ namespace Quanta
 		if (!IsColliderUnchanged())
 			return 0;
 
-		switch (feature)
-		{
-		case HitFeature::SoftParticle:
-			outParticles[0] = index;
-			return 1;
-
-		case HitFeature::SoftSegment:
-		{
-			uint32_t p0, p1;
-			world->shapes.Get<SoftbodySegmentsShape>(shape).SegmentParticles((uint32_t)index, p0, p1);
-			outParticles[0] = (int)p0;
-			outParticles[1] = (int)p1;
-			return 2;
-		}
-
-		case HitFeature::SoftTriangle:
-		{
-			uint32_t p0, p1, p2;
-			world->shapes.Get<SoftbodyTrianglesShape>(shape).TriangleParticles((uint32_t)index, p0, p1, p2);
-			outParticles[0] = (int)p0;
-			outParticles[1] = (int)p1;
-			outParticles[2] = (int)p2;
-			return 3;
-		}
-
-		default:
-			QT_ASSERT(false, "The hit isn't on a softbody");
-			return 0;
-		}
+		const int count = GetColliderElementParticles(*world, collider, feature, index, outParticles);
+		QT_ASSERT(count > 0, "The hit isn't on a softbody");
+		return count;
 	}
 
 	Math::Vector3 QueryResult::GetPointVelocity() const
@@ -103,34 +78,8 @@ namespace Quanta
 		if (!IsColliderUnchanged())
 			return false;
 
-		if (feature == HitFeature::Triangle)
-		{
-			// Mesh and height field triangles are in the shape's space.
-			if (shape.GetShapeType() == ShapeType::TriangleMesh)
-				world->shapes.Get<TriangleMesh>(shape).GetTriangle((uint32_t)index, outA, outB, outC);
-			else
-				world->shapes.Get<HeightField>(shape).GetTriangle((uint32_t)index, outA, outB, outC);
-
-			const Math::Pose& pose = world->colliders.GetInternalColliderWorldPose(collider);
-			outA = pose.LocalToWorld(outA);
-			outB = pose.LocalToWorld(outB);
-			outC = pose.LocalToWorld(outC);
-			return true;
-		}
-
-		if (feature == HitFeature::SoftTriangle)
-		{
-			int particles[3];
-			GetParticles(particles);
-
-			const Softbody& body = world->softbodies.GetInternalSoftbody(SoftbodyHandle(owner.GetOwnerHandle()));
-			outA = body.particles[particles[0]].pos;
-			outB = body.particles[particles[1]].pos;
-			outC = body.particles[particles[2]].pos;
-			return true;
-		}
-
-		QT_ASSERT(false, "The hit isn't on a triangle");
-		return false;
+		const bool found = GetColliderElementTriangle(*world, collider, feature, index, outA, outB, outC);
+		QT_ASSERT(found, "The hit isn't on a triangle");
+		return found;
 	}
 }
