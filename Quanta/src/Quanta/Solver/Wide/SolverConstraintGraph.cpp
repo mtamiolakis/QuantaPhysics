@@ -66,6 +66,13 @@ namespace Quanta
 			indices[3] = constraint.d;
 		}
 
+		void GetParticleIndices(const SegmentBendConstraint& constraint, uint32_t* indices)
+		{
+			indices[0] = constraint.a;
+			indices[1] = constraint.b;
+			indices[2] = constraint.c;
+		}
+
 		// The lowest colour free on all of the constraint's particles, or the serial bucket if none is.
 		template <int N>
 		uint32_t PickColour(const std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, const uint32_t* indices)
@@ -150,6 +157,9 @@ namespace Quanta
 
 		AddConstraints(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
 			body.particles.data(), record.particleColours, record.jointColours, record.dihedralBendIds);
+
+		AddConstraints(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
+			body.particles.data(), record.particleColours, record.jointColours, record.segmentBendIds);
 	}
 
 	void SolverConstraintGraph::RemoveSoftbody(const SoftbodyHandle handle)
@@ -172,10 +182,15 @@ namespace Quanta
 		for (size_t i = record.dihedralBendIds.size(); i > 0; i--)
 			bends.Remove(record.dihedralBendIds[i - 1]);
 
+		auto& segmentBends = constraints.GetTypeSet<SegmentBendConstraint>();
+		for (size_t i = record.segmentBendIds.size(); i > 0; i--)
+			segmentBends.Remove(record.segmentBendIds[i - 1]);
+
 		record.inGraph = false;
 		record.distanceIds.clear();
 		record.volumeIds.clear();
 		record.dihedralBendIds.clear();
+		record.segmentBendIds.clear();
 		record.particleColours.clear();
 	}
 
@@ -221,6 +236,18 @@ namespace Quanta
 			body.particles.data(), record.dihedralBendIds, (size_t)constraintHandle);
 	}
 
+	void SolverConstraintGraph::UpdateSegmentBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
+	{
+		if (!ContainsSoftbody(handle))
+			return;
+
+		const SoftbodyRecord& record = softbodies[(size_t)(int)handle];
+		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.segmentBendIds.size(), "Segment bend constraint handle out of range");
+
+		UpdateConstraint(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
+			body.particles.data(), record.segmentBendIds, (size_t)constraintHandle);
+	}
+
 	void SolverConstraintGraph::UpdateSoftbodyConstraints(const SoftbodyHandle handle, Softbody& body)
 	{
 		if (!ContainsSoftbody(handle))
@@ -239,6 +266,10 @@ namespace Quanta
 		for (size_t i = 0; i < record.dihedralBendIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
 				body.particles.data(), record.dihedralBendIds, i);
+
+		for (size_t i = 0; i < record.segmentBendIds.size(); i++)
+			UpdateConstraint(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
+				body.particles.data(), record.segmentBendIds, i);
 	}
 
 	int SolverConstraintGraph::GatherJointMasks(const SolverConstraintNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)

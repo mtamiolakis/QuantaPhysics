@@ -15,6 +15,7 @@ namespace Quanta
 		bool solveDistanceConstraints = true;
 		bool solveVolumeConstraints = true;
 		bool solveDihedralBendConstraints = true;
+		bool solveSegmentBendConstraints = true;
 
 		// Collision Options
 		float broadPhaseMargin = 0.1f;      // Broad phase: how far a collider can move before its tree bounds are updated.
@@ -48,6 +49,7 @@ namespace Quanta
 			pw.solveDistanceConstraints = true;
 			pw.solveVolumeConstraints = true;
 			pw.solveDihedralBendConstraints = true;
+			pw.solveSegmentBendConstraints = true;
 
 			pw.broadPhaseMargin = 0.02f;
 			pw.speculativeDistance = 0.01f;
