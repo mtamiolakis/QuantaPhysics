@@ -112,7 +112,7 @@ namespace QuantaTests
 		Quanta::RigidbodyRef Body(Quanta::RigidbodyHandle body) { return world.GetReference(body); }
 
 		// Returns the first collider of the given body
-		Quanta::ColliderHandle ColliderOf(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetCollider(0); }
+		Quanta::ColliderHandle ColliderOf(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetAttachedColliders()[0]; }
 
 		Vector3 Position(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetPosition(); }
 		Vector3 Velocity(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetLinearVelocity(); }
