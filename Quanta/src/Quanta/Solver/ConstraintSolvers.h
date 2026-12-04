@@ -420,6 +420,31 @@ namespace Quanta::ConstraintSolvers
 		d.pos += lambda * d.invMass * gD;
 	}
 
+	// Solves one segment bend constraint (Kelager): C = |b - centroid(a, b, c)| - restHeight, with b the shared particle.
+	inline void SolveSegmentBendConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, float restHeight, float compliance, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+
+		const Vector3 v = b.pos - (1.0f / 3.0f) * (a.pos + b.pos + c.pos);
+		const float heightSqr = v.LengthSqr();
+		if (heightSqr < 1e-12f)
+			return;   // Straight: no direction to push along.
+
+		const float height = std::sqrt(heightSqr);
+		const Vector3 n = (1.0f / height) * v;
+
+		const float w = (1.0f / 9.0f) * (a.invMass + 4.0f * b.invMass + c.invMass);
+		if (w == 0.0f)
+			return;
+
+		const float lambda = -(height - restHeight) / (w + compliance * invDtSqr);
+
+		// Gradients: b along n by 2/3, the ends against it by 1/3 each.
+		a.pos -= (lambda * a.invMass / 3.0f) * n;
+		b.pos += (lambda * b.invMass * 2.0f / 3.0f) * n;
+		c.pos -= (lambda * c.invMass / 3.0f) * n;
+	}
+
 	// ------------------ Distance joints ---------------
 	// Each keeps the distance between its two points within [minDistance, maxDistance]: when it's outside,
 	// the points are pulled to the nearest end of the range along the line between them.
