@@ -446,6 +446,7 @@ namespace Quanta
 				worldOptions.solveDistanceConstraints != options.solveDistanceConstraints ||
 				worldOptions.solveVolumeConstraints != options.solveVolumeConstraints ||
 				worldOptions.solveDihedralBendConstraints != options.solveDihedralBendConstraints ||
+				worldOptions.solveSegmentBendConstraints != options.solveSegmentBendConstraints ||
 				!worldOptions.enableSleeping;
 
 			options = worldOptions;
