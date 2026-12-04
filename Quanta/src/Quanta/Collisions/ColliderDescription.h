@@ -25,6 +25,7 @@ namespace Quanta
 		// Collision Options
 		uint8_t layer;
 		bool isTrigger;
+		bool enableContactEvents = false;
 
 		SurfaceMaterialHandle surfaceMaterial = 0;
 	public:
@@ -115,6 +116,13 @@ namespace Quanta
 		bool GetIsTrigger()
 		{
 			return this->isTrigger;
+		}
+
+		// Should this collider generate begin/end contact events?
+		// A contact is reported if either collider has enabled contact events.
+		void SetEnableContactEvents(bool enable)
+		{
+			enableContactEvents = enable;
 		}
 	};
 }

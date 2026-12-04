@@ -2,11 +2,12 @@
 
 #include <QUANTA_API.h>
 
+#include <Quanta/Math/Math.h>
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
-#include <Quanta/Math/Math.h>
-
 #include <Quanta/ActivityManager/BodyActivity.h>
+#include <Quanta/Handles/ColliderHandle.h>
 
 namespace Quanta
 {
@@ -277,11 +278,13 @@ namespace Quanta
 		/// <param name="material">The new material description.</param>
 		void SetMaterial(int index, const SoftPhysicsMaterialDescription& material) const;
 	
-		/// <summary>
-		/// Gets a list of all the attached joints for this body.
-		/// </summary>
-		/// <returns>The attached joints.</returns>
-		const std::vector<JointHandle>& GetAttachedJoints() const;
+		// The joints attached to the body: empty if the reference is invalid.
+		// Valid until a joint is added to or removed from the body.
+		Collections::Span<JointHandle> GetAttachedJoints() const;
+
+		// The colliders attached to the body: empty if the reference is invalid.
+		// Valid until a collider is added to or removed from the body.
+		Collections::Span<ColliderHandle> GetAttachedColliders() const;
 
 		/// <summary>
 		/// Computes the body's bounds.
@@ -325,8 +328,16 @@ namespace Quanta
 
 		// --- Queries ---
 
+		// Appends the indices of the particles inside the shape, each grown by 'particleRadius'.
+		// Returns the number added.
 		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 		int QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
+
+		// Writes up to 'capacity' indices of the particles inside the shape, each grown by 'particleRadius'.
+		// Returns the number written.
+		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
+		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
+		int QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
 	};
 }

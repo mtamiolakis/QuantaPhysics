@@ -417,7 +417,7 @@ namespace Quanta
 			context.colliders.MoveColliders(body.attachedColliders, context.broadPhase, true);
 		}
 
-		// The awake rigid contacts of the islands going to sleep. A contact links its two bodies, so both are in one island, or one is static.
+		// The awake contacts of the islands going to sleep. A contact links its two bodies, so both are in one island, or one is static.
 		template <typename T>
 		void GatherIslandContacts(const ActivityContext& context)
 		{
@@ -457,10 +457,11 @@ namespace Quanta
 				}
 			}
 
-			// The rigid contacts of the sleeping islands, while the node indices are still valid.
+			// The contacts of the sleeping islands, while the node indices are still valid.
 			islandContacts.clear();
 			GatherIslandContacts<RigidRigidContactConstraint>(context);
 			GatherIslandContacts<RigidRigidNonConvexContactConstraint>(context);
+			GatherIslandContacts<SoftContactConstraint>(context);
 
 			islandSetIndex.resize(islandCount);
 
@@ -549,6 +550,14 @@ namespace Quanta
 				{
 					ContactConstraintTypeSet<RigidRigidNonConvexContactConstraint>& sleeping =
 						context.contacts.constraintSets[setIndex].GetTypeSet<RigidRigidNonConvexContactConstraint>();
+
+					for (int n = (int)sleeping.Size(); n > 0; n--)
+						context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);
+				}
+
+				{
+					ContactConstraintTypeSet<SoftContactConstraint>& sleeping =
+						context.contacts.constraintSets[setIndex].GetTypeSet<SoftContactConstraint>();
 
 					for (int n = (int)sleeping.Size(); n > 0; n--)
 						context.contacts.MoveToSet(sleeping.indexToHandle[n - 1], 0);

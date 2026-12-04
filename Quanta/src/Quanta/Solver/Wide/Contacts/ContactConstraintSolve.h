@@ -87,7 +87,7 @@ namespace Quanta::ContactConstraintSolve
 	// Pushes one point out along its normal, and records the size of the push.
 	template <typename F>
 	inline void SolveNormal(ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
-		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b)
+		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const bool firstSubstep)
 	{
 		using Ops = Simd::WideOps<F>;
 		using Vector = Simd::Vector3Wide<F>;
@@ -116,7 +116,10 @@ namespace Quanta::ContactConstraintSolve
 
 		const F size = Simd::Abs(lambda);
 		Simd::StoreUnaligned(size, point.lambda);
-		Simd::StoreUnaligned(Simd::Select(Simd::Greater(size, zero), one, Ops::Load(point.solved)), point.solved);
+
+		// The push over the whole step: the first substep starts it over.
+		const F total = firstSubstep ? size : size + Ops::Load(point.totalLambda);
+		Simd::StoreUnaligned(total, point.totalLambda);
 	}
 
 	// ---- Velocity pass ----

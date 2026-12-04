@@ -29,6 +29,7 @@ namespace Quanta
 		float maxLinearVelocity = FLT_MAX;		// m/s
 		float maxAngularVelocity = FLT_MAX;		// rad/s
 		float maxParticleVelocity = FLT_MAX;	// m/s - Max velocity for softbody particles. 
+		float restitutionThreshold = 1.0f;		// m/s - Contacts with relative velocity below this will not bounce. Should not be set below 2 * |gravity| * substepTime, so resting contacts don't jitter.
 
 		// Sleeping Options
 		bool enableSleeping = true;

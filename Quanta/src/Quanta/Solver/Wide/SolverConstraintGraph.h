@@ -268,21 +268,21 @@ namespace Quanta
 				});
 		}
 
-		// Whether any of the contact's points pushed during this step. Clears that for the next step. Safe in parallel for different contacts.
-		bool ConsumeContactTouching(const ContactConstraintHandle handle)
+		// Whether any of the contact's points pushed during the last step.
+		bool WasContactSolved(const ContactConstraintHandle handle)
 		{
 			const ContactRecord& record = contactRecords[(size_t)(int)handle];
 
-			bool touching = false;
+			bool solved = false;
 			VisitContactSet(record.type, [&](auto& set)
 				{
 					using Set = std::remove_reference_t<decltype(set)>;
 
 					const SolverConstraintLocation& location = set.GetLocation(record.id);
-					touching = Set::Traits::ConsumeSolved(set.GetBundle(location.colour, location.bundle).data, (int)location.lane);
+					solved = Set::Traits::Solved(set.GetBundle(location.colour, location.bundle).data, (int)location.lane);
 				});
 
-			return touching;
+			return solved;
 		}
 
 		// The contact in the graph, as its plain struct. T must be its type.

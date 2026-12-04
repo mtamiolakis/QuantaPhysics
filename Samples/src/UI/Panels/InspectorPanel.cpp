@@ -406,9 +406,8 @@ namespace QuantaRenderer::UI
 			const RigidbodyRef bodyRef = world.GetReference(body);
 			int shown = 0;
 
-			for (int i = 0; i < bodyRef.GetAttachedJointCount(); i++)
+			for (auto handle : bodyRef.GetAttachedJoints())
 			{
-				const JointHandle handle = bodyRef.GetAttachedJoint(i);
 				ImGui::PushID((int)handle);
 
 				if (const DistanceJointRef joint = world.GetJointReference<DistanceJointRef>(handle); joint.IsValid())

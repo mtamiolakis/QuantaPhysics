@@ -286,6 +286,25 @@ namespace Quanta
 			return ShapeProxy::FromInline(corners, 3, core.radius);
 		}
 
+		// A shape cast's hit on a triangle: its index in this shape, and its corners' weights at the point nearest to 'point'.
+		void ElementHit(uint32_t triangle, const Math::Vector3& point, int& outIndex, Math::Vector3& outBarycentric) const
+		{
+			const Math::Vector3& a = core.packed[triangles[3 * triangle]];
+			const Math::Vector3& b = core.packed[triangles[3 * triangle + 1]];
+			const Math::Vector3& c = core.packed[triangles[3 * triangle + 2]];
+
+			Math::ClosestPointOnTriangle(point, a, b, c, outBarycentric);
+			outIndex = (int)triangle;
+		}
+
+		// The body's particle indices of a triangle's corners.
+		void TriangleParticles(uint32_t triangle, uint32_t& p0, uint32_t& p1, uint32_t& p2) const
+		{
+			p0 = core.vertices[triangles[3 * triangle]];
+			p1 = core.vertices[triangles[3 * triangle + 1]];
+			p2 = core.vertices[triangles[3 * triangle + 2]];
+		}
+
 		// The nearest triangle the ray hits (Möller-Trumbore, two-sided: rays may hit the surface from inside a cavity too).
 		// worldPose is not used: the packed positions are in world space. The hit's index is the triangle's, in this shape.
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const

@@ -1,8 +1,7 @@
 #pragma once
 
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Handles/JointHandle.h>
-
-#include <vector>
 
 namespace Quanta
 {
@@ -16,6 +15,6 @@ namespace Quanta
 	// The joint events of the last step.
 	struct JointEvents
 	{
-		std::vector<JointBreakEvent> breaks;
+		Collections::Span<JointBreakEvent> breaks;
 	};
 }

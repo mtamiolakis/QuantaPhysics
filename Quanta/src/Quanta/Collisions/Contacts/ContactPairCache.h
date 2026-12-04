@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Handles/ColliderHandle.h>
+#include <Quanta/Collisions/ColliderCollection.h>
 #include <Quanta/Handles/ContactConstraintHandle.h>
 #include <Quanta/Collisions/Contacts/ContactConstraint.h>
 #include <Quanta/Collisions/Contacts/ContactConstraintCollection.h>
@@ -54,6 +55,7 @@ namespace Quanta
 		{
 			Updated = 1 << 0,   // The narrow phase found this pair's manifold this step
 			WasTouching = 1 << 1,   // Touched during the previous step: for begin and end events
+			EventsEnabled = 1 << 2,   // Either collider wants begin and end events. Set when the contact is created
 		};
 
 		template <typename T>
@@ -146,10 +148,17 @@ namespace Quanta
 		float reuseCosHalfAngle = 1.0f;
 
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
-		std::vector<ColliderPair> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
+		std::vector<ContactEndEvent> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
 
-		std::vector<ContactEvents> eventsPerBlock; // Added by multiple threads.
-		ContactEvents contactEvents;
+		// The event lists behind ContactEvents.
+		struct EventLists
+		{
+			std::vector<ContactBeginEvent> begin;
+			std::vector<ContactEndEvent> end;
+		};
+
+		std::vector<EventLists> eventsPerBlock; // Added by multiple threads.
+		EventLists contactEvents;
 		ContactPairCacheStats stats;
 
 		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
@@ -185,7 +194,7 @@ namespace Quanta
 				const ColliderPair pair = constraintToPair[handle];
 
 				if (flag & WasTouching)
-					contactEvents.end.push_back(pair);
+					contactEvents.end.push_back(ContactEndEvent(pair));
 
 				pairToConstraint.erase(pair);
 
@@ -193,6 +202,31 @@ namespace Quanta
 				stats.removedContacts++;
 				contactCollection.Remove(handle);
 			}
+		}
+
+		// True if any element contact of the run pushed during the last step.
+		template <typename E>
+		static bool AnyPushed(const ContactConstraintSet& set, const SoftContactConstraint& record)
+		{
+			const ContactRange range = record.ranges[SoftElementTypeIndex(E::Type)];
+			const std::vector<E>& elements = set.GetTypeSet<E>().constraints;
+
+			for (uint32_t i = range.first; i < range.first + range.count; i++)
+				if (elements[i].totalCorrectionLambda > 0.0f)
+					return true;
+
+			return false;
+		}
+
+		static bool SoftRecordTouched(const ContactConstraintSet& set, const SoftContactConstraint& record)
+		{
+			return AnyPushed<RigidParticleContactConstraint>(set, record) ||
+				AnyPushed<RigidSegmentContactConstraint>(set, record) ||
+				AnyPushed<RigidTriangleContactConstraint>(set, record) ||
+				AnyPushed<ParticleParticleContactConstraint>(set, record) ||
+				AnyPushed<ParticleSegmentContactConstraint>(set, record) ||
+				AnyPushed<ParticleTriangleContactConstraint>(set, record) ||
+				AnyPushed<SegmentSegmentContactConstraint>(set, record);
 		}
 
 		// In block order, so the lanes come out the same on every run.
@@ -215,7 +249,7 @@ namespace Quanta
 
 		// Adds all data from the streams to the collection
 		template <typename T>
-		ContactPairCacheStats AddQueued(ContactConstraintCollection& contactCollection)
+		ContactPairCacheStats AddQueued(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
 			ContactPairCacheStats stats = {};
 
@@ -227,11 +261,15 @@ namespace Quanta
 				{
 					const ContactConstraintHandle handle = contactCollection.Add(stream.constraints[i]);
 					const ColliderPair pair = stream.pairs[i];
+					
+					const bool events = colliders.GetInternalCollider(pair.First()).GetEnableContactEvents() ||
+						colliders.GetInternalCollider(pair.Second()).GetEnableContactEvents();
 
 					EnsureHandle(handle);
 					constraintToPair[handle] = pair;
 					constraintToPairFlags[handle] = 0;
 					constraintToPose[handle] = stream.poses[i];
+					constraintToPairFlags[handle] = events ? EventsEnabled : 0;
 
 					const bool inserted = pairToConstraint.emplace(pair, handle).second;
 				}
@@ -252,16 +290,38 @@ namespace Quanta
 		}
 
 		template <typename T>
-		void FlushSoftType(ContactConstraintCollection& contactCollection)
+		void FlushSoftType(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
+			constexpr int typeIndex = SoftElementTypeIndex(T::Type);
+
 			contactCollection.ClearType<T>();
+			ContactConstraintTypeSet<T>& elements = contactCollection.GetActiveSet().GetTypeSet<T>();
 
 			for (ContactConstraintChannel& channel : pendingAdd)
 			{
 				ConstraintStream<T>& stream = channel.Get<T>();
+				const size_t count = stream.constraints.size();
 
-				for (const T& constraint : stream.constraints)
-					contactCollection.Add(constraint);
+				// A pair's contacts of one type are one run: it was collided once, by one block.
+				size_t start = 0;
+				while (start < count)
+				{
+					const ColliderPair pair = stream.pairs[start];
+
+					size_t end = start + 1;
+					while (end < count && stream.pairs[end] == pair)
+						end++;
+
+					const uint32_t first = elements.Size();
+					for (size_t i = start; i < end; i++)
+						elements.Append(stream.constraints[i]);
+
+					// Self collision has no pair record.
+					if (pair.First() != pair.Second())
+						BeginSoftRecord(contactCollection, colliders, pair).ranges[typeIndex] = { first, (uint32_t)(end - start) };
+
+					start = end;
+				}
 
 				stream.Clear();
 			}
@@ -275,35 +335,44 @@ namespace Quanta
 		}
 	
 		template <typename T>
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, const PhysicsWorld* physicsWorld, Collections::ThreadPool& threadPool)
 		{
-			ContactConstraintTypeSet<T>& rigid = contactCollection.GetActiveSet().GetTypeSet<T>();
+			const ContactConstraintSet& active = contactCollection.GetActiveSet();
+			ContactConstraintTypeSet<T>& typeSet = contactCollection.GetActiveSet().GetTypeSet<T>();
 			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
 
 			eventsPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
-			for (ContactEvents& events : eventsPerBlock)
+			for (EventLists& events : eventsPerBlock)
 			{
 				events.begin.clear();
 				events.end.clear();
 			}
 
 			// Each contact writes only its own flags and lane.
-			Utilities::ParallelFor(threadPool, (int)rigid.Size(), 256, [&](int start, int end, int, int block)
+			Utilities::ParallelFor(threadPool, (int)typeSet.Size(), 256, [&](int start, int end, int, int block)
 				{
-					ContactEvents& events = eventsPerBlock[block];
+					EventLists& events = eventsPerBlock[block];
 
 					for (int i = start; i < end; i++)
 					{
-						const ContactConstraintHandle handle = rigid.indexToHandle[i];
+						const ContactConstraintHandle handle = typeSet.indexToHandle[i];
 						uint8_t& flag = constraintToPairFlags[handle];
 
-						const bool touching = storage.ConsumeContactTouching(handle);
+						if (!(flag & EventsEnabled))
+							continue;
+
+						bool touching;
+						if constexpr (std::is_same_v<T, SoftContactConstraint>)
+							touching = SoftRecordTouched(active, typeSet.constraints[i]);
+						else
+							touching = storage.WasContactSolved(handle);
+
 						const bool wasTouching = (flag & WasTouching) != 0;
 
 						if (touching && !wasTouching)
-							events.begin.push_back(constraintToPair[handle]);
+							events.begin.push_back(ContactBeginEvent(physicsWorld, constraintToPair[handle]));
 						else if (!touching && wasTouching)
-							events.end.push_back(constraintToPair[handle]);
+							events.end.push_back(ContactEndEvent(constraintToPair[handle]));
 
 						if (touching)
 							flag |= WasTouching;
@@ -313,7 +382,7 @@ namespace Quanta
 				});
 
 			// In block order so that we have events come out with the same order every time.
-			for (const ContactEvents& events : eventsPerBlock)
+			for (const EventLists& events : eventsPerBlock)
 			{
 				contactEvents.begin.insert(contactEvents.begin.end(), events.begin.begin(), events.begin.end());
 				contactEvents.end.insert(contactEvents.end.end(), events.end.begin(), events.end.end());
@@ -360,7 +429,6 @@ namespace Quanta
 			ContactDetectionPose stamped = pose;
 			stamped.generation = poseGeneration;
 
-			// For now we only cache rigid-rigid pairs.
 			if constexpr (T::Type == ContactConstraintType::RigidRigid || T::Type == ContactConstraintType::RigidRigidNonConvex)
 			{
 				// No points: not marked, so FlushRigid removes the pair's contact if it had one.
@@ -460,7 +528,7 @@ namespace Quanta
 		}
 
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
-		void FlushRigid(ContactConstraintCollection& contactCollection)
+		void FlushRigid(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
 			stats = {};
 
@@ -486,28 +554,67 @@ namespace Quanta
 					QT_PROFILE_SCOPE("Add");
 				// 2. New pairs from every worker.
 				int removed = stats.removedContacts;
-				stats = AddQueued<RigidRigidContactConstraint>(contactCollection) +
-					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection);
+				stats = AddQueued<RigidRigidContactConstraint>(contactCollection, colliders) +
+					AddQueued<RigidRigidNonConvexContactConstraint>(contactCollection, colliders);
 				stats.removedContacts = removed;
 				}
 			}
 		}
 
-		// Flushes all queued soft-rigid & soft-soft constraints into the constraint collection.
-		void FlushSoft(ContactConstraintCollection& contactCollection)
+		// Flushes the queued soft element contacts into the active set, and keeps one record per touching soft pair.
+		void FlushSoft(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
-			// For now soft-soft & soft-rigid pairs do not utilize caching.
-			// Just clear all the contacts from the constraint set and replace with the new.
+			FlushSoftType<RigidParticleContactConstraint>(contactCollection, colliders);
+			FlushSoftType<RigidSegmentContactConstraint>(contactCollection, colliders);
+			FlushSoftType<RigidTriangleContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
-			FlushSoftType<RigidSegmentContactConstraint>(contactCollection);
-			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleParticleContactConstraint>(contactCollection, colliders);
+			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection, colliders);
+			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
-			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection);
-			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);
+			FlushSoftType<SegmentSegmentContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<SegmentSegmentContactConstraint>(contactCollection);
+			// Pairs that made no contacts this step.
+			RemoveStale<SoftContactConstraint>(contactCollection);
+		}
+
+		// The pair's soft record, created if it has none. The flush clears its ranges the first time it meets it in a step.
+		SoftContactConstraint& BeginSoftRecord(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders, const ColliderPair pair)
+		{
+			ContactConstraintHandle handle;
+
+			const auto it = pairToConstraint.find(pair);
+			if (it != pairToConstraint.end())
+			{
+				handle = it->second;
+			}
+			else
+			{
+				const Collider& a = colliders.GetInternalCollider(pair.First());
+				const Collider& b = colliders.GetInternalCollider(pair.Second());
+
+				SoftContactConstraint record = {};
+				record.ownerA = a.owner;
+				record.ownerB = b.owner;
+				handle = contactCollection.Add(record);
+
+				EnsureHandle(handle);
+				constraintToPair[handle] = pair;
+				constraintToPairFlags[handle] = (a.GetEnableContactEvents() || b.GetEnableContactEvents()) ? EventsEnabled : 0;
+				pairToConstraint.emplace(pair, handle);
+			}
+
+			SoftContactConstraint& record = contactCollection.GetInternalContactConstraint<SoftContactConstraint>(handle);
+
+			uint8_t& flag = constraintToPairFlags[handle];
+			if (!(flag & Updated))
+			{
+				for (ContactRange& range : record.ranges)
+					range = {};
+				flag |= Updated;
+			}
+
+			return record;
 		}
 
 		void ClearContactEvents()
@@ -517,15 +624,27 @@ namespace Quanta
 			pendingEnd.clear();
 		}
 
-		void GenerateContactEvents(ContactConstraintCollection& contactCollection, Collections::ThreadPool& threadPool)
+		void GenerateContactEvents(ContactConstraintCollection& contactCollection, const PhysicsWorld* physicsWorld, Collections::ThreadPool& threadPool)
 		{
-			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, threadPool);
-			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, threadPool);
+			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, physicsWorld, threadPool);
+			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, physicsWorld, threadPool);
+			GenerateContactEvents<SoftContactConstraint>(contactCollection, physicsWorld, threadPool);
 		}
 
-		const ContactEvents& GetContactEvents() const
+		// The pair's contact, if it has one.
+		bool TryGetContact(const ColliderPair pair, ContactConstraintHandle& outHandle) const
 		{
-			return contactEvents;
+			const auto it = pairToConstraint.find(pair);
+			if (it == pairToConstraint.end())
+				return false;
+
+			outHandle = it->second;
+			return true;
+		}
+
+		ContactEvents GetContactEvents() const
+		{
+			return { contactEvents.begin, contactEvents.end };
 		}
 	
 		// Removes all pairs involving the given collider
@@ -545,7 +664,7 @@ namespace Quanta
 				const ContactConstraintHandle handle = it->second;
 
 				if (constraintToPairFlags[handle] & WasTouching)
-					pendingEnd.push_back(pair);
+					pendingEnd.push_back(ContactEndEvent(pair));
 
 				pairToConstraint.erase(it);
 				constraintToPairFlags[handle] = 0;

@@ -126,7 +126,7 @@ namespace QuantaRenderer::Demos
 		for (const auto rb : rigidbodies)
 		{
 			// Get Collider layer
-			auto colHandle = rb.GetCollider(0);
+			auto colHandle = rb.GetAttachedColliders()[0];
 			auto colRef = physicsWorld.GetReference(colHandle);
 
 			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), colRef.GetLayer() == 2 ? GRAY : RAYWHITE);
