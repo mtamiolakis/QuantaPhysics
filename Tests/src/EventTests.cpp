@@ -331,6 +331,46 @@ TEST_SUITE("Events")
 		CHECK(TotalNormalImpulse(fromSoft) == doctest::Approx(mass * ctx.world.GetWorldOptions().gravity.Length() * TestContext::kDt).epsilon(0.15));
 	}
 
+	TEST_CASE("Soft-soft contacts send events and read both soft features")
+	{
+		TestContext ctx;
+		ctx.AddGround();
+
+		// The upper one's corner 0 lands on the lower one's top corner (2).
+		const float size = 0.5f;
+		const float radius = 0.1f;
+		const SoftbodyHandle lowerTet = ctx.world.Add(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius, 0.0f)));
+		const SoftbodyHandle upperTet = ctx.world.Add(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius + size + 2.0f * radius + 0.05f, 0.0f)));
+		const ColliderHandle lower = AddParticleCollider(ctx, lowerTet, radius);
+		const ColliderHandle upper = AddParticleCollider(ctx, upperTet, radius);
+		ctx.world.GetReference(upper).SetEnableContactEvents(true);
+
+		const ContactBeginEvent* begin = nullptr;
+		ctx.SimulateUntil(1.0f, [&] { begin = FindBegin(ctx.world.GetContactEvents(), upper, lower); return begin != nullptr; });
+		REQUIRE(begin != nullptr);
+
+		// From the upper body down to the lower one.
+		const std::vector<ContactPointInfo> fromUpper = Points(ctx.world, upper, lower);
+		REQUIRE(!fromUpper.empty());
+		CHECK(fromUpper.size() == Points(*begin).size());
+
+		const ContactPointInfo& p = fromUpper[0];
+		CHECK(p.featureA.feature == HitFeature::SoftParticle);
+		CHECK(p.featureA.index == 0);
+		CHECK(p.featureB.feature == HitFeature::SoftParticle);
+		CHECK(p.featureB.index == 2);
+		CHECK(p.normal.y == doctest::Approx(-1.0f).epsilon(0.05));
+		CHECK(p.separation < 0.05f);
+		CHECK(TotalNormalImpulse(fromUpper) > 0.0f);
+
+		// The other way round: the features swap and the normal flips.
+		const std::vector<ContactPointInfo> fromLower = Points(ctx.world, lower, upper);
+		REQUIRE(fromLower.size() == fromUpper.size());
+		CHECK(fromLower[0].featureA.index == 2);
+		CHECK(fromLower[0].featureB.index == 0);
+		CHECK(fromLower[0].normal.y == doctest::Approx(1.0f).epsilon(0.05));
+	}
+
 	TEST_CASE("A sleeping softbody keeps its contact points and sends no end")
 	{
 		TestContext ctx;
