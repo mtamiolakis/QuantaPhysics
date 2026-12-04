@@ -21,7 +21,9 @@ namespace Quanta
 		ParticleSegment,
 		ParticleTriangle,
 
-		SegmentSegment
+		SegmentSegment,
+
+		Soft // A collider pair with a softbody. The softbody element pairs are of the above types
 	};
 
 	struct ContactSurfaceMaterialProperties
@@ -274,5 +276,35 @@ namespace Quanta
 		// Solver extras
 		float correctionLambda;
 		float totalCorrectionLambda;	// The sum of the corrections during the last step - Added by the solver.
+	};
+
+
+	// --- Soft pairs ---
+
+	constexpr int kSoftElementTypeCount = (int)ContactConstraintType::SegmentSegment - (int)ContactConstraintType::RigidParticle + 1;
+
+	// The index of a soft element contact type, from 0 for RigidParticle.
+	constexpr int SoftElementTypeIndex(const ContactConstraintType type) { return (int)type - (int)ContactConstraintType::RigidParticle; }
+
+	// The element contact types that a SoftContactConstraint groups.
+	template <typename T>
+	constexpr bool IsSoftElementContact = T::Type >= ContactConstraintType::RigidParticle && T::Type <= ContactConstraintType::SegmentSegment;
+
+	// A run of soft element contacts in one type's array of a set.
+	struct ContactRange
+	{
+		uint32_t first = 0;
+		uint32_t count = 0;
+	};
+
+	// The contacts of one collider pair with a softbody: its element contacts, by type, in the same set as this record.
+	struct SoftContactConstraint
+	{
+		static constexpr ContactConstraintType Type = ContactConstraintType::Soft;
+
+		OwnerHandle ownerA;
+		OwnerHandle ownerB;
+
+		ContactRange ranges[kSoftElementTypeCount];   // Indexed by the soft element type index
 	};
 }

@@ -1,12 +1,14 @@
 #pragma once
 
 #include <vector>
+#include <type_traits>
 
 #include <Quanta/Handles/ContactConstraintHandle.h>
+#include <Quanta/Collisions/Contacts/ContactConstraint.h>
 
 namespace Quanta
 {
-	template <typename T>
+	template <typename T, typename = void>
 	struct ContactConstraintTypeSet
 	{
 		std::vector<ContactConstraintHandle> indexToHandle;
@@ -78,6 +80,38 @@ namespace Quanta
 		void Clear()
 		{
 			indexToHandle.clear();
+			constraints.clear();
+		}
+	};
+
+	// Soft element contacts: values only. Their pair's SoftContactConstraint finds them by index.
+	template <typename T>
+	struct ContactConstraintTypeSet<T, std::enable_if_t<IsSoftElementContact<T>>>
+	{
+		std::vector<T> constraints;
+
+		uint32_t Size() const
+		{
+			return (uint32_t)constraints.size();
+		}
+
+		uint32_t Append(const T& constraint)
+		{
+			const uint32_t index = (uint32_t)constraints.size();
+			constraints.push_back(constraint);
+			return index;
+		}
+
+		// Copies a run of another set's elements to the end of this one, and returns where it starts here.
+		uint32_t AppendRange(const ContactConstraintTypeSet& source, const ContactRange range)
+		{
+			const uint32_t first = (uint32_t)constraints.size();
+			constraints.insert(constraints.end(), source.constraints.begin() + range.first, source.constraints.begin() + range.first + range.count);
+			return first;
+		}
+
+		void Clear()
+		{
 			constraints.clear();
 		}
 	};

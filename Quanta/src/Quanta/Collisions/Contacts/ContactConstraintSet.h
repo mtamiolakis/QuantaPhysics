@@ -20,7 +20,8 @@ namespace Quanta
 			ContactConstraintTypeSet<ParticleParticleContactConstraint>,
 			ContactConstraintTypeSet<ParticleSegmentContactConstraint>,
 			ContactConstraintTypeSet<ParticleTriangleContactConstraint>,
-			ContactConstraintTypeSet<SegmentSegmentContactConstraint>
+			ContactConstraintTypeSet<SegmentSegmentContactConstraint>,
+			ContactConstraintTypeSet<SoftContactConstraint>
 		> typeSets;
 
 		template <typename T>
@@ -63,20 +64,8 @@ namespace Quanta
 				return AddFrom(source.GetTypeSet<RigidRigidContactConstraint>(), sourceIndex);
 			case (int)ContactConstraintType::RigidRigidNonConvex:
 				return AddFrom(source.GetTypeSet<RigidRigidNonConvexContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::RigidParticle:
-				return AddFrom(source.GetTypeSet<RigidParticleContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::RigidSegment:
-				return AddFrom(source.GetTypeSet<RigidSegmentContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::RigidTriangle:
-				return AddFrom(source.GetTypeSet<RigidTriangleContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::ParticleParticle:
-				return AddFrom(source.GetTypeSet<ParticleParticleContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::ParticleSegment:
-				return AddFrom(source.GetTypeSet<ParticleSegmentContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::ParticleTriangle:
-				return AddFrom(source.GetTypeSet<ParticleTriangleContactConstraint>(), sourceIndex);
-			case (int)ContactConstraintType::SegmentSegment:
-				return AddFrom(source.GetTypeSet<SegmentSegmentContactConstraint>(), sourceIndex);
+			case (int)ContactConstraintType::Soft:
+				return AddFrom(source.GetTypeSet<SoftContactConstraint>(), sourceIndex);
 			}
 
 			return 0u;
@@ -98,20 +87,8 @@ namespace Quanta
 				return RemoveAtSwapBack<RigidRigidContactConstraint>(index, swappedConstraint);
 			case (int)ContactConstraintType::RigidRigidNonConvex:
 				return RemoveAtSwapBack<RigidRigidNonConvexContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::RigidParticle:
-				return RemoveAtSwapBack<RigidParticleContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::RigidSegment:
-				return RemoveAtSwapBack<RigidSegmentContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::RigidTriangle:
-				return RemoveAtSwapBack<RigidTriangleContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::ParticleParticle:
-				return RemoveAtSwapBack<ParticleParticleContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::ParticleSegment:
-				return RemoveAtSwapBack<ParticleSegmentContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::ParticleTriangle:
-				return RemoveAtSwapBack<ParticleTriangleContactConstraint>(index, swappedConstraint);
-			case (int)ContactConstraintType::SegmentSegment:
-				return RemoveAtSwapBack<SegmentSegmentContactConstraint>(index, swappedConstraint);
+			case (int)ContactConstraintType::Soft:
+				return RemoveAtSwapBack<SoftContactConstraint>(index, swappedConstraint);
 			}
 
 			return false;
