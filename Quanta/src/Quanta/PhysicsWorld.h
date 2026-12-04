@@ -246,6 +246,60 @@ namespace Quanta
 				});
 		}
 
+		// Calls onHit(collider) for each collider overlapping the shape, while it returns true.
+		template <typename T, typename F>
+		void OverlapQuery(const T& shape, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, F&& onHit)
+		{
+			Validate(shape, worldPose);
+
+			broadPhase.Query(shape.ComputeBounds(worldPose), [&](ColliderHandle c)
+				{
+					// TODO: Store collider information within the broad phase so that we avoid dual search in arrays.
+					const Collider& col = colliders.colliders[c];
+					if (!layerMask.CheckLayer(col.GetLayer()))
+						return true;
+
+					if (!hitTriggers && col.GetIsTrigger())
+						return true;
+
+					if (!OverlapCollider(shape, worldPose, c, col))
+						return true;
+
+					return onHit(c);
+				});
+		}
+
+		// Appends every overlapping collider.
+		template <typename T>
+		int OverlapAll(const T& shape, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+		{
+			const size_t startSize = outResult.size();
+			OverlapQuery(shape, worldPose, layerMask, hitTriggers, [&](const ColliderHandle c)
+				{
+					outResult.push_back(c);
+					return true;
+				});
+			return (int)(outResult.size() - startSize);
+		}
+
+		// Writes up to 'capacity' overlapping colliders, stopping once full.
+		template <typename T>
+		int OverlapAll(const T& shape, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+		{
+			QT_ASSERT(capacity >= 0 && (outColliders != nullptr || capacity == 0), "Overlaps need a buffer for 'capacity' colliders");
+
+			if (capacity <= 0)
+				return 0;
+
+			int count = 0;
+			OverlapQuery(shape, worldPose, layerMask, hitTriggers, [&](const ColliderHandle c)
+				{
+					outColliders[count++] = c;
+					return count < capacity;
+				});
+			return count;
+		}
+
 		// Keeps the nearest 'capacity' hits in 'hits', nearest first.
 		// Returns the distance the query still has to search: the farthest kept hit once the buffer is full.
 		template <typename T>
@@ -986,97 +1040,52 @@ namespace Quanta
 			return ShapecastAllHits(Box(box), rotation, path, layerMask, hitTriggers, outHits, capacity);
 		}
 
+		// Appends every collider overlapping the sphere.
+		// Returns the number added.
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Sphere");
-			Validate(sphere, worldPose);
-
-			// Compute Sphere bounds
-			Math::Bounds sphereBounds = sphere.ComputeBounds(worldPose);
-
-			int startSize = outResult.size();
-
-			broadPhase.Query(sphereBounds, [&](ColliderHandle c)
-				{
-					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
-					const Collider& col = colliders.colliders[c];
-					if (!layerMask.CheckLayer(col.GetLayer()))
-						return true;
-
-					// Ignore trigger colliders
-					if (!hitTriggers && col.GetIsTrigger())
-						return true;
-
-					// Check if actually overlap
-					if (OverlapCollider(sphere, worldPose, c, col))
-						outResult.push_back(c);
-
-					return true; // Continue always to gather all colliders.
-				});
-
-			return static_cast<int>(outResult.size() - startSize);
+			return OverlapAll(sphere, worldPose, layerMask, hitTriggers, outResult);
 		}
 
+		// Writes up to 'capacity' colliders overlapping the sphere.
+		// Returns the number written.
+		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Overlap Sphere");
+			return OverlapAll(sphere, worldPose, layerMask, hitTriggers, outColliders, capacity);
+		}
+
+		// Appends every collider overlapping the capsule.
+		// Returns the number added.
 		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Capsule");
-			Validate(capsule, worldPose);
-
-			// Compute Capsule bounds
-			Math::Bounds capsuleBounds = capsule.ComputeBounds(worldPose);
-
-			int startSize = outResult.size();
-
-			broadPhase.Query(capsuleBounds, [&](ColliderHandle c)
-				{
-					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
-					const Collider& col = colliders.colliders[c];
-					if (!layerMask.CheckLayer(col.GetLayer()))
-						return true;
-
-					// Ignore trigger colliders
-					if (!hitTriggers && col.GetIsTrigger())
-						return true;
-
-					// Check if actually overlap
-					if (OverlapCollider(capsule, worldPose, c, col))
-						outResult.push_back(c);
-
-					return true; // Continue always to gather all colliders.
-				});
-
-			return static_cast<int>(outResult.size() - startSize);
+			return OverlapAll(capsule, worldPose, layerMask, hitTriggers, outResult);
 		}
 
+		// Writes up to 'capacity' colliders overlapping the capsule.
+		// Returns the number written.
+		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Overlap Capsule");
+			return OverlapAll(capsule, worldPose, layerMask, hitTriggers, outColliders, capacity);
+		}
+
+		// Appends every collider overlapping the box.
+		// Returns the number added.
 		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 		{
 			QT_PROFILE_SCOPE("Overlap Box");
-			Validate(box, worldPose);
+			return OverlapAll(box, worldPose, layerMask, hitTriggers, outResult);
+		}
 
-			// Compute Capsule bounds
-			Math::Bounds boxBounds = box.ComputeBounds(worldPose);
-
-			int startSize = outResult.size();
-
-			broadPhase.Query(boxBounds, [&](ColliderHandle c)
-				{
-					// TODO: Store collider indformation within the broad phase so that we avoid dual search in arrays.
-					const Collider& col = colliders.colliders[c];
-					if (!layerMask.CheckLayer(col.GetLayer()))
-						return true;
-
-					// Ignore trigger colliders
-					if (!hitTriggers && col.GetIsTrigger())
-						return true;
-
-					// Check if actually overlap
-					if (OverlapCollider(box, worldPose, c, col))
-						outResult.push_back(c);
-
-					return true; // Continue always to gather all colliders.
-				});
-
-			return static_cast<int>(outResult.size() - startSize);
+		// Writes up to 'capacity' colliders overlapping the box.
+		// Returns the number written.
+		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Overlap Box");
+			return OverlapAll(box, worldPose, layerMask, hitTriggers, outColliders, capacity);
 		}
 
 		// ------ Sleeping -------

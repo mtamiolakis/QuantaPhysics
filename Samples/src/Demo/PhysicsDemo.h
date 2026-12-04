@@ -578,19 +578,19 @@ namespace QuantaRenderer::Demos
 
 		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color) const
 		{
-			const std::vector<Quanta::ColliderHandle>& colliders = physicsWorld.rigidbodies.GetAttachedColliders(rbHandle);
-			for (int i = 0; i < colliders.size(); i++)
+			const auto colliders = physicsWorld.GetAttachedColliders(rbHandle);
+			for (auto collider : colliders)
 			{
-				SubmitColliderShape(list, colliders[i], color);
+				SubmitColliderShape(list, collider, color);
 			}
 		}
 
 		void SubmitSoftbodyColliderShapes(RenderList& list, Quanta::SoftbodyHandle sbHandle, Color color) const
 		{
-			const std::vector<Quanta::ColliderHandle>& colliders = physicsWorld.softbodies.GetAttachedColliders(sbHandle);
-			for (int i = 0; i < colliders.size(); i++)
+			const auto colliders = physicsWorld.GetAttachedColliders(sbHandle);
+			for (auto collider : colliders)
 			{
-				SubmitColliderShape(list, colliders[i], color);
+				SubmitColliderShape(list, collider, color);
 			}
 		}
 
