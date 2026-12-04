@@ -368,7 +368,7 @@ namespace Quanta
 			}
 		}
 
-		// Distance constraints as lines, tetrahedra and bend triangle pairs shrunk so they leave gaps.
+		// Distance constraints as lines, tetrahedra and bend triangle pairs shrunk so they leave gaps, segment bends as their middle particle's offset.
 		void DrawSoftbodyConstraints(DebugRenderer& r, const Softbody& body, const DebugColors& colors)
 		{
 			constexpr float kShrink = 0.8f;
@@ -408,6 +408,16 @@ namespace Quanta
 
 				r.DrawTriangle(a, b, hinge + kShrink * (p[c.c].pos - hinge), color);
 				r.DrawTriangle(b, a, hinge + kShrink * (p[c.d].pos - hinge), color);
+			}
+
+			// Segment bends as the middle particle's offset from the centroid: no line when straight, longer the more it bends.
+			for (size_t h = 0; h < body.segmentBendConstraintHandleToIndex.size(); h++)
+			{
+				const SegmentBendConstraint& c = body.segmentBendConstraints[body.segmentBendConstraintHandleToIndex[h]];
+				const Color color = colors.Category(body.segmentBendConstraintHandleToMaterialIndex[h]);
+
+				const Vector3 centroid = (1.0f / 3.0f) * (p[c.a].pos + p[c.b].pos + p[c.c].pos);
+				r.DrawLine(centroid, p[c.b].pos, color);
 			}
 		}
 	}
