@@ -74,12 +74,35 @@ namespace Quanta
 			return type == ShapeType::TriangleMesh || type == ShapeType::HeightField;
 		}
 
+		float SoftShapeRadius(const ShapeCollection& shapes, const ShapeHandle& shape)
+		{
+			float radius = 0.0f;
+			shapes.VisitDynamic(shape, [&](const auto& soft) { radius = soft.GetRadius(); });
+			return radius;
+		}
+
 		int SoftPointCount(const SoftContactConstraint& record)
 		{
 			int count = 0;
 			for (const ContactRange& range : record.ranges)
 				count += (int)range.count;
 			return count;
+		}
+
+		// -- Soft features --
+		ContactFeature ParticleFeature(const uint32_t particle)
+		{
+			return { HitFeature::SoftParticle, (int)particle, Math::Vector3(1.0f, 0.0f, 0.0f) };
+		}
+
+		ContactFeature SegmentFeature(const uint32_t segment, const float t)
+		{
+			return { HitFeature::SoftSegment, (int)segment, Math::Vector3(1.0f - t, t, 0.0f) };
+		}
+
+		Math::Vector3 OnSegment(const Softbody& body, const uint32_t(&particles)[2], const float t)
+		{
+			return (1.0f - t) * body.particles[particles[0]].pos + t * body.particles[particles[1]].pos;
 		}
 
 		// A soft contact against a rigid shape in world space, with the normal from the rigid shape towards the soft one.
@@ -97,14 +120,14 @@ namespace Quanta
 		{
 			const Math::Vector3 center = body.particles[c.particle].pos;
 			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.particleRadius * c.normal, c.normal, c.totalCorrectionLambda,
-				{ HitFeature::SoftParticle, (int)c.particle, Math::Vector3(1.0f, 0.0f, 0.0f) }, c.rigidTriangle };
+				ParticleFeature(c.particle), c.rigidTriangle };
 		}
 
 		RigidSoftPoint ReadRigidSoft(const RigidSegmentContactConstraint& c, const RigidbodyCollection& rigidbodies, const Softbody& body)
 		{
-			const Math::Vector3 center = (1.0f - c.t) * body.particles[c.particles[0]].pos + c.t * body.particles[c.particles[1]].pos;
+			const Math::Vector3 center = OnSegment(body, c.particles, c.t);
 			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.segmentRadius * c.normal, c.normal, c.totalCorrectionLambda,
-				{ HitFeature::SoftSegment, (int)c.segment, Math::Vector3(1.0f - c.t, c.t, 0.0f) }, c.rigidTriangle };
+				SegmentFeature(c.segment, c.t), c.rigidTriangle };
 		}
 
 		RigidSoftPoint ReadRigidSoft(const RigidTriangleContactConstraint& c, const RigidbodyCollection& rigidbodies, const Softbody& body)
@@ -148,6 +171,96 @@ namespace Quanta
 					if (GetColliderElementTriangle(world, mesh, HitFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
 						Math::ClosestPointOnTriangle(p.onRigid, corners[0], corners[1], corners[2], info.featureA.barycentric);
 				}
+			}
+
+			return count;
+		}
+	
+		// A soft-soft contact in world space, from the element's B side to its A side.
+		// The centers are on the elements' cores: surface points are offset by each side's radius.
+		struct SoftSoftPoint
+		{
+			SoftbodyHandle bodyA;
+			Math::Vector3 centerA;
+			Math::Vector3 centerB;
+			Math::Vector3 normal;
+			float totalCorrectionLambda;
+			ContactFeature featureA;
+			ContactFeature featureB;
+		};
+
+		SoftSoftPoint ReadSoftSoft(const ParticleParticleContactConstraint& c, const SoftbodyCollection& softbodies)
+		{
+			const Math::Vector3 centerA = softbodies.GetInternalSoftbody(c.bodyA).particles[c.particleA].pos;
+			const Math::Vector3 centerB = softbodies.GetInternalSoftbody(c.bodyB).particles[c.particleB].pos;
+
+			// The stored normal is only set while penetrating: take it from the centers.
+			const Math::Vector3 d = centerA - centerB;
+			const float length = d.Length();
+			const Math::Vector3 normal = length > 1e-6f ? d / length : c.normal;
+
+			return { c.bodyA, centerA, centerB, normal, c.totalCorrectionLambda, ParticleFeature(c.particleA), ParticleFeature(c.particleB) };
+		}
+
+		SoftSoftPoint ReadSoftSoft(const ParticleSegmentContactConstraint& c, const SoftbodyCollection& softbodies)
+		{
+			const Math::Vector3 centerA = softbodies.GetInternalSoftbody(c.bodyA).particles[c.particleA].pos;
+			const Math::Vector3 centerB = OnSegment(softbodies.GetInternalSoftbody(c.bodyB), c.particlesB, c.t);
+			return { c.bodyA, centerA, centerB, c.normal, c.totalCorrectionLambda, ParticleFeature(c.particleA), SegmentFeature(c.segmentB, c.t) };
+		}
+
+		SoftSoftPoint ReadSoftSoft(const ParticleTriangleContactConstraint& c, const SoftbodyCollection& softbodies)
+		{
+			const Softbody& bodyB = softbodies.GetInternalSoftbody(c.bodyB);
+			const Math::Vector3 centerA = softbodies.GetInternalSoftbody(c.bodyA).particles[c.particleA].pos;
+			const Math::Vector3 centerB = c.barycentricB.x * bodyB.particles[c.particlesB[0]].pos +
+				c.barycentricB.y * bodyB.particles[c.particlesB[1]].pos +
+				c.barycentricB.z * bodyB.particles[c.particlesB[2]].pos;
+			return { c.bodyA, centerA, centerB, c.normal, c.totalCorrectionLambda,
+				ParticleFeature(c.particleA),{ HitFeature::SoftTriangle, (int)c.triangleB, c.barycentricB } };
+		}
+
+		SoftSoftPoint ReadSoftSoft(const SegmentSegmentContactConstraint& c, const SoftbodyCollection& softbodies)
+		{
+			const Math::Vector3 centerA = OnSegment(softbodies.GetInternalSoftbody(c.bodyA), c.particlesA, c.s);
+			const Math::Vector3 centerB = OnSegment(softbodies.GetInternalSoftbody(c.bodyB), c.particlesB, c.t);
+			return { c.bodyA, centerA, centerB, c.normal, c.totalCorrectionLambda, SegmentFeature(c.segmentA, c.s), SegmentFeature(c.segmentB, c.t) };
+		}
+
+		// The record's points of element type T, from the pair's first collider to its second.
+		// An element's A side can belong to either collider: its owner says which.
+		template <typename T>
+		int FillSoftSoftPoints(const ContactConstraintSet& set, const SoftContactConstraint& record, const SoftbodyCollection& softbodies,
+			const OwnerHandle firstOwner, const float firstRadius, const float secondRadius, const float invH, ContactPointInfo* outPoints, const int capacity)
+		{
+			const ContactRange range = record.ranges[SoftElementTypeIndex(T::Type)];
+			const std::vector<T>& elements = set.GetTypeSet<T>().constraints;
+
+			const int count = std::min((int)range.count, capacity);
+			for (int n = 0; n < count; n++)
+			{
+				const SoftSoftPoint p = ReadSoftSoft(elements[range.first + n], softbodies);
+				const bool aIsFirst = OwnerHandle(p.bodyA) == firstOwner;
+
+				// Surface points: each center pushed by its own radius towards the other side.
+				const float radiusA = aIsFirst ? firstRadius : secondRadius;
+				const float radiusB = aIsFirst ? secondRadius : firstRadius;
+				const Math::Vector3 onA = p.centerA - radiusA * p.normal;
+				const Math::Vector3 onB = p.centerB + radiusB * p.normal;
+
+				// p.normal goes from B to A: flip it when A is the first collider.
+				const Math::Vector3 normal = aIsFirst ? -p.normal : p.normal;
+				const Math::Vector3& onFirst = aIsFirst ? onA : onB;
+				const Math::Vector3& onSecond = aIsFirst ? onB : onA;
+
+				ContactPointInfo& info = outPoints[n];
+				info = {};
+				info.position = 0.5f * (onFirst + onSecond);
+				info.normal = normal;
+				info.separation = Math::Vector3::Dot(onSecond - onFirst, normal);
+				info.normalImpulse = p.totalCorrectionLambda * invH;
+				info.featureA = aIsFirst ? p.featureA : p.featureB;
+				info.featureB = aIsFirst ? p.featureB : p.featureA;
 			}
 
 			return count;
@@ -473,14 +586,26 @@ namespace Quanta
 		const SoftContactConstraint& record = contactConstraints.GetInternalContactConstraint<SoftContactConstraint>(handle);
 		const ContactConstraintSet& set = contactConstraints.GetSetOf(handle);
 
-		const bool firstIsSoft = colliders.GetInternalCollider(pair.First()).owner.GetOwnerType() == OwnerType::Softbody;
-		const bool secondIsSoft = colliders.GetInternalCollider(pair.Second()).owner.GetOwnerType() == OwnerType::Softbody;
-
-		// TODO: Soft - soft points.
-		if (firstIsSoft && secondIsSoft)
-			return 0;
+		const Collider& first = colliders.GetInternalCollider(pair.First());
+		const Collider& second = colliders.GetInternalCollider(pair.Second());
+		const bool firstIsSoft = first.owner.GetOwnerType() == OwnerType::Softbody;
+		const bool secondIsSoft = second.owner.GetOwnerType() == OwnerType::Softbody;
 
 		const float invH = (float)std::max(options.solverSubsteps, 1) / lastTimeStep;
+
+		// Both soft: the points are already from the first collider to the second.
+		if (firstIsSoft && secondIsSoft)
+		{
+			const float firstRadius = SoftShapeRadius(shapes, first.shape);
+			const float secondRadius = SoftShapeRadius(shapes, second.shape);
+
+			int count = 0;
+			count += FillSoftSoftPoints<ParticleParticleContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<ParticleSegmentContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<ParticleTriangleContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<SegmentSegmentContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			return count;
+		}
 
 		const ColliderHandle rigid = firstIsSoft ? pair.Second() : pair.First();
 		const ColliderHandle mesh = IsMeshShape(colliders.GetInternalCollider(rigid).shape) ? rigid : ColliderHandle();
