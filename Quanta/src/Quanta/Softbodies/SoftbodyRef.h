@@ -328,8 +328,16 @@ namespace Quanta
 
 		// --- Queries ---
 
+		// Appends the indices of the particles inside the shape, each grown by 'particleRadius'.
+		// Returns the number added.
 		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
 		int QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const;
+
+		// Writes up to 'capacity' indices of the particles inside the shape, each grown by 'particleRadius'.
+		// Returns the number written.
+		int QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
+		int QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
+		int QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, int capacity) const;
 	};
 }
