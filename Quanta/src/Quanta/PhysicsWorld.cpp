@@ -73,6 +73,85 @@ namespace Quanta
 			const ShapeType type = shape.GetShapeType();
 			return type == ShapeType::TriangleMesh || type == ShapeType::HeightField;
 		}
+
+		int SoftPointCount(const SoftContactConstraint& record)
+		{
+			int count = 0;
+			for (const ContactRange& range : record.ranges)
+				count += (int)range.count;
+			return count;
+		}
+
+		// A soft contact against a rigid shape in world space, with the normal from the rigid shape towards the soft one.
+		struct RigidSoftPoint
+		{
+			Math::Vector3 onRigid;
+			Math::Vector3 onSoft;
+			Math::Vector3 normal;
+			float totalCorrectionLambda;
+			ContactFeature softFeature;
+			uint32_t rigidTriangle;
+		};
+
+		RigidSoftPoint ReadRigidSoft(const RigidParticleContactConstraint& c, const RigidbodyCollection& rigidbodies, const Softbody& body)
+		{
+			const Math::Vector3 center = body.particles[c.particle].pos;
+			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.particleRadius * c.normal, c.normal, c.totalCorrectionLambda,
+				{ HitFeature::SoftParticle, (int)c.particle, Math::Vector3(1.0f, 0.0f, 0.0f) }, c.rigidTriangle };
+		}
+
+		RigidSoftPoint ReadRigidSoft(const RigidSegmentContactConstraint& c, const RigidbodyCollection& rigidbodies, const Softbody& body)
+		{
+			const Math::Vector3 center = (1.0f - c.t) * body.particles[c.particles[0]].pos + c.t * body.particles[c.particles[1]].pos;
+			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.segmentRadius * c.normal, c.normal, c.totalCorrectionLambda,
+				{ HitFeature::SoftSegment, (int)c.segment, Math::Vector3(1.0f - c.t, c.t, 0.0f) }, c.rigidTriangle };
+		}
+
+		RigidSoftPoint ReadRigidSoft(const RigidTriangleContactConstraint& c, const RigidbodyCollection& rigidbodies, const Softbody& body)
+		{
+			const Math::Vector3 center = c.barycentric.x * body.particles[c.particles[0]].pos +
+				c.barycentric.y * body.particles[c.particles[1]].pos +
+				c.barycentric.z * body.particles[c.particles[2]].pos;
+			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.triangleContactRadius * c.normal, c.normal, c.totalCorrectionLambda,
+				{ HitFeature::SoftTriangle, (int)c.triangle, c.barycentric }, c.rigidTriangle };
+		}
+
+		// The record's points of element type T, from the rigid collider to the soft one.
+		template <typename T>
+		int FillRigidSoftPoints(const PhysicsWorld& world, const ColliderHandle mesh, const ContactConstraintSet& set, const SoftContactConstraint& record,
+			const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies, const float invH, ContactPointInfo* outPoints, const int capacity)
+		{
+			const ContactRange range = record.ranges[SoftElementTypeIndex(T::Type)];
+			const std::vector<T>& elements = set.GetTypeSet<T>().constraints;
+
+			const int count = std::min((int)range.count, capacity);
+			for (int n = 0; n < count; n++)
+			{
+				const T& c = elements[range.first + n];
+				const RigidSoftPoint p = ReadRigidSoft(c, rigidbodies, softbodies.GetInternalSoftbody(c.softbody));
+
+				ContactPointInfo& info = outPoints[n];
+				info = {};
+				info.position = 0.5f * (p.onRigid + p.onSoft);
+				info.normal = p.normal;
+				info.separation = Math::Vector3::Dot(p.onSoft - p.onRigid, p.normal);
+				info.normalImpulse = p.totalCorrectionLambda * invH;
+				info.featureB = p.softFeature;
+
+				// A mesh side names the triangle the point is on.
+				if (mesh.IsValid())
+				{
+					info.featureA.feature = HitFeature::Triangle;
+					info.featureA.index = (int)p.rigidTriangle;
+
+					Math::Vector3 corners[3];
+					if (GetColliderElementTriangle(world, mesh, HitFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
+						Math::ClosestPointOnTriangle(p.onRigid, corners[0], corners[1], corners[2], info.featureA.barycentric);
+				}
+			}
+
+			return count;
+		}
 	}
 
 	PhysicsWorld::PhysicsWorld()
@@ -172,7 +251,7 @@ namespace Quanta
 		{
 			QT_PROFILE_SCOPE("Narrow - Generate Soft Contacts");
 			narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
-			contactCache.FlushSoft(contactConstraints);
+			contactCache.FlushSoft(contactConstraints, colliders);
 		}
 
 		{
@@ -184,7 +263,7 @@ namespace Quanta
 				broadPhase.GeneratePairs(options.collisionMatrix, collisionFilter, threadPool);
 				narrowPhase.PrepareCandidateDynamicShapeColliders(options, broadPhase, colliders, shapes, softbodies, dt, threadPool);
 				narrowPhase.GenerateSoftContacts(broadPhase, colliders, surfaceMaterials, shapes, rigidbodies, softbodies, contactCache, contactConstraints, options.softSpeculativeDistance, dt, threadPool);
-				contactCache.FlushSoft(contactConstraints);
+				contactCache.FlushSoft(contactConstraints, colliders);
 			}
 		}
 
@@ -243,19 +322,6 @@ namespace Quanta
 		{
 			QT_PROFILE_SCOPE("Contact Events");
 			contactCache.GenerateContactEvents(contactConstraints, this, threadPool);
-
-			contactCache.GenerateSoftContactEvents(contactConstraints, colliders, this, [&](const OwnerHandle owner)
-				{
-					switch (owner.GetOwnerType())
-					{
-					case OwnerType::Rigidbody:
-						return !rigidbodies.IsRigidbodySleeping(RigidbodyHandle(owner.GetOwnerHandle()));
-					case OwnerType::Softbody:
-						return !softbodies.IsSoftbodySleeping(SoftbodyHandle(owner.GetOwnerHandle()));
-					default:
-						return false;   // Static
-					}
-				});
 		}
 
 		// Update colliders (bounds & world positions)
@@ -348,12 +414,18 @@ namespace Quanta
 		const float invH = (float)std::max(options.solverSubsteps, 1) / lastTimeStep;
 
 		int count = 0;
-		if (contactConstraints.GetType(handle) == ContactConstraintType::RigidRigid)
+		switch (contactConstraints.GetType(handle))
 		{
+		case ContactConstraintType::RigidRigid:
+		{
+
 			count = FillContactPoints(contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle), rigidbodies, invH, outPoints, capacity);
+			break;
+
 		}
-		else
+		case ContactConstraintType::RigidRigidNonConvex:
 		{
+
 			const RigidRigidNonConvexContactConstraint contact = contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle);
 			count = FillContactPoints(contact, rigidbodies, invH, outPoints, capacity);
 
@@ -371,6 +443,16 @@ namespace Quanta
 				if (GetColliderElementTriangle(*this, mesh, HitFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
 					Math::ClosestPointOnTriangle(outPoints[i].position, corners[0], corners[1], corners[2], feature.barycentric);
 			}
+			break;
+		}
+		case ContactConstraintType::Soft:
+		{
+			count = ReadSoftContactPoints(handle, ColliderPair(a, b), outPoints, capacity);
+			break;
+		}
+
+		default:
+			break;
 		}
 
 		// Contacts are stored with the lower handle as A: flip to go from a to b.
@@ -386,24 +468,72 @@ namespace Quanta
 		return count;
 	}
 
+	int PhysicsWorld::ReadSoftContactPoints(const ContactConstraintHandle handle, const ColliderPair pair, ContactPointInfo* outPoints, const int capacity) const
+	{
+		const SoftContactConstraint& record = contactConstraints.GetInternalContactConstraint<SoftContactConstraint>(handle);
+		const ContactConstraintSet& set = contactConstraints.GetSetOf(handle);
+
+		const bool firstIsSoft = colliders.GetInternalCollider(pair.First()).owner.GetOwnerType() == OwnerType::Softbody;
+		const bool secondIsSoft = colliders.GetInternalCollider(pair.Second()).owner.GetOwnerType() == OwnerType::Softbody;
+
+		// TODO: Soft - soft points.
+		if (firstIsSoft && secondIsSoft)
+			return 0;
+
+		const float invH = (float)std::max(options.solverSubsteps, 1) / lastTimeStep;
+
+		const ColliderHandle rigid = firstIsSoft ? pair.Second() : pair.First();
+		const ColliderHandle mesh = IsMeshShape(colliders.GetInternalCollider(rigid).shape) ? rigid : ColliderHandle();
+
+		int count = 0;
+		count += FillRigidSoftPoints<RigidParticleContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+		count += FillRigidSoftPoints<RigidSegmentContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+		count += FillRigidSoftPoints<RigidTriangleContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+
+		// Filled from the rigid collider to the soft one: flip to go from the first to the second.
+		if (firstIsSoft)
+		{
+			for (int i = 0; i < count; i++)
+			{
+				outPoints[i].normal = -outPoints[i].normal;
+				std::swap(outPoints[i].featureA, outPoints[i].featureB);
+			}
+		}
+
+		return count;
+	}
+
 	int PhysicsWorld::GetContactPointCount(const ColliderHandle a, const ColliderHandle b) const
 	{
+		if (a == b || !colliders.ColliderExists(a) || !colliders.ColliderExists(b))
+			return 0;
+
 		ContactConstraintHandle handle;
 		if (!contactCache.TryGetContact(ColliderPair(a, b), handle))
 			return 0;
 
-		if (contactConstraints.GetType(handle) == ContactConstraintType::RigidRigid)
+		switch (contactConstraints.GetType(handle))
+		{
+		case ContactConstraintType::RigidRigid:
 			return contactConstraints.ReadContactConstraint<RigidRigidContactConstraint>(handle).pointCount;
-
-		return contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle).pointCount;
+		case ContactConstraintType::RigidRigidNonConvex:
+			return contactConstraints.ReadContactConstraint<RigidRigidNonConvexContactConstraint>(handle).pointCount;
+		case ContactConstraintType::Soft:
+			return SoftPointCount(contactConstraints.GetInternalContactConstraint<SoftContactConstraint>(handle));
+		default:
+			return 0;
+		}
 	}
 
 	int PhysicsWorld::GetContactPoints(const ColliderHandle a, const ColliderHandle b, ContactPointInfo* outPoints, const int capacity) const
 	{
 		QT_ASSERT(capacity >= 0 && (outPoints != nullptr || capacity == 0), "The output needs room for 'capacity' points");
 
+		if (capacity <= 0 || a == b || !colliders.ColliderExists(a) || !colliders.ColliderExists(b))
+			return 0;
+
 		ContactConstraintHandle handle;
-		if (capacity <= 0 || !contactCache.TryGetContact(ColliderPair(a, b), handle))
+		if (!contactCache.TryGetContact(ColliderPair(a, b), handle))
 			return 0;
 
 		return ReadContactPoints(handle, a, b, outPoints, capacity);

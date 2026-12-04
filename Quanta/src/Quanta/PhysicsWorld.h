@@ -294,6 +294,10 @@ namespace Quanta
 		// Returns the number written.
 		int ReadContactPoints(ContactConstraintHandle handle, ColliderHandle a, ColliderHandle b, ContactPointInfo* outPoints, int capacity) const;
 
+		// Writes up to 'capacity' points of a soft pair's record.
+		// Returns the number written.
+		int ReadSoftContactPoints(ContactConstraintHandle handle, ColliderPair pair, ContactPointInfo* outPoints, int capacity) const;
+
 	public:
 		float lastTimeStep = 1.0f / 60.0f;
 

@@ -156,18 +156,6 @@ namespace Quanta
 
 		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
 
-		// -- Softbody Contacts --
-
-		static constexpr int kSoftTypeCount = (int)ContactConstraintType::SegmentSegment - (int)ContactConstraintType::RigidParticle + 1;
-
-		template <typename T>
-		static constexpr int SoftTypeIndex() { return (int)T::Type - (int)ContactConstraintType::RigidParticle; }
-
-		std::vector<ColliderPair> softPairs[kSoftTypeCount];   // Per soft type, the pair of each active constraint, at the same index
-
-		std::unordered_map<ColliderPair, uint32_t, ColliderPair::Hash> softRecords;   // Touching soft pairs that send events, with the step they last touched
-		uint32_t softEventStep = 0;
-
 		// Grows the per handle arrays to fit a handle.
 		void EnsureHandle(ContactConstraintHandle handle)
 		{
@@ -207,6 +195,31 @@ namespace Quanta
 				stats.removedContacts++;
 				contactCollection.Remove(handle);
 			}
+		}
+
+		// True if any element contact of the run pushed during the last step.
+		template <typename E>
+		static bool AnyPushed(const ContactConstraintSet& set, const SoftContactConstraint& record)
+		{
+			const ContactRange range = record.ranges[SoftElementTypeIndex(E::Type)];
+			const std::vector<E>& elements = set.GetTypeSet<E>().constraints;
+
+			for (uint32_t i = range.first; i < range.first + range.count; i++)
+				if (elements[i].totalCorrectionLambda > 0.0f)
+					return true;
+
+			return false;
+		}
+
+		static bool SoftRecordTouched(const ContactConstraintSet& set, const SoftContactConstraint& record)
+		{
+			return AnyPushed<RigidParticleContactConstraint>(set, record) ||
+				AnyPushed<RigidSegmentContactConstraint>(set, record) ||
+				AnyPushed<RigidTriangleContactConstraint>(set, record) ||
+				AnyPushed<ParticleParticleContactConstraint>(set, record) ||
+				AnyPushed<ParticleSegmentContactConstraint>(set, record) ||
+				AnyPushed<ParticleTriangleContactConstraint>(set, record) ||
+				AnyPushed<SegmentSegmentContactConstraint>(set, record);
 		}
 
 		// In block order, so the lanes come out the same on every run.
@@ -270,21 +283,38 @@ namespace Quanta
 		}
 
 		template <typename T>
-		void FlushSoftType(ContactConstraintCollection& contactCollection)
+		void FlushSoftType(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
-			contactCollection.ClearType<T>();
+			constexpr int typeIndex = SoftElementTypeIndex(T::Type);
 
-			std::vector<ColliderPair>& pairs = softPairs[SoftTypeIndex<T>()];
-			pairs.clear();
+			contactCollection.ClearType<T>();
+			ContactConstraintTypeSet<T>& elements = contactCollection.GetActiveSet().GetTypeSet<T>();
 
 			for (ContactConstraintChannel& channel : pendingAdd)
 			{
 				ConstraintStream<T>& stream = channel.Get<T>();
+				const size_t count = stream.constraints.size();
 
-				for (const T& constraint : stream.constraints)
-					contactCollection.Add(constraint);
+				// A pair's contacts of one type are one run: it was collided once, by one block.
+				size_t start = 0;
+				while (start < count)
+				{
+					const ColliderPair pair = stream.pairs[start];
 
-				pairs.insert(pairs.end(), stream.pairs.begin(), stream.pairs.end());
+					size_t end = start + 1;
+					while (end < count && stream.pairs[end] == pair)
+						end++;
+
+					const uint32_t first = elements.Size();
+					for (size_t i = start; i < end; i++)
+						elements.Append(stream.constraints[i]);
+
+					// Self collision has no pair record.
+					if (pair.First() != pair.Second())
+						BeginSoftRecord(contactCollection, colliders, pair).ranges[typeIndex] = { first, (uint32_t)(end - start) };
+
+					start = end;
+				}
 
 				stream.Clear();
 			}
@@ -300,7 +330,8 @@ namespace Quanta
 		template <typename T>
 		void GenerateContactEvents(ContactConstraintCollection& contactCollection, const PhysicsWorld* physicsWorld, Collections::ThreadPool& threadPool)
 		{
-			ContactConstraintTypeSet<T>& rigid = contactCollection.GetActiveSet().GetTypeSet<T>();
+			const ContactConstraintSet& active = contactCollection.GetActiveSet();
+			ContactConstraintTypeSet<T>& typeSet = contactCollection.GetActiveSet().GetTypeSet<T>();
 			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
 
 			eventsPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
@@ -311,19 +342,24 @@ namespace Quanta
 			}
 
 			// Each contact writes only its own flags and lane.
-			Utilities::ParallelFor(threadPool, (int)rigid.Size(), 256, [&](int start, int end, int, int block)
+			Utilities::ParallelFor(threadPool, (int)typeSet.Size(), 256, [&](int start, int end, int, int block)
 				{
 					ContactEvents& events = eventsPerBlock[block];
 
 					for (int i = start; i < end; i++)
 					{
-						const ContactConstraintHandle handle = rigid.indexToHandle[i];
+						const ContactConstraintHandle handle = typeSet.indexToHandle[i];
 						uint8_t& flag = constraintToPairFlags[handle];
 
 						if (!(flag & EventsEnabled))
 							continue;
 
-						const bool touching = storage.WasContactSolved(handle);
+						bool touching;
+						if constexpr (std::is_same_v<T, SoftContactConstraint>)
+							touching = SoftRecordTouched(active, typeSet.constraints[i]);
+						else
+							touching = storage.WasContactSolved(handle);
+
 						const bool wasTouching = (flag & WasTouching) != 0;
 
 						if (touching && !wasTouching)
@@ -343,44 +379,6 @@ namespace Quanta
 			{
 				contactEvents.begin.insert(contactEvents.begin.end(), events.begin.begin(), events.begin.end());
 				contactEvents.end.insert(contactEvents.end.end(), events.end.begin(), events.end.end());
-			}
-		}
-
-		// Records the soft pairs of type T that pushed during the last step: a begin event for each new one.
-		template <typename T>
-		void RecordSoftTouches(const ContactConstraintCollection& contactCollection, const ColliderCollection& colliders, const PhysicsWorld* physicsWorld)
-		{
-			const std::vector<T>& constraints = contactCollection.GetActiveSet().GetTypeSet<T>().constraints;
-			const std::vector<ColliderPair>& pairs = softPairs[SoftTypeIndex<T>()];
-
-			// A pair's constraints are mostly next to each other: skip repeats of the last one handled.
-			ColliderPair last;
-			bool hasLast = false;
-
-			for (size_t i = 0; i < constraints.size(); i++)
-			{
-				if (constraints[i].totalCorrectionLambda <= 0.0f)
-					continue;
-
-				const ColliderPair pair = pairs[i];
-				if (hasLast && pair == last)
-					continue;
-				last = pair;
-				hasLast = true;
-
-				// Self collision isn't a pair.
-				if (pair.First() == pair.Second())
-					continue;
-
-				if (!colliders.GetInternalCollider(pair.First()).GetEnableContactEvents() &&
-					!colliders.GetInternalCollider(pair.Second()).GetEnableContactEvents())
-					continue;
-
-				const auto [it, inserted] = softRecords.try_emplace(pair, softEventStep);
-				if (inserted)
-					contactEvents.begin.push_back(ContactBeginEvent(physicsWorld, pair));
-				else
-					it->second = softEventStep;
 			}
 		}
 
@@ -424,7 +422,6 @@ namespace Quanta
 			ContactDetectionPose stamped = pose;
 			stamped.generation = poseGeneration;
 
-			// For now we only cache rigid-rigid pairs.
 			if constexpr (T::Type == ContactConstraintType::RigidRigid || T::Type == ContactConstraintType::RigidRigidNonConvex)
 			{
 				// No points: not marked, so FlushRigid removes the pair's contact if it had one.
@@ -557,21 +554,60 @@ namespace Quanta
 			}
 		}
 
-		// Flushes all queued soft-rigid & soft-soft constraints into the constraint collection.
-		void FlushSoft(ContactConstraintCollection& contactCollection)
+		// Flushes the queued soft element contacts into the active set, and keeps one record per touching soft pair.
+		void FlushSoft(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{
-			// For now soft-soft & soft-rigid pairs do not utilize caching.
-			// Just clear all the contacts from the constraint set and replace with the new.
+			FlushSoftType<RigidParticleContactConstraint>(contactCollection, colliders);
+			FlushSoftType<RigidSegmentContactConstraint>(contactCollection, colliders);
+			FlushSoftType<RigidTriangleContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<RigidParticleContactConstraint>(contactCollection);
-			FlushSoftType<RigidSegmentContactConstraint>(contactCollection);
-			FlushSoftType<RigidTriangleContactConstraint>(contactCollection);
+			FlushSoftType<ParticleParticleContactConstraint>(contactCollection, colliders);
+			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection, colliders);
+			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<ParticleParticleContactConstraint>(contactCollection);
-			FlushSoftType<ParticleSegmentContactConstraint>(contactCollection);
-			FlushSoftType<ParticleTriangleContactConstraint>(contactCollection);
+			FlushSoftType<SegmentSegmentContactConstraint>(contactCollection, colliders);
 
-			FlushSoftType<SegmentSegmentContactConstraint>(contactCollection);
+			// Pairs that made no contacts this step.
+			RemoveStale<SoftContactConstraint>(contactCollection);
+		}
+
+		// The pair's soft record, created if it has none. The flush clears its ranges the first time it meets it in a step.
+		SoftContactConstraint& BeginSoftRecord(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders, const ColliderPair pair)
+		{
+			ContactConstraintHandle handle;
+
+			const auto it = pairToConstraint.find(pair);
+			if (it != pairToConstraint.end())
+			{
+				handle = it->second;
+			}
+			else
+			{
+				const Collider& a = colliders.GetInternalCollider(pair.First());
+				const Collider& b = colliders.GetInternalCollider(pair.Second());
+
+				SoftContactConstraint record = {};
+				record.ownerA = a.owner;
+				record.ownerB = b.owner;
+				handle = contactCollection.Add(record);
+
+				EnsureHandle(handle);
+				constraintToPair[handle] = pair;
+				constraintToPairFlags[handle] = (a.GetEnableContactEvents() || b.GetEnableContactEvents()) ? EventsEnabled : 0;
+				pairToConstraint.emplace(pair, handle);
+			}
+
+			SoftContactConstraint& record = contactCollection.GetInternalContactConstraint<SoftContactConstraint>(handle);
+
+			uint8_t& flag = constraintToPairFlags[handle];
+			if (!(flag & Updated))
+			{
+				for (ContactRange& range : record.ranges)
+					range = {};
+				flag |= Updated;
+			}
+
+			return record;
 		}
 
 		void ClearContactEvents()
@@ -585,41 +621,7 @@ namespace Quanta
 		{
 			GenerateContactEvents<RigidRigidContactConstraint>(contactCollection, physicsWorld, threadPool);
 			GenerateContactEvents<RigidRigidNonConvexContactConstraint>(contactCollection, physicsWorld, threadPool);
-		}
-
-		// Soft contact events: begin for pairs that started pushing, end for recorded pairs that stopped.
-		// isAwake(OwnerHandle) says if an owner is simulated: a pair whose owners are all asleep or static keeps its record.
-		template <typename IsAwake>
-		void GenerateSoftContactEvents(const ContactConstraintCollection& contactCollection, const ColliderCollection& colliders,
-			const PhysicsWorld* physicsWorld, const IsAwake& isAwake)
-		{
-			softEventStep++;
-
-			RecordSoftTouches<RigidParticleContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<RigidSegmentContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<RigidTriangleContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<ParticleParticleContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<ParticleSegmentContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<ParticleTriangleContactConstraint>(contactCollection, colliders, physicsWorld);
-			RecordSoftTouches<SegmentSegmentContactConstraint>(contactCollection, colliders, physicsWorld);
-
-			for (auto it = softRecords.begin(); it != softRecords.end();)
-			{
-				const ColliderPair pair = it->first;
-
-				const bool touched = it->second == softEventStep;
-				const bool asleep = !isAwake(colliders.GetInternalCollider(pair.First()).owner) &&
-					!isAwake(colliders.GetInternalCollider(pair.Second()).owner);
-
-				if (touched || asleep)
-				{
-					++it;
-					continue;
-				}
-
-				contactEvents.end.push_back(ContactEndEvent(pair));
-				it = softRecords.erase(it);
-			}
+			GenerateContactEvents<SoftContactConstraint>(contactCollection, physicsWorld, threadPool);
 		}
 
 		// The pair's contact, if it has one.
@@ -631,13 +633,6 @@ namespace Quanta
 
 			outHandle = it->second;
 			return true;
-		}
-
-		// The pair of each active soft contact of type T, at the same index as the type set's constraints.
-		template <typename T>
-		const std::vector<ColliderPair>& GetSoftPairs() const
-		{
-			return softPairs[SoftTypeIndex<T>()];
 		}
 
 		const ContactEvents& GetContactEvents() const
@@ -671,26 +666,6 @@ namespace Quanta
 				// By handle: works whichever set the contact is in.
 				contactCollection.Remove(handle);
 			}
-
-			// Soft pairs: the end with the next step's events if it was touching.
-			for (auto it = softRecords.begin(); it != softRecords.end();)
-			{
-				if (it->first.First() == collider || it->first.Second() == collider)
-				{
-					pendingEnd.push_back(ContactEndEvent(it->first));
-					it = softRecords.erase(it);
-				}
-				else
-				{
-					++it;
-				}
-			}
-
-			// Its soft constraints stay until the next flush, but no longer name the pair.
-			for (std::vector<ColliderPair>& pairs : softPairs)
-				for (ColliderPair& pair : pairs)
-					if (pair.First() == collider || pair.Second() == collider)
-						pair = ColliderPair();
 		}
 
 		const ContactPairCacheStats& GetStats() const
@@ -711,9 +686,6 @@ namespace Quanta
 			constraintToPair.clear();
 			constraintToPairFlags.clear();
 			constraintToPose.clear();
-			for (std::vector<ColliderPair>& pairs : softPairs)
-				pairs.clear();
-			softRecords.clear();
 			stats = {};
 		}
 	};

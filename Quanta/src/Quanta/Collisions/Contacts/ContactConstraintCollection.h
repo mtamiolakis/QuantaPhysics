@@ -15,7 +15,7 @@
 
 namespace Quanta
 {
-	// The two owners of a rigid contact. They never change while the contact exists.
+	// The two owners of a contact. They never change while the contact exists.
 	struct ContactOwners
 	{
 		OwnerHandle a;
@@ -27,10 +27,13 @@ namespace Quanta
 	private:
 		Quanta::Collections::IdPool idPool;
 		ContactSolverStorage* solverStorage = nullptr;
-		std::vector<ContactOwners> handleToOwners;   // Rigid contacts only
+		std::vector<ContactOwners> handleToOwners;   // Rigid contacts and soft pair records
 
 		template <typename T>
 		static constexpr bool IsRigidContact = std::is_same_v<T, RigidRigidContactConstraint> || std::is_same_v<T, RigidRigidNonConvexContactConstraint>;
+
+		template <typename T>
+		static constexpr bool HasOwners = IsRigidContact<T> || std::is_same_v<T, SoftContactConstraint>;
 
 		static bool IsRigidType(const int type)
 		{
@@ -74,6 +77,44 @@ namespace Quanta
 				handleToMemoryLocation[swapped].SetIndex(index);
 
 			location = ContactConstraintMemoryLocation(toSetIndex, type, (int)newIndex);
+		}
+
+		template <typename E>
+		static void MoveSoftElements(const ContactConstraintSet& from, ContactConstraintSet& to, SoftContactConstraint& record)
+		{
+			ContactRange& range = record.ranges[SoftElementTypeIndex(E::Type)];
+			if (range.count > 0)
+				range.first = to.GetTypeSet<E>().AppendRange(from.GetTypeSet<E>(), range);
+		}
+
+		// A soft pair's record takes its element contacts with it.
+		void MoveSoftToSet(const ContactConstraintHandle handle, const int toSetIndex)
+		{
+			ContactConstraintMemoryLocation& location = handleToMemoryLocation[handle];
+			const int fromSetIndex = location.GetSetIndex();
+			const int index = location.GetIndex();
+
+			ContactConstraintSet& from = constraintSets[fromSetIndex];
+			ContactConstraintSet& to = constraintSets[toSetIndex];
+
+			SoftContactConstraint record = from.GetTypeSet<SoftContactConstraint>().constraints[index];
+			MoveSoftElements<RigidParticleContactConstraint>(from, to, record);
+			MoveSoftElements<RigidSegmentContactConstraint>(from, to, record);
+			MoveSoftElements<RigidTriangleContactConstraint>(from, to, record);
+			MoveSoftElements<ParticleParticleContactConstraint>(from, to, record);
+			MoveSoftElements<ParticleSegmentContactConstraint>(from, to, record);
+			MoveSoftElements<ParticleTriangleContactConstraint>(from, to, record);
+			MoveSoftElements<SegmentSegmentContactConstraint>(from, to, record);
+
+			const uint32_t newIndex = to.GetTypeSet<SoftContactConstraint>().Add(record, handle);
+
+			ContactConstraintHandle swapped;
+			from.RemoveAtSwapBack((int)ContactConstraintType::Soft, index, swapped);
+
+			if (swapped.IsValid())
+				handleToMemoryLocation[swapped].SetIndex(index);
+
+			location = ContactConstraintMemoryLocation(toSetIndex, (int)ContactConstraintType::Soft, (int)newIndex);
 		}
 
 		void SaveHandleToMemoryLocationMapping(ContactConstraintHandle handle, ContactConstraintMemoryLocation memLoc)
@@ -139,6 +180,11 @@ namespace Quanta
 			return constraintSets[0];
 		}
 
+		const ContactConstraintSet& GetSetOf(const ContactConstraintHandle handle) const
+		{
+			return constraintSets[handleToMemoryLocation[handle].GetSetIndex()];
+		}
+
 		ContactConstraintSet& GetOrCreateSet(int setIndex)
 		{
 			while ((int)constraintSets.size() <= setIndex)
@@ -196,17 +242,23 @@ namespace Quanta
 		template <typename T>
 		ContactConstraintHandle Add(const T& contactConstraint)
 		{
+			static_assert(!IsSoftElementContact<T>, "Soft element contacts have no handles: use AppendElement");
+
 			const ContactConstraintHandle handle(idPool.Get());
+
+			if constexpr (HasOwners<T>)
+			{
+				if ((size_t)(int)handle >= handleToOwners.size())
+					handleToOwners.resize((size_t)(int)handle + 1);
+
+				handleToOwners[(size_t)(int)handle] = { contactConstraint.ownerA, contactConstraint.ownerB };
+			}
 
 			uint32_t index;
 			if constexpr (IsRigidContact<T>)
 			{
 				QT_ASSERT(solverStorage != nullptr, "Rigid contacts need the solver's storage");
 
-				if ((size_t)(int)handle >= handleToOwners.size())
-					handleToOwners.resize((size_t)(int)handle + 1);
-
-				handleToOwners[(size_t)(int)handle] = { contactConstraint.ownerA, contactConstraint.ownerB };
 				index = GetActiveSet().GetTypeSet<T>().AddHandle(handle);
 				solverStorage->AddContact(handle, contactConstraint);
 			}
@@ -265,6 +317,12 @@ namespace Quanta
 				return;
 			}
 
+			if (type == (int)ContactConstraintType::Soft)
+			{
+				MoveSoftToSet(handle, toSetIndex);
+				return;
+			}
+
 			ContactConstraintSet& from = constraintSets[fromSetIndex];
 			ContactConstraintSet& to = constraintSets[toSetIndex];
 
@@ -316,12 +374,15 @@ namespace Quanta
 		template <typename T>
 		void ClearType(int setIndex = 0)
 		{
-			ContactConstraintTypeSet<T>& typeSet = constraintSets[setIndex].GetTypeSet<T>();
+			auto& typeSet = constraintSets[setIndex].GetTypeSet<T>();
 
-			for (const ContactConstraintHandle handle : typeSet.indexToHandle)
+			if constexpr (!IsSoftElementContact<T>)
 			{
-				handleToMemoryLocation[handle].Invalidate();
-				idPool.Release(handle);
+				for (const ContactConstraintHandle handle : typeSet.indexToHandle)
+				{
+					handleToMemoryLocation[handle].Invalidate();
+					idPool.Release(handle);
+				}
 			}
 
 			typeSet.Clear();
