@@ -78,8 +78,8 @@ namespace Quanta
 		void SolveSoftContactVelocities();
 
 		// The rigid contacts, colour by colour: the serial bucket first, then the colours in order.
-		void SolveContactPositions(float h, Collections::ThreadPool& threadPool);
-		void SolveContactVelocities(float h, float restingSpeed, Collections::ThreadPool& threadPool);
+		void SolveContactPositions(float h, bool firstSubstep, Collections::ThreadPool& threadPool);
+		void SolveContactVelocities(float h, float restitutionThreshold, Collections::ThreadPool& threadPool);
 
 		// What a contact's colour is reserved on: its moving rigidbodies.
 		SolverConstraintNodes ContactNodes(const ContactOwners& owners) const;
@@ -146,7 +146,7 @@ namespace Quanta
 		bool TryUpdateContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
 		void MoveContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) override;
 		void MoveContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
-		bool ConsumeContactTouching(ContactConstraintHandle handle) override;
+		bool WasContactSolved(ContactConstraintHandle handle) override;
 
 		// A body became kinematic or dynamic: its contacts get new colours before the next solve.
 		void MarkContactNodesDirty() { contactNodesDirty = true; }
@@ -162,7 +162,7 @@ namespace Quanta
 		void SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 
 		// Solve constraints (contacts, joints, etc)
-		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
+		void SolveConstraints(const PhysicsWorldOptions& worldOptions, float h, bool firstSubstep, Collections::ThreadPool& threadPool);
 
 		// Update velocity after position solve
 		void UpdateVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);

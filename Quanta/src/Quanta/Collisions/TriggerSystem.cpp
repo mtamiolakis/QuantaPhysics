@@ -56,7 +56,7 @@ namespace Quanta
 		return (int)handle >= 0 && (int)handle < (int)triggerOfCollider.size() && triggerOfCollider[handle] != -1;
 	}
 
-	const std::vector<ColliderHandle>& TriggerSystem::GetOverlaps(ColliderHandle handle) const
+	Collections::Span<ColliderHandle> TriggerSystem::GetOverlaps(ColliderHandle handle) const
 	{
 		return triggers[triggerOfCollider[handle]].current;
 	}

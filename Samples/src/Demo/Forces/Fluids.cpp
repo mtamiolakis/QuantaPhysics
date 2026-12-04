@@ -57,7 +57,9 @@ namespace QuantaRenderer::Demos
 		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(poleShape, qm::Pose(poleBase + qm::Vector3(0.0f, 1.8f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 
 		const qm::Pose flagPose(poleBase + qm::Vector3(1.0f, 2.6f, 0.0f), kStandUp);
-		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLow.glb", "./resources/Cloth.glb", 0.3f, flagPose, qm::Vector3(-1.0f, 0.0f, 0.0f), RED, flag);
+		Utilities::SkinnedClothOptions flagOptions;
+		flagOptions.pinDirection = qm::Vector3(-1.0f, 0.0f, 0.0f);
+		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLow.glb", "./resources/Cloth.glb", 0.3f, flagPose, RED, flag, flagOptions);
 	}
 
 	void Fluids::SpawnPool()

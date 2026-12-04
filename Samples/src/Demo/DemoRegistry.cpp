@@ -29,6 +29,11 @@
 #include <Demo/Forces/Planetoids.h>
 #include <Demo/Forces/Demolition.h>
 
+// Events
+#include <Demo/Events/ContactEventsDemo.h>
+#include <Demo/Events/TriggerEventsDemo.h>
+#include <Demo/Events/JointEventsDemo.h>
+
 // Queries
 #include <Demo/Queries/Raycasts.h>
 #include <Demo/Queries/Shapecasts.h>
@@ -62,6 +67,10 @@ namespace QuantaRenderer::Demos
 		{ "Forces", "Fluids", &Create<Fluids> },
 		{ "Forces", "Planetoids", &Create<Planetoids> },
 		{ "Forces", "Demolition", &Create<Demolition> },
+
+		{ "Events", "Contact Events", &Create<ContactEventsDemo> },
+		{ "Events", "Trigger Events", &Create<TriggerEventsDemo> },
+		{ "Events", "Joint Events", &Create<JointEventsDemo> },
 
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },

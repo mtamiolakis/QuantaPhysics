@@ -50,6 +50,7 @@ namespace Quanta
 				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
 				cc.points[i].featureId = manifold.points[i].featureId;
 				cc.points[i].correctionLambda = 0.0f;
+				cc.points[i].totalCorrectionLambda = 0.0f;
 			}
 
 			cache.UpdateOrQueueAdd(c.channel, cc, c.pair, constraints, ContactDetectionPose::Make(c.PoseA(), c.PoseB(), c.colliderA.localPose, c.colliderB.localPose));
@@ -83,6 +84,7 @@ namespace Quanta
 				cc.points[i].offsetB = stateB != nullptr ? onB - stateB->position : onB;
 				cc.points[i].featureId = p.featureId;
 				cc.points[i].correctionLambda = 0.0f;
+				cc.points[i].totalCorrectionLambda = 0.0f;
 				cc.points[i].normal = p.normal;
 				cc.points[i].triangle = p.triangle;
 			}
@@ -91,11 +93,13 @@ namespace Quanta
 		}
 
 		// Softbody Particle - Rigid
-		void WriteParticleRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle, float radius, const Collider& rigid, const ContactPoint& hit)
+		void WriteParticleRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle, float radius,
+			const Collider& rigid, const ContactPoint& hit, uint32_t rigidTriangle = 0)
 		{
 			RigidParticleContactConstraint cc = {};
 			cc.rigidOwner = rigid.owner;
 			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.rigidTriangle = rigidTriangle;
 			cc.softbody = softbody;
 			cc.particle = particle;
 			cc.particleRadius = radius;
@@ -107,13 +111,15 @@ namespace Quanta
 		}
 
 		// Softbody Segment - Rigid
-		void WriteSegmentRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t particle0, uint32_t particle1, float t, float radius,
-			const Collider& rigid, const ContactPoint& hit)
+		void WriteSegmentRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t segment, uint32_t particle0, uint32_t particle1, float t, float radius,
+			const Collider& rigid, const ContactPoint& hit, uint32_t rigidTriangle = 0)
 		{
 			RigidSegmentContactConstraint cc = {};
 			cc.rigidOwner = rigid.owner;
 			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.rigidTriangle = rigidTriangle;
 			cc.softbody = softbody;
+			cc.segment = segment;
 			cc.particles[0] = particle0;
 			cc.particles[1] = particle1;
 			cc.t = t;
@@ -126,16 +132,19 @@ namespace Quanta
 		}
 
 		// Softbody Triangle - Rigid
-		void WriteTriangleRigid(const PairContext& c, SoftbodyHandle softbody, const uint32_t particles[3], float thickness, const Collider& rigid, const TriangleContact& hit)
+		void WriteTriangleRigid(const PairContext& c, SoftbodyHandle softbody, uint32_t triangle, const uint32_t particles[3], float thickness,
+			const Collider& rigid, const TriangleContact& hit, uint32_t rigidTriangle = 0)
 		{
 			RigidTriangleContactConstraint cc = {};
 			cc.softbody = softbody;
+			cc.triangle = triangle;
 			cc.particles[0] = particles[0];
 			cc.particles[1] = particles[1];
 			cc.particles[2] = particles[2];
 			cc.barycentric = hit.bar;
 			cc.rigidOwner = rigid.owner;
 			cc.localPointRigid = ToBodyLocal(rigid.owner, hit.point);
+			cc.rigidTriangle = rigidTriangle;
 			cc.normal = hit.normal;
 			cc.triangleContactRadius = thickness;
 			cc.material.staticFriction = c.material.staticFriction;
@@ -160,13 +169,14 @@ namespace Quanta
 		}
 
 		// Softbody Particle vs Softbody Segment
-		void WriteParticleSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1,
+		void WriteParticleSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t segmentB, uint32_t particleB0, uint32_t particleB1,
 			float t, const Math::Vector3& normal, float distance)
 		{
 			ParticleSegmentContactConstraint cc = {};
 			cc.bodyA = bodyA;
 			cc.particleA = particleA;
 			cc.bodyB = bodyB;
+			cc.segmentB = segmentB;
 			cc.particlesB[0] = particleB0;
 			cc.particlesB[1] = particleB1;
 			cc.t = t;
@@ -179,13 +189,14 @@ namespace Quanta
 		}
 
 		// Softbody Particle vs Softbody Triangle
-		void WriteParticleTriangle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, const uint32_t particlesB[3],
+		void WriteParticleTriangle(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA, SoftbodyHandle bodyB, uint32_t triangleB, const uint32_t particlesB[3],
 			const Math::Vector3& bar, const Math::Vector3& normal, float thickness)
 		{
 			ParticleTriangleContactConstraint cc = {};
 			cc.bodyA = bodyA;
 			cc.particleA = particleA;
 			cc.bodyB = bodyB;
+			cc.triangleB = triangleB;
 			cc.particlesB[0] = particlesB[0];
 			cc.particlesB[1] = particlesB[1];
 			cc.particlesB[2] = particlesB[2];
@@ -199,15 +210,17 @@ namespace Quanta
 		}
 
 		// Softbody Segment vs Softbody Segment
-		void WriteSegmentSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t particleA0, uint32_t particleA1, float s,
-			SoftbodyHandle bodyB, uint32_t particleB0, uint32_t particleB1, float t, const Math::Vector3& normal, float distance)
+		void WriteSegmentSegment(const PairContext& c, SoftbodyHandle bodyA, uint32_t segmentA, uint32_t particleA0, uint32_t particleA1, float s,
+			SoftbodyHandle bodyB, uint32_t segmentB, uint32_t particleB0, uint32_t particleB1, float t, const Math::Vector3& normal, float distance)
 		{
 			SegmentSegmentContactConstraint cc = {};
 			cc.bodyA = bodyA;
+			cc.segmentA = segmentA;
 			cc.particlesA[0] = particleA0;
 			cc.particlesA[1] = particleA1;
 			cc.s = s;
 			cc.bodyB = bodyB;
+			cc.segmentB = segmentB;
 			cc.particlesB[0] = particleB0;
 			cc.particlesB[1] = particleB1;
 			cc.t = t;

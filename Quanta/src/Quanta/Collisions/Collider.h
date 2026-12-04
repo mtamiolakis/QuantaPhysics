@@ -20,7 +20,7 @@ namespace Quanta
 		
 		SurfaceMaterialHandle surfaceMaterial;
 
-		uint8_t flags; // Packed Value: Layer & IsTrigger (1-bit free, use it if needed)
+		uint8_t flags; // Packed: layer (5 bits), trigger, trigger events, contact events
 
 		uint8_t GetLayer() const
 		{
@@ -57,6 +57,19 @@ namespace Quanta
 				flags |= 0b01000000;
 			else
 				flags &= ~0b01000000;
+		}
+
+		bool GetEnableContactEvents() const
+		{
+			return (bool)(flags & 0b10000000);
+		}
+
+		void SetEnableContactEvents(bool enable)
+		{
+			if (enable)
+				flags |= 0b10000000;
+			else
+				flags &= ~0b10000000;
 		}
 	};
 }

@@ -4,8 +4,11 @@
 
 #include <Quanta/Math/Math.h>
 
+#include <Quanta/Collisions/OwnerType.h>
+#include <Quanta/Collisions/HitFeature.h>
 #include <Quanta/Handles/ColliderHandle.h>
-#include <Quanta/Handles/OwnerHandle.h>
+#include <Quanta/Handles/RigidbodyHandle.h>
+#include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Handles/ShapeHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
 
@@ -32,9 +35,18 @@ namespace Quanta
 
 		bool IsValid() const;
 		ColliderHandle GetHandle() const;
-		OwnerHandle GetOwner() const;
 
 		ShapeHandle GetShape() const;
+
+		OwnerType GetColliderOwnerType() const;
+
+		// The rigidbody this collider belongs to.
+		// Invalid handle if the owner is not a rigidbody.
+		RigidbodyHandle GetRigidbody() const;
+
+		// The softbody this collider belongs to.
+		// Invalid handle if the owner is not a softbody.
+		SoftbodyHandle GetSoftbody() const;
 
 		// Gets the local pose, relative to the owner body's origin.
 		Math::Pose GetLocalPose() const;
@@ -50,6 +62,9 @@ namespace Quanta
 		
 		bool GetIsTrigger() const;
 		void SetIsTrigger(bool trigger) const;
+
+		bool GetEnableContactEvents() const;
+		void SetEnableContactEvents(bool enable) const;
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;

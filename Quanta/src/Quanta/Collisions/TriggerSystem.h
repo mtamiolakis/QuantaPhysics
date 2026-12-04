@@ -29,7 +29,13 @@ namespace Quanta
 		std::vector<TriggerState> triggers;     // Dense, removed by swapping with the last
 		std::vector<int> triggerOfCollider;     // By collider id: its index in 'triggers', or -1
 
-		TriggerEvents events;                   // This step's, valid until the next step
+		struct EventLists
+		{
+			std::vector<TriggerEvent> begin;
+			std::vector<TriggerEvent> end;
+		};
+
+		EventLists events;						// This step's, valid until the next step
 		std::vector<TriggerEvent> pendingEnd;   // From removals between steps, reported with the next step's events
 
 		void UpdateTrigger(PhysicsWorld& world, TriggerState& state);
@@ -42,8 +48,8 @@ namespace Quanta
 		void Update(PhysicsWorld& world, Collections::ThreadPool& threadPool);
 
 		bool IsTrigger(ColliderHandle handle) const;
-		const TriggerEvents& GetEvents() const { return events; }
-		const std::vector<ColliderHandle>& GetOverlaps(ColliderHandle handle) const;
+		TriggerEvents GetEvents() const { return { events.begin, events.end }; }
+		Collections::Span<ColliderHandle> GetOverlaps(ColliderHandle handle) const;
 
 		void Clear();
 	};

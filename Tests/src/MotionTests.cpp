@@ -31,7 +31,7 @@ TEST_SUITE("Rigidbody motion")
 
 		ctx.Simulate(1.0f);
 
-		const Vector3 gravity = ctx.world.options.gravity;
+		const Vector3 gravity = ctx.world.GetWorldOptions().gravity;
 		const Vector3 expected = TestContext::PredictPosition(start, Vector3::Zero(), gravity, 1.0f);
 
 		// XPBD derives velocity from position differences: float rounding at this height adds about 0.1–1% noise.
@@ -60,7 +60,7 @@ TEST_SUITE("Rigidbody motion")
 		ctx.Simulate(1.0f);
 
 		// XPBD derives velocity from position differences: float rounding at this height adds about 0.1–1% noise.
-		CHECK(ctx.Velocity(ball).y == doctest::Approx(2.0f * ctx.world.options.gravity.y).epsilon(0.01));
+		CHECK(ctx.Velocity(ball).y == doctest::Approx(2.0f * ctx.world.GetWorldOptions().gravity.y).epsilon(0.01));
 	}
 
 	TEST_CASE("A kinematic body ignores gravity and moves with its velocity")

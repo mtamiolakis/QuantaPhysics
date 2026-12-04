@@ -92,17 +92,17 @@ namespace Quanta
 			data.material.Pad(lane);
 		}
 
-		// Whether any point pushed during this step. Clears that for the next step.
+		// Whether any point was solved during the last step.
 		template <int W>
-		static bool ConsumeSolved(Data<W>& data, const int lane)
+		static bool Solved(const Data<W>& data, const int lane)
 		{
-			bool solved = false;
 			for (int i = 0; i < kPoints; i++)
 			{
-				solved |= data.points[i].solved[lane] != 0.0f;
-				data.points[i].solved[lane] = 0.0f;
+				if (data.points[i].totalLambda[lane] > 0.0f)
+					return true;
 			}
-			return solved;
+
+			return false;
 		}
 
 		static bool Enabled(const PhysicsWorldOptions&) { return true; }
@@ -128,7 +128,7 @@ namespace Quanta
 			for (int k = 0; k < kPoints; k++)
 			{
 				const int i = context.reversePoints ? kPoints - 1 - k : k;
-				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b);
+				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b, context.firstSubstep);
 			}
 
 			// ---- Patch friction, at the middle of the touching points ----

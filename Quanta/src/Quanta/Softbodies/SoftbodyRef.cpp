@@ -300,13 +300,20 @@ namespace Quanta
 		WakeUp();
 	}
 
-	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
+	Collections::Span<JointHandle> SoftbodyRef::GetAttachedJoints() const
 	{
-		static const std::vector<JointHandle> kNoJoints;
 		if (!IsValid())
-			return kNoJoints;
+			return {};
 
-		return GetInternalBody().attachedJoints;
+		return physicsWorld->softbodies.GetAttachedJoints(handle);
+	}
+
+	Collections::Span<ColliderHandle> SoftbodyRef::GetAttachedColliders() const
+	{
+		if (!IsValid())
+			return {};
+
+		return physicsWorld->softbodies.GetAttachedColliders(handle);
 	}
 
 	Math::Bounds SoftbodyRef::ComputeBounds() const
@@ -393,27 +400,55 @@ namespace Quanta
 			Quanta::ApplyFluidForce(*physicsWorld, collider, flow, wake);
 	}
 
-	// The particles of the body inside the shape, each grown by the radius.Appends to out, returns how many it added.
-	template <typename T>
-	static int QueryBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out)
+	// Calls onHit(index) for each particle of the body inside the shape, grown by the radius, while it returns true.
+	template <typename T, typename F>
+	static void VisitBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, F&& onHit)
 	{
 		// Cheap rejection: only particles inside the shape's bounds, grown by the radius, can be inside it.
 		Math::Bounds bounds = shape.ComputeBounds(pose);
 		bounds.min -= particleRadius;
 		bounds.max += particleRadius;
 
-		const size_t before = out.size();
 		for (uint32_t i = 0; i < (uint32_t)body.particles.size(); i++)
 		{
 			const Math::Vector3& p = body.particles[i].pos;
 			if (!bounds.Contains(p))
 				continue;
 
-			if (TestOverlap(shape, pose, p, particleRadius))
-				out.push_back(i);
+			if (TestOverlap(shape, pose, p, particleRadius) && !onHit(i))
+				return;
 		}
+	}
 
+	// Appends the particles inside the shape. Returns how many it added.
+	template <typename T>
+	static int QueryBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out)
+	{
+		const size_t before = out.size();
+		VisitBodyParticles(body, shape, pose, particleRadius, [&](const uint32_t i)
+			{
+				out.push_back(i);
+				return true;
+			});
 		return (int)(out.size() - before);
+	}
+
+	// Writes up to 'capacity' particles inside the shape, stopping once full. Returns how many it wrote.
+	template <typename T>
+	static int QueryBodyParticles(const Softbody& body, const T& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity)
+	{
+		QT_ASSERT(capacity >= 0 && (out != nullptr || capacity == 0), "QueryParticles needs a buffer for 'capacity' particles");
+
+		if (capacity <= 0)
+			return 0;
+
+		int count = 0;
+		VisitBodyParticles(body, shape, pose, particleRadius, [&](const uint32_t i)
+			{
+				out[count++] = i;
+				return count < capacity;
+			});
+		return count;
 	}
 
 	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
@@ -438,6 +473,30 @@ namespace Quanta
 			return 0;
 
 		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+	}
+
+	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	{
+		if (!IsValid())
+			return 0;
+
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
+	}
+
+	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	{
+		if (!IsValid())
+			return 0;
+
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
+	}
+
+	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	{
+		if (!IsValid())
+			return 0;
+
+		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
 	}
 
 	// ========= Particle Ref ===========

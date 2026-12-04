@@ -51,20 +51,38 @@ namespace Quanta
 		return handle;
 	}
 
-	OwnerHandle ColliderRef::GetOwner() const
-	{
-		if (!IsValid())
-			return OwnerHandle();
-
-		return physicsWorld->colliders.GetInternalCollider(handle).owner;
-	}
-
 	ShapeHandle ColliderRef::GetShape() const
 	{
 		if (!IsValid())
 			return ShapeHandle();
 
 		return physicsWorld->colliders.GetInternalCollider(handle).shape;
+	}
+
+	OwnerType ColliderRef::GetColliderOwnerType() const
+	{
+		if (!IsValid())
+			return OwnerType::None;
+
+		return physicsWorld->colliders.GetInternalCollider(handle).owner.GetOwnerType();
+	}
+
+	RigidbodyHandle ColliderRef::GetRigidbody() const
+	{
+		if (!IsValid())
+			return RigidbodyHandle();
+
+		const OwnerHandle owner = physicsWorld->colliders.GetInternalCollider(handle).owner;
+		return owner.GetOwnerType() == OwnerType::Rigidbody ? RigidbodyHandle(owner.GetOwnerHandle()) : RigidbodyHandle();
+	}
+
+	SoftbodyHandle ColliderRef::GetSoftbody() const
+	{
+		if (!IsValid())
+			return SoftbodyHandle();
+
+		const OwnerHandle owner = physicsWorld->colliders.GetInternalCollider(handle).owner;
+		return owner.GetOwnerType() == OwnerType::Softbody ? SoftbodyHandle(owner.GetOwnerHandle()) : SoftbodyHandle();
 	}
 
 	Math::Pose ColliderRef::GetLocalPose() const
@@ -174,7 +192,7 @@ namespace Quanta
 		physicsWorld->colliders.GetInternalCollider(handle).SetLayer(layer);
 
 		// Update proxy ref too.
-		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, GetOwner(), layer, GetIsTrigger());
+		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, physicsWorld->colliders.colliders[handle].owner, layer, GetIsTrigger());
 
 		// Wake up all affected bodies
 		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
@@ -203,13 +221,29 @@ namespace Quanta
 			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(RigidbodyHandle(col.owner.GetOwnerHandle()), physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
 
 		// Update proxy ref.
-		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, GetOwner(), GetLayer(), trigger);
+		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, physicsWorld->colliders.colliders[handle].owner, GetLayer(), trigger);
 
 		// Update trigger system
 		trigger ? physicsWorld->triggers.AddTrigger(handle) : physicsWorld->triggers.RemoveTrigger(handle);
 
 
 		WakeAffectedBodies();
+	}
+
+	bool ColliderRef::GetEnableContactEvents() const
+	{
+		if (!IsValid())
+			return false;
+
+		return physicsWorld->colliders.GetInternalCollider(handle).GetEnableContactEvents();
+	}
+
+	void ColliderRef::SetEnableContactEvents(bool enable) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->colliders.GetInternalCollider(handle).SetEnableContactEvents(enable);
 	}
 
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const

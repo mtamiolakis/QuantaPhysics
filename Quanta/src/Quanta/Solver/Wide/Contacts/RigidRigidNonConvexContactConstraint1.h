@@ -87,19 +87,17 @@ namespace Quanta
 			data.material.Pad(lane);
 		}
 
-		// Whether any point pushed during this step. Clears that for the next step.
+		// Whether the point was solved during the last step.
 		template <int W>
-		static bool ConsumeSolved(Data<W>& data, const int lane)
+		static bool Solved(const Data<W>& data, const int lane)
 		{
-			const bool solved = data.point.solved[lane] != 0.0f;
-			data.point.solved[lane] = 0.0f;
-			return solved;
+			return data.point.totalLambda[lane] > 0.0f;
 		}
 
 		static bool Enabled(const PhysicsWorldOptions&) { return true; }
 
 		template <typename F>
-		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const SolverContext&)
+		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const SolverContext& context)
 		{
 			using namespace ContactConstraintSolve;
 			using Ops = Simd::WideOps<F>;
@@ -114,7 +112,7 @@ namespace Quanta
 			const Vector turnA = TurnSince(a, Load<F>(data.rotationA));
 			const Vector turnB = TurnSince(b, Load<F>(data.rotationB));
 
-			SolveNormal<F>(data.point, n, turnA, turnB, a, b);
+			SolveNormal<F>(data.point, n, turnA, turnB, a, b, context.firstSubstep);
 
 			// ---- Friction, at the point ----
 			const F zero = Ops::Zero();

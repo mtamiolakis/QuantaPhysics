@@ -15,6 +15,8 @@
 
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Diagnostics/Log.h>
+
+#include <algorithm>
 #include <cmath>
 
 namespace Quanta
@@ -325,6 +327,30 @@ namespace Quanta
 			SegmentEnds(segment, v0, v1);
 			const Math::Vector3 ends[2] = { core.packed[v0], core.packed[v1] };
 			return ShapeProxy::FromInline(ends, 2, core.radius);
+		}
+
+		// A shape cast's hit on a segment: its index in this shape, and its ends' weights at the axis point nearest to 'point'.
+		void ElementHit(uint32_t segment, const Math::Vector3& point, int& outIndex, Math::Vector3& outBarycentric) const
+		{
+			uint32_t v0, v1;
+			SegmentEnds(segment, v0, v1);
+
+			const Math::Vector3& p = core.packed[v0];
+			const Math::Vector3 axis = core.packed[v1] - p;
+			const float lengthSqr = axis.LengthSqr();
+			const float t = lengthSqr > 1e-12f ? std::clamp(Math::Vector3::Dot(point - p, axis) / lengthSqr, 0.0f, 1.0f) : 0.0f;
+
+			outIndex = (int)segment;
+			outBarycentric = Math::Vector3(1.0f - t, t, 0.0f);
+		}
+
+		// The body's particle indices of a segment's ends.
+		void SegmentParticles(uint32_t segment, uint32_t& p0, uint32_t& p1) const
+		{
+			uint32_t v0, v1;
+			SegmentEnds(segment, v0, v1);
+			p0 = core.vertices[v0];
+			p1 = core.vertices[v1];
 		}
 
 		// The nearest point the ray hits on the tube: each segment is a capsule. Rays starting inside the tube don't hit it.
