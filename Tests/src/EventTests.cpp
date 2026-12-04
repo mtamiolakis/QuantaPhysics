@@ -54,6 +54,27 @@ namespace
 			total += p.normalImpulse;
 		return total;
 	}
+
+	// A corner tetrahedron with legs 'size' along x, y and z: three particles on its base, one on top.
+	SoftbodyDescription Tetrahedron(float size, float mass)
+	{
+		SoftbodyDescription desc;
+		const Vector3 corners[4] = { Vector3(0.0f, 0.0f, 0.0f), Vector3(size, 0.0f, 0.0f), Vector3(0.0f, size, 0.0f), Vector3(0.0f, 0.0f, size) };
+		for (const Vector3& c : corners)
+			desc.particles.push_back({ c, 4.0f / mass });
+
+		const int edges[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
+		for (const auto& e : edges)
+			desc.distanceConstraints.push_back({ e[0], e[1], (corners[e[0]] - corners[e[1]]).Length(), 0 });
+
+		desc.volumeConstraints.push_back({ 0, 1, 2, 3, Math::TetrahedronVolume(corners[0], corners[1], corners[2], corners[3]), 0 });
+		return desc;
+	}
+
+	ColliderHandle AddParticleCollider(TestContext& ctx, const SoftbodyHandle body, const float radius)
+	{
+		return ctx.world.Add(ColliderDescription(body, ctx.world.Add(SoftbodyParticlesShapeDescription(body, radius))));
+	}
 }
 
 TEST_SUITE("Events")
@@ -259,6 +280,140 @@ TEST_SUITE("Events")
 			CHECK(bar.x + bar.y + bar.z == doctest::Approx(1.0f));
 			const Vector3 onTriangle = bar.x * a + bar.y * b + bar.z * c;
 			CHECK((onTriangle - p.position).Length() < 0.02f);
+		}
+	}
+
+	TEST_CASE("A softbody landing begins a contact and leaving ends it")
+	{
+		TestContext ctx;
+		const ColliderHandle ground = ctx.AddGround();
+		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
+		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
+		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+
+		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), soft, ground) != nullptr; });
+		REQUIRE(began);
+
+		ctx.world.GetReference(tet).ApplyImpulse(Vector3(0.0f, 10.0f, 0.0f));
+		const bool ended = ctx.SimulateUntil(1.0f, [&] { return HasEnd(ctx.world.GetContactEvents(), soft, ground); });
+		CHECK(ended);
+	}
+
+	TEST_CASE("Soft contact points go from the first collider to the second")
+	{
+		TestContext ctx;
+		const ColliderHandle ground = ctx.AddGround();
+		const float mass = 1.0f;
+		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, mass), At(Vector3(0.0f, 0.1f, 0.0f)));
+		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
+
+		ctx.Simulate(1.0f);
+
+		const std::vector<ContactPointInfo> fromSoft = Points(ctx.world, soft, ground);
+		REQUIRE(!fromSoft.empty());
+		CHECK(fromSoft.size() == (size_t)ctx.world.GetContactPointCount(soft, ground));
+
+		for (const ContactPointInfo& p : fromSoft)
+		{
+			CHECK(p.featureA.feature == HitFeature::SoftParticle);
+			CHECK(p.featureA.index >= 0);
+			CHECK(p.featureA.index < 4);
+			CHECK(p.featureB.feature == HitFeature::Shape);
+			CHECK(p.normal.y == doctest::Approx(-1.0f).epsilon(0.01));
+		}
+
+		const std::vector<ContactPointInfo> fromGround = Points(ctx.world, ground, soft);
+		REQUIRE(fromGround.size() == fromSoft.size());
+		CHECK(fromGround[0].featureB.feature == HitFeature::SoftParticle);
+		CHECK(fromGround[0].normal.y == doctest::Approx(1.0f).epsilon(0.01));
+
+		// Together the particles carry the weight over the step.
+		CHECK(TotalNormalImpulse(fromSoft) == doctest::Approx(mass * ctx.world.GetWorldOptions().gravity.Length() * TestContext::kDt).epsilon(0.15));
+	}
+
+	TEST_CASE("A sleeping softbody keeps its contact points and sends no end")
+	{
+		TestContext ctx;
+		const ColliderHandle ground = ctx.AddGround();
+		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 0.1f, 0.0f)));
+		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
+		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+
+		bool ended = false;
+		const bool slept = ctx.SimulateUntil(5.0f, [&]
+			{
+				ended = ended || HasEnd(ctx.world.GetContactEvents(), soft, ground);
+				return ctx.world.IsSleeping(tet);
+			});
+		REQUIRE(slept);
+
+		// Asleep for a while: its contacts aren't regenerated, but the pair stays touching.
+		for (int i = 0; i < 30; i++)
+		{
+			ctx.Step();
+			ended = ended || HasEnd(ctx.world.GetContactEvents(), soft, ground);
+		}
+		REQUIRE(ctx.world.IsSleeping(tet));
+		CHECK_FALSE(ended);
+
+		const std::vector<ContactPointInfo> points = Points(ctx.world, soft, ground);
+		REQUIRE(!points.empty());
+		CHECK(TotalNormalImpulse(points) > 0.0f);
+	}
+
+	TEST_CASE("A removed softbody's begin event has no points, and it ends with the next step")
+	{
+		TestContext ctx;
+		const ColliderHandle ground = ctx.AddGround();
+		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
+		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
+		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+
+		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), soft, ground) != nullptr; });
+		REQUIRE(began);
+
+		ctx.world.Remove(tet);
+		const ContactBeginEvent* begin = FindBegin(ctx.world.GetContactEvents(), soft, ground);
+		REQUIRE(begin != nullptr);
+		CHECK(begin->GetContactPointCount() == 0);
+
+		ContactPointInfo point;
+		CHECK(begin->GetContactPoints(&point, 1) == 0);
+
+		ctx.Step();
+		CHECK(HasEnd(ctx.world.GetContactEvents(), soft, ground));
+	}
+
+	TEST_CASE("Soft contact points on a mesh name the mesh triangle")
+	{
+		TestContext ctx;
+
+		// A flat 10x10 quad: triangle 0 is the x > z half.
+		const std::vector<Vector3> vertices = { Vector3(-5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, 5.0f), Vector3(-5.0f, 0.0f, 5.0f) };
+		const ShapeHandle shape = ctx.world.Add(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
+		const ColliderHandle mesh = ctx.world.Add(ColliderDescription(shape, At(Vector3::Zero())));
+
+		// Its base corners are all on triangle 0.
+		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(2.0f, 0.1f, -2.0f)));
+		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
+
+		ctx.Simulate(1.0f);
+
+		const std::vector<ContactPointInfo> points = Points(ctx.world, soft, mesh);
+		REQUIRE(!points.empty());
+
+		const Vector3 a = vertices[0], b = vertices[2], c = vertices[1];
+		for (const ContactPointInfo& p : points)
+		{
+			CHECK(p.featureA.feature == HitFeature::SoftParticle);
+			CHECK(p.featureB.feature == HitFeature::Triangle);
+			CHECK(p.featureB.index == 0);
+
+			// The barycentric rebuilds the point on the triangle.
+			const Vector3& bar = p.featureB.barycentric;
+			CHECK(bar.x + bar.y + bar.z == doctest::Approx(1.0f));
+			const Vector3 onTriangle = bar.x * a + bar.y * b + bar.z * c;
+			CHECK((onTriangle - p.position).Length() < 0.05f);
 		}
 	}
 
