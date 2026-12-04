@@ -150,8 +150,15 @@ namespace Quanta
 		std::vector<ContactConstraintChannel> pendingAdd;	// Per worker generated contacts
 		std::vector<ContactEndEvent> pendingEnd; // Temporarily holds pairs that stopped colliding, to be reported with the next step's events.
 
-		std::vector<ContactEvents> eventsPerBlock; // Added by multiple threads.
-		ContactEvents contactEvents;
+		// The event lists behind ContactEvents.
+		struct EventLists
+		{
+			std::vector<ContactBeginEvent> begin;
+			std::vector<ContactEndEvent> end;
+		};
+
+		std::vector<EventLists> eventsPerBlock; // Added by multiple threads.
+		EventLists contactEvents;
 		ContactPairCacheStats stats;
 
 		std::vector<ColliderPair> pairsToRemove; // We gather all pairs that are requrested for removal.
@@ -335,7 +342,7 @@ namespace Quanta
 			ContactSolverStorage& storage = contactCollection.GetSolverStorage();
 
 			eventsPerBlock.resize(Utilities::kBlocksPerWorker * threadPool.GetWorkerCount());
-			for (ContactEvents& events : eventsPerBlock)
+			for (EventLists& events : eventsPerBlock)
 			{
 				events.begin.clear();
 				events.end.clear();
@@ -344,7 +351,7 @@ namespace Quanta
 			// Each contact writes only its own flags and lane.
 			Utilities::ParallelFor(threadPool, (int)typeSet.Size(), 256, [&](int start, int end, int, int block)
 				{
-					ContactEvents& events = eventsPerBlock[block];
+					EventLists& events = eventsPerBlock[block];
 
 					for (int i = start; i < end; i++)
 					{
@@ -375,7 +382,7 @@ namespace Quanta
 				});
 
 			// In block order so that we have events come out with the same order every time.
-			for (const ContactEvents& events : eventsPerBlock)
+			for (const EventLists& events : eventsPerBlock)
 			{
 				contactEvents.begin.insert(contactEvents.begin.end(), events.begin.begin(), events.begin.end());
 				contactEvents.end.insert(contactEvents.end.end(), events.end.begin(), events.end.end());
@@ -635,9 +642,9 @@ namespace Quanta
 			return true;
 		}
 
-		const ContactEvents& GetContactEvents() const
+		ContactEvents GetContactEvents() const
 		{
-			return contactEvents;
+			return { contactEvents.begin, contactEvents.end };
 		}
 	
 		// Removes all pairs involving the given collider

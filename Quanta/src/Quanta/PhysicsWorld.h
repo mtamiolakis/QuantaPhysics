@@ -246,6 +246,30 @@ namespace Quanta
 				});
 		}
 
+		// Keeps the nearest 'capacity' hits in 'hits', nearest first.
+		// Returns the distance the query still has to search: the farthest kept hit once the buffer is full.
+		template <typename T>
+		static float InsertNearest(T* hits, int& count, const int capacity, const T& hit, const float maxDistance)
+		{
+			if (count == capacity)
+			{
+				if (hit.distance >= hits[count - 1].distance)
+					return hits[count - 1].distance;
+				count--;   // Drop the farthest
+			}
+
+			int i = count;
+			while (i > 0 && hits[i - 1].distance > hit.distance)
+			{
+				hits[i] = hits[i - 1];
+				i--;
+			}
+			hits[i] = hit;
+			count++;
+
+			return count == capacity ? hits[count - 1].distance : maxDistance;
+		}
+
 		// Closest hit.
 		template <typename T>
 		bool ShapecastClosest(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
@@ -275,19 +299,38 @@ namespace Quanta
 			return found;
 		}
 
-		// Every hit, nearest first.
+		// Appends every hit, the appended ones nearest first.
+		// Returns the number added.
 		template <typename T>
 		int ShapecastAllHits(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
 		{
-			hits.clear();
+			const size_t startSize = hits.size();
 			ShapecastQuery(shape, rotation, path, layerMask, hitTriggers, [&](const ShapecastResult& h)
 				{
 					hits.push_back(h);
 					return path.distance;   // Keep the full length
 				});
 
-			std::sort(hits.begin(), hits.end(), [](const ShapecastResult& a, const ShapecastResult& b) { return a.distance < b.distance; });
-			return (int)hits.size();
+			std::sort(hits.begin() + startSize, hits.end(), [](const ShapecastResult& a, const ShapecastResult& b) { return a.distance < b.distance; });
+			return (int)(hits.size() - startSize);
+		}
+
+		// Writes up to 'capacity' hits, nearest first.
+		template <typename T>
+		int ShapecastAllHits(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
+			ShapecastResult* outHits, const int capacity)
+		{
+			QT_ASSERT(capacity >= 0 && (outHits != nullptr || capacity == 0), "Shape casts need a buffer for 'capacity' hits");
+
+			if (capacity <= 0)
+				return 0;
+
+			int count = 0;
+			ShapecastQuery(shape, rotation, path, layerMask, hitTriggers, [&](const ShapecastResult& h)
+				{
+					return InsertNearest(outHits, count, capacity, h, path.distance);
+				});
+			return count;
 		}
 
 		// Writes up to 'capacity' points of the contact.
@@ -390,6 +433,14 @@ namespace Quanta
 			return softbodies.Size();
 		}
 
+		// Gets the colliders of the given softbody.
+		// Valid until a collider is added to or removed from the body.
+		Collections::Span<ColliderHandle> GetAttachedColliders(const SoftbodyHandle handle) const
+		{
+			QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+			return { softbodies.GetAttachedColliders(handle) };
+		}
+
 		// ------ Rigidbodies -------
 		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 		{
@@ -442,10 +493,12 @@ namespace Quanta
 			return rigidbodies.Size();
 		}
 
-		const std::vector<ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const
+		// Gets the colliders of the given rigidbody.
+		// Valid until a collider is added to or removed from the body.
+		Collections::Span<ColliderHandle> GetAttachedColliders(const RigidbodyHandle handle) const
 		{
 			QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
-			return rigidbodies.GetAttachedColliders(handle);
+			return { rigidbodies.GetAttachedColliders(handle) };
 		}
 
 		// ------ Joints -------
@@ -535,6 +588,13 @@ namespace Quanta
 		int GetJointCount() const
 		{
 			return joints.Size();
+		}
+
+		// The joints that reached their break limit in the last step.
+		// Note that they are not removed. This is left for the user to do if needed.
+		JointEvents GetJointEvents() const
+		{
+			return joints.GetEvents();
 		}
 
 		// ------ Shapes -------
@@ -726,7 +786,9 @@ namespace Quanta
 				contactCache.RemovePairsOf(collider, contactConstraints);
 		}
 
-		const ContactEvents& GetContactEvents() const
+		// The contact that begun/ended during the last step.
+		// Valid until next step starts.
+		ContactEvents GetContactEvents() const
 		{
 			return contactCache.GetContactEvents();
 		}
@@ -738,20 +800,17 @@ namespace Quanta
 		// Returns the number written.
 		int GetContactPoints(ColliderHandle a, ColliderHandle b, ContactPointInfo* outPoints, int capacity) const;
 
-		// The joints that reached their break limit in the last step.
-		// Note that they are not removed. This is left for the user to do if needed.
-		const JointEvents& GetJointEvents() const
-		{
-			return joints.GetEvents();
-		}
-
-		const TriggerEvents& GetTriggerEvents() const 
+		// Gets the trigger events of the last step.
+		// Valid until next step starts.
+		TriggerEvents GetTriggerEvents() const 
 		{ 
 			return triggers.GetEvents();
 		}
 		
-		const std::vector<ColliderHandle>& GetTriggerOverlaps(ColliderHandle trigger) const 
-		{ 
+		// The colliders inside the trigger after the last step, sorted by handle.
+		// Valid until the next step.
+		Collections::Span<ColliderHandle> GetTriggerOverlaps(ColliderHandle trigger) const
+		{
 			QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].GetIsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
 			return triggers.GetOverlaps(trigger);
 		}
@@ -789,13 +848,33 @@ namespace Quanta
 			return found;
 		}
 
-		// Every hit, nearest first.
+		// Every hit up to capacity results, nearest first.
+		// Returns the number of hits added to 'outHits'.
+		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult* outHits, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Raycast All");
+			Validate(ray);
+			QT_ASSERT(capacity >= 0 && (outHits != nullptr || capacity == 0), "RaycastAll needs a buffer for 'capacity' hits");
+
+			if (capacity <= 0)
+				return 0;
+
+			int count = 0;
+			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
+				{
+					return InsertNearest(outHits, count, capacity, h, ray.distance);
+				});
+			return count;
+		}
+
+		// Every hit, nearest first. Does not clear the given vector, just appends to it.
+		// Returns the number of hits.
 		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Raycast All");
 			Validate(ray);
 
-			hits.clear();
+			const size_t startSize = hits.size();
 			RaycastQuery(ray, layerMask, hitTriggers, [&](const RaycastResult& h)
 				{
 					hits.push_back(h);
@@ -803,8 +882,8 @@ namespace Quanta
 				});
 
 			// Sort nearest - far.
-			std::sort(hits.begin(), hits.end(), [](const RaycastResult& a, const RaycastResult& b) { return a.distance < b.distance; });
-			return (int)hits.size();
+			std::sort(hits.begin() + startSize, hits.end(), [](const RaycastResult& a, const RaycastResult& b) { return a.distance < b.distance; });
+			return (int)(hits.size() - startSize);
 		}
 
 		// Closest hit.
@@ -823,12 +902,22 @@ namespace Quanta
 			return ShapecastAnyHit(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, hit);
 		}
 
-		// Every hit, nearest first.
+		// Every hit, nearest first. Does not clear the given vector, just appends to it.
+		// Returns the number of hits.
 		int SpherecastAll(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Sphere Cast All");
 			Validate(path);
 			return ShapecastAllHits(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, hits);
+		}
+
+		// Writes up to 'capacity' hits, nearest first.
+		// Returns the number written.
+		int SpherecastAll(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult* outHits, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Sphere Cast All");
+			Validate(path);
+			return ShapecastAllHits(Sphere(sphere), Math::Quaternion::Identity(), path, layerMask, hitTriggers, outHits, capacity);
 		}
 
 		bool Capsulecast(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
@@ -845,11 +934,23 @@ namespace Quanta
 			return ShapecastAnyHit(Capsule(capsule), rotation, path, layerMask, hitTriggers, hit);
 		}
 
+		// Every hit, nearest first. Does not clear the given vector, just appends to it.
+		// Returns the number of hits.
 		int CapsulecastAll(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Capsule Cast All");
 			Validate(path);
 			return ShapecastAllHits(Capsule(capsule), rotation, path, layerMask, hitTriggers, hits);
+		}
+
+		// Writes up to 'capacity' hits, nearest first.
+		// Returns the number written.
+		int CapsulecastAll(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
+			ShapecastResult* outHits, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Capsule Cast All");
+			Validate(path);
+			return ShapecastAllHits(Capsule(capsule), rotation, path, layerMask, hitTriggers, outHits, capacity);
 		}
 
 		bool Boxcast(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit)
@@ -866,11 +967,23 @@ namespace Quanta
 			return ShapecastAnyHit(Box(box), rotation, path, layerMask, hitTriggers, hit);
 		}
 
+		// Every hit, nearest first. Does not clear the given vector, just appends to it.
+		// Returns the number of hits.
 		int BoxcastAll(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits)
 		{
 			QT_PROFILE_SCOPE("Box Cast All");
 			Validate(path);
 			return ShapecastAllHits(Box(box), rotation, path, layerMask, hitTriggers, hits);
+		}
+
+		// Writes up to 'capacity' hits, nearest first.
+		// Returns the number written.
+		int BoxcastAll(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
+			ShapecastResult* outHits, const int capacity)
+		{
+			QT_PROFILE_SCOPE("Box Cast All");
+			Validate(path);
+			return ShapecastAllHits(Box(box), rotation, path, layerMask, hitTriggers, outHits, capacity);
 		}
 
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)

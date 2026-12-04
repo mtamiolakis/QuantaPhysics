@@ -437,7 +437,7 @@ TEST_SUITE("Events")
 					continue;
 
 				begins++;
-				const std::vector<ColliderHandle>& overlaps = ctx.world.GetTriggerOverlaps(trigger);
+				const Collections::Span<ColliderHandle> overlaps = ctx.world.GetTriggerOverlaps(trigger);
 				listedWhileInside = std::find(overlaps.begin(), overlaps.end(), ballCollider) != overlaps.end();
 			}
 

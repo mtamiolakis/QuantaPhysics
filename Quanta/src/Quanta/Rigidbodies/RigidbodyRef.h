@@ -3,11 +3,11 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Math.h>
-
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
-
 #include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/ActivityManager/BodyActivity.h>
 
 namespace Quanta
 {
@@ -161,13 +161,13 @@ namespace Quanta
 		/// <returns>The velocity of that point, in world space.</returns>
 		Math::Vector3 GetLocalPointVelocity(const Math::Vector3& localPoint) const;
 
-		int GetAttachedJointCount() const;
+		// The joints attached to the body: empty if the reference is invalid.
+		// Valid until a joint is added to or removed from the body.
+		Collections::Span<JointHandle> GetAttachedJoints() const;
 
-		JointHandle GetAttachedJoint(int jointIndex) const;
-
-		int GetColliderCount() const;
-
-		ColliderHandle GetCollider(int colliderIndex) const;
+		// The colliders attached to the body: empty if the reference is invalid.
+		// Valid until a collider is added to or removed from the body.
+		Collections::Span<ColliderHandle> GetAttachedColliders() const;
 
 		// --- Forces ---
 		

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QUANTA_API.h>
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Collisions/ColliderPair.h>
 #include <Quanta/Collisions/Contacts/ContactPoint.h>
 
@@ -59,10 +60,10 @@ namespace Quanta
 		ColliderPair pair;
 	};
 
-	// The contacts that started/ended during the last step.
+	// The contacts that started/ended during the last step, valid until the next step.
 	struct ContactEvents
 	{
-		std::vector<ContactBeginEvent> begin;
-		std::vector<ContactEndEvent> end;
+		Collections::Span<ContactBeginEvent> begin;
+		Collections::Span<ContactEndEvent> end;
 	};
 }

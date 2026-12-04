@@ -300,13 +300,20 @@ namespace Quanta
 		WakeUp();
 	}
 
-	const std::vector<JointHandle>& SoftbodyRef::GetAttachedJoints() const
+	Collections::Span<JointHandle> SoftbodyRef::GetAttachedJoints() const
 	{
-		static const std::vector<JointHandle> kNoJoints;
 		if (!IsValid())
-			return kNoJoints;
+			return {};
 
-		return GetInternalBody().attachedJoints;
+		return physicsWorld->softbodies.GetAttachedJoints(handle);
+	}
+
+	Collections::Span<ColliderHandle> SoftbodyRef::GetAttachedColliders() const
+	{
+		if (!IsValid())
+			return {};
+
+		return physicsWorld->softbodies.GetAttachedColliders(handle);
 	}
 
 	Math::Bounds SoftbodyRef::ComputeBounds() const
