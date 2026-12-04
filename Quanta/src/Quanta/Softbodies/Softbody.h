@@ -152,6 +152,11 @@ namespace Quanta
 		std::vector<uint32_t> dihedralConstraintHandleToMaterialIndex;  // The physics material for each dihedral bend constraint.
 		std::vector<DihedralBendConstraint> dihedralConstraints;
 
+		// Segment Bend Constraints
+		std::vector<uint32_t> segmentBendConstraintHandleToIndex;
+		std::vector<uint32_t> segmentBendConstraintHandleToMaterialIndex;  // The physics material for each segment bend constraint.
+		std::vector<SegmentBendConstraint> segmentBendConstraints;
+
 		// Cold data
 		bool materialsChanged = false;
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
@@ -173,6 +178,7 @@ namespace Quanta
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			volumeConstraints.reserve(desc.volumeConstraints.size());
 			dihedralConstraints.reserve(desc.dihedralBendConstraints.size());
+			segmentBendConstraints.reserve(desc.segmentBendConstraints.size());
 
 			// Add data from description
 			particleDamping = desc.particleDamping;
@@ -255,28 +261,49 @@ namespace Quanta
 				}
 			}
 
+			// Segment Bend Constraints
+			{
+				int index = 0;
+				const SegmentBendConstraintDescription* cdesc = nullptr;
+
+				for (int i = 0; i < desc.dihedralBendConstraints.size(); i++)
+				{
+					index = segmentBendConstraints.size();
+					cdesc = &desc.segmentBendConstraints[i];
+					segmentBendConstraintHandleToIndex.push_back(index);
+
+					segmentBendConstraints.push_back(SegmentBendConstraint{ (uint32_t)cdesc->particleAIndex, (uint32_t)cdesc->particleBIndex, (uint32_t)cdesc->particleCIndex, cdesc->restHeight, physicsMaterials[cdesc->physicsMaterialIndex].segmentBendConstraintCompliance });
+					segmentBendConstraintHandleToMaterialIndex.push_back((uint32_t)cdesc->physicsMaterialIndex);
+				}
+			}
+
 			// Generate neighbor data
 			neighbors.Build(distanceConstraints, particles.size());
 		}
 
 		inline int ParticleCount() const
 		{
-			return prevPos.size();
+			return (int)particles.size();
 		}
 
 		inline int DistanceConstraintCount() const
 		{
-			return distanceConstraints.size();
+			return (int)distanceConstraints.size();
 		}
 
 		inline int VolumeConstraintCount() const
 		{
-			return volumeConstraints.size();
+			return (int)volumeConstraints.size();
 		}
 
 		inline int DihedralBendConstraintCount() const
 		{
-			return dihedralConstraints.size();
+			return (int)dihedralConstraints.size();
+		}
+
+		inline int SegmentBendConstraintCount() const
+		{
+			return (int)segmentBendConstraints.size();
 		}
 
 		/// <summary>
@@ -313,6 +340,15 @@ namespace Quanta
 				mat = &physicsMaterials[dihedralConstraintHandleToMaterialIndex[constraintHandle]];
 
 				dihedralConstraints[index].compliance = mat->dihedralBendConstraintCompliance;
+			}
+
+			// Apply materials in segment bend constraints
+			for (int constraintHandle = 0; constraintHandle < SegmentBendConstraintCount(); constraintHandle++)
+			{
+				const int index = segmentBendConstraintHandleToIndex[constraintHandle];
+				mat = &physicsMaterials[segmentBendConstraintHandleToMaterialIndex[constraintHandle]];
+
+				segmentBendConstraints[index].compliance = mat->segmentBendConstraintCompliance;
 			}
 		}
 
