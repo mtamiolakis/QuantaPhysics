@@ -560,46 +560,20 @@ namespace Quanta
 		return GetPointVelocity(GetPose().LocalToWorld(localPoint));
 	}
 
-	int RigidbodyRef::GetAttachedJointCount() const
+	Collections::Span<JointHandle> RigidbodyRef::GetAttachedJoints() const
 	{
 		if (!IsValid())
-			return 0;
+			return {};
 
-		return (int)physicsWorld->rigidbodies.GetAttachedJoints(handle).size();
+		return physicsWorld->rigidbodies.GetAttachedJoints(handle);
 	}
 
-	JointHandle RigidbodyRef::GetAttachedJoint(int jointIndex) const
+	Collections::Span<ColliderHandle> RigidbodyRef::GetAttachedColliders() const
 	{
 		if (!IsValid())
-			return JointHandle();
+			return {};
 
-		const auto& joints = physicsWorld->rigidbodies.GetAttachedJoints(handle);
-
-		if (jointIndex < 0 || jointIndex >= (int)joints.size())
-			return JointHandle();
-
-		return joints[jointIndex];
-	}
-	
-	int RigidbodyRef::GetColliderCount() const
-	{
-		if (!IsValid())
-			return 0;
-
-		return (int)physicsWorld->rigidbodies.GetAttachedColliders(handle).size();
-	}
-
-	ColliderHandle RigidbodyRef::GetCollider(int colliderIndex) const
-	{
-		if (!IsValid())
-			return ColliderHandle();
-
-		const auto& colliders = physicsWorld->rigidbodies.GetAttachedColliders(handle);
-
-		if (colliderIndex < 0 || colliderIndex >= (int)colliders.size())
-			return ColliderHandle();
-
-		return colliders[colliderIndex];
+		return physicsWorld->rigidbodies.GetAttachedColliders(handle);
 	}
 
 	// --- Forces ---

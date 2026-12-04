@@ -47,7 +47,7 @@ namespace Quanta
 		std::vector<JointHandle> dirtyJoints;   // Joints whose values changed since the last step
 		std::vector<uint8_t> isDirty;           // By joint handle
 
-		JointEvents events;
+		std::vector<JointBreakEvent> breakEvents;
 
 		void NotifyActivated(const JointHandle handle)
 		{
@@ -92,11 +92,11 @@ namespace Quanta
 		void SetHooks(const JointHooks& newHooks) { hooks = newHooks; }
 
 		// The last step's events, valid until the next step.
-		const JointEvents& GetEvents() const { return events; }
+		JointEvents GetEvents() const { return { breakEvents }; }
 
 		// From the solver, adds the events.
-		void AddBreakEvent(const JointHandle handle) { events.breaks.push_back({ handle }); }
-		void ClearEvents() { events.breaks.clear(); }
+		void AddBreakEvent(const JointHandle handle) { breakEvents.push_back({ handle }); }
+		void ClearEvents() { breakEvents.clear(); }
 
 		// Marks a joint as changed: it's copied into the solver once, at the start of the next step.
 		void MarkDirty(const JointHandle handle)
