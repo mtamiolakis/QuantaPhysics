@@ -28,8 +28,10 @@ namespace QuantaRenderer::Demos
 		SpawnWall(qm::Vector3(-4.0f, 0.0f, 0.0f), 6, 10);
 
 		// A curtain hanging from its top edge.
+		Utilities::SkinnedClothOptions curtainOptions;
+		curtainOptions.pinDirection = qm::Vector3(0.0f, 1.0f, 0.0f);
 		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLargeLow.glb", "./resources/ClothLarge.glb", 1.0f,
-			qm::Pose(qm::Vector3(2.0f, 2.5f, 0.0f), kStandUp), qm::Vector3(0.0f, 1.0f, 0.0f), SKYBLUE, curtain);
+			qm::Pose(qm::Vector3(2.0f, 2.5f, 0.0f), kStandUp), SKYBLUE, curtain, curtainOptions);
 
 		softbodies.resize(3);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Ball.msh", "./resources/Ball.glb", 0.5f, 1.0f, qm::Pose(qm::Vector3(6.0f, 0.6f, -1.0f), kStandUp), ORANGE, softbodies[0]);

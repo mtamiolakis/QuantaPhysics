@@ -23,9 +23,29 @@ namespace QuantaRenderer::Demos::Utilities
 	struct SkinnedCloth
 	{
 		Quanta::SoftbodyHandle body;
+		Quanta::ColliderHandle collider;   // Invalid with ClothCollider::None
 		Model model = {};
 		std::vector<Quanta::Utilities::TriangleMeshEmbedding> embeddings;
 		Color color = WHITE;
+	};
+
+	// What the cloth collides with: its particles, its edges as capsules, or its triangles.
+	enum class ClothCollider
+	{
+		None,
+		Particles,
+		Segments,
+		Triangles
+	};
+
+	struct SkinnedClothOptions
+	{
+		Quanta::Math::Vector3 pinDirection = Quanta::Math::Vector3::Zero();   // World space: the particles furthest along it are pinned. Zero pins none
+		ClothCollider collider = ClothCollider::Triangles;
+		float contactRadius = 0.02f;           // m - Particle radius, capsule radius or surface thickness
+		bool selfCollision = false;
+		float distanceCompliance = 0.0f;       // Stretch: 0 is inextensible
+		float bendCompliance = 250.0f;         // Bend: higher is softer
 	};
 
 	inline bool SpawnSkinnedSoftbody(Quanta::PhysicsWorld& world, const char* tetMeshPath, const char* surfaceMeshPath, float scale, float mass,
@@ -66,11 +86,17 @@ namespace QuantaRenderer::Demos::Utilities
 
 	// The particles furthest along 'pinDirection' (world space) are pinned, e.g. up for a curtain.
 	inline bool SpawnSkinnedCloth(Quanta::PhysicsWorld& world, const char* simulationMeshPath, const char* renderMeshPath, float mass,
-		const Quanta::Math::Pose& pose, const Quanta::Math::Vector3& pinDirection, Color color, SkinnedCloth& out)
+		const Quanta::Math::Pose& pose, Color color, SkinnedCloth& out, const SkinnedClothOptions& options = {})
 	{
 		using namespace Quanta;
 
 		Model simulationModel = LoadModel(simulationMeshPath);
+		if (simulationModel.meshCount == 0)
+		{
+			UnloadModel(simulationModel);
+			return false;
+		}
+
 		Mesh& simulationMesh = simulationModel.meshes[0];
 		WeldMeshVertices(simulationMesh);
 
@@ -86,16 +112,19 @@ namespace QuantaRenderer::Demos::Utilities
 		if (result != ClothResult::Success)
 			return false;
 
-		float furthest = -std::numeric_limits<float>::max();
-		for (const auto& particle : desc.particles)
-			furthest = std::max(furthest, Math::Vector3::Dot(pose.rotation.Rotate(particle.position), pinDirection));
+		if (options.pinDirection.LengthSqr() > 0.0f)
+		{
+			float furthest = -std::numeric_limits<float>::max();
+			for (const auto& particle : desc.particles)
+				furthest = std::max(furthest, Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection));
 
-		for (auto& particle : desc.particles)
-			if (Math::Vector3::Dot(pose.rotation.Rotate(particle.position), pinDirection) >= furthest - 1e-3f)
-				particle.inverseMass = 0.0f;
+			for (auto& particle : desc.particles)
+				if (Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection) >= furthest - 1e-3f)
+					particle.inverseMass = 0.0f;
+		}
 
-		desc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;
-		desc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
+		desc.physicsMaterials[0].distanceConstraintCompliance = options.distanceCompliance;
+		desc.physicsMaterials[0].dihedralBendConstraintCompliance = options.bendCompliance;
 
 		out.color = color;
 		out.model = LoadModel(renderMeshPath);
@@ -108,7 +137,38 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		out.body = world.Add(desc, pose);
-		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, triangles, 0.02f, false, true))));
+		out.collider = ColliderHandle();
+
+		ShapeHandle shape;
+		switch (options.collider)
+		{
+		case ClothCollider::None:
+			return true;
+
+		case ClothCollider::Particles:
+			shape = world.Add(SoftbodyParticlesShapeDescription(out.body, options.contactRadius, options.selfCollision));
+			break;
+
+		case ClothCollider::Segments:
+		{
+			// The cloth's edges: one per distance constraint.
+			std::vector<uint32_t> segments;
+			segments.reserve(desc.distanceConstraints.size() * 2);
+			for (const DistanceConstraintDescription& edge : desc.distanceConstraints)
+			{
+				segments.push_back((uint32_t)edge.particleAIndex);
+				segments.push_back((uint32_t)edge.particleBIndex);
+			}
+			shape = world.Add(SoftbodySegmentsShapeDescription(out.body, segments, options.contactRadius, options.selfCollision));
+			break;
+		}
+
+		case ClothCollider::Triangles:
+			shape = world.Add(SoftbodyTrianglesShapeDescription(out.body, triangles, options.contactRadius, options.selfCollision, true));
+			break;
+		}
+
+		out.collider = world.Add(ColliderDescription(out.body, shape));
 		return true;
 	}
 
