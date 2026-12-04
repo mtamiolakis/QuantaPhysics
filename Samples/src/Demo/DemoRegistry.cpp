@@ -31,6 +31,7 @@
 
 // Events
 #include <Demo/Events/ContactEventsDemo.h>
+#include <Demo/Events/TriggerEventsDemo.h>
 
 // Queries
 #include <Demo/Queries/Raycasts.h>
@@ -67,6 +68,7 @@ namespace QuantaRenderer::Demos
 		{ "Forces", "Demolition", &Create<Demolition> },
 
 		{ "Events", "Contact Events", &Create<ContactEventsDemo> },
+		{ "Events", "Trigger Events", &Create<TriggerEventsDemo> },
 
 		{ "Queries", "Overlaps", &Create<Overlaps> },
 		{ "Queries", "Raycasts", &Create<Raycasts> },
