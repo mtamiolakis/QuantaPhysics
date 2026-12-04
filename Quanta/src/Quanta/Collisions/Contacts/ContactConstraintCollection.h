@@ -242,7 +242,7 @@ namespace Quanta
 		template <typename T>
 		ContactConstraintHandle Add(const T& contactConstraint)
 		{
-			static_assert(!IsSoftElementContact<T>, "Soft element contacts have no handles: use AppendElement");
+			static_assert(!IsSoftElementContact<T>, "oft element contacts have no handles: they are appended to their set's type array");
 
 			const ContactConstraintHandle handle(idPool.Get());
 
