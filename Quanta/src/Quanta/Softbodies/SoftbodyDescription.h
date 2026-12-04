@@ -47,11 +47,26 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 	};
 
+	// Resists bending between two segments that share a particle.
+	// Keeps the middle particle at 'restHeight' from the three particles' centroid.
+	struct SegmentBendConstraintDescription
+	{
+		// Segments are (A-B) and (B-C)
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+		int particleCIndex = 0;
+
+		float restHeight = 0;       // The middle particle's distance from the centroid at rest, in metres
+
+		int physicsMaterialIndex = 0;
+	};
+
 	struct QUANTA_API SoftPhysicsMaterialDescription {
 
 		float volumeConstraintCompliance;
 		float distanceConstraintCompliance;
 		float dihedralBendConstraintCompliance;
+		float segmentBendConstraintCompliance;
 
 		static SoftPhysicsMaterialDescription Default()
 		{
@@ -60,6 +75,7 @@ namespace Quanta {
 			m.volumeConstraintCompliance = 0.0001f;
 			m.distanceConstraintCompliance = 0.1f;
 			m.dihedralBendConstraintCompliance = 100.0f;
+			m.segmentBendConstraintCompliance = 0.01f;
 
 			return m;
 		}
@@ -76,6 +92,8 @@ namespace Quanta {
 
 		std::vector<DihedralBendConstraintDescription> dihedralBendConstraints;
 
+		std::vector<SegmentBendConstraintDescription> segmentBendConstraints;
+
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		float particleDamping = 0.1f;
@@ -89,6 +107,7 @@ namespace Quanta {
 			this->distanceConstraints = {};
 			this->volumeConstraints = {};
 			this->dihedralBendConstraints = {};
+			this->segmentBendConstraints = {};
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
