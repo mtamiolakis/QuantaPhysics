@@ -46,6 +46,14 @@ namespace Quanta
 		float compliance;
 	};
 
+	struct SegmentBendConstraint
+	{
+		uint32_t a, b, c; // b the shared (middle) particle, a and c the ends
+
+		float restHeight; // The middle particle's distance from the centroid at rest
+		float compliance;
+	};
+
 	// For selecting unique faces, during surface extraction for collision.
 	struct Face
 	{
