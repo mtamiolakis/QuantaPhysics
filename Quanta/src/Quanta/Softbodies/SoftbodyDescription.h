@@ -35,6 +35,24 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 	};
 
+	// Stable Neo-Hookean elasticity of a tetrahedron (Macklin & Müller 2021).
+	struct TetrahedronElasticityConstraintDescription
+	{
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+		int particleCIndex = 0;
+		int particleDIndex = 0;
+
+		Math::Matrix3x3 invRestEdges = Math::Matrix3x3::Identity();   // Inverse of the rest edge matrix [b - a, c - a, d - a]
+		float restVolume = 0;
+
+		int physicsMaterialIndex = 0;
+
+		// The rest shape from the corners' rest positions, in the body's local space.
+		static TetrahedronElasticityConstraintDescription FromRestPositions(int a, int b, int c, int d,
+			const Math::Vector3& pa, const Math::Vector3& pb, const Math::Vector3& pc, const Math::Vector3& pd, int physicsMaterialIndex = 0);
+	};
+
 	struct DihedralBendConstraintDescription
 	{
 		int particleAIndex = 0;
@@ -67,6 +85,10 @@ namespace Quanta {
 		float distanceConstraintCompliance;
 		float dihedralBendConstraintCompliance;
 		float segmentBendConstraintCompliance;
+		float tetrahedronElasticityYoungModulus;          // Pa: resistance to stretching and shearing
+		float tetrahedronElasticityPoissonRatio;          // In (0, 0.5): how much it keeps its volume, closer to 0.5 is less compressible
+		float tetrahedronElasticityHydrostaticDamping;    // s: resistance to fast volume change, 0 for none
+		float tetrahedronElasticityDeviatoricDamping;     // s: resistance to fast shape change, 0 for none
 
 		static SoftPhysicsMaterialDescription Default()
 		{
@@ -76,6 +98,11 @@ namespace Quanta {
 			m.distanceConstraintCompliance = 0.1f;
 			m.dihedralBendConstraintCompliance = 100.0f;
 			m.segmentBendConstraintCompliance = 0.01f;
+			m.tetrahedronElasticityYoungModulus = 50000.0f;
+			m.tetrahedronElasticityPoissonRatio = 0.45f;
+			m.tetrahedronElasticityHydrostaticDamping = 0.0f;
+			m.tetrahedronElasticityDeviatoricDamping = 0.0f;
+
 
 			return m;
 		}
@@ -94,6 +121,8 @@ namespace Quanta {
 
 		std::vector<SegmentBendConstraintDescription> segmentBendConstraints;
 
+		std::vector<TetrahedronElasticityConstraintDescription> tetrahedronElasticityConstraints;
+
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		float particleDamping = 0.1f;
@@ -108,6 +137,7 @@ namespace Quanta {
 			this->tetrahedronVolumeConstraints = {};
 			this->dihedralBendConstraints = {};
 			this->segmentBendConstraints = {};
+			this->tetrahedronElasticityConstraints = {};
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
