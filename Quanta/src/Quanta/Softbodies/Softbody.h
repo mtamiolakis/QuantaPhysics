@@ -61,7 +61,6 @@ namespace Quanta
 		Math::Matrix3x3 invRestEdges;      // Inverse of the rest edge matrix [b - a, c - a, d - a]
 		float restVolume;
 
-		float restDeterminant;             // γ = 1 + μ / λ: the hydrostatic constraint's target, so the rest shape has no stress
 		float hydrostaticCompliance;       // 1 / (λ * restVolume)
 		float deviatoricCompliance;        // 1 / (μ * restVolume)
 		float hydrostaticDamping;          // β (s)
@@ -353,7 +352,7 @@ namespace Quanta
 			return (int)tetrahedronElasticityConstraints.size();
 		}
 
-		// Converts the material's Young's modulus and Poisson ratio into the constraint's targets and compliances.
+		// Converts the material's Young's modulus and Poisson ratio into the constraint's compliances.
 		static void ApplyTetrahedronElasticityMaterial(TetrahedronElasticityConstraint& c, const SoftPhysicsMaterialDescription& material)
 		{
 			const float E = material.tetrahedronElasticityYoungModulus;
@@ -362,7 +361,6 @@ namespace Quanta
 			const float mu = E / (2.0f * (1.0f + nu));
 			const float lambda = E * nu / ((1.0f + nu) * (1.0f - 2.0f * nu));
 
-			c.restDeterminant = 1.0f + mu / lambda;
 			c.hydrostaticCompliance = 1.0f / (lambda * c.restVolume);
 			c.deviatoricCompliance = 1.0f / (mu * c.restVolume);
 			c.hydrostaticDamping = material.tetrahedronElasticityHydrostaticDamping;

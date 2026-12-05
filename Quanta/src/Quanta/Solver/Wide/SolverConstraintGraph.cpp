@@ -94,7 +94,7 @@ namespace Quanta
 
 		template <typename T>
 		void AddConstraints(SolverConstraintTypeSet<T, Simd::kWidth>& set, const std::vector<T>& source, const std::vector<uint32_t>& handleToIndex,
-			Particle* particles, std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, std::vector<uint32_t>& ids)
+			Particle* particles, const Math::Vector3* previousPositions, std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, std::vector<uint32_t>& ids)
 		{
 			constexpr int N = SolverConstraintTraits<T>::kParticles;
 
@@ -117,16 +117,20 @@ namespace Quanta
 				}
 
 				Particle* lanes[N];
+				const Math::Vector3* previous[N];
 				for (int k = 0; k < N; k++)
+				{
 					lanes[k] = &particles[indices[k]];
+					previous[k] = &previousPositions[indices[k]];
+				}
 
-				ids[handle] = set.Add(colour, lanes, constraint);
+				ids[handle] = set.Add(colour, lanes, constraint, previous);
 			}
 		}
 
 		template <typename T>
 		void UpdateConstraint(SolverConstraintTypeSet<T, Simd::kWidth>& set, const std::vector<T>& source, const std::vector<uint32_t>& handleToIndex,
-			Particle* particles, const std::vector<uint32_t>& ids, const size_t handle)
+			Particle* particles, const Math::Vector3* previousPositions, const std::vector<uint32_t>& ids, const size_t handle)
 		{
 			constexpr int N = SolverConstraintTraits<T>::kParticles;
 
@@ -136,10 +140,14 @@ namespace Quanta
 			GetParticleIndices(constraint, indices);
 
 			Particle* lanes[N];
+			const Math::Vector3* previous[N];
 			for (int k = 0; k < N; k++)
+			{
 				lanes[k] = &particles[indices[k]];
+				previous[k] = &previousPositions[indices[k]];
+			}
 
-			set.Update(ids[handle], lanes, constraint);
+			set.Update(ids[handle], lanes, constraint, previous);
 		}
 	}
 
@@ -158,19 +166,19 @@ namespace Quanta
 		record.jointColours.resize(body.particles.size(), 0ull);
 
 		AddConstraints(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.distanceIds);
+			body.particles.data(), body.prevPos.data(), record.particleColours, record.jointColours, record.distanceIds);
 
 		AddConstraints(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.tetrahedronVolumeIds);
+			body.particles.data(), body.prevPos.data(), record.particleColours, record.jointColours, record.tetrahedronVolumeIds);
 
 		AddConstraints(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.dihedralBendIds);
+			body.particles.data(), body.prevPos.data(), record.particleColours, record.jointColours, record.dihedralBendIds);
 
 		AddConstraints(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.segmentBendIds);
+			body.particles.data(), body.prevPos.data(), record.particleColours, record.jointColours, record.segmentBendIds);
 
 		AddConstraints(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.tetrahedronElasticityIds);
+			body.particles.data(), body.prevPos.data(), record.particleColours, record.jointColours, record.tetrahedronElasticityIds);
 	}
 
 	void SolverConstraintGraph::RemoveSoftbody(const SoftbodyHandle handle)
@@ -225,7 +233,7 @@ namespace Quanta
 		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.distanceIds.size(), "Distance constraint handle out of range");
 
 		UpdateConstraint(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
-			body.particles.data(), record.distanceIds, (size_t)constraintHandle);
+			body.particles.data(), body.prevPos.data(), record.distanceIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
@@ -237,7 +245,7 @@ namespace Quanta
 		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.tetrahedronVolumeIds.size(), "Tetrahedron volume constraint handle out of range");
 
 		UpdateConstraint(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
-			body.particles.data(), record.tetrahedronVolumeIds, (size_t)constraintHandle);
+			body.particles.data(), body.prevPos.data(), record.tetrahedronVolumeIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateDihedralBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
@@ -249,7 +257,7 @@ namespace Quanta
 		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.dihedralBendIds.size(), "Dihedral bend constraint handle out of range");
 
 		UpdateConstraint(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
-			body.particles.data(), record.dihedralBendIds, (size_t)constraintHandle);
+			body.particles.data(), body.prevPos.data(), record.dihedralBendIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateSegmentBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
@@ -261,7 +269,7 @@ namespace Quanta
 		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.segmentBendIds.size(), "Segment bend constraint handle out of range");
 
 		UpdateConstraint(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
-			body.particles.data(), record.segmentBendIds, (size_t)constraintHandle);
+			body.particles.data(), body.prevPos.data(), record.segmentBendIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateTetrahedronElasticityConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
@@ -273,7 +281,7 @@ namespace Quanta
 		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.tetrahedronElasticityIds.size(), "Tetrahedron elasticity constraint handle out of range");
 
 		UpdateConstraint(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
-			body.particles.data(), record.tetrahedronElasticityIds, (size_t)constraintHandle);
+			body.particles.data(), body.prevPos.data(), record.tetrahedronElasticityIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateSoftbodyConstraints(const SoftbodyHandle handle, Softbody& body)
@@ -285,23 +293,23 @@ namespace Quanta
 
 		for (size_t i = 0; i < record.distanceIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
-				body.particles.data(), record.distanceIds, i);
+				body.particles.data(), body.prevPos.data(), record.distanceIds, i);
 
 		for (size_t i = 0; i < record.tetrahedronVolumeIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
-				body.particles.data(), record.tetrahedronVolumeIds, i);
+				body.particles.data(), body.prevPos.data(), record.tetrahedronVolumeIds, i);
 
 		for (size_t i = 0; i < record.dihedralBendIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
-				body.particles.data(), record.dihedralBendIds, i);
+				body.particles.data(), body.prevPos.data(), record.dihedralBendIds, i);
 
 		for (size_t i = 0; i < record.segmentBendIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
-				body.particles.data(), record.segmentBendIds, i);
+				body.particles.data(), body.prevPos.data(), record.segmentBendIds, i);
 
 		for (size_t i = 0; i < record.tetrahedronElasticityIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
-				body.particles.data(), record.tetrahedronElasticityIds, i);
+				body.particles.data(), body.prevPos.data(), record.tetrahedronElasticityIds, i);
 	}
 
 	int SolverConstraintGraph::GatherJointMasks(const SolverConstraintNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)
