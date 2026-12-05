@@ -662,6 +662,7 @@ namespace QuantaRenderer::UI
 		Row("Distance constraints", "%d", ref.DistanceConstraintCount());
 		Row("Volume constraints", "%d", ref.VolumeConstraintCount());
 		Row("DihedralBend constraints", "%d", ref.DihedralBendConstraintCount());
+		Row("SegmentBend constraints", "%d", ref.SegmentBendConstraintCount());
 
 
 		// Where it is: the average of its particles. Moving a whole softbody has no engine function yet: read-only.
