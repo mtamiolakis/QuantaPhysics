@@ -303,6 +303,11 @@ namespace Quanta
 		solverConstraints->UpdateSegmentBendConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
 	}
 
+	void XPBDSolver::UpdateTetrahedronElasticityConstraint(const SoftbodyHandle handle, const int constraintHandle)
+	{
+		solverConstraints->UpdateTetrahedronElasticityConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
+	}
+
 	void XPBDSolver::AddJointConstraint(const JointHandle handle)
 	{
 		if (jointCollection.handleToMemoryLocation[handle].GetSetIndex() != 0)

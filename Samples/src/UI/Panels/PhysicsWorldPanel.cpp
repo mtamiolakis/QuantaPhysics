@@ -67,6 +67,7 @@ namespace QuantaRenderer::UI
 		optionsChanged |= ImGui::Checkbox("Solve Tetrahedron Volume Constraints", &options.solveTetrahedronVolumeConstraints);
 		optionsChanged |= ImGui::Checkbox("Solve Dihedral Bend Constraints", &options.solveDihedralBendConstraints);
 		optionsChanged |= ImGui::Checkbox("Solve Segment Bend Constraints", &options.solveSegmentBendConstraints);
+		optionsChanged |= ImGui::Checkbox("Solve Tetrahedron Elasticity Constraints", &options.solveTetrahedronElasticityConstraints);
 
 		ImGui::SeparatorText("Forces");
 
