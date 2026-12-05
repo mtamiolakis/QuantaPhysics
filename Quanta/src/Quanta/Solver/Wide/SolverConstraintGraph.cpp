@@ -50,7 +50,7 @@ namespace Quanta
 			indices[1] = constraint.b;
 		}
 
-		void GetParticleIndices(const VolumeConstraint& constraint, uint32_t* indices)
+		void GetParticleIndices(const TetrahedronVolumeConstraint& constraint, uint32_t* indices)
 		{
 			indices[0] = constraint.a;
 			indices[1] = constraint.b;
@@ -152,8 +152,8 @@ namespace Quanta
 		AddConstraints(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
 			body.particles.data(), record.particleColours, record.jointColours, record.distanceIds);
 
-		AddConstraints(constraints.GetTypeSet<VolumeConstraint>(), body.volumeConstraints, body.volumeConstraintHandleToIndex,
-			body.particles.data(), record.particleColours, record.jointColours, record.volumeIds);
+		AddConstraints(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
+			body.particles.data(), record.particleColours, record.jointColours, record.tetrahedronVolumeIds);
 
 		AddConstraints(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,
 			body.particles.data(), record.particleColours, record.jointColours, record.dihedralBendIds);
@@ -174,9 +174,9 @@ namespace Quanta
 		for (size_t i = record.distanceIds.size(); i > 0; i--)
 			distances.Remove(record.distanceIds[i - 1]);
 
-		auto& volumes = constraints.GetTypeSet<VolumeConstraint>();
-		for (size_t i = record.volumeIds.size(); i > 0; i--)
-			volumes.Remove(record.volumeIds[i - 1]);
+		auto& volumes = constraints.GetTypeSet<TetrahedronVolumeConstraint>();
+		for (size_t i = record.tetrahedronVolumeIds.size(); i > 0; i--)
+			volumes.Remove(record.tetrahedronVolumeIds[i - 1]);
 
 		auto& bends = constraints.GetTypeSet<DihedralBendConstraint>();
 		for (size_t i = record.dihedralBendIds.size(); i > 0; i--)
@@ -188,7 +188,7 @@ namespace Quanta
 
 		record.inGraph = false;
 		record.distanceIds.clear();
-		record.volumeIds.clear();
+		record.tetrahedronVolumeIds.clear();
 		record.dihedralBendIds.clear();
 		record.segmentBendIds.clear();
 		record.particleColours.clear();
@@ -212,16 +212,16 @@ namespace Quanta
 			body.particles.data(), record.distanceIds, (size_t)constraintHandle);
 	}
 
-	void SolverConstraintGraph::UpdateVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
+	void SolverConstraintGraph::UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
 	{
 		if (!ContainsSoftbody(handle))
 			return;
 
 		const SoftbodyRecord& record = softbodies[(size_t)(int)handle];
-		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.volumeIds.size(), "Volume constraint handle out of range");
+		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.tetrahedronVolumeIds.size(), "Tetrahedron volume constraint handle out of range");
 
-		UpdateConstraint(constraints.GetTypeSet<VolumeConstraint>(), body.volumeConstraints, body.volumeConstraintHandleToIndex,
-			body.particles.data(), record.volumeIds, (size_t)constraintHandle);
+		UpdateConstraint(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
+			body.particles.data(), record.tetrahedronVolumeIds, (size_t)constraintHandle);
 	}
 
 	void SolverConstraintGraph::UpdateDihedralBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
@@ -259,9 +259,9 @@ namespace Quanta
 			UpdateConstraint(constraints.GetTypeSet<DistanceConstraint>(), body.distanceConstraints, body.distanceConstraintHandleToIndex,
 				body.particles.data(), record.distanceIds, i);
 
-		for (size_t i = 0; i < record.volumeIds.size(); i++)
-			UpdateConstraint(constraints.GetTypeSet<VolumeConstraint>(), body.volumeConstraints, body.volumeConstraintHandleToIndex,
-				body.particles.data(), record.volumeIds, i);
+		for (size_t i = 0; i < record.tetrahedronVolumeIds.size(); i++)
+			UpdateConstraint(constraints.GetTypeSet<TetrahedronVolumeConstraint>(), body.tetrahedronVolumeConstraints, body.tetrahedronVolumeConstraintHandleToIndex,
+				body.particles.data(), record.tetrahedronVolumeIds, i);
 
 		for (size_t i = 0; i < record.dihedralBendIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<DihedralBendConstraint>(), body.dihedralConstraints, body.dihedralConstraintHandleToIndex,

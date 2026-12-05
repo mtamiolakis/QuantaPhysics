@@ -30,7 +30,7 @@ namespace Quanta
 
 	};
 
-	struct VolumeConstraint
+	struct TetrahedronVolumeConstraint
 	{
 		uint32_t a, b, c, d; // Particle indices
 
@@ -143,9 +143,9 @@ namespace Quanta
 		std::vector<DistanceConstraint> distanceConstraints;
 
 		// Volume Constraints
-		std::vector<uint32_t> volumeConstraintHandleToIndex;
-		std::vector<uint32_t> volumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
-		std::vector<VolumeConstraint> volumeConstraints;
+		std::vector<uint32_t> tetrahedronVolumeConstraintHandleToIndex;
+		std::vector<uint32_t> tetrahedronVolumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
+		std::vector<TetrahedronVolumeConstraint> tetrahedronVolumeConstraints;
 
 		// Dihedral Bend Constraints
 		std::vector<uint32_t> dihedralConstraintHandleToIndex;
@@ -176,7 +176,7 @@ namespace Quanta
 			particles.reserve(desc.particles.size());
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
-			volumeConstraints.reserve(desc.volumeConstraints.size());
+			tetrahedronVolumeConstraints.reserve(desc.tetrahedronVolumeConstraints.size());
 			dihedralConstraints.reserve(desc.dihedralBendConstraints.size());
 			segmentBendConstraints.reserve(desc.segmentBendConstraints.size());
 
@@ -230,17 +230,17 @@ namespace Quanta
 			// Volume Constraints
 			{
 				int index = 0;
-				const VolumeConstraintDescription* volDesc = nullptr;
+				const TetrahedronVolumeConstraintDescription* volDesc = nullptr;
 
 				// Add constraints into one big set.
-				for (int i = 0; i < desc.volumeConstraints.size(); i++)
+				for (int i = 0; i < desc.tetrahedronVolumeConstraints.size(); i++)
 				{
-					index = volumeConstraints.size();
-					volDesc = &desc.volumeConstraints[i];
-					volumeConstraintHandleToIndex.push_back(index);
+					index = tetrahedronVolumeConstraints.size();
+					volDesc = &desc.tetrahedronVolumeConstraints[i];
+					tetrahedronVolumeConstraintHandleToIndex.push_back(index);
 
-					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance * 36.0f });
-					volumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
+					tetrahedronVolumeConstraints.push_back(TetrahedronVolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].tetrahedronVolumeConstraintCompliance * 36.0f });
+					tetrahedronVolumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
 				}
 			}
 
@@ -291,9 +291,9 @@ namespace Quanta
 			return (int)distanceConstraints.size();
 		}
 
-		inline int VolumeConstraintCount() const
+		inline int TetrahedronVolumeConstraintCount() const
 		{
-			return (int)volumeConstraints.size();
+			return (int)tetrahedronVolumeConstraints.size();
 		}
 
 		inline int DihedralBendConstraintCount() const
@@ -325,12 +325,12 @@ namespace Quanta
 			}
 
 			// Apply materials in volume constraints
-			for (int volHandle = 0; volHandle < VolumeConstraintCount(); volHandle++)
+			for (int volHandle = 0; volHandle < TetrahedronVolumeConstraintCount(); volHandle++)
 			{
-				int index = volumeConstraintHandleToIndex[volHandle];
-				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
+				int index = tetrahedronVolumeConstraintHandleToIndex[volHandle];
+				mat = &physicsMaterials[tetrahedronVolumeConstraintHandleToMaterialIndex[volHandle]];
 
-				volumeConstraints[index].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
+				tetrahedronVolumeConstraints[index].compliance = mat->tetrahedronVolumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
 			}
 
 			// Apply materials in dihedral bend constraints
@@ -356,13 +356,13 @@ namespace Quanta
 		SoftbodyView GetView() const
 		{
 			const size_t particleCount = particles.size();
-			const size_t tetCount = volumeConstraints.size();
+			const size_t tetCount = tetrahedronVolumeConstraints.size();
 
 			return SoftbodyView{
 				SoftbodyView::StridedArrayView(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
 				SoftbodyView::StridedArrayView(prevPos.data(), sizeof(Math::Vector3), particleCount),
 				SoftbodyView::StridedArrayView(vel.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(tetCount ? &volumeConstraints[0].a : nullptr, sizeof(VolumeConstraint), tetCount)
+				SoftbodyView::StridedArrayView(tetCount ? &tetrahedronVolumeConstraints[0].a : nullptr, sizeof(TetrahedronVolumeConstraint), tetCount)
 			};
 		}
 

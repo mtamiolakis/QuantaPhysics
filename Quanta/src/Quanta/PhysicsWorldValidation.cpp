@@ -106,7 +106,7 @@ namespace Quanta
 		for (const SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
 		{
 			QT_ASSERT(IsNonNegative(material.distanceConstraintCompliance), "A soft physics material's distance compliance can't be negative");
-			QT_ASSERT(IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's volume compliance can't be negative");
+			QT_ASSERT(IsNonNegative(material.tetrahedronVolumeConstraintCompliance), "A soft physics material's volume compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's dihedral bend compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.segmentBendConstraintCompliance), "A soft physics material's segment bend compliance can't be negative");
 		}
@@ -122,15 +122,15 @@ namespace Quanta
 			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A distance constraint's material index is out of range");
 		}
 
-		for (const VolumeConstraintDescription& c : desc.volumeConstraints)
+		for (const TetrahedronVolumeConstraintDescription& c : desc.tetrahedronVolumeConstraints)
 		{
 			QT_ASSERT(IsIndex(c.particleAIndex, particleCount) && IsIndex(c.particleBIndex, particleCount)
-				&& IsIndex(c.particleCIndex, particleCount) && IsIndex(c.particleDIndex, particleCount), "A volume constraint's particle index is out of range");
+				&& IsIndex(c.particleCIndex, particleCount) && IsIndex(c.particleDIndex, particleCount), "A tetrahedron volume constraint's particle index is out of range");
 			QT_ASSERT(c.particleAIndex != c.particleBIndex && c.particleAIndex != c.particleCIndex && c.particleAIndex != c.particleDIndex
 				&& c.particleBIndex != c.particleCIndex && c.particleBIndex != c.particleDIndex && c.particleCIndex != c.particleDIndex,
-				"A volume constraint uses the same particle twice");
-			QT_ASSERT(IsFinite(c.restVolume), "A volume constraint's rest volume must be finite");
-			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A volume constraint's material index is out of range");
+				"A tetrahedron volume constraint uses the same particle twice");
+			QT_ASSERT(IsFinite(c.restVolume), "A tetrahedron volume constraint's rest volume must be finite");
+			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A tetrahedron volume constraint's material index is out of range");
 		}
 
 		for (const DihedralBendConstraintDescription& c : desc.dihedralBendConstraints)

@@ -78,7 +78,7 @@ namespace Quanta
 
 #ifdef QT_ENABLE_DIAGNOSTICS
 		// A body with constraints but some particles outside all of them: those fall away on their own, usually an import mistake.
-		if (!desc.distanceConstraints.empty() || !desc.volumeConstraints.empty() || !desc.dihedralBendConstraints.empty() || !desc.segmentBendConstraints.empty())
+		if (!desc.distanceConstraints.empty() || !desc.tetrahedronVolumeConstraints.empty() || !desc.dihedralBendConstraints.empty() || !desc.segmentBendConstraints.empty())
 		{
 			std::vector<uint8_t> used(desc.particles.size(), 0);
 			auto mark = [&](int i) { if (i >= 0 && (size_t)i < used.size()) used[i] = 1; };
@@ -88,7 +88,7 @@ namespace Quanta
 				mark(c.particleAIndex);
 				mark(c.particleBIndex);
 			}
-			for (const VolumeConstraintDescription& c : desc.volumeConstraints)
+			for (const TetrahedronVolumeConstraintDescription& c : desc.tetrahedronVolumeConstraints)
 			{
 				mark(c.particleAIndex);
 				mark(c.particleBIndex);

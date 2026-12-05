@@ -263,7 +263,7 @@ namespace
 	{
 		std::vector<Particle> particles;
 		std::vector<DistanceConstraint> distances;
-		std::vector<VolumeConstraint> volumes;
+		std::vector<TetrahedronVolumeConstraint> volumes;
 
 		CollectionScene(const int distanceCount, const int volumeCount)
 		{
@@ -297,10 +297,10 @@ namespace
 				collection.GetTypeSet<DistanceConstraint>().Add(0u, lane, c);
 			}
 
-			for (const VolumeConstraint& c : volumes)
+			for (const TetrahedronVolumeConstraint& c : volumes)
 			{
 				Particle* lane[4] = { &particles[c.a], &particles[c.b], &particles[c.c], &particles[c.d] };
-				collection.GetTypeSet<VolumeConstraint>().Add(0u, lane, c);
+				collection.GetTypeSet<TetrahedronVolumeConstraint>().Add(0u, lane, c);
 			}
 		}
 	};
@@ -334,8 +334,8 @@ TEST_SUITE("Solver constraint storage")
 
 		for (const DistanceConstraint& c : scalar.distances)
 			ConstraintSolvers::SolveDistanceConstraint(scalar.particles[c.a], scalar.particles[c.b], c.restDistance, c.compliance, kInvDtSqr);
-		for (const VolumeConstraint& c : scalar.volumes)
-			ConstraintSolvers::SolveVolumeConstraint(scalar.particles[c.a], scalar.particles[c.b], scalar.particles[c.c], scalar.particles[c.d], c.restVolume6, c.compliance, kInvDtSqr);
+		for (const TetrahedronVolumeConstraint& c : scalar.volumes)
+			ConstraintSolvers::SolveTetrahedronVolumeConstraint(scalar.particles[c.a], scalar.particles[c.b], scalar.particles[c.c], scalar.particles[c.d], c.restVolume6, c.compliance, kInvDtSqr);
 
 		for (size_t i = 0; i < wide.particles.size(); i++)
 		{

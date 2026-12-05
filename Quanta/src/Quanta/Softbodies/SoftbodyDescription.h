@@ -23,7 +23,7 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 	};
 
-	struct VolumeConstraintDescription
+	struct TetrahedronVolumeConstraintDescription
 	{
 		int particleAIndex = 0;
 		int particleBIndex = 0;
@@ -63,7 +63,7 @@ namespace Quanta {
 
 	struct QUANTA_API SoftPhysicsMaterialDescription {
 
-		float volumeConstraintCompliance;
+		float tetrahedronVolumeConstraintCompliance;
 		float distanceConstraintCompliance;
 		float dihedralBendConstraintCompliance;
 		float segmentBendConstraintCompliance;
@@ -72,7 +72,7 @@ namespace Quanta {
 		{
 			SoftPhysicsMaterialDescription m;
 
-			m.volumeConstraintCompliance = 0.0001f;
+			m.tetrahedronVolumeConstraintCompliance = 0.0001f;
 			m.distanceConstraintCompliance = 0.1f;
 			m.dihedralBendConstraintCompliance = 100.0f;
 			m.segmentBendConstraintCompliance = 0.01f;
@@ -88,7 +88,7 @@ namespace Quanta {
 
 		std::vector<DistanceConstraintDescription> distanceConstraints;
 		
-		std::vector<VolumeConstraintDescription> volumeConstraints;
+		std::vector<TetrahedronVolumeConstraintDescription> tetrahedronVolumeConstraints;
 
 		std::vector<DihedralBendConstraintDescription> dihedralBendConstraints;
 
@@ -105,7 +105,7 @@ namespace Quanta {
 		SoftbodyDescription() {
 			this->particles = {};
 			this->distanceConstraints = {};
-			this->volumeConstraints = {};
+			this->tetrahedronVolumeConstraints = {};
 			this->dihedralBendConstraints = {};
 			this->segmentBendConstraints = {};
 

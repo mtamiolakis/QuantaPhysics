@@ -340,7 +340,7 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Solves one volume constraint.
-	inline void SolveVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume6, float compliance, float invDtSqr)
+	inline void SolveTetrahedronVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume6, float compliance, float invDtSqr)
 	{
 		// C = 6(V - Vrest), with 6V = dot(cross(pc - pa, pb - pa), pd - pa)
 		// Gradients of C:
