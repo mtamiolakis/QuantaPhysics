@@ -445,6 +445,79 @@ namespace Quanta::ConstraintSolvers
 		c.pos -= (lambda * c.invMass / 3.0f) * n;
 	}
 
+	// Solves one tetrahedron elasticity constraint (stable Neo-Hookean, Macklin & Müller 2021), deviatoric then hydrostatic,
+	// with F = [b - a, c - a, d - a] * invRestEdges: C_D = |F| (Frobenius), C_H = det(F) - restDeterminant.
+	inline void SolveTetrahedronElasticityConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d,
+		const Quanta::TetrahedronElasticityConstraint& constraint, float invDtSqr)
+	{
+		using Quanta::Math::Vector3;
+
+		const Quanta::Math::Matrix3x3& m = constraint.invRestEdges;
+
+		// ---- Deviatoric: resists stretching and shearing ----
+		{
+			const Vector3 e0 = b.pos - a.pos;
+			const Vector3 e1 = c.pos - a.pos;
+			const Vector3 e2 = d.pos - a.pos;
+
+			// F's columns: the edges combined by each column of invRestEdges.
+			const Vector3 f0 = e0 * m[0].x + e1 * m[0].y + e2 * m[0].z;
+			const Vector3 f1 = e0 * m[1].x + e1 * m[1].y + e2 * m[1].z;
+			const Vector3 f2 = e0 * m[2].x + e1 * m[2].y + e2 * m[2].z;
+
+			const float normSqr = f0.LengthSqr() + f1.LengthSqr() + f2.LengthSqr();
+			if (normSqr > 0.0f)
+			{
+				const float norm = std::sqrt(normSqr);
+				const float invNorm = 1.0f / norm;
+
+				// dC/dF = F / |F|: the particles' gradients are the columns of dC/dF * invRestEdgesᵀ.
+				const Vector3 gB = (f0 * m[0].x + f1 * m[1].x + f2 * m[2].x) * invNorm;
+				const Vector3 gC = (f0 * m[0].y + f1 * m[1].y + f2 * m[2].y) * invNorm;
+				const Vector3 gD = (f0 * m[0].z + f1 * m[1].z + f2 * m[2].z) * invNorm;
+				const Vector3 gA = -1.0f * (gB + gC + gD);
+
+				const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() + c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();
+				if (w > 0.0f)
+				{
+					const float lambda = -norm / (w + constraint.deviatoricCompliance * invDtSqr);
+
+					a.pos += lambda * a.invMass * gA;
+					b.pos += lambda * b.invMass * gB;
+					c.pos += lambda * c.invMass * gC;
+					d.pos += lambda * d.invMass * gD;
+				}
+			}
+		}
+
+		// ---- Hydrostatic: resists volume change, from the positions the deviatoric part left ----
+		{
+			const Vector3 e0 = b.pos - a.pos;
+			const Vector3 e1 = c.pos - a.pos;
+			const Vector3 e2 = d.pos - a.pos;
+
+			// det(F) = det(edges) * det(invRestEdges)
+			const float invRestDeterminant = Vector3::Dot(m[0], Vector3::Cross(m[1], m[2]));
+
+			const Vector3 gB = Vector3::Cross(e1, e2) * invRestDeterminant;
+			const Vector3 gC = Vector3::Cross(e2, e0) * invRestDeterminant;
+			const Vector3 gD = Vector3::Cross(e0, e1) * invRestDeterminant;
+			const Vector3 gA = -1.0f * (gB + gC + gD);
+
+			const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() + c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();
+			if (w == 0.0f)
+				return;
+
+			const float error = Vector3::Dot(e0, gB) - constraint.restDeterminant;
+			const float lambda = -error / (w + constraint.hydrostaticCompliance * invDtSqr);
+
+			a.pos += lambda * a.invMass * gA;
+			b.pos += lambda * b.invMass * gB;
+			c.pos += lambda * c.invMass * gC;
+			d.pos += lambda * d.invMass * gD;
+		}
+	}
+
 	// ------------------ Distance joints ---------------
 	// Each keeps the distance between its two points within [minDistance, maxDistance]: when it's outside,
 	// the points are pulled to the nearest end of the range along the line between them.
