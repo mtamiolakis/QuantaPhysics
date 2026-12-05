@@ -18,9 +18,10 @@ namespace Quanta
 	struct Softbody;
 	struct Particle;
 	struct DistanceConstraint;
-	struct VolumeConstraint;
+	struct TetrahedronVolumeConstraint;
 	struct DihedralBendConstraint;
 	struct SegmentBendConstraint;
+	struct TetrahedronElasticityConstraint;
 
 	struct Sphere;
 	struct Box;
@@ -91,7 +92,7 @@ namespace Quanta
 		void SetRestDistance(float restDistance) const;
 	};
 
-	class QUANTA_API VolumeConstraintRef
+	class QUANTA_API TetrahedronVolumeConstraintRef
 	{
 	private:
 		SoftbodyHandle handle;
@@ -100,10 +101,10 @@ namespace Quanta
 
 		Softbody& GetConstraintBody() const;
 
-		VolumeConstraint& GetInternalConstraint() const;
+		TetrahedronVolumeConstraint& GetInternalConstraint() const;
 
 	public:
-		VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
+		TetrahedronVolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
@@ -190,6 +191,43 @@ namespace Quanta
 		void SetRestHeight(float restHeight) const;
 	};
 
+	class QUANTA_API TetrahedronElasticityConstraintRef
+	{
+	private:
+		SoftbodyHandle handle;
+		PhysicsWorld* physicsWorld;
+		int index;
+
+		Softbody& GetConstraintBody() const;
+
+		TetrahedronElasticityConstraint& GetInternalConstraint() const;
+
+	public:
+		TetrahedronElasticityConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
+
+		bool IsValid() const;
+
+		int GetMaterialIndex() const;
+
+		void SetMaterial(int newMaterialIndex) const;
+
+		int GetParticleAIndex() const;
+
+		int GetParticleBIndex() const;
+
+		int GetParticleCIndex() const;
+
+		int GetParticleDIndex() const;
+
+		float GetRestVolume() const;
+
+		// Inverse of the rest edge matrix [b - a, c - a, d - a].
+		Math::Matrix3x3 GetInvRestEdges() const;
+
+		// Sets the rest shape from the corners' rest positions (any rigid placement gives the same shape). Ignored for a flat tetrahedron.
+		void SetRestShape(const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& d) const;
+	};
+
 	class QUANTA_API SoftbodyRef
 	{
 	private:
@@ -223,11 +261,13 @@ namespace Quanta
 
 		int DistanceConstraintCount() const;
 
-		int VolumeConstraintCount() const;
+		int TetrahedronVolumeConstraintCount() const;
 
 		int DihedralBendConstraintCount() const;
 
 		int SegmentBendConstraintCount() const;
+
+		int TetrahedronElasticityConstraintCount() const;
 
 		// --- Sleeping ---
 
@@ -269,9 +309,9 @@ namespace Quanta
 
 		// Used to get the internal volume constraint array.
 		// Volume Constraints here may be reordered to increase performance.
-		// Use the GetVolumeConstraintRef(int) function to get a volume constraint
+		// Use the GetTetrahedronVolumeConstraintRef(int) function to get a volume constraint
 		// based on the initial index of it.
-		const VolumeConstraint* GetInternalVolumeConstraints() const;
+		const TetrahedronVolumeConstraint* GetInternalTetrahedronVolumeConstraints() const;
 
 		/// <summary>
 		/// Gets a reference to a particle.
@@ -292,7 +332,28 @@ namespace Quanta
 		/// </summary>
 		/// <param name="index">The volume constraint index.</param>
 		/// <returns>The reference to the volume constraint.</returns>
-		VolumeConstraintRef GetVolumeConstraintRef(int index) const;
+		TetrahedronVolumeConstraintRef GetTetrahedronVolumeConstraintRef(int index) const;
+
+		/// <summary>
+		/// Gets a reference to a dihedral bend constraint.
+		/// </summary>
+		/// <param name="index">The dihedral bend constraint index.</param>
+		/// <returns>The reference to the dihedral bend constraint.</returns>
+		DihedralBendConstraintRef GetDihedralBendConstraintRef(int index) const;
+
+		/// <summary>
+		/// Gets a reference to a segment bend constraint.
+		/// </summary>
+		/// <param name="index">The segment bend constraint index.</param>
+		/// <returns>The reference to the segment bend constraint.</returns>
+		SegmentBendConstraintRef GetSegmentBendConstraintRef(int index) const;
+
+		/// <summary>
+		/// Gets a reference to a tetrahedron elasticity constraint.
+		/// </summary>
+		/// <param name="index">The tetrahedron elasticity constraint index.</param>
+		/// <returns>The reference to the tetrahedron elasticity constraint.</returns>
+		TetrahedronElasticityConstraintRef GetTetrahedronElasticityConstraintRef(int index) const;
 
 		/// <summary>
 		/// Gets the number of materials this body has.

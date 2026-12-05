@@ -60,7 +60,7 @@ namespace QuantaRenderer::Demos::Utilities
 		for (SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
 		{
 			material.distanceConstraintCompliance = 0.005f;
-			material.volumeConstraintCompliance = 0.0f;
+			material.tetrahedronVolumeConstraintCompliance = 0.0f;
 		}
 
 		// The surface mesh is bound in the file's frame, scaled like the tetrahedra.

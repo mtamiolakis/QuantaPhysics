@@ -67,7 +67,7 @@ namespace
 		for (const auto& e : edges)
 			desc.distanceConstraints.push_back({ e[0], e[1], (corners[e[0]] - corners[e[1]]).Length(), 0 });
 
-		desc.volumeConstraints.push_back({ 0, 1, 2, 3, Math::TetrahedronVolume(corners[0], corners[1], corners[2], corners[3]), 0 });
+		desc.tetrahedronVolumeConstraints.push_back({ 0, 1, 2, 3, Math::TetrahedronVolume(corners[0], corners[1], corners[2], corners[3]), 0 });
 		return desc;
 	}
 

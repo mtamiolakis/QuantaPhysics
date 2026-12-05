@@ -30,7 +30,7 @@ namespace Quanta
 
 	};
 
-	struct VolumeConstraint
+	struct TetrahedronVolumeConstraint
 	{
 		uint32_t a, b, c, d; // Particle indices
 
@@ -52,6 +52,19 @@ namespace Quanta
 
 		float restHeight; // The middle particle's distance from the centroid at rest
 		float compliance;
+	};
+
+	struct TetrahedronElasticityConstraint
+	{
+		uint32_t a, b, c, d;               // Particle indices
+
+		Math::Matrix3x3 invRestEdges;      // Inverse of the rest edge matrix [b - a, c - a, d - a]
+		float restVolume;
+
+		float hydrostaticCompliance;       // 1 / (λ * restVolume)
+		float deviatoricCompliance;        // 1 / (μ * restVolume)
+		float hydrostaticDamping;          // β (s)
+		float deviatoricDamping;           // β (s)
 	};
 
 	// For selecting unique faces, during surface extraction for collision.
@@ -143,9 +156,9 @@ namespace Quanta
 		std::vector<DistanceConstraint> distanceConstraints;
 
 		// Volume Constraints
-		std::vector<uint32_t> volumeConstraintHandleToIndex;
-		std::vector<uint32_t> volumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
-		std::vector<VolumeConstraint> volumeConstraints;
+		std::vector<uint32_t> tetrahedronVolumeConstraintHandleToIndex;
+		std::vector<uint32_t> tetrahedronVolumeConstraintHandleToMaterialIndex;  // The physics material for each volume constraint.
+		std::vector<TetrahedronVolumeConstraint> tetrahedronVolumeConstraints;
 
 		// Dihedral Bend Constraints
 		std::vector<uint32_t> dihedralConstraintHandleToIndex;
@@ -156,6 +169,11 @@ namespace Quanta
 		std::vector<uint32_t> segmentBendConstraintHandleToIndex;
 		std::vector<uint32_t> segmentBendConstraintHandleToMaterialIndex;  // The physics material for each segment bend constraint.
 		std::vector<SegmentBendConstraint> segmentBendConstraints;
+
+		// Tetrahedron Elasticity Constraints
+		std::vector<uint32_t> tetrahedronElasticityConstraintHandleToIndex;
+		std::vector<uint32_t> tetrahedronElasticityConstraintHandleToMaterialIndex;  // The physics material for each tetrahedron elasticity constraint.
+		std::vector<TetrahedronElasticityConstraint> tetrahedronElasticityConstraints;
 
 		// Cold data
 		bool materialsChanged = false;
@@ -176,9 +194,10 @@ namespace Quanta
 			particles.reserve(desc.particles.size());
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
-			volumeConstraints.reserve(desc.volumeConstraints.size());
+			tetrahedronVolumeConstraints.reserve(desc.tetrahedronVolumeConstraints.size());
 			dihedralConstraints.reserve(desc.dihedralBendConstraints.size());
 			segmentBendConstraints.reserve(desc.segmentBendConstraints.size());
+			tetrahedronElasticityConstraints.reserve(desc.tetrahedronElasticityConstraints.size());
 
 			// Add data from description
 			particleDamping = desc.particleDamping;
@@ -230,17 +249,17 @@ namespace Quanta
 			// Volume Constraints
 			{
 				int index = 0;
-				const VolumeConstraintDescription* volDesc = nullptr;
+				const TetrahedronVolumeConstraintDescription* volDesc = nullptr;
 
 				// Add constraints into one big set.
-				for (int i = 0; i < desc.volumeConstraints.size(); i++)
+				for (int i = 0; i < desc.tetrahedronVolumeConstraints.size(); i++)
 				{
-					index = volumeConstraints.size();
-					volDesc = &desc.volumeConstraints[i];
-					volumeConstraintHandleToIndex.push_back(index);
+					index = tetrahedronVolumeConstraints.size();
+					volDesc = &desc.tetrahedronVolumeConstraints[i];
+					tetrahedronVolumeConstraintHandleToIndex.push_back(index);
 
-					volumeConstraints.push_back(VolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].volumeConstraintCompliance * 36.0f });
-					volumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
+					tetrahedronVolumeConstraints.push_back(TetrahedronVolumeConstraint{ (uint32_t)volDesc->particleAIndex, (uint32_t)volDesc->particleBIndex, (uint32_t)volDesc->particleCIndex, (uint32_t)volDesc->particleDIndex, 6.0f * volDesc->restVolume, physicsMaterials[volDesc->physicsMaterialIndex].tetrahedronVolumeConstraintCompliance * 36.0f });
+					tetrahedronVolumeConstraintHandleToMaterialIndex.push_back(volDesc->physicsMaterialIndex);
 				}
 			}
 
@@ -277,6 +296,28 @@ namespace Quanta
 				}
 			}
 
+			// Tetrahedron Elasticity Constraints
+			{
+				for (int i = 0; i < desc.tetrahedronElasticityConstraints.size(); i++)
+				{
+					const TetrahedronElasticityConstraintDescription& cdesc = desc.tetrahedronElasticityConstraints[i];
+
+					tetrahedronElasticityConstraintHandleToIndex.push_back((uint32_t)tetrahedronElasticityConstraints.size());
+					tetrahedronElasticityConstraintHandleToMaterialIndex.push_back((uint32_t)cdesc.physicsMaterialIndex);
+
+					TetrahedronElasticityConstraint c;
+					c.a = (uint32_t)cdesc.particleAIndex;
+					c.b = (uint32_t)cdesc.particleBIndex;
+					c.c = (uint32_t)cdesc.particleCIndex;
+					c.d = (uint32_t)cdesc.particleDIndex;
+					c.invRestEdges = cdesc.invRestEdges;
+					c.restVolume = cdesc.restVolume;
+					ApplyTetrahedronElasticityMaterial(c, physicsMaterials[cdesc.physicsMaterialIndex]);
+
+					tetrahedronElasticityConstraints.push_back(c);
+				}
+			}
+
 			// Generate neighbor data
 			neighbors.Build(distanceConstraints, particles.size());
 		}
@@ -291,9 +332,9 @@ namespace Quanta
 			return (int)distanceConstraints.size();
 		}
 
-		inline int VolumeConstraintCount() const
+		inline int TetrahedronVolumeConstraintCount() const
 		{
-			return (int)volumeConstraints.size();
+			return (int)tetrahedronVolumeConstraints.size();
 		}
 
 		inline int DihedralBendConstraintCount() const
@@ -304,6 +345,26 @@ namespace Quanta
 		inline int SegmentBendConstraintCount() const
 		{
 			return (int)segmentBendConstraints.size();
+		}
+
+		inline int TetrahedronElasticityConstraintCount() const
+		{
+			return (int)tetrahedronElasticityConstraints.size();
+		}
+
+		// Converts the material's Young's modulus and Poisson ratio into the constraint's compliances.
+		static void ApplyTetrahedronElasticityMaterial(TetrahedronElasticityConstraint& c, const SoftPhysicsMaterialDescription& material)
+		{
+			const float E = material.tetrahedronElasticityYoungModulus;
+			const float nu = material.tetrahedronElasticityPoissonRatio;
+
+			const float mu = E / (2.0f * (1.0f + nu));
+			const float lambda = E * nu / ((1.0f + nu) * (1.0f - 2.0f * nu));
+
+			c.hydrostaticCompliance = 1.0f / (lambda * c.restVolume);
+			c.deviatoricCompliance = 1.0f / (mu * c.restVolume);
+			c.hydrostaticDamping = material.tetrahedronElasticityHydrostaticDamping;
+			c.deviatoricDamping = material.tetrahedronElasticityDeviatoricDamping;
 		}
 
 		/// <summary>
@@ -325,12 +386,12 @@ namespace Quanta
 			}
 
 			// Apply materials in volume constraints
-			for (int volHandle = 0; volHandle < VolumeConstraintCount(); volHandle++)
+			for (int volHandle = 0; volHandle < TetrahedronVolumeConstraintCount(); volHandle++)
 			{
-				int index = volumeConstraintHandleToIndex[volHandle];
-				mat = &physicsMaterials[volumeConstraintHandleToMaterialIndex[volHandle]];
+				int index = tetrahedronVolumeConstraintHandleToIndex[volHandle];
+				mat = &physicsMaterials[tetrahedronVolumeConstraintHandleToMaterialIndex[volHandle]];
 
-				volumeConstraints[index].compliance = mat->volumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
+				tetrahedronVolumeConstraints[index].compliance = mat->tetrahedronVolumeConstraintCompliance * 36.0f; // Compliance is multiplied by 36 here to avoid hot method divisions later.
 			}
 
 			// Apply materials in dihedral bend constraints
@@ -350,19 +411,41 @@ namespace Quanta
 
 				segmentBendConstraints[index].compliance = mat->segmentBendConstraintCompliance;
 			}
+
+			// Apply materials in tetrahedron elasticity constraints
+			for (int constraintHandle = 0; constraintHandle < TetrahedronElasticityConstraintCount(); constraintHandle++)
+			{
+				const int index = tetrahedronElasticityConstraintHandleToIndex[constraintHandle];
+				mat = &physicsMaterials[tetrahedronElasticityConstraintHandleToMaterialIndex[constraintHandle]];
+
+				ApplyTetrahedronElasticityMaterial(tetrahedronElasticityConstraints[index], *mat);
+			}
 		}
 
 		// Gets a readonly view in the softbody data.
 		SoftbodyView GetView() const
 		{
 			const size_t particleCount = particles.size();
-			const size_t tetCount = volumeConstraints.size();
+
+			// Tetrahedra from the volume constraints, or the elasticity constraints for bodies without them.
+			const uint32_t* tets = nullptr;
+			size_t tetStride = sizeof(TetrahedronVolumeConstraint);
+			size_t tetCount = tetrahedronVolumeConstraints.size();
+
+			if (tetCount > 0)
+				tets = &tetrahedronVolumeConstraints[0].a;
+			else if (!tetrahedronElasticityConstraints.empty())
+			{
+				tets = &tetrahedronElasticityConstraints[0].a;
+				tetStride = sizeof(TetrahedronElasticityConstraint);
+				tetCount = tetrahedronElasticityConstraints.size();
+			}
 
 			return SoftbodyView{
 				SoftbodyView::StridedArrayView(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
 				SoftbodyView::StridedArrayView(prevPos.data(), sizeof(Math::Vector3), particleCount),
 				SoftbodyView::StridedArrayView(vel.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(tetCount ? &volumeConstraints[0].a : nullptr, sizeof(VolumeConstraint), tetCount)
+				SoftbodyView::StridedArrayView(tets, tetStride, tetCount)
 			};
 		}
 

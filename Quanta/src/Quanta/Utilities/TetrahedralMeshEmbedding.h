@@ -16,7 +16,7 @@ namespace Quanta::Utilities
 	};
 
 
-	// Embeds a visual mesh, inside a tetrahedral simulation (one with VolumeConstraints).
+	// Embeds a visual mesh, inside a tetrahedral simulation (one with TetrahedronVolumeConstraints).
 	class TetrahedralMeshEmbedding
 	{
 	private:
@@ -38,9 +38,9 @@ namespace Quanta::Utilities
 			bindings.clear();
 
 			// Can't bind without tets.
-			if (desc.volumeConstraints.size() == 0)
+			if (desc.tetrahedronVolumeConstraints.size() == 0)
 			{
-				QT_LOG_ERROR("Mesh embedding: the softbody has no volume constraints (tetrahedra) to bind the mesh to");
+				QT_LOG_ERROR("Mesh embedding: the softbody has no tetrahedron volume constraints to bind the mesh to");
 				return false;
 			}
 
@@ -55,9 +55,9 @@ namespace Quanta::Utilities
 				bool bound = false;
 
 				// Find the tetrahedron this vertex belongs to.
-				for (int tet = 0; tet < desc.volumeConstraints.size(); tet++)
+				for (int tet = 0; tet < desc.tetrahedronVolumeConstraints.size(); tet++)
 				{
-					const VolumeConstraintDescription& volDesc = desc.volumeConstraints[tet];
+					const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[tet];
 
 					// Particles
 					const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];
@@ -93,9 +93,9 @@ namespace Quanta::Utilities
 
 					// If we reach here it means that the vertex is not
 					// inside a tetrahedron. Bind it to the closest tet instead.
-					for (int tet = 0; tet < desc.volumeConstraints.size(); tet++)
+					for (int tet = 0; tet < desc.tetrahedronVolumeConstraints.size(); tet++)
 					{
-						const VolumeConstraintDescription& volDesc = desc.volumeConstraints[tet];
+						const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[tet];
 
 						// Particles
 						const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];
@@ -115,7 +115,7 @@ namespace Quanta::Utilities
 
 					// Bind it to the found tet.
 					{
-						const VolumeConstraintDescription& volDesc = desc.volumeConstraints[closestTetIndex];
+						const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[closestTetIndex];
 
 						// Particles
 						const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];

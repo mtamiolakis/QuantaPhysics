@@ -660,7 +660,7 @@ namespace QuantaRenderer::UI
 		Row("Handle", "%d", bodyHandle);
 		Row("Particles", "%d", ref.ParticleCount());
 		Row("Distance constraints", "%d", ref.DistanceConstraintCount());
-		Row("Volume constraints", "%d", ref.VolumeConstraintCount());
+		Row("TetrahedronVolume constraints", "%d", ref.TetrahedronVolumeConstraintCount());
 		Row("DihedralBend constraints", "%d", ref.DihedralBendConstraintCount());
 		Row("SegmentBend constraints", "%d", ref.SegmentBendConstraintCount());
 
@@ -704,14 +704,44 @@ namespace QuantaRenderer::UI
 			SoftPhysicsMaterialDescription material = ref.GetMaterial(m);
 			bool changed = false;
 
-			changed |= ImGui::DragFloat("Distance compliance", &material.distanceConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
-			ImGui::SetItemTooltip("Resistance to stretching: 0 doesn't stretch, larger stretches more easily.");
+			if (ref.DistanceConstraintCount() > 0)
+			{
+				changed |= ImGui::DragFloat("Distance compliance", &material.distanceConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Resistance to stretching: 0 doesn't stretch, larger stretches more easily.");
+			}
 
-			changed |= ImGui::DragFloat("Volume compliance", &material.volumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
-			ImGui::SetItemTooltip("Resistance to being compressed: 0 keeps its volume exactly, larger squishes more easily.");
+			if (ref.TetrahedronVolumeConstraintCount())
+			{
+				changed |= ImGui::DragFloat("Tetrahedron Volume compliance", &material.tetrahedronVolumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Resistance to being compressed: 0 keeps its volume exactly, larger squishes more easily.");
+			}
+			
+			if (ref.DihedralBendConstraintCount() > 0)
+			{
+				changed |= ImGui::DragFloat("Dihedral Bend compliance", &material.dihedralBendConstraintCompliance, 1.0f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its triangles angles exactly, larger bends more easily.");
+			}
 
-			changed |= ImGui::DragFloat("Dihedral Bend compliance", &material.dihedralBendConstraintCompliance, 1.0f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
-			ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its triangles angles exactly, larger bends more easily.");
+			if (ref.SegmentBendConstraintCount() > 0)
+			{
+				changed |= ImGui::DragFloat("Segment Bend compliance", &material.segmentBendConstraintCompliance, 1.0f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its angles exactly, larger bends more easily.");
+			}
+
+			if (ref.TetrahedronElasticityConstraintCount() > 0)
+			{
+				changed |= ImGui::DragFloat("Young's modulus (Pa)", &material.tetrahedronElasticityYoungModulus, 100.0f, 100.0f, 10000000.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Stiffness of the elasticity tetrahedra: larger resists stretching and shearing more.");
+
+				changed |= ImGui::DragFloat("Poisson ratio", &material.tetrahedronElasticityPoissonRatio, 0.001f, 0.01f, 0.49f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+				ImGui::SetItemTooltip("How much the volume is kept when squashed: lower lets it lose volume.");
+
+				changed |= ImGui::DragFloat("Hydrostatic damping (s)", &material.tetrahedronElasticityHydrostaticDamping, 0.0001f, 0.0f, 0.1f, "%.5f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Damps how fast the volume changes: 0 is undamped, larger makes squashing and recovering slower.");
+
+				changed |= ImGui::DragFloat("Deviatoric damping (s)", &material.tetrahedronElasticityDeviatoricDamping, 0.0001f, 0.0f, 0.1f, "%.5f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+				ImGui::SetItemTooltip("Damps how fast the shape changes: 0 wobbles freely, larger settles faster but can look like honey.");
+			}
 
 			if (changed)
 				ref.SetMaterial(m, material);

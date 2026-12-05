@@ -446,12 +446,12 @@ namespace Quanta::Utilities
 		// ---- Constraints ----
 		outSoftbody.particles.clear();
 		outSoftbody.distanceConstraints.clear();
-		outSoftbody.volumeConstraints.clear();
+		outSoftbody.tetrahedronVolumeConstraints.clear();
 		outSoftbody.physicsMaterials.clear();
 
 		const size_t tetCount = indexCount / 4;
 		outSoftbody.distanceConstraints.reserve(tetCount * 2);
-		outSoftbody.volumeConstraints.reserve(tetCount);
+		outSoftbody.tetrahedronVolumeConstraints.reserve(tetCount);
 		outSoftbody.physicsMaterials.reserve((size_t)subMeshCount + 1);
 
 		// Edges that already have a distance constraint.
@@ -499,7 +499,7 @@ namespace Quanta::Utilities
 				}
 
 				// Volume constraint: one per tetrahedron.
-				VolumeConstraintDescription volume;
+				TetrahedronVolumeConstraintDescription volume;
 				volume.particleAIndex = tet[0];
 				volume.particleBIndex = tet[1];
 				volume.particleCIndex = tet[2];
@@ -507,7 +507,7 @@ namespace Quanta::Utilities
 				volume.restVolume = tetVolume[t / 4];
 				volume.physicsMaterialIndex = materialIndex;
 
-				outSoftbody.volumeConstraints.push_back(volume);
+				outSoftbody.tetrahedronVolumeConstraints.push_back(volume);
 
 				// Mass
 				if (uniformMass)

@@ -112,9 +112,10 @@ namespace Quanta
 
 		// A constraint's rest value or compliance changed. Does nothing for a sleeping body: it's re-read when it wakes.
 		void UpdateDistanceConstraint(const SoftbodyHandle handle, const int constraintHandle);
-		void UpdateVolumeConstraint(const SoftbodyHandle handle, const int constraintHandle);
+		void UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, const int constraintHandle);
 		void UpdateDihedralBendConstraint(const SoftbodyHandle handle, const int constraintHandle);
 		void UpdateSegmentBendConstraint(const SoftbodyHandle handle, const int constraintHandle);
+		void UpdateTetrahedronElasticityConstraint(const SoftbodyHandle handle, const int constraintHandle);
 
 		// All of a body's constraint values changed (a material change).
 		void UpdateSoftbodyConstraints(const SoftbodyHandle handle);
