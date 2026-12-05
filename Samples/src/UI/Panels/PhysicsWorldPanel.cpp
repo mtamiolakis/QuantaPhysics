@@ -64,7 +64,7 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Substep: %.3f ms", 1000.0f * context.fixedDt / options.solverSubsteps);
 
 		optionsChanged |= ImGui::Checkbox("Solve Distance Constraints", &options.solveDistanceConstraints);
-		optionsChanged |= ImGui::Checkbox("Solve Volume Constraints", &options.solveVolumeConstraints);
+		optionsChanged |= ImGui::Checkbox("Solve Tetrahedron Volume Constraints", &options.solveTetrahedronVolumeConstraints);
 		optionsChanged |= ImGui::Checkbox("Solve Dihedral Bend Constraints", &options.solveDihedralBendConstraints);
 		optionsChanged |= ImGui::Checkbox("Solve Segment Bend Constraints", &options.solveSegmentBendConstraints);
 

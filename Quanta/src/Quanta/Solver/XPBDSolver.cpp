@@ -283,9 +283,9 @@ namespace Quanta
 		solverConstraints->UpdateDistanceConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
 	}
 
-	void XPBDSolver::UpdateVolumeConstraint(const SoftbodyHandle handle, const int constraintHandle)
+	void XPBDSolver::UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, const int constraintHandle)
 	{
-		solverConstraints->UpdateVolumeConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
+		solverConstraints->UpdateTetrahedronVolumeConstraint(handle, softbodyCollection.GetInternalSoftbody(handle), constraintHandle);
 	}
 
 	void XPBDSolver::UpdateSoftbodyConstraints(const SoftbodyHandle handle)

@@ -380,10 +380,10 @@ namespace Quanta
 				r.DrawLine(p[c.a].pos, p[c.b].pos, colors.Category(body.distanceConstraintHandleToMaterialIndex[h]));
 			}
 
-			for (size_t h = 0; h < body.volumeConstraintHandleToIndex.size(); h++)
+			for (size_t h = 0; h < body.tetrahedronVolumeConstraintHandleToIndex.size(); h++)
 			{
-				const VolumeConstraint& c = body.volumeConstraints[body.volumeConstraintHandleToIndex[h]];
-				const Color color = colors.Category(body.volumeConstraintHandleToMaterialIndex[h]);
+				const TetrahedronVolumeConstraint& c = body.tetrahedronVolumeConstraints[body.tetrahedronVolumeConstraintHandleToIndex[h]];
+				const Color color = colors.Category(body.tetrahedronVolumeConstraintHandleToMaterialIndex[h]);
 
 				const Vector3 center = 0.25f * (p[c.a].pos + p[c.b].pos + p[c.c].pos + p[c.d].pos);
 				const Vector3 a = center + kShrink * (p[c.a].pos - center);

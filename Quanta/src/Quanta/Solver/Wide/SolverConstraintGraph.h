@@ -50,7 +50,7 @@ namespace Quanta
 
 		// Copies one constraint's current values into the solver. Does nothing if the body isn't in the graph.
 		void UpdateDistanceConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
-		void UpdateVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
+		void UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 		void UpdateDihedralBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 		void UpdateSegmentBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 
@@ -326,7 +326,7 @@ namespace Quanta
 		{
 			bool inGraph = false;
 			std::vector<uint32_t> distanceIds;        // Solver id, by distance constraint handle
-			std::vector<uint32_t> volumeIds;          // Solver id, by volume constraint handle
+			std::vector<uint32_t> tetrahedronVolumeIds;          // Solver id, by volume constraint handle
 			std::vector<uint32_t> dihedralBendIds;    // Solver id, by dihedral bend constraint handle
 			std::vector<uint32_t> segmentBendIds;     // Solver id, by segment bend constraint handle
 			std::vector<uint64_t> particleColours;    // Per particle: one bit for each colour its constraints use

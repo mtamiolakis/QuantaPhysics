@@ -18,7 +18,7 @@ namespace Quanta
 	struct Softbody;
 	struct Particle;
 	struct DistanceConstraint;
-	struct VolumeConstraint;
+	struct TetrahedronVolumeConstraint;
 	struct DihedralBendConstraint;
 	struct SegmentBendConstraint;
 
@@ -91,7 +91,7 @@ namespace Quanta
 		void SetRestDistance(float restDistance) const;
 	};
 
-	class QUANTA_API VolumeConstraintRef
+	class QUANTA_API TetrahedronVolumeConstraintRef
 	{
 	private:
 		SoftbodyHandle handle;
@@ -100,10 +100,10 @@ namespace Quanta
 
 		Softbody& GetConstraintBody() const;
 
-		VolumeConstraint& GetInternalConstraint() const;
+		TetrahedronVolumeConstraint& GetInternalConstraint() const;
 
 	public:
-		VolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
+		TetrahedronVolumeConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
 
 		bool IsValid() const;
 
@@ -223,7 +223,7 @@ namespace Quanta
 
 		int DistanceConstraintCount() const;
 
-		int VolumeConstraintCount() const;
+		int TetrahedronVolumeConstraintCount() const;
 
 		int DihedralBendConstraintCount() const;
 
@@ -269,9 +269,9 @@ namespace Quanta
 
 		// Used to get the internal volume constraint array.
 		// Volume Constraints here may be reordered to increase performance.
-		// Use the GetVolumeConstraintRef(int) function to get a volume constraint
+		// Use the GetTetrahedronVolumeConstraintRef(int) function to get a volume constraint
 		// based on the initial index of it.
-		const VolumeConstraint* GetInternalVolumeConstraints() const;
+		const TetrahedronVolumeConstraint* GetInternalTetrahedronVolumeConstraints() const;
 
 		/// <summary>
 		/// Gets a reference to a particle.
@@ -292,7 +292,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="index">The volume constraint index.</param>
 		/// <returns>The reference to the volume constraint.</returns>
-		VolumeConstraintRef GetVolumeConstraintRef(int index) const;
+		TetrahedronVolumeConstraintRef GetTetrahedronVolumeConstraintRef(int index) const;
 
 		/// <summary>
 		/// Gets the number of materials this body has.

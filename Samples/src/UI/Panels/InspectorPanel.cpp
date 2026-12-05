@@ -660,7 +660,7 @@ namespace QuantaRenderer::UI
 		Row("Handle", "%d", bodyHandle);
 		Row("Particles", "%d", ref.ParticleCount());
 		Row("Distance constraints", "%d", ref.DistanceConstraintCount());
-		Row("Volume constraints", "%d", ref.VolumeConstraintCount());
+		Row("TetrahedronVolume constraints", "%d", ref.TetrahedronVolumeConstraintCount());
 		Row("DihedralBend constraints", "%d", ref.DihedralBendConstraintCount());
 		Row("SegmentBend constraints", "%d", ref.SegmentBendConstraintCount());
 
@@ -707,7 +707,7 @@ namespace QuantaRenderer::UI
 			changed |= ImGui::DragFloat("Distance compliance", &material.distanceConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 			ImGui::SetItemTooltip("Resistance to stretching: 0 doesn't stretch, larger stretches more easily.");
 
-			changed |= ImGui::DragFloat("Volume compliance", &material.volumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+			changed |= ImGui::DragFloat("Tetrahedron Volume compliance", &material.tetrahedronVolumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 			ImGui::SetItemTooltip("Resistance to being compressed: 0 keeps its volume exactly, larger squishes more easily.");
 
 			changed |= ImGui::DragFloat("Dihedral Bend compliance", &material.dihedralBendConstraintCompliance, 1.0f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);

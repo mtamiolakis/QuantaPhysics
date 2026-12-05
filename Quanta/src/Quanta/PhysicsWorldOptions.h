@@ -13,7 +13,7 @@ namespace Quanta
 		
 		// Softbody Options
 		bool solveDistanceConstraints = true;
-		bool solveVolumeConstraints = true;
+		bool solveTetrahedronVolumeConstraints = true;
 		bool solveDihedralBendConstraints = true;
 		bool solveSegmentBendConstraints = true;
 
@@ -47,7 +47,7 @@ namespace Quanta
 			pw.solverSubsteps = 4;
 
 			pw.solveDistanceConstraints = true;
-			pw.solveVolumeConstraints = true;
+			pw.solveTetrahedronVolumeConstraints = true;
 			pw.solveDihedralBendConstraints = true;
 			pw.solveSegmentBendConstraints = true;
 

@@ -2,7 +2,7 @@
 
 #include <Quanta/Solver/ConstraintSolvers.h>
 #include <Quanta/Solver/Wide/Soft/DistanceConstraintTraits.h>
-#include <Quanta/Solver/Wide/Soft/VolumeConstraintTraits.h>
+#include <Quanta/Solver/Wide/Soft/TetrahedronVolumeConstraintTraits.h>
 #include <Quanta/Math/Geometry.h>
 
 #include <cmath>
@@ -87,14 +87,14 @@ namespace
 	}
 
 	template <typename F>
-	void CheckVolumeConstraints()
+	void CheckTetrahedronVolumeConstraints()
 	{
-		using Traits = SolverConstraintTraits<VolumeConstraint>;
+		using Traits = SolverConstraintTraits<TetrahedronVolumeConstraint>;
 		constexpr int N = Simd::kLanes<F>;
 		const int used = N - 1;   // the last lane stays padding
 
 		std::vector<Particle> scalar;
-		std::vector<VolumeConstraint> constraints;
+		std::vector<TetrahedronVolumeConstraint> constraints;
 		for (int lane = 0; lane < used; lane++)
 		{
 			// A slightly skewed tetrahedron per lane, away from the others.
@@ -121,9 +121,9 @@ namespace
 		std::vector<Particle> wide = scalar;
 
 		Traits::Bundle<N> bundle;
-		for (const VolumeConstraint& c : constraints)
+		for (const TetrahedronVolumeConstraint& c : constraints)
 		{
-			ConstraintSolvers::SolveVolumeConstraint(scalar[c.a], scalar[c.b], scalar[c.c], scalar[c.d], c.restVolume6, c.compliance, kInvDtSqr);
+			ConstraintSolvers::SolveTetrahedronVolumeConstraint(scalar[c.a], scalar[c.b], scalar[c.c], scalar[c.d], c.restVolume6, c.compliance, kInvDtSqr);
 
 			Particle* particles[4] = { &wide[c.a], &wide[c.b], &wide[c.c], &wide[c.d] };
 			bundle.Add(particles, c);
@@ -138,15 +138,15 @@ namespace
 TEST_SUITE("Wide constraints")
 {
 	TEST_CASE("Distance constraints, 4 lanes: same as the scalar solve") { CheckDistanceConstraints<Simd::Float4>(); }
-	TEST_CASE("Volume constraints, 4 lanes: same as the scalar solve") { CheckVolumeConstraints<Simd::Float4>(); }
+	TEST_CASE("Tetrahedron volume constraints, 4 lanes: same as the scalar solve") { CheckTetrahedronVolumeConstraints<Simd::Float4>(); }
 
 #if defined(__AVX2__)
 	TEST_CASE("Distance constraints, 8 lanes: same as the scalar solve") { CheckDistanceConstraints<Simd::Float8>(); }
-	TEST_CASE("Volume constraints, 8 lanes: same as the scalar solve") { CheckVolumeConstraints<Simd::Float8>(); }
+	TEST_CASE("Tetrahedron volume constraints, 8 lanes: same as the scalar solve") { CheckTetrahedronVolumeConstraints<Simd::Float8>(); }
 #endif
 
 #if defined(__AVX512F__)
 	TEST_CASE("Distance constraints, 16 lanes: same as the scalar solve") { CheckDistanceConstraints<Simd::Float16>(); }
-	TEST_CASE("Volume constraints, 16 lanes: same as the scalar solve") { CheckVolumeConstraints<Simd::Float16>(); }
+	TEST_CASE("Tetrahedron volume constraints, 16 lanes: same as the scalar solve") { CheckTetrahedronVolumeConstraints<Simd::Float16>(); }
 #endif
 }
