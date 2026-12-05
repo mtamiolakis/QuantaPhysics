@@ -122,7 +122,7 @@ namespace QuantaRenderer::Demos
 		for (Quanta::SoftPhysicsMaterialDescription& material : torusDesc.physicsMaterials)
 		{
 			material.distanceConstraintCompliance = kDistanceCompliance;
-			material.volumeConstraintCompliance = kVolumeCompliance;
+			material.tetrahedronVolumeConstraintCompliance = kVolumeCompliance;
 		}
 
 		// Bind the surface mesh once, in the file's frame like the tetrahedra: every spawn welds its own copy the same way,

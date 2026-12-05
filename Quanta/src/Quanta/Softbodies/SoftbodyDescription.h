@@ -23,7 +23,7 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 	};
 
-	struct VolumeConstraintDescription
+	struct TetrahedronVolumeConstraintDescription
 	{
 		int particleAIndex = 0;
 		int particleBIndex = 0;
@@ -33,6 +33,46 @@ namespace Quanta {
 		float restVolume = 0;
 
 		int physicsMaterialIndex = 0;
+	};
+
+	// Stable Neo-Hookean elasticity of a tetrahedron (Macklin & Müller 2021).
+	struct TetrahedronElasticityConstraintDescription
+	{
+		int particleAIndex = 0;
+		int particleBIndex = 0;
+		int particleCIndex = 0;
+		int particleDIndex = 0;
+
+		Math::Matrix3x3 invRestEdges = Math::Matrix3x3::Identity();   // Inverse of the rest edge matrix [b - a, c - a, d - a]
+		float restVolume = 0;
+
+		int physicsMaterialIndex = 0;
+
+		// The rest shape from the corners' rest positions, in the body's local space.
+		// The rest shape from the corners' rest positions, in the body's local space.
+		static TetrahedronElasticityConstraintDescription FromRestPositions(int a, int b, int c, int d,
+			const Math::Vector3& pa, const Math::Vector3& pb, const Math::Vector3& pc, const Math::Vector3& pd, int physicsMaterialIndex = 0)
+		{
+			TetrahedronElasticityConstraintDescription desc;
+			desc.particleAIndex = a;
+			desc.particleBIndex = b;
+			desc.particleCIndex = c;
+			desc.particleDIndex = d;
+			desc.physicsMaterialIndex = physicsMaterialIndex;
+
+			const Math::Vector3 e0 = pb - pa;
+			const Math::Vector3 e1 = pc - pa;
+			const Math::Vector3 e2 = pd - pa;
+
+			// A flat tetrahedron keeps the defaults (no volume), which validation rejects.
+			const float determinant = Math::Vector3::Dot(e0, Math::Vector3::Cross(e1, e2));
+			if (determinant == 0.0f)
+				return desc;
+
+			desc.invRestEdges = Math::Matrix3x3(e0, e1, e2).Inversed();
+			desc.restVolume = std::abs(determinant) / 6.0f;
+			return desc;
+		}
 	};
 
 	struct DihedralBendConstraintDescription
@@ -63,19 +103,27 @@ namespace Quanta {
 
 	struct QUANTA_API SoftPhysicsMaterialDescription {
 
-		float volumeConstraintCompliance;
+		float tetrahedronVolumeConstraintCompliance;
 		float distanceConstraintCompliance;
 		float dihedralBendConstraintCompliance;
 		float segmentBendConstraintCompliance;
+		float tetrahedronElasticityYoungModulus;          // Pa: resistance to stretching and shearing
+		float tetrahedronElasticityPoissonRatio;          // In (0, 0.5): how much it keeps its volume, closer to 0.5 is less compressible
+		float tetrahedronElasticityHydrostaticDamping;    // s: resistance to fast volume change, 0 for none
+		float tetrahedronElasticityDeviatoricDamping;     // s: resistance to fast shape change, 0 for none
 
 		static SoftPhysicsMaterialDescription Default()
 		{
 			SoftPhysicsMaterialDescription m;
 
-			m.volumeConstraintCompliance = 0.0001f;
+			m.tetrahedronVolumeConstraintCompliance = 0.0001f;
 			m.distanceConstraintCompliance = 0.1f;
 			m.dihedralBendConstraintCompliance = 100.0f;
 			m.segmentBendConstraintCompliance = 0.01f;
+			m.tetrahedronElasticityYoungModulus = 50000.0f;
+			m.tetrahedronElasticityPoissonRatio = 0.45f;
+			m.tetrahedronElasticityHydrostaticDamping = 0.0f;
+			m.tetrahedronElasticityDeviatoricDamping = 0.0f;
 
 			return m;
 		}
@@ -88,11 +136,13 @@ namespace Quanta {
 
 		std::vector<DistanceConstraintDescription> distanceConstraints;
 		
-		std::vector<VolumeConstraintDescription> volumeConstraints;
+		std::vector<TetrahedronVolumeConstraintDescription> tetrahedronVolumeConstraints;
 
 		std::vector<DihedralBendConstraintDescription> dihedralBendConstraints;
 
 		std::vector<SegmentBendConstraintDescription> segmentBendConstraints;
+
+		std::vector<TetrahedronElasticityConstraintDescription> tetrahedronElasticityConstraints;
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
@@ -105,9 +155,10 @@ namespace Quanta {
 		SoftbodyDescription() {
 			this->particles = {};
 			this->distanceConstraints = {};
-			this->volumeConstraints = {};
+			this->tetrahedronVolumeConstraints = {};
 			this->dihedralBendConstraints = {};
 			this->segmentBendConstraints = {};
+			this->tetrahedronElasticityConstraints = {};
 
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());

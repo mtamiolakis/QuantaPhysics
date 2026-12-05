@@ -10,9 +10,9 @@ namespace Quanta
 {
 	// The softbody volume constraint, solved wide: C = 6 (V - restVolume), with 6V = dot(cross(pc - pa, pb - pa), pd - pa).
 	template <>
-	struct SolverConstraintTraits<VolumeConstraint>
+	struct SolverConstraintTraits<TetrahedronVolumeConstraint>
 	{
-		using Source = VolumeConstraint;
+		using Source = TetrahedronVolumeConstraint;
 
 		template <int W>
 		using Bundle = ParticleConstraintBundle<SolverConstraintTraits, W>;
@@ -31,7 +31,7 @@ namespace Quanta
 		};
 
 		template <int W>
-		static void Set(Data<W>& data, const int lane, const VolumeConstraint& constraint)
+		static void Set(Data<W>& data, const int lane, const TetrahedronVolumeConstraint& constraint)
 		{
 			data.restVolume6[lane] = constraint.restVolume6;
 			data.compliance[lane] = constraint.compliance;
@@ -52,7 +52,7 @@ namespace Quanta
 			data.compliance[lane] = 1.0f;
 		}
 
-		static bool Enabled(const PhysicsWorldOptions& options) { return options.solveVolumeConstraints; }
+		static bool Enabled(const PhysicsWorldOptions& options) { return options.solveTetrahedronVolumeConstraints; }
 
 		template <typename F>
 		static void Solve(Bundle<Simd::kLanes<F>>& bundle, const SolverContext& context)

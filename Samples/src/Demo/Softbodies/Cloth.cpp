@@ -145,7 +145,7 @@ namespace QuantaRenderer::Demos
 			// 3. Spawn cloth
 			clothDesc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;
 			clothDesc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
-			clothDesc.physicsMaterials[0].volumeConstraintCompliance = 0.0f;
+			clothDesc.physicsMaterials[0].tetrahedronVolumeConstraintCompliance = 0.0f;
 			auto cloth = physicsWorld.Add(clothDesc, spawnPose);
 			cloths.push_back(cloth);
 

@@ -19,6 +19,13 @@ namespace Quanta
 		return &padding.particle;
 	}
 
+	// Empty lanes, and lanes added without previous positions, point at this.
+	inline const Math::Vector3* DummyPreviousPosition()
+	{
+		static const Math::Vector3 position = Math::Vector3::Zero();
+		return &position;
+	}
+
 	template <typename F>
 	struct ParticleWide
 	{
@@ -36,6 +43,27 @@ namespace Quanta
 		ParticleWide<F> p;
 		Simd::LoadColumns(rows, p.position.x, p.position.y, p.position.z, p.invMass);
 		return p;
+	}
+
+	// Gathers the lanes' previous positions. A Vector3 is 12 bytes, so they're read one by one instead of as 4-float rows.
+	template <typename F>
+	inline Simd::Vector3Wide<F> GatherPreviousPositions(const Math::Vector3* const* lanes)
+	{
+		constexpr int W = Simd::kLanes<F>;
+
+		alignas(64) float x[W], y[W], z[W];
+		for (int i = 0; i < W; i++)
+		{
+			x[i] = lanes[i]->x;
+			y[i] = lanes[i]->y;
+			z[i] = lanes[i]->z;
+		}
+
+		Simd::Vector3Wide<F> v;
+		v.x = Simd::WideOps<F>::Load(x);
+		v.y = Simd::WideOps<F>::Load(y);
+		v.z = Simd::WideOps<F>::Load(z);
+		return v;
 	}
 
 	template <typename F>

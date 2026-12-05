@@ -38,7 +38,7 @@ namespace QuantaRenderer::Demos
 		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, kSoftbodyScale, 1.0f, softbodyDesc);
 
 		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.1f;
-		softbodyDesc.physicsMaterials[0].volumeConstraintCompliance = 0.0f;
+		softbodyDesc.physicsMaterials[0].tetrahedronVolumeConstraintCompliance = 0.0f;
 
 
 		// Surface Mesh

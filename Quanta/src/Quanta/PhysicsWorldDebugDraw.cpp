@@ -368,7 +368,22 @@ namespace Quanta
 			}
 		}
 
-		// Distance constraints as lines, tetrahedra and bend triangle pairs shrunk so they leave gaps, segment bends as their middle particle's offset.
+		// A tetrahedron's four faces, shrunk towards its center so neighbours leave gaps.
+		void DrawShrunkTetrahedron(DebugRenderer& r, const Vector3& pa, const Vector3& pb, const Vector3& pc, const Vector3& pd, float shrink, const Color& color)
+		{
+			const Vector3 center = 0.25f * (pa + pb + pc + pd);
+			const Vector3 a = center + shrink * (pa - center);
+			const Vector3 b = center + shrink * (pb - center);
+			const Vector3 c = center + shrink * (pc - center);
+			const Vector3 d = center + shrink * (pd - center);
+
+			DrawFace(r, a, b, c, center, color);
+			DrawFace(r, a, b, d, center, color);
+			DrawFace(r, a, c, d, center, color);
+			DrawFace(r, b, c, d, center, color);
+		}
+
+		// Distance constraints as lines, tetrahedra (volume and elasticity) and bend triangle pairs shrunk so they leave gaps, segment bends as their middle particle's offset.
 		void DrawSoftbodyConstraints(DebugRenderer& r, const Softbody& body, const DebugColors& colors)
 		{
 			constexpr float kShrink = 0.8f;
@@ -380,21 +395,16 @@ namespace Quanta
 				r.DrawLine(p[c.a].pos, p[c.b].pos, colors.Category(body.distanceConstraintHandleToMaterialIndex[h]));
 			}
 
-			for (size_t h = 0; h < body.volumeConstraintHandleToIndex.size(); h++)
+			for (size_t h = 0; h < body.tetrahedronVolumeConstraintHandleToIndex.size(); h++)
 			{
-				const VolumeConstraint& c = body.volumeConstraints[body.volumeConstraintHandleToIndex[h]];
-				const Color color = colors.Category(body.volumeConstraintHandleToMaterialIndex[h]);
+				const TetrahedronVolumeConstraint& c = body.tetrahedronVolumeConstraints[body.tetrahedronVolumeConstraintHandleToIndex[h]];
+				DrawShrunkTetrahedron(r, p[c.a].pos, p[c.b].pos, p[c.c].pos, p[c.d].pos, kShrink, colors.Category(body.tetrahedronVolumeConstraintHandleToMaterialIndex[h]));
+			}
 
-				const Vector3 center = 0.25f * (p[c.a].pos + p[c.b].pos + p[c.c].pos + p[c.d].pos);
-				const Vector3 a = center + kShrink * (p[c.a].pos - center);
-				const Vector3 b = center + kShrink * (p[c.b].pos - center);
-				const Vector3 cc = center + kShrink * (p[c.c].pos - center);
-				const Vector3 d = center + kShrink * (p[c.d].pos - center);
-
-				DrawFace(r, a, b, cc, center, color);
-				DrawFace(r, a, b, d, center, color);
-				DrawFace(r, a, cc, d, center, color);
-				DrawFace(r, b, cc, d, center, color);
+			for (size_t h = 0; h < body.tetrahedronElasticityConstraintHandleToIndex.size(); h++)
+			{
+				const TetrahedronElasticityConstraint& c = body.tetrahedronElasticityConstraints[body.tetrahedronElasticityConstraintHandleToIndex[h]];
+				DrawShrunkTetrahedron(r, p[c.a].pos, p[c.b].pos, p[c.c].pos, p[c.d].pos, kShrink, colors.Category(body.tetrahedronElasticityConstraintHandleToMaterialIndex[h]));
 			}
 
 			for (size_t h = 0; h < body.dihedralConstraintHandleToIndex.size(); h++)

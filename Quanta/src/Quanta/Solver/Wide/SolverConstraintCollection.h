@@ -2,9 +2,10 @@
 
 #include <Quanta/Solver/Wide/SolverConstraintTypeSet.h>
 #include <Quanta/Solver/Wide/Soft/DistanceConstraintTraits.h>
-#include <Quanta/Solver/Wide/Soft/VolumeConstraintTraits.h>
+#include <Quanta/Solver/Wide/Soft/TetrahedronVolumeConstraintTraits.h>
 #include <Quanta/Solver/Wide/Soft/DihedralBendConstraintTraits.h>
 #include <Quanta/Solver/Wide/Soft/SegmentBendConstraintTraits.h>
+#include <Quanta/Solver/Wide/Soft/TetrahedronElasticityConstraintTraits.h>
 #include <Quanta/Solver/Wide/Joints/RigidRigidDistanceJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/ParticleRigidDistanceJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/ParticleParticleDistanceJointTraits.h>
@@ -310,8 +311,9 @@ namespace Quanta
 	private:
 		std::tuple<
 			SolverConstraintTypeSet<DistanceConstraint, W>,
-			SolverConstraintTypeSet<VolumeConstraint, W>,
+			SolverConstraintTypeSet<TetrahedronVolumeConstraint, W>,
 			SolverConstraintTypeSet<DihedralBendConstraint, W>,
+			SolverConstraintTypeSet<TetrahedronElasticityConstraint, W>,
 			SolverConstraintTypeSet<SegmentBendConstraint, W>,
 			SolverConstraintTypeSet<DistanceJoint_RigidRigid, W>,
 			SolverConstraintTypeSet<DistanceJoint_ParticleRigid, W>,

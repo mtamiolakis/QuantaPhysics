@@ -340,7 +340,7 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Solves one volume constraint.
-	inline void SolveVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume6, float compliance, float invDtSqr)
+	inline void SolveTetrahedronVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume6, float compliance, float invDtSqr)
 	{
 		// C = 6(V - Vrest), with 6V = dot(cross(pc - pa, pb - pa), pd - pa)
 		// Gradients of C:
@@ -443,6 +443,95 @@ namespace Quanta::ConstraintSolvers
 		a.pos -= (lambda * a.invMass / 3.0f) * n;
 		b.pos += (lambda * b.invMass * 2.0f / 3.0f) * n;
 		c.pos -= (lambda * c.invMass / 3.0f) * n;
+	}
+
+	// Solves one tetrahedron elasticity constraint (Neo-Hookean, Macklin & Müller 2021), with F = [b - a, c - a, d - a] * invRestEdges:
+	// deviatoric C_dev = sqrt(|tr(FᵀF) - 3|), then hydrostatic C_hyd = det(F) - 1 from the updated positions. Both are zero at rest.
+	// β damping (Macklin 2016) uses the particles' positions at the start of the substep.
+	inline void SolveTetrahedronElasticityConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d,
+		const Quanta::Math::Vector3& prevA, const Quanta::Math::Vector3& prevB, const Quanta::Math::Vector3& prevC, const Quanta::Math::Vector3& prevD,
+		const Quanta::TetrahedronElasticityConstraint& constraint, float invDtSqr, float dt)
+	{
+		using Quanta::Math::Vector3;
+
+		const Quanta::Math::Matrix3x3& m = constraint.invRestEdges;
+
+		// ---- Deviatoric: C_dev = sqrt(|tr(FᵀF) - 3|), dC_dev/dF = sign(tr(FᵀF) - 3) * F / C_dev ----
+		{
+			const Vector3 e0 = b.pos - a.pos;
+			const Vector3 e1 = c.pos - a.pos;
+			const Vector3 e2 = d.pos - a.pos;
+
+			const Vector3 f0 = e0 * m[0].x + e1 * m[0].y + e2 * m[0].z;
+			const Vector3 f1 = e0 * m[1].x + e1 * m[1].y + e2 * m[1].z;
+			const Vector3 f2 = e0 * m[2].x + e1 * m[2].y + e2 * m[2].z;
+
+			const float strain = f0.LengthSqr() + f1.LengthSqr() + f2.LengthSqr() - 3.0f;
+			const float cDev = std::sqrt(std::abs(strain));
+
+			// Near rest the gradient direction is undefined, and the correction is zero anyway.
+			if (cDev > 1e-6f)
+			{
+				const float scale = (strain > 0.0f ? 1.0f : -1.0f) / cDev;
+
+				// The particles' gradients are the columns of dC/dF * invRestEdgesᵀ.
+				const Vector3 devB = (f0 * m[0].x + f1 * m[1].x + f2 * m[2].x) * scale;
+				const Vector3 devC = (f0 * m[0].y + f1 * m[1].y + f2 * m[2].y) * scale;
+				const Vector3 devD = (f0 * m[0].z + f1 * m[1].z + f2 * m[2].z) * scale;
+				const Vector3 devA = -1.0f * (devB + devC + devD);
+
+				const float w = a.invMass * devA.LengthSqr() + b.invMass * devB.LengthSqr() + c.invMass * devC.LengthSqr() + d.invMass * devD.LengthSqr();
+
+				// Damping (Macklin 2016): γ = compliance * β / h, against the constraint's rate over the substep.
+				const float gamma = constraint.deviatoricCompliance * constraint.deviatoricDamping / dt;
+				const float rate = Vector3::Dot(devA, a.pos - prevA) + Vector3::Dot(devB, b.pos - prevB)
+					+ Vector3::Dot(devC, c.pos - prevC) + Vector3::Dot(devD, d.pos - prevD);
+
+				const float denominator = (1.0f + gamma) * w + constraint.deviatoricCompliance * invDtSqr;
+
+				if (denominator > 0.0f)
+				{
+					const float lambda = (-cDev - gamma * rate) / denominator;
+
+					a.pos += (a.invMass * lambda) * devA;
+					b.pos += (b.invMass * lambda) * devB;
+					c.pos += (c.invMass * lambda) * devC;
+					d.pos += (d.invMass * lambda) * devD;
+				}
+			}
+		}
+
+		// ---- Hydrostatic: C_hyd = det(F) - 1, with det(F) = det(edges) * det(invRestEdges) ----
+		{
+			const Vector3 e0 = b.pos - a.pos;
+			const Vector3 e1 = c.pos - a.pos;
+			const Vector3 e2 = d.pos - a.pos;
+
+			const float invRestDeterminant = Vector3::Dot(m[0], Vector3::Cross(m[1], m[2]));
+
+			const Vector3 hydB = Vector3::Cross(e1, e2) * invRestDeterminant;
+			const Vector3 hydC = Vector3::Cross(e2, e0) * invRestDeterminant;
+			const Vector3 hydD = Vector3::Cross(e0, e1) * invRestDeterminant;
+			const Vector3 hydA = -1.0f * (hydB + hydC + hydD);
+
+			const float w = a.invMass * hydA.LengthSqr() + b.invMass * hydB.LengthSqr() + c.invMass * hydC.LengthSqr() + d.invMass * hydD.LengthSqr();
+
+			const float gamma = constraint.hydrostaticCompliance * constraint.hydrostaticDamping / dt;
+			const float rate = Vector3::Dot(hydA, a.pos - prevA) + Vector3::Dot(hydB, b.pos - prevB)
+				+ Vector3::Dot(hydC, c.pos - prevC) + Vector3::Dot(hydD, d.pos - prevD);
+
+			const float denominator = (1.0f + gamma) * w + constraint.hydrostaticCompliance * invDtSqr;
+			if (!(denominator > 0.0f))
+				return;
+
+			const float cHyd = Vector3::Dot(e0, hydB) - 1.0f;
+			const float lambda = (-cHyd - gamma * rate) / denominator;
+
+			a.pos += (a.invMass * lambda) * hydA;
+			b.pos += (b.invMass * lambda) * hydB;
+			c.pos += (c.invMass * lambda) * hydC;
+			d.pos += (d.invMass * lambda) * hydD;
+		}
 	}
 
 	// ------------------ Distance joints ---------------
