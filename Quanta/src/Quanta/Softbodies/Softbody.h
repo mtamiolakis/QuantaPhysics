@@ -54,6 +54,20 @@ namespace Quanta
 		float compliance;
 	};
 
+	struct TetrahedronElasticityConstraint
+	{
+		uint32_t a, b, c, d;               // Particle indices
+
+		Math::Matrix3x3 invRestEdges;      // Inverse of the rest edge matrix [b - a, c - a, d - a]
+		float restVolume;
+
+		float restDeterminant;             // γ = 1 + μ / λ: the hydrostatic constraint's target, so the rest shape has no stress
+		float hydrostaticCompliance;       // 1 / (λ * restVolume)
+		float deviatoricCompliance;        // 1 / (μ * restVolume)
+		float hydrostaticDamping;          // β (s)
+		float deviatoricDamping;           // β (s)
+	};
+
 	// For selecting unique faces, during surface extraction for collision.
 	struct Face
 	{
