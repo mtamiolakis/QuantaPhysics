@@ -266,7 +266,7 @@ namespace Quanta
 				int index = 0;
 				const SegmentBendConstraintDescription* cdesc = nullptr;
 
-				for (int i = 0; i < desc.dihedralBendConstraints.size(); i++)
+				for (int i = 0; i < desc.segmentBendConstraints.size(); i++)
 				{
 					index = segmentBendConstraints.size();
 					cdesc = &desc.segmentBendConstraints[i];
