@@ -53,6 +53,7 @@ namespace Quanta
 		void UpdateTetrahedronVolumeConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 		void UpdateDihedralBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 		void UpdateSegmentBendConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
+		void UpdateTetrahedronElasticityConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle);
 
 		// Copies all of a body's constraint values into the solver
 		void UpdateSoftbodyConstraints(const SoftbodyHandle handle, Softbody& body);
@@ -329,6 +330,7 @@ namespace Quanta
 			std::vector<uint32_t> tetrahedronVolumeIds;          // Solver id, by volume constraint handle
 			std::vector<uint32_t> dihedralBendIds;    // Solver id, by dihedral bend constraint handle
 			std::vector<uint32_t> segmentBendIds;     // Solver id, by segment bend constraint handle
+			std::vector<uint32_t> tetrahedronElasticityIds;   // Solver id, by tetrahedron elasticity constraint handle
 			std::vector<uint64_t> particleColours;    // Per particle: one bit for each colour its constraints use
 			std::vector<uint64_t> jointColours;       // Per particle: one bit for each colour its joints use. Kept while the body sleeps.
 		};

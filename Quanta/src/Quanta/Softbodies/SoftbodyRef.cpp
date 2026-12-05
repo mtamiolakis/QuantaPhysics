@@ -155,6 +155,14 @@ namespace Quanta
 		return GetInternalBody().SegmentBendConstraintCount();
 	}
 
+	int SoftbodyRef::TetrahedronElasticityConstraintCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return GetInternalBody().TetrahedronElasticityConstraintCount();
+	}
+
 	// --- Sleeping ---
 
 	bool SoftbodyRef::IsSleepCandidate() const
@@ -273,6 +281,27 @@ namespace Quanta
 		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronVolumeConstraintCount()), "Tetrahedron volume constraint index out of range");
 
 		return TetrahedronVolumeConstraintRef(handle, index, physicsWorld);
+	}
+
+	DihedralBendConstraintRef SoftbodyRef::GetDihedralBendConstraintRef(int index) const
+	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DihedralBendConstraintCount()), "Dihedral bend constraint index out of range");
+
+		return DihedralBendConstraintRef(handle, index, physicsWorld);
+	}
+
+	SegmentBendConstraintRef SoftbodyRef::GetSegmentBendConstraintRef(int index) const
+	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)SegmentBendConstraintCount()), "Segment bend constraint index out of range");
+
+		return SegmentBendConstraintRef(handle, index, physicsWorld);
+	}
+
+	TetrahedronElasticityConstraintRef SoftbodyRef::GetTetrahedronElasticityConstraintRef(int index) const
+	{
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronElasticityConstraintCount()), "Tetrahedron elasticity constraint index out of range");
+
+		return TetrahedronElasticityConstraintRef(handle, index, physicsWorld);
 	}
 
 	int SoftbodyRef::GetMaterialCount() const
@@ -921,6 +950,113 @@ namespace Quanta
 
 		GetInternalConstraint().restHeight = restHeight;
 		physicsWorld->solver.UpdateSegmentBendConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	// ========= Tetrahedron Elasticity Constraint Ref ===========
+
+	Softbody& TetrahedronElasticityConstraintRef::GetConstraintBody() const
+	{
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
+	}
+
+	TetrahedronElasticityConstraint& TetrahedronElasticityConstraintRef::GetInternalConstraint() const
+	{
+		Softbody& body = GetConstraintBody();
+		return body.tetrahedronElasticityConstraints[body.tetrahedronElasticityConstraintHandleToIndex[index]];
+	}
+
+	TetrahedronElasticityConstraintRef::TetrahedronElasticityConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(constraintIndex)
+	{}
+
+	bool TetrahedronElasticityConstraintRef::IsValid() const
+	{
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && (size_t)index < GetConstraintBody().tetrahedronElasticityConstraintHandleToIndex.size();
+	}
+
+	int TetrahedronElasticityConstraintRef::GetMaterialIndex() const
+	{
+		if (!IsValid())
+			return -1;
+
+		return (int)GetConstraintBody().tetrahedronElasticityConstraintHandleToMaterialIndex[index];
+	}
+
+	void TetrahedronElasticityConstraintRef::SetMaterial(int newMaterialIndex) const
+	{
+		if (!IsValid())
+			return;
+
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
+		Softbody& body = GetConstraintBody();
+		if (!Validation::IsIndex(newMaterialIndex, body.physicsMaterials.size()))
+			return;
+
+		body.tetrahedronElasticityConstraintHandleToMaterialIndex[index] = newMaterialIndex;
+		Softbody::ApplyTetrahedronElasticityMaterial(GetInternalConstraint(), body.physicsMaterials[newMaterialIndex]);
+		physicsWorld->solver.UpdateTetrahedronElasticityConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	int TetrahedronElasticityConstraintRef::GetParticleAIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().a : -1;
+	}
+
+	int TetrahedronElasticityConstraintRef::GetParticleBIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().b : -1;
+	}
+
+	int TetrahedronElasticityConstraintRef::GetParticleCIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().c : -1;
+	}
+
+	int TetrahedronElasticityConstraintRef::GetParticleDIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().d : -1;
+	}
+
+	float TetrahedronElasticityConstraintRef::GetRestVolume() const
+	{
+		return IsValid() ? GetInternalConstraint().restVolume : 0.0f;
+	}
+
+	Math::Matrix3x3 TetrahedronElasticityConstraintRef::GetInvRestEdges() const
+	{
+		return IsValid() ? GetInternalConstraint().invRestEdges : Math::Matrix3x3::Identity();
+	}
+
+	void TetrahedronElasticityConstraintRef::SetRestShape(const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, const Math::Vector3& d) const
+	{
+		QT_ASSERT(Validation::IsFinite(a) && Validation::IsFinite(b) && Validation::IsFinite(c) && Validation::IsFinite(d), "The rest positions must be finite");
+
+		if (!IsValid())
+			return;
+
+		const TetrahedronElasticityConstraintDescription rest = TetrahedronElasticityConstraintDescription::FromRestPositions(0, 1, 2, 3, a, b, c, d);
+
+		QT_ASSERT(rest.restVolume > 0.0f, "The rest shape is flat");
+		if (!(rest.restVolume > 0.0f))
+			return;
+
+		Softbody& body = GetConstraintBody();
+		TetrahedronElasticityConstraint& constraint = GetInternalConstraint();
+
+		constraint.invRestEdges = rest.invRestEdges;
+		constraint.restVolume = rest.restVolume;
+
+		// The compliances depend on the rest volume.
+		Softbody::ApplyTetrahedronElasticityMaterial(constraint, body.physicsMaterials[body.tetrahedronElasticityConstraintHandleToMaterialIndex[index]]);
+		physicsWorld->solver.UpdateTetrahedronElasticityConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}

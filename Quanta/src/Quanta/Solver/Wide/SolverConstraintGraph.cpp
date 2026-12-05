@@ -73,6 +73,14 @@ namespace Quanta
 			indices[2] = constraint.c;
 		}
 
+		void GetParticleIndices(const TetrahedronElasticityConstraint& constraint, uint32_t* indices)
+		{
+			indices[0] = constraint.a;
+			indices[1] = constraint.b;
+			indices[2] = constraint.c;
+			indices[3] = constraint.d;
+		}
+
 		// The lowest colour free on all of the constraint's particles, or the serial bucket if none is.
 		template <int N>
 		uint32_t PickColour(const std::vector<uint64_t>& particleColours, const std::vector<uint64_t>& jointColours, const uint32_t* indices)
@@ -160,6 +168,9 @@ namespace Quanta
 
 		AddConstraints(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
 			body.particles.data(), record.particleColours, record.jointColours, record.segmentBendIds);
+
+		AddConstraints(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
+			body.particles.data(), record.particleColours, record.jointColours, record.tetrahedronElasticityIds);
 	}
 
 	void SolverConstraintGraph::RemoveSoftbody(const SoftbodyHandle handle)
@@ -186,10 +197,15 @@ namespace Quanta
 		for (size_t i = record.segmentBendIds.size(); i > 0; i--)
 			segmentBends.Remove(record.segmentBendIds[i - 1]);
 
+		auto& elasticities = constraints.GetTypeSet<TetrahedronElasticityConstraint>();
+		for (size_t i = record.tetrahedronElasticityIds.size(); i > 0; i--)
+			elasticities.Remove(record.tetrahedronElasticityIds[i - 1]);
+
 		record.inGraph = false;
 		record.distanceIds.clear();
 		record.tetrahedronVolumeIds.clear();
 		record.dihedralBendIds.clear();
+		record.tetrahedronElasticityIds.clear();
 		record.segmentBendIds.clear();
 		record.particleColours.clear();
 	}
@@ -248,6 +264,18 @@ namespace Quanta
 			body.particles.data(), record.segmentBendIds, (size_t)constraintHandle);
 	}
 
+	void SolverConstraintGraph::UpdateTetrahedronElasticityConstraint(const SoftbodyHandle handle, Softbody& body, const int constraintHandle)
+	{
+		if (!ContainsSoftbody(handle))
+			return;
+
+		const SoftbodyRecord& record = softbodies[(size_t)(int)handle];
+		QT_ASSERT(constraintHandle >= 0 && (size_t)constraintHandle < record.tetrahedronElasticityIds.size(), "Tetrahedron elasticity constraint handle out of range");
+
+		UpdateConstraint(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
+			body.particles.data(), record.tetrahedronElasticityIds, (size_t)constraintHandle);
+	}
+
 	void SolverConstraintGraph::UpdateSoftbodyConstraints(const SoftbodyHandle handle, Softbody& body)
 	{
 		if (!ContainsSoftbody(handle))
@@ -270,6 +298,10 @@ namespace Quanta
 		for (size_t i = 0; i < record.segmentBendIds.size(); i++)
 			UpdateConstraint(constraints.GetTypeSet<SegmentBendConstraint>(), body.segmentBendConstraints, body.segmentBendConstraintHandleToIndex,
 				body.particles.data(), record.segmentBendIds, i);
+
+		for (size_t i = 0; i < record.tetrahedronElasticityIds.size(); i++)
+			UpdateConstraint(constraints.GetTypeSet<TetrahedronElasticityConstraint>(), body.tetrahedronElasticityConstraints, body.tetrahedronElasticityConstraintHandleToIndex,
+				body.particles.data(), record.tetrahedronElasticityIds, i);
 	}
 
 	int SolverConstraintGraph::GatherJointMasks(const SolverConstraintNodes& nodes, uint64_t** outMasks, uint64_t& outUsed)
