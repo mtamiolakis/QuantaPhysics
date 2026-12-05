@@ -49,8 +49,30 @@ namespace Quanta {
 		int physicsMaterialIndex = 0;
 
 		// The rest shape from the corners' rest positions, in the body's local space.
+		// The rest shape from the corners' rest positions, in the body's local space.
 		static TetrahedronElasticityConstraintDescription FromRestPositions(int a, int b, int c, int d,
-			const Math::Vector3& pa, const Math::Vector3& pb, const Math::Vector3& pc, const Math::Vector3& pd, int physicsMaterialIndex = 0);
+			const Math::Vector3& pa, const Math::Vector3& pb, const Math::Vector3& pc, const Math::Vector3& pd, int physicsMaterialIndex = 0)
+		{
+			TetrahedronElasticityConstraintDescription desc;
+			desc.particleAIndex = a;
+			desc.particleBIndex = b;
+			desc.particleCIndex = c;
+			desc.particleDIndex = d;
+			desc.physicsMaterialIndex = physicsMaterialIndex;
+
+			const Math::Vector3 e0 = pb - pa;
+			const Math::Vector3 e1 = pc - pa;
+			const Math::Vector3 e2 = pd - pa;
+
+			// A flat tetrahedron keeps the defaults (no volume), which validation rejects.
+			const float determinant = Math::Vector3::Dot(e0, Math::Vector3::Cross(e1, e2));
+			if (determinant == 0.0f)
+				return desc;
+
+			desc.invRestEdges = Math::Matrix3x3(e0, e1, e2).Inversed();
+			desc.restVolume = std::abs(determinant) / 6.0f;
+			return desc;
+		}
 	};
 
 	struct DihedralBendConstraintDescription
@@ -102,7 +124,6 @@ namespace Quanta {
 			m.tetrahedronElasticityPoissonRatio = 0.45f;
 			m.tetrahedronElasticityHydrostaticDamping = 0.0f;
 			m.tetrahedronElasticityDeviatoricDamping = 0.0f;
-
 
 			return m;
 		}

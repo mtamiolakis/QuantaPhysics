@@ -109,6 +109,9 @@ namespace Quanta
 			QT_ASSERT(IsNonNegative(material.tetrahedronVolumeConstraintCompliance), "A soft physics material's volume compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's dihedral bend compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.segmentBendConstraintCompliance), "A soft physics material's segment bend compliance can't be negative");
+			QT_ASSERT(IsFinite(material.tetrahedronElasticityYoungModulus) && material.tetrahedronElasticityYoungModulus > 0.0f, "A soft physics material's tetrahedron elasticity Young's modulus must be positive");
+			QT_ASSERT(material.tetrahedronElasticityPoissonRatio > 0.0f && material.tetrahedronElasticityPoissonRatio < 0.5f, "A soft physics material's tetrahedron elasticity Poisson ratio must be in (0, 0.5)");
+			QT_ASSERT(IsNonNegative(material.tetrahedronElasticityHydrostaticDamping) && IsNonNegative(material.tetrahedronElasticityDeviatoricDamping), "A soft physics material's tetrahedron elasticity damping can't be negative");
 		}
 
 		const size_t particleCount = desc.particles.size();
@@ -152,6 +155,18 @@ namespace Quanta
 				"A segment bend constraint uses the same particle twice");
 			QT_ASSERT(IsNonNegative(c.restHeight) && IsFinite(c.restHeight), "A segment bend constraint's rest height must be finite and not negative");
 			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A segment bend constraint's material index is out of range");
+		}
+
+		for (const TetrahedronElasticityConstraintDescription& c : desc.tetrahedronElasticityConstraints)
+		{
+			QT_ASSERT(IsIndex(c.particleAIndex, particleCount) && IsIndex(c.particleBIndex, particleCount)
+				&& IsIndex(c.particleCIndex, particleCount) && IsIndex(c.particleDIndex, particleCount), "A tetrahedron elasticity constraint's particle index is out of range");
+			QT_ASSERT(c.particleAIndex != c.particleBIndex && c.particleAIndex != c.particleCIndex && c.particleAIndex != c.particleDIndex
+				&& c.particleBIndex != c.particleCIndex && c.particleBIndex != c.particleDIndex && c.particleCIndex != c.particleDIndex,
+				"A tetrahedron elasticity constraint uses the same particle twice");
+			QT_ASSERT(IsFinite(c.restVolume) && c.restVolume > 0.0f, "A tetrahedron elasticity constraint's rest volume must be positive (a flat tetrahedron?)");
+			QT_ASSERT(IsFinite(c.invRestEdges[0]) && IsFinite(c.invRestEdges[1]) && IsFinite(c.invRestEdges[2]), "A tetrahedron elasticity constraint's inverse rest edges must be finite");
+			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A tetrahedron elasticity constraint's material index is out of range");
 		}
 	}
 
