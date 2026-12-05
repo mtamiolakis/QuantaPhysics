@@ -20,6 +20,7 @@ namespace Quanta
 	struct DistanceConstraint;
 	struct VolumeConstraint;
 	struct DihedralBendConstraint;
+	struct SegmentBendConstraint;
 
 	struct Sphere;
 	struct Box;
@@ -156,6 +157,39 @@ namespace Quanta
 		void SetRestAngle(float restAngle) const;
 	};
 
+	class QUANTA_API SegmentBendConstraintRef
+	{
+	private:
+		SoftbodyHandle handle;
+		PhysicsWorld* physicsWorld;
+		int index;
+
+		Softbody& GetConstraintBody() const;
+
+		SegmentBendConstraint& GetInternalConstraint() const;
+
+	public:
+		SegmentBendConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld);
+
+		bool IsValid() const;
+
+		int GetMaterialIndex() const;
+
+		void SetMaterial(int newMaterialIndex) const;
+
+		int GetParticleAIndex() const;
+
+		// The middle particle, shared by the two segments.
+		int GetParticleBIndex() const;
+
+		int GetParticleCIndex() const;
+
+		// The middle particle's distance from the three particles' centroid at rest: 0 is straight.
+		float GetRestHeight() const;
+
+		void SetRestHeight(float restHeight) const;
+	};
+
 	class QUANTA_API SoftbodyRef
 	{
 	private:
@@ -192,6 +226,8 @@ namespace Quanta
 		int VolumeConstraintCount() const;
 
 		int DihedralBendConstraintCount() const;
+
+		int SegmentBendConstraintCount() const;
 
 		// --- Sleeping ---
 

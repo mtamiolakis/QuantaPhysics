@@ -147,6 +147,14 @@ namespace Quanta
 		return GetInternalBody().DihedralBendConstraintCount();
 	}
 
+	int SoftbodyRef::SegmentBendConstraintCount() const
+	{
+		if (!IsValid())
+			return 0;
+
+		return GetInternalBody().SegmentBendConstraintCount();
+	}
+
 	// --- Sleeping ---
 
 	bool SoftbodyRef::IsSleepCandidate() const
@@ -825,6 +833,90 @@ namespace Quanta
 
 		GetInternalConstraint().restAngle = restAngle;
 		physicsWorld->solver.UpdateDihedralBendConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	// ========= Segment Bend Constraint Ref ===========
+
+	Softbody& SegmentBendConstraintRef::GetConstraintBody() const
+	{
+		return physicsWorld->softbodies.GetInternalSoftbody(handle);
+	}
+
+	SegmentBendConstraint& SegmentBendConstraintRef::GetInternalConstraint() const
+	{
+		Softbody& body = GetConstraintBody();
+		return body.segmentBendConstraints[body.segmentBendConstraintHandleToIndex[index]];
+	}
+
+	SegmentBendConstraintRef::SegmentBendConstraintRef(SoftbodyHandle bodyHandle, int constraintIndex, PhysicsWorld* physicsWorld)
+		: handle(bodyHandle), physicsWorld(physicsWorld), index(constraintIndex)
+	{}
+
+	bool SegmentBendConstraintRef::IsValid() const
+	{
+		if (physicsWorld == nullptr || !physicsWorld->softbodies.SoftbodyExists(handle))
+			return false;
+
+		return index >= 0 && (size_t)index < GetConstraintBody().segmentBendConstraintHandleToIndex.size();
+	}
+
+	int SegmentBendConstraintRef::GetMaterialIndex() const
+	{
+		if (!IsValid())
+			return -1;
+
+		return (int)GetConstraintBody().segmentBendConstraintHandleToMaterialIndex[index];
+	}
+
+	void SegmentBendConstraintRef::SetMaterial(int newMaterialIndex) const
+	{
+		if (!IsValid())
+			return;
+
+		QT_ASSERT(Validation::IsIndex(newMaterialIndex, GetConstraintBody().physicsMaterials.size()), "Material index out of range");
+
+		Softbody& body = GetConstraintBody();
+		if (!Validation::IsIndex(newMaterialIndex, body.physicsMaterials.size()))
+			return;
+
+		body.segmentBendConstraintHandleToMaterialIndex[index] = newMaterialIndex;
+		GetInternalConstraint().compliance = body.physicsMaterials[newMaterialIndex].segmentBendConstraintCompliance;
+		physicsWorld->solver.UpdateSegmentBendConstraint(handle, index);
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	int SegmentBendConstraintRef::GetParticleAIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().a : -1;
+	}
+
+	int SegmentBendConstraintRef::GetParticleBIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().b : -1;
+	}
+
+	int SegmentBendConstraintRef::GetParticleCIndex() const
+	{
+		return IsValid() ? (int)GetInternalConstraint().c : -1;
+	}
+
+	float SegmentBendConstraintRef::GetRestHeight() const
+	{
+		return IsValid() ? GetInternalConstraint().restHeight : 0.0f;
+	}
+
+	void SegmentBendConstraintRef::SetRestHeight(float restHeight) const
+	{
+		QT_ASSERT(Validation::IsFinite(restHeight) && Validation::IsNonNegative(restHeight), "The rest height must be finite and not negative");
+
+		if (!IsValid())
+			return;
+
+		GetInternalConstraint().restHeight = restHeight;
+		physicsWorld->solver.UpdateSegmentBendConstraint(handle, index);
 
 		physicsWorld->MarkToWake(handle);
 	}

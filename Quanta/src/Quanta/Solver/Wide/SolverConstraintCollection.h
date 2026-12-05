@@ -4,6 +4,7 @@
 #include <Quanta/Solver/Wide/Soft/DistanceConstraintTraits.h>
 #include <Quanta/Solver/Wide/Soft/VolumeConstraintTraits.h>
 #include <Quanta/Solver/Wide/Soft/DihedralBendConstraintTraits.h>
+#include <Quanta/Solver/Wide/Soft/SegmentBendConstraintTraits.h>
 #include <Quanta/Solver/Wide/Joints/RigidRigidDistanceJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/ParticleRigidDistanceJointTraits.h>
 #include <Quanta/Solver/Wide/Joints/ParticleParticleDistanceJointTraits.h>
@@ -311,6 +312,7 @@ namespace Quanta
 			SolverConstraintTypeSet<DistanceConstraint, W>,
 			SolverConstraintTypeSet<VolumeConstraint, W>,
 			SolverConstraintTypeSet<DihedralBendConstraint, W>,
+			SolverConstraintTypeSet<SegmentBendConstraint, W>,
 			SolverConstraintTypeSet<DistanceJoint_RigidRigid, W>,
 			SolverConstraintTypeSet<DistanceJoint_ParticleRigid, W>,
 			SolverConstraintTypeSet<DistanceJoint_ParticleParticle, W>,

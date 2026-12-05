@@ -108,6 +108,7 @@ namespace Quanta
 			QT_ASSERT(IsNonNegative(material.distanceConstraintCompliance), "A soft physics material's distance compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.volumeConstraintCompliance), "A soft physics material's volume compliance can't be negative");
 			QT_ASSERT(IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's dihedral bend compliance can't be negative");
+			QT_ASSERT(IsNonNegative(material.segmentBendConstraintCompliance), "A soft physics material's segment bend compliance can't be negative");
 		}
 
 		const size_t particleCount = desc.particles.size();
@@ -141,6 +142,16 @@ namespace Quanta
 				"A dihedral bend constraint uses the same particle twice");
 			QT_ASSERT(IsFinite(c.restAngle) && std::abs(c.restAngle) <= Math::kPi + 1e-4f, "A dihedral bend constraint's rest angle must be in [-pi, pi]");
 			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A dihedral bend constraint's material index is out of range");
+		}
+
+		for (const SegmentBendConstraintDescription& c : desc.segmentBendConstraints)
+		{
+			QT_ASSERT(IsIndex(c.particleAIndex, particleCount) && IsIndex(c.particleBIndex, particleCount) && IsIndex(c.particleCIndex, particleCount),
+				"A segment bend constraint's particle index is out of range");
+			QT_ASSERT(c.particleAIndex != c.particleBIndex && c.particleAIndex != c.particleCIndex && c.particleBIndex != c.particleCIndex,
+				"A segment bend constraint uses the same particle twice");
+			QT_ASSERT(IsNonNegative(c.restHeight) && IsFinite(c.restHeight), "A segment bend constraint's rest height must be finite and not negative");
+			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A segment bend constraint's material index is out of range");
 		}
 	}
 
