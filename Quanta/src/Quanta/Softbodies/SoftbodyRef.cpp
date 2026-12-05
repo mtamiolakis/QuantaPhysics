@@ -297,7 +297,11 @@ namespace Quanta
 	{
 		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetMaterialCount()), "Material index out of range");
 		QT_ASSERT(Validation::IsNonNegative(material.distanceConstraintCompliance) && Validation::IsNonNegative(material.tetrahedronVolumeConstraintCompliance)
-			&& Validation::IsNonNegative(material.dihedralBendConstraintCompliance), "A soft physics material's compliances can't be negative");
+			&& Validation::IsNonNegative(material.dihedralBendConstraintCompliance) && Validation::IsNonNegative(material.segmentBendConstraintCompliance),
+			"A soft physics material's compliances can't be negative");
+		QT_ASSERT(material.tetrahedronElasticityYoungModulus > 0.0f && material.tetrahedronElasticityPoissonRatio > 0.0f && material.tetrahedronElasticityPoissonRatio < 0.5f
+			&& Validation::IsNonNegative(material.tetrahedronElasticityHydrostaticDamping) && Validation::IsNonNegative(material.tetrahedronElasticityDeviatoricDamping),
+			"A soft physics material's tetrahedron elasticity needs a positive Young's modulus, a Poisson ratio in (0, 0.5) and damping that isn't negative");
 
 		if (!IsValid() || !Validation::IsIndex(index, (size_t)GetMaterialCount()))
 			return;
