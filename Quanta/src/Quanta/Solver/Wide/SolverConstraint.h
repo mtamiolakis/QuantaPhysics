@@ -17,6 +17,7 @@ namespace Quanta
 	//   template <typename F> static void SolveVelocity(...)										the same for the velocity pass, if it has one
 	//
 	// The bundle type may ask for more (ParticleConstraintBundle needs kParticles, Data, Set and Pad).
+	// ParticleConstraintBundle also stores the particles' previous positions when the traits set kUsesPreviousPositions.
 	template <typename T>
 	struct SolverConstraintTraits;
 }
