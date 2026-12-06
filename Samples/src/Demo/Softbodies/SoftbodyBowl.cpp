@@ -40,13 +40,13 @@ namespace QuantaRenderer::Demos
 		// The files are z-up; spawns are turned so that z points up the world's y.
 		const SoftbodyTypeInfo kTypes[] =
 		{
-			{ "Jelly", "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), { 230, 90, 140, 255 } },
-			{ "Torus", "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Vector3(0.0f, 0.0f, 0.0f), { 80, 190, 180, 255 } },
+			{ "Pentapus", "./resources/PentapusLow.msh", "./resources/Pentapus.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), MAGENTA },
+			{ "Torus", "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Vector3(0.0f, 0.0f, 0.0f), LIME },
 			{ "Ball",  "./resources/Ball.msh",  "./resources/Ball.glb",  0.5f, 1.0f, qm::Vector3(0.0f, 0.0f, 0.0f), ORANGE },
 		};
 
-		constexpr float kDistanceCompliance = 0.01f;
-		constexpr float kVolumeCompliance = 0.00000001f;
+		constexpr float kDistanceCompliance = 0.0001f;
+		constexpr float kVolumeCompliance = 0.0f;
 
 		// ---- Spawning: a 2 x 2 grid of spots above the bowl's opening ----
 		constexpr int kMaxSoftbodies = 60;
@@ -69,6 +69,10 @@ namespace QuantaRenderer::Demos
 	{
 		Application::context.cameraView.position = { 0.0f, 8.0f, 11.0f };
 		Application::context.cameraView.target = { 0.0f, 1.5f, 0.0f };
+
+		auto opts = physicsWorld.GetWorldOptions();
+		opts.solverSubsteps = 6;
+		physicsWorld.SetWorldOptions(opts);
 
 		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize);
 
