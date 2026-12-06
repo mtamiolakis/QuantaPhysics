@@ -24,10 +24,11 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsPositive(extents), "A box's extents must be positive");
 
-		if (!IsValid() || !Validation::IsPositive(extents))
+		if (!IsEditable() || !Validation::IsPositive(extents))
 			return;
 
 		// Rebuilt from a description so the precomputed radii follow.
 		physicsWorld->shapes.Get<Box>(handle) = Box(BoxDescription(extents));
+		OnEdited();
 	}
 }

@@ -24,10 +24,11 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsPositive(radius), "A capsule's radius must be positive");
 
-		if (!IsValid() || !Validation::IsPositive(radius))
+		if (!IsEditable() || !Validation::IsPositive(radius))
 			return;
 
 		physicsWorld->shapes.Get<Capsule>(handle).radius = radius;
+		OnEdited();
 	}
 
 	float CapsuleShapeRef::GetHeight() const
@@ -39,9 +40,10 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsNonNegative(height), "A capsule's height can't be negative");
 
-		if (!IsValid() || !Validation::IsNonNegative(height))
+		if (!IsEditable() || !Validation::IsNonNegative(height))
 			return;
 
 		physicsWorld->shapes.Get<Capsule>(handle).halfHeight = 0.5f * height;
+		OnEdited();
 	}
 }

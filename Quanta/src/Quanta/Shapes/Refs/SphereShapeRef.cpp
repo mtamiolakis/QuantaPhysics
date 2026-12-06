@@ -24,9 +24,10 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsPositive(radius), "A sphere's radius must be positive");
 
-		if (!IsValid() || !Validation::IsPositive(radius))
+		if (!IsEditable() || !Validation::IsPositive(radius))
 			return;
 
 		physicsWorld->shapes.Get<Sphere>(handle).radius = radius;
+		OnEdited();
 	}
 }
