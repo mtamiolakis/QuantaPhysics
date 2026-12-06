@@ -682,6 +682,13 @@ namespace Quanta
 			return surfaceMaterials.Add(desc);
 		}
 
+		template <typename TShapeRef>
+		TShapeRef GetShapeReference(const ShapeHandle handle)
+		{
+			static_assert(std::is_base_of_v<ShapeRefBase, TShapeRef>, "TShapeRef must be a shape reference type.");
+			return TShapeRef(handle, this);
+		}
+
 		// Updates the material
 		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
 		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
