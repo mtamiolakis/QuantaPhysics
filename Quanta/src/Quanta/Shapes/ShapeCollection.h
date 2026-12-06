@@ -66,6 +66,12 @@ namespace Quanta
 
 	using AllShapes = ShapeList<Sphere, Box, Capsule, ConvexHull, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodySegmentsShape, SoftbodyTrianglesShape>;
 
+	struct ShapeUsers
+	{
+		uint32_t count = 0;
+		ColliderHandle owner;   // Invalid unless known
+	};
+
 	class ShapeCollection
 	{
 	private:
@@ -86,6 +92,8 @@ namespace Quanta
 		// handle mapping on other collections
 
 		AllShapes::TypeSets typeSets;
+
+		std::array<std::vector<ShapeUsers>, (size_t)ShapeType::Count> users;
 
 		static constexpr std::array<ShapeCategory, (size_t)ShapeType::Count> kCategories = AllShapes::Categories();
 
@@ -219,6 +227,56 @@ namespace Quanta
 			}
 		}
 
+		// How many colliders use the shape.
+		uint32_t GetUserCount(const ShapeHandle handle) const
+		{
+			const std::vector<ShapeUsers>& typeUsers = users[handle.GetShapeTypeIndex()];
+			return handle.GetIndex() < (int)typeUsers.size() ? typeUsers[handle.GetIndex()].count : 0;
+		}
+
+		// Caches the owner a scan found.
+		// Valid while the shape has 1 user.
+		void SetKnownOwner(const ShapeHandle handle, const ColliderHandle collider)
+		{
+			ShapeUsers& shapeUsers = users[handle.GetShapeTypeIndex()][handle.GetIndex()];
+			QT_ASSERT(shapeUsers.count == 1, "Only a shape with one user has an owner");
+			shapeUsers.owner = collider;
+		}
+
+		// The collider that alone uses the shape, if known. 
+		// Invalid when the shape is shared, unused, or its owner isn't known yet.
+		ColliderHandle GetKnownOwner(const ShapeHandle handle) const
+		{
+			const std::vector<ShapeUsers>& typeUsers = users[handle.GetShapeTypeIndex()];
+			if (handle.GetIndex() >= (int)typeUsers.size() || typeUsers[handle.GetIndex()].count != 1)
+				return ColliderHandle();
+
+			return typeUsers[handle.GetIndex()].owner;
+		}
+
+		// Called when a collider starts using the shape.
+		void AddUser(const ShapeHandle handle, const ColliderHandle collider)
+		{
+			std::vector<ShapeUsers>& typeUsers = users[handle.GetShapeTypeIndex()];
+			if (handle.GetIndex() >= (int)typeUsers.size())
+				typeUsers.resize(handle.GetIndex() + 1);
+
+			ShapeUsers& shapeUsers = typeUsers[handle.GetIndex()];
+			shapeUsers.count++;
+			shapeUsers.owner = shapeUsers.count == 1 ? collider : ColliderHandle();
+		}
+
+		// Called when a collider stops using the shape. Dropping to one user leaves the owner unknown.
+		void RemoveUser(const ShapeHandle handle, const ColliderHandle collider)
+		{
+			ShapeUsers& shapeUsers = users[handle.GetShapeTypeIndex()][handle.GetIndex()];
+			QT_ASSERT(shapeUsers.count > 0, "Removing a user from a shape that has none");
+
+			shapeUsers.count--;
+			if (shapeUsers.owner == collider || shapeUsers.count == 0)
+				shapeUsers.owner = ColliderHandle();
+		}
+
 		template <typename ShapeDesc>
 		ShapeDesc GetDescription(const ShapeHandle handle) const
 		{
@@ -276,6 +334,21 @@ namespace Quanta
 			}
 
 			return Math::Bounds(worldPose.position, worldPose.position); // We should never reach here, but if we do just return an empty bounds.
+		}
+
+		// Grows world bounds to account for the shape's rotation
+		void ExpandBoundsForAngularVelocity(const ShapeHandle handle, Math::Bounds& bounds, const float turn) const
+		{
+			const int shapeIndex = handle.GetIndex();
+
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::Sphere:       GetTypeSet<Sphere>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::Box:          GetTypeSet<Box>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::Capsule:      GetTypeSet<Capsule>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::ConvexHull:   GetTypeSet<ConvexHull>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			default: break;
+			}
 		}
 
 		// The inertia tensor of a shape with mass of 1.
@@ -404,6 +477,8 @@ namespace Quanta
 		void Clear()
 		{
 			std::apply([](auto&... sets) { (sets.Clear(), ...); }, typeSets);
+			for (std::vector<ShapeUsers>& typeUsers : users)
+				typeUsers.clear();
 		}
 	};
 }

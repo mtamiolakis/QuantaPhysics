@@ -59,6 +59,58 @@ namespace Quanta
 		return physicsWorld->colliders.GetInternalCollider(handle).shape;
 	}
 
+	void ColliderRef::SetShape(ShapeHandle shape) const
+	{
+		QT_ASSERT(!IsValid() || physicsWorld->shapes.ShapeExists(shape), "The shape doesn't exist");
+
+		if (!IsValid() || !physicsWorld->shapes.ShapeExists(shape))
+			return;
+
+		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
+		if (col.shape == shape)
+			return;
+
+		const bool softOwner = col.owner.GetOwnerType() == OwnerType::Softbody;
+		const bool softShape = ShapeCollection::IsDynamic(shape.GetShapeType());
+		QT_ASSERT(!softOwner || softShape, "A softbody collider needs a softbody shape");
+		QT_ASSERT(softOwner || !softShape, "A softbody shape needs its softbody as the collider owner");
+
+		if (softOwner != softShape)
+			return;
+
+		if (softOwner)
+		{
+			const SoftbodyHandle body = col.owner.GetOwnerHandle();
+			SoftbodyHandle shapeBody;
+			physicsWorld->shapes.VisitDynamic(shape, [&](auto& s) { shapeBody = s.core.body; });
+
+			const bool unused = physicsWorld->shapes.GetUserCount(shape) == 0;
+			QT_ASSERT(shapeBody == body, "The shape was made for another softbody");
+			QT_ASSERT(unused, "A softbody shape belongs to one collider");
+
+			if (!(shapeBody == body) || !unused)
+				return;
+
+			// The old shape frees its per-body data, the new one picks its particles.
+			physicsWorld->shapes.VisitDynamic(col.shape, [](auto& s) { s.OnDetach(); });
+
+			const Softbody& sb = physicsWorld->softbodies.GetInternalSoftbody(body);
+			const SoftbodyView view = sb.GetView();
+			physicsWorld->shapes.VisitDynamic(shape, [&](auto& s) { s.OnAttach(view, handle, sb.topologyVersion); });
+		}
+		else
+		{
+			physicsWorld->WarnIfStaticShapeOnDynamicBody(col.owner, shape, col.GetIsTrigger());
+		}
+
+		// Move the use count: the old shape may drop to one user (owner found again on its next edit).
+		physicsWorld->shapes.RemoveUser(col.shape, handle);
+		col.shape = shape;
+		physicsWorld->shapes.AddUser(shape, handle);
+
+		physicsWorld->OnColliderShapeChanged(handle);
+	}
+
 	OwnerType ColliderRef::GetColliderOwnerType() const
 	{
 		if (!IsValid())
@@ -120,12 +172,21 @@ namespace Quanta
 			// Stored relative to the body's mass frame.
 			col.localPose = BodyToMass(body, normalized);
 
+			// The collider moved, recalculate automatic centre of mass and inertia if needed.
+			// Mass first: collider poses are kept in the mass frame.
+			const Math::Pose massPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);
+			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+
 			// Apply new bounds
 			const PhysicsWorldOptions& options = physicsWorld->GetWorldOptions();
 			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, options.broadPhaseMargin, options.speculativeDistance);
 
-			// The collider moved, recalculate automatic centre of mass and inertia if needed.
-			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+			// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the collider's pairs just detect again.
+			const Math::Pose& newMassPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);
+			if (!(newMassPose.position == massPose.position) || !(newMassPose.rotation == massPose.rotation))
+				physicsWorld->RemoveContactsOf(body);
+			else
+				physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
 			if (!col.GetIsTrigger())
 				WakeAffectedBodies();
@@ -142,6 +203,8 @@ namespace Quanta
 			col.localPose = normalized;
 			physicsWorld->colliders.GetInternalColliderWorldPose(handle) = normalized;
 			physicsWorld->broadPhase.UpdateProxy(col.broadPhaseProxy, physicsWorld->shapes.ComputeBounds(col.shape, normalized), 0.0f);
+
+			physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
 			// Wake up any bodies in the updated position
 			if (!col.GetIsTrigger())

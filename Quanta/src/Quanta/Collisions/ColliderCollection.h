@@ -143,6 +143,8 @@ namespace Quanta
 				QT_ASSERT(false, "Unknown collider owner type");
 			}
 
+			shapes.AddUser(desc.shape, handle);
+
 			return handle;
 		}
 
@@ -175,6 +177,8 @@ namespace Quanta
 
 			// Remove from collisionFilter
 			collisionFilter.RemoveCollider(handle);
+
+			shapes.RemoveUser(col.shape, handle);
 
 			// The freed slot refers to no shape (the in-use checks skip it).
 			col.shape = ShapeHandle();
@@ -209,6 +213,8 @@ namespace Quanta
 						const RigidbodyVelocity& velocity = activeSet.vel[i];
 						const CollisionDetectionMode collisionMode = activeSet.collisionDetectionMode[i];
 						const Math::Vector3 displacement = dt * velocity.linearVel; // How far the body will move during the next step.
+						const float turnSqr = dt * dt * velocity.angularVel.LengthSqr();
+						const float turn = turnSqr > 1e-8f ? std::min(std::sqrt(turnSqr), 2.0f) : 0.0f;
 
 						for (const ColliderHandle handle : bodyColliderHandles)
 						{
@@ -224,6 +230,14 @@ namespace Quanta
 
 							// Bounds
 							Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+
+							if (collisionMode == CollisionDetectionMode::Speculative && turn > 0.0f)
+							{
+								// The shape turning about its origin, and its origin turning about the centre of mass.
+								shapes.ExpandBoundsForAngularVelocity(collider.shape, bounds, turn);
+								ExpandBounds(bounds, turn * local.position.Length());
+							}
+
 							bounds.min -= speculativeDistance;
 							bounds.max += speculativeDistance;
 
