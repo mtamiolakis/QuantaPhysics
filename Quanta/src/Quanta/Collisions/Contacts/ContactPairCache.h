@@ -527,6 +527,16 @@ namespace Quanta
 			poseGeneration++;
 		}
 
+		// Makes all collider pairs that have the given collider regenerate the contacts at the next step.
+		void ForceClearDetectionPoses(ColliderHandle collider)
+		{
+			for (const auto& [pair, handle] : pairToConstraint)
+			{
+				if (pair.First() == collider || pair.Second() == collider)
+					constraintToPose[handle].generation = 0;   // poseGeneration starts at 1, so this never matches
+			}
+		}
+
 		// Flushes all queued rigid-rigid constraints into the constraint collection.
 		void FlushRigid(ContactConstraintCollection& contactCollection, const ColliderCollection& colliders)
 		{

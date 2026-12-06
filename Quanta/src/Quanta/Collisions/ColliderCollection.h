@@ -143,6 +143,8 @@ namespace Quanta
 				QT_ASSERT(false, "Unknown collider owner type");
 			}
 
+			shapes.AddUser(desc.shape, handle);
+
 			return handle;
 		}
 
@@ -175,6 +177,8 @@ namespace Quanta
 
 			// Remove from collisionFilter
 			collisionFilter.RemoveCollider(handle);
+
+			shapes.RemoveUser(col.shape, handle);
 
 			// The freed slot refers to no shape (the in-use checks skip it).
 			col.shape = ShapeHandle();

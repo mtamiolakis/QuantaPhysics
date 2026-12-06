@@ -556,17 +556,13 @@ namespace Quanta
 	void PhysicsWorld::ErrorIfInUse(const ShapeHandle shape) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		// Freed collider slots have no shape, so only live colliders match.
-		int users = 0;
-		for (const Collider& col : colliders.colliders)
-			if (col.shape.IsValid() && col.shape.GetRawValue() == shape.GetRawValue())
-				users++;
+		const uint32_t users = shapes.GetUserCount(shape);
 
 		static const char* const kNames[] = { "sphere", "box", "capsule", "convex hull", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
 		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
 
 		if (users > 0)
-			QT_LOG_ERROR("Removing a %s shape (index %d) that %d collider(s) still use: they'll refer to a freed or reused shape. Remove the colliders first",
+			QT_LOG_ERROR("Can't remove a %s shape (index %d): %u collider(s) still use it. Remove the colliders first",
 				shape.GetShapeTypeIndex() < (int)ShapeType::Count ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
 #endif
 	}
