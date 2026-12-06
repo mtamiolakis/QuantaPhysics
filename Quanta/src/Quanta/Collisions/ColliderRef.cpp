@@ -59,6 +59,27 @@ namespace Quanta
 		return physicsWorld->colliders.GetInternalCollider(handle).shape;
 	}
 
+	void ColliderRef::SetShape(ShapeHandle shape) const
+	{
+		QT_ASSERT(!IsValid() || physicsWorld->shapes.ShapeExists(shape), "The shape doesn't exist");
+		QT_ASSERT(!ShapeCollection::IsDynamic(shape.GetShapeType()), "A softbody shape can't be given to a collider");
+		QT_ASSERT(GetColliderOwnerType() != OwnerType::Softbody, "A softbody collider's shape can't be swapped");
+
+		if (!IsValid() || !physicsWorld->shapes.ShapeExists(shape) || ShapeCollection::IsDynamic(shape.GetShapeType()))
+			return;
+
+		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
+		if (col.owner.GetOwnerType() == OwnerType::Softbody || col.shape == shape)
+			return;
+
+		// Move the use count: the old shape may drop to one user (owner found again on its next edit).
+		physicsWorld->shapes.RemoveUser(col.shape, handle);
+		col.shape = shape;
+		physicsWorld->shapes.AddUser(shape, handle);
+
+		physicsWorld->OnColliderShapeChanged(handle);
+	}
+
 	OwnerType ColliderRef::GetColliderOwnerType() const
 	{
 		if (!IsValid())
