@@ -11,6 +11,7 @@ namespace QuantaRenderer::Demos
 	{
 	public:
 		SoftbodyElasticity();
+		~SoftbodyElasticity();
 
 		void Submit(RenderList& list) override;
 		void DrawDescription() override;

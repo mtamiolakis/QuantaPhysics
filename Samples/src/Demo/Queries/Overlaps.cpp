@@ -160,6 +160,8 @@ namespace QuantaRenderer::Demos
 			desc.Weld();
 		}
 
+		UnloadModel(floorModel);
+
 		const ShapeHandle handle = physicsWorld.Add(desc);
 		const Math::Pose pose(kFloorPos, qm::Quaternion::Identity());
 		sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, false)), false, kFloorColor });

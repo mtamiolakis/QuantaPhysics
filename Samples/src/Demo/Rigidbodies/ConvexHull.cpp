@@ -48,6 +48,8 @@ namespace QuantaRenderer::Demos
 			convexShape = physicsWorld.Add(desc);
 		}
 
+		UnloadModel(m);
+
 		// Spawn Initial
 		SpawnRocks(10);
 	}
