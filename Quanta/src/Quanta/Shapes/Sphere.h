@@ -9,6 +9,7 @@
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Shapes/RayShapeHit.h>
+#include <Quanta/Shapes/AngularExpansion.h>
 
 #include <cmath>
 
@@ -37,6 +38,8 @@ namespace Quanta
 		{
 			return Math::Bounds::FromMinMax(worldPose.position - Math::Vector3(radius, radius, radius), worldPose.position + Math::Vector3(radius, radius, radius));
 		}
+
+		void ExpandBoundsForRotation(Math::Bounds& bounds, float angle) const {}
 
 		// Computes the inertia tensor for a mass of 1.
 		Math::Matrix3x3 ComputeUnitInertiaTensor() const

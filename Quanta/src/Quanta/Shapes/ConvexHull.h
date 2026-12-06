@@ -46,6 +46,8 @@ namespace Quanta
 		Math::Bounds localBounds = Math::Bounds::Zero();
 		Math::Matrix3x3 unitInertia = Math::Matrix3x3::Diagonal(Math::Vector3::Zero());   // For a mass of 1, about the centre of mass
 		float volume = 0.0f;
+		float maxRadius = 0.0f;     // The farthest vertex from the origin
+		float innerRadius = 0.0f;   // The nearest face plane to the origin
 
 		ConvexHull() = default;
 
@@ -62,6 +64,13 @@ namespace Quanta
 			localBounds = Math::Bounds::FromMinMax(vertices[0], vertices[0]);
 			for (const Math::Vector3& v : vertices)
 				localBounds.Encapsulate(v);
+
+			for (const Math::Vector3& v : vertices)
+				maxRadius = std::max(maxRadius, v.Length());
+
+			innerRadius = maxRadius;
+			for (const Plane& plane : planes)
+				innerRadius = std::min(innerRadius, std::max(plane.offset, 0.0f));
 		}
 
 		ConvexHullDescription ToDescription() const
@@ -144,6 +153,11 @@ namespace Quanta
 			}
 
 			return Math::Bounds::FromMinMax(worldPose.position + lo, worldPose.position + hi);
+		}
+
+		void ExpandBoundsForRotation(Math::Bounds& bounds, float turn) const
+		{
+			ExpandBounds(bounds, AngularBoundsExpansion(turn, maxRadius, maxRadius - innerRadius));
 		}
 
 		Math::Matrix3x3 ComputeUnitInertiaTensor() const

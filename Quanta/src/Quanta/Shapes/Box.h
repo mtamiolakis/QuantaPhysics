@@ -6,6 +6,7 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
+#include <Quanta/Shapes/AngularExpansion.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Shapes/RayShapeHit.h>
@@ -22,11 +23,15 @@ namespace Quanta
 		static constexpr ShapeCategory Category = ShapeCategory::Convex;
 
 		Math::Vector3 halfExtents; // Half of the width, height, length
+		float maxRadius = 0.0f;    // The corners' distance from the centre
+		float innerRadius = 0.0f;  // The nearest face's distance from the centre
 
 		Box() = default;
 
 		Box(const BoxDescription& desc)
-			: halfExtents(0.5f *desc.extents)
+			: halfExtents(0.5f * desc.extents),
+			maxRadius(halfExtents.Length()),
+			innerRadius(std::min(halfExtents.x, std::min(halfExtents.y, halfExtents.z)))
 		{}
 
 		BoxDescription ToDescription() const
@@ -47,6 +52,11 @@ namespace Quanta
 				std::abs(ax.z) + std::abs(ay.z) + std::abs(az.z));
 
 			return Math::Bounds::FromMinMax(worldPose.position - r, worldPose.position + r);
+		}
+
+		void ExpandBoundsForRotation(Math::Bounds& bounds, float turn) const
+		{
+			ExpandBounds(bounds, AngularBoundsExpansion(turn, maxRadius, maxRadius - innerRadius));
 		}
 
 		// Computes the inertia tensor for a mass of 1.
