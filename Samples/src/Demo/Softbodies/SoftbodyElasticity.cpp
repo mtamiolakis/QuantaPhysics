@@ -65,6 +65,12 @@ namespace QuantaRenderer::Demos
 			qm::Pose(qm::Vector3(0.5f * kSpacing, kSpawnHeight, 0.0f), kStandUp), ::PINK, elasticityJelly, elasticityOptions);
 	}
 
+	SoftbodyElasticity::~SoftbodyElasticity()
+	{
+		UnloadModel(volumeJelly.model);
+		UnloadModel(elasticityJelly.model);
+	}
+
 	void SoftbodyElasticity::Submit(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
