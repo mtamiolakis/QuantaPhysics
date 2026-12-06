@@ -278,6 +278,21 @@ namespace Quanta
 			return Math::Bounds(worldPose.position, worldPose.position); // We should never reach here, but if we do just return an empty bounds.
 		}
 
+		// Grows world bounds to account for the shape's rotation
+		void ExpandBoundsForAngularVelocity(const ShapeHandle handle, Math::Bounds& bounds, const float turn) const
+		{
+			const int shapeIndex = handle.GetIndex();
+
+			switch (handle.GetShapeType())
+			{
+			case ShapeType::Sphere:       GetTypeSet<Sphere>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::Box:          GetTypeSet<Box>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::Capsule:      GetTypeSet<Capsule>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			case ShapeType::ConvexHull:   GetTypeSet<ConvexHull>().shapes[shapeIndex].ExpandBoundsForRotation(bounds, turn); break;
+			default: break;
+			}
+		}
+
 		// The inertia tensor of a shape with mass of 1.
 		Quanta::Math::Matrix3x3 ComputeUnitInertiaTensor(const ShapeHandle shape) const
 		{
