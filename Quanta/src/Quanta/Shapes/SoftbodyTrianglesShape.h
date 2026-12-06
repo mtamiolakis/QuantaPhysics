@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Shapes/DynamicShapeCore.h>
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Shapes/SoftbodyTrianglesShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Math/Geometry.h>
@@ -15,6 +16,8 @@
 #include <Quanta/Simd/Bounds4.h>
 
 #include <algorithm>
+#include <array>
+#include <set>
 #include <Quanta/Diagnostics/Assert.h>
 #include <cmath>
 
@@ -105,11 +108,35 @@ namespace Quanta
 			}
 		}
 
+		// The description's triangles, or the body's surface.
+		std::vector<uint32_t> ResolvedTriangles(const SoftbodyView& view) const
+		{
+			if (!requestedTriangles.empty())
+				return requestedTriangles;
+
+			std::vector<uint32_t> surface;
+			Utilities::ComputeSurfaceTriangles(view, surface);
+			return surface;
+		}
+
+		// After an edit. Not attached yet: OnAttach builds from the new request.
+		void Rebuild(const SoftbodyView& view)
+		{
+			if (core.collider.IsValid())
+				BuildPrimitives(view, core.attachedVersion);
+		}
+
+		// The same for any order of the corners.
+		static std::array<uint32_t, 3> TriangleKey(uint32_t a, uint32_t b, uint32_t c)
+		{
+			std::array<uint32_t, 3> key = { a, b, c };
+			std::sort(key.begin(), key.end());
+			return key;
+		}
+
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
-			std::vector<uint32_t> bodyTriangles = requestedTriangles;
-			if (bodyTriangles.empty())
-				Utilities::ComputeSurfaceTriangles(view, bodyTriangles);
+			const std::vector<uint32_t> bodyTriangles = ResolvedTriangles(view);
 
 			// The particles the triangles use, and each one's place among them.
 			core.vertices.clear();
@@ -148,6 +175,73 @@ namespace Quanta
 		SoftbodyTrianglesShapeDescription ToDescription() const
 		{
 			return SoftbodyTrianglesShapeDescription(core.body, requestedTriangles, requestedRadius, core.selfCollision, doubleSided);
+		}
+
+		// ------ Editing (through SoftbodyTrianglesShapeRef) ------
+		// The first edit turns the default (the surface) into a list: it's no longer extracted again when the topology changes.
+
+		// Adds triangles, 3 body particles each wound outwards, skipping ones already in the shape. Returns how many were added.
+		uint32_t AddTriangles(Collections::Span<uint32_t> particleTriples, const SoftbodyView& view)
+		{
+			QT_ASSERT(particleTriples.Size() % 3 == 0, "Triangles need 3 particle indices each");
+
+			std::vector<uint32_t> current = ResolvedTriangles(view);
+			std::set<std::array<uint32_t, 3>> existing;
+			for (size_t i = 0; i + 2 < current.size(); i += 3)
+				existing.insert(TriangleKey(current[i], current[i + 1], current[i + 2]));
+
+			const uint32_t particleCount = (uint32_t)view.positions.size;
+			uint32_t added = 0;
+			for (int i = 0; i + 2 < particleTriples.Size(); i += 3)
+			{
+				const uint32_t a = particleTriples[i], b = particleTriples[i + 1], c = particleTriples[i + 2];
+				const bool valid = a < particleCount && b < particleCount && c < particleCount && a != b && b != c && a != c;
+				QT_ASSERT(valid, "A triangle needs 3 different particles of the body");
+				if (!valid || !existing.insert(TriangleKey(a, b, c)).second)
+					continue;
+
+				current.insert(current.end(), { a, b, c });
+				added++;
+			}
+
+			if (added > 0)
+			{
+				requestedTriangles = std::move(current);
+				Rebuild(view);
+			}
+			return added;
+		}
+
+		// Removes triangles by their index in the shape. Returns how many were removed. Never removes them all: remove the collider instead.
+		uint32_t RemoveTriangles(Collections::Span<uint32_t> triangleIndices, const SoftbodyView& view)
+		{
+			const std::vector<uint32_t> current = ResolvedTriangles(view);
+			const uint32_t count = (uint32_t)(current.size() / 3);
+
+			std::vector<uint8_t> removed(count, 0);
+			for (const uint32_t t : triangleIndices)
+			{
+				QT_ASSERT(t < count, "Triangle index out of range");
+				if (t < count)
+					removed[t] = 1;
+			}
+
+			std::vector<uint32_t> kept;
+			kept.reserve(current.size());
+			for (uint32_t t = 0; t < count; t++)
+			{
+				if (!removed[t])
+					kept.insert(kept.end(), { current[3 * t], current[3 * t + 1], current[3 * t + 2] });
+			}
+
+			const uint32_t removedCount = count - (uint32_t)(kept.size() / 3);
+			QT_ASSERT(removedCount == 0 || !kept.empty(), "Removing every triangle of a shape: remove its collider instead");
+			if (removedCount == 0 || kept.empty())
+				return 0;
+
+			requestedTriangles = std::move(kept);
+			Rebuild(view);
+			return removedCount;
 		}
 
 		// ------ Lifecycle (called by the engine, one task per shape) ------
@@ -208,7 +302,19 @@ namespace Quanta
 
 		const Math::Bounds& GetBounds() const { return core.bounds; }
 		float GetRadius() const { return core.radius; }
+
+		// Takes effect at once: the bounds follow it.
+		void SetRadius(float radius, const SoftbodyView& view)
+		{
+			requestedRadius = radius;
+			core.radius = radius;
+
+			if (core.collider.IsValid())
+				core.ComputeBounds(view, 0.0f);
+		}
+
 		bool IsDoubleSided() const { return doubleSided; }
+		void SetDoubleSided(bool value) { doubleSided = value; }
 
 		// Points: the triangles' corners.
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
