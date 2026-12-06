@@ -163,11 +163,14 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3* vertices = reinterpret_cast<const qm::Vector3*>(simulationMesh.vertices);
 		std::vector<uint32_t> indices(simulationMesh.indices, simulationMesh.indices + simulationMesh.triangleCount * 3);
 
-		Quanta::ClothBuilder cb;
 		SoftbodyDescription clothDesc;
-		std::vector<uint32_t> clothTriangles;
-		if (cb.Build(vertices, simulationMesh.vertexCount, indices.data(), (int)indices.size(), clothDesc, 2.0f, ClothBuilder::MassDistribution::Uniform, &clothTriangles) == ClothResult::Success)
+		SoftbodyBuildOutput clothBuild;
+		ClothOptions clothOptions;
+		clothOptions.mass = 2.0f;
+		if (ClothBuilder::Build({ vertices, simulationMesh.vertexCount }, indices, clothOptions, clothDesc, &clothBuild) == ClothResult::Success)
 		{
+			const std::vector<uint32_t>& clothTriangles = clothBuild.shapeIndices;
+
 			// 2. Render mesh (high resolution), bound in the same local space as the description, before spawning
 			int modelIndex = surfaceMeshModels.size();
 			surfaceMeshModels.push_back(LoadModel(kClothRenderPath));
@@ -183,25 +186,12 @@ namespace QuantaRenderer::Demos
 			}
 
 			// Pin the four corners: the particles furthest out along each diagonal of the XZ plane.
-			const float signs[4][2] = { { 1.0f, 1.0f },{ 1.0f, -1.0f },{ -1.0f, 1.0f },{ -1.0f, -1.0f } };
-			for (const auto& s : signs)
-			{
-				size_t corner = 0;
-				float best = -std::numeric_limits<float>::max();
+			const qm::Vector3 diagonals[4] = { qm::Vector3(1.0f, 0.0f, 1.0f), qm::Vector3(1.0f, 0.0f, -1.0f), qm::Vector3(-1.0f, 0.0f, 1.0f), qm::Vector3(-1.0f, 0.0f, -1.0f) };
+			std::vector<uint32_t> corners;
+			for (const qm::Vector3& diagonal : diagonals)
+				ParticleSelection::Furthest(clothDesc, diagonal, 0.0f, corners);
 
-				for (size_t i = 0; i < clothDesc.particles.size(); i++)
-				{
-					const qm::Vector3& p = clothDesc.particles[i].position;
-					const float along = s[0] * p.x + s[1] * p.z;
-					if (along > best)
-					{
-						best = along;
-						corner = i;
-					}
-				}
-
-				clothDesc.particles[corner].inverseMass = 0.0f;
-			}
+			clothDesc.PinParticles(corners);
 
 			// 3. Spawn cloth
 			clothDesc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;

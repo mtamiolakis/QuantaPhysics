@@ -2,6 +2,10 @@
 
 #include <Quanta.h>
 
+#include <cfloat>
+#include <cmath>
+#include <vector>
+
 namespace QuantaRenderer::Demos::Utilities
 {
 	constexpr const float kFloorHeight = 0.5f;
@@ -442,37 +446,56 @@ namespace QuantaRenderer::Demos::Utilities
 
 	// ------ Softbodies ------
 
-	// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
-	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc)
+	// Imports a .msh file at a scale and builds a softbody description from it, as positioned in the file.
+	// 'outSurface', if given, gets its outward surface triangles, and 'outSize' the size of its bounds.
+	inline bool ImportSoftbody(const char* path, float scale, const Quanta::VolumetricBuildOptions& buildOptions, Quanta::SoftbodyDescription& outDesc,
+		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::Utilities::MshImportOptions importOptions = {};
 		importOptions.scaleFactor = scale;
 
 		Quanta::Utilities::TetrahedralMesh mesh = {};
-		std::string error;
-		if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &error) || mesh.VertexCount() == 0)
+		Quanta::Utilities::MshImportReport report;
+		if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &report))
 		{
-			printf("Couldn't import %s: %s\n", path, error.c_str());
+			printf("Couldn't import %s: %s\n", path, report.error.c_str());
 			return false;
 		}
 
-		// The conversion wants one mass per submesh: the total is split evenly between them.
-		const int subMeshCount = (int)mesh.SubMeshCount();
-		const Quanta::Utilities::SoftbodyConversionOptions conversionOptions
-		{
-			std::vector<float>(subMeshCount, mass / (float)subMeshCount),
-			Quanta::Utilities::SoftbodyConversionOptions::MassDistribution::Uniform,
-			Quanta::Utilities::SoftbodyConversionOptions::SubMeshConnection::Weld
-		};
-
+		Quanta::SoftbodyBuildOutput build;
 		outDesc = {};
-		if (!Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(mesh, outDesc, conversionOptions) || outDesc.particles.empty())
+		if (Quanta::VolumetricSoftbodyBuilder::Build(mesh, buildOptions, outDesc, &build) != Quanta::VolumetricBuildResult::Success)
 		{
 			printf("Couldn't convert %s to a softbody\n", path);
 			return false;
 		}
 
+		if (outSurface != nullptr)
+			*outSurface = std::move(build.shapeIndices);
+
+		if (outSize != nullptr)
+		{
+			Quanta::Math::Vector3 min(FLT_MAX, FLT_MAX, FLT_MAX);
+			Quanta::Math::Vector3 max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+			for (const Quanta::ParticleDescription& particle : outDesc.particles)
+			{
+				min.x = std::fmin(min.x, particle.position.x); max.x = std::fmax(max.x, particle.position.x);
+				min.y = std::fmin(min.y, particle.position.y); max.y = std::fmax(max.y, particle.position.y);
+				min.z = std::fmin(min.z, particle.position.z); max.z = std::fmax(max.z, particle.position.z);
+			}
+
+			*outSize = max - min;
+		}
+
 		return true;
+	}
+
+	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
+		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+	{
+		Quanta::VolumetricBuildOptions buildOptions;
+		buildOptions.mass = mass;
+		return ImportSoftbody(path, scale, buildOptions, outDesc, outSurface, outSize);
 	}
 
 	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:
@@ -485,7 +508,8 @@ namespace QuantaRenderer::Demos::Utilities
 		using namespace Quanta;
 
 		SoftbodyDescription desc;
-		if (!ImportSoftbody(path, scale, mass, desc))
+		std::vector<uint32_t> surface;
+		if (!ImportSoftbody(path, scale, mass, desc, &surface))
 			return {};
 
 		const SoftbodyHandle body = physicsWorld->Add(desc, pose);
@@ -497,7 +521,7 @@ namespace QuantaRenderer::Demos::Utilities
 			shape = physicsWorld->Add(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
 			break;
 		case ShapeType::SoftbodyTriangles:
-			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, contactRadius, selfCollision));
+			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
 			break;
 		default:
 			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);

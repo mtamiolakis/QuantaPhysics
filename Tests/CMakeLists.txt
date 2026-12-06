@@ -18,6 +18,7 @@ add_executable(QuantaTests ${QUANTA_TEST_SOURCES})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/src FILES ${QUANTA_TEST_SOURCES})
 
 target_include_directories(QuantaTests PRIVATE src)
+target_compile_definitions(QuantaTests PRIVATE QUANTA_TEST_RESOURCES="${CMAKE_CURRENT_SOURCE_DIR}/resources/")
 
 # QuantaSimd: the same instruction set flags as the engine, so tests of the SIMD headers run at the engine's width.
 target_link_libraries(QuantaTests PRIVATE Quanta QuantaSimd doctest::doctest)

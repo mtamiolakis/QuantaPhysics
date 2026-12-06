@@ -4,8 +4,6 @@
 #include <Rendering/MeshUtilities.h>
 #include <Rendering/RenderList.h>
 
-#include <algorithm>
-#include <limits>
 #include <vector>
 
 namespace QuantaRenderer::Demos::Utilities
@@ -29,6 +27,16 @@ namespace QuantaRenderer::Demos::Utilities
 		Color color = WHITE;
 	};
 
+	// A rope simulated as a chain of particles and drawn as a tube around its curve.
+	struct SkinnedRope
+	{
+		Quanta::SoftbodyHandle body;
+		Quanta::ColliderHandle collider;
+		Model model = {};
+		std::vector<Quanta::Utilities::SegmentMeshEmbedding> embeddings;
+		Color color = WHITE;
+	};
+
 	// What the cloth collides with: its particles, its edges as capsules, or its triangles.
 	enum class ClothCollider
 	{
@@ -48,19 +56,48 @@ namespace QuantaRenderer::Demos::Utilities
 		float bendCompliance = 250.0f;         // Bend: higher is softer
 	};
 
+	struct SkinnedSoftbodyOptions
+	{
+		Quanta::VolumetricBuildOptions build;     // Which constraints to build. Its mass is replaced by SpawnSkinnedSoftbody's
+		float contactRadius = 0.03f;              // m - Surface thickness
+		float distanceCompliance = 0.005f;        // Edges
+		float volumeCompliance = 0.0f;            // Volumes: 0 is incompressible
+		float youngModulus = 50000.0f;            // Pa - Elasticity stiffness
+		float poissonRatio = 0.45f;               // Elasticity volume preservation, below 0.5
+	};
+
+	struct SkinnedRopeOptions
+	{
+		float segmentLength = 0.0f;                         // m - > 0 resamples, 0 keeps the points
+		bool closed = false;
+		Quanta::Collections::Span<uint32_t> pinnedPoints;   // Input point indices
+		float radius = 0.03f;                               // m - Tube and contact radius
+		int sides = 12;
+		int ringsPerSegment = 4;
+		bool selfCollision = false;
+		float distanceCompliance = 0.0f;
+		float bendCompliance = 0.01f;
+	};
+
 	inline bool SpawnSkinnedSoftbody(Quanta::PhysicsWorld& world, const char* tetMeshPath, const char* surfaceMeshPath, float scale, float mass,
-		const Quanta::Math::Pose& pose, Color color, SkinnedSoftbody& out)
+		const Quanta::Math::Pose& pose, Color color, SkinnedSoftbody& out, const SkinnedSoftbodyOptions& options = {})
 	{
 		using namespace Quanta;
 
+		VolumetricBuildOptions buildOptions = options.build;
+		buildOptions.mass = mass;
+
 		SoftbodyDescription desc;
-		if (!ImportSoftbody(tetMeshPath, scale, mass, desc))
+		std::vector<uint32_t> surface;
+		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &surface))
 			return false;
 
 		for (SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
 		{
-			material.distanceConstraintCompliance = 0.005f;
-			material.tetrahedronVolumeConstraintCompliance = 0.0f;
+			material.distanceConstraintCompliance = options.distanceCompliance;
+			material.tetrahedronVolumeConstraintCompliance = options.volumeCompliance;
+			material.tetrahedronElasticityYoungModulus = options.youngModulus;
+			material.tetrahedronElasticityPoissonRatio = options.poissonRatio;
 		}
 
 		// The surface mesh is bound in the file's frame, scaled like the tetrahedra.
@@ -80,7 +117,7 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		out.body = world.Add(desc, pose);
-		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, 0.03f))));
+		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
 		return true;
 	}
 
@@ -103,24 +140,24 @@ namespace QuantaRenderer::Demos::Utilities
 		const Math::Vector3* vertices = reinterpret_cast<const Math::Vector3*>(simulationMesh.vertices);
 		const std::vector<uint32_t> indices(simulationMesh.indices, simulationMesh.indices + simulationMesh.triangleCount * 3);
 
-		ClothBuilder builder;
 		SoftbodyDescription desc;
-		std::vector<uint32_t> triangles;
-		const ClothResult result = builder.Build(vertices, simulationMesh.vertexCount, indices.data(), (int)indices.size(), desc, mass, ClothBuilder::MassDistribution::Uniform, &triangles);
+		SoftbodyBuildOutput build;
+		ClothOptions clothOptions;
+		clothOptions.mass = mass;
+		const ClothResult result = ClothBuilder::Build({ vertices, simulationMesh.vertexCount }, indices, clothOptions, desc, &build);
 		UnloadModel(simulationModel);
 
 		if (result != ClothResult::Success)
 			return false;
 
+		const std::vector<uint32_t>& triangles = build.shapeIndices;
+
 		if (options.pinDirection.LengthSqr() > 0.0f)
 		{
-			float furthest = -std::numeric_limits<float>::max();
-			for (const auto& particle : desc.particles)
-				furthest = std::max(furthest, Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection));
-
-			for (auto& particle : desc.particles)
-				if (Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection) >= furthest - 1e-3f)
-					particle.inverseMass = 0.0f;
+			// pinDirection is in world space, the description in body space.
+			std::vector<uint32_t> pinned;
+			ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(options.pinDirection), 1e-3f, pinned);
+			desc.PinParticles(pinned);
 		}
 
 		desc.physicsMaterials[0].distanceConstraintCompliance = options.distanceCompliance;
@@ -188,5 +225,56 @@ namespace QuantaRenderer::Demos::Utilities
 
 			list.meshes.push_back({ &mesh, MatrixIdentity(), skinned.color, doubleSided });
 		}
+	}
+
+	// 'points' in body space, along the rope.
+	inline bool SpawnSkinnedRope(Quanta::PhysicsWorld& world, Quanta::Collections::Span<Quanta::Math::Vector3> points, float mass,
+		const Quanta::Math::Pose& pose, Color color, SkinnedRope& out, const SkinnedRopeOptions& options = {})
+	{
+		using namespace Quanta;
+
+		SoftbodyDescription desc;
+		SoftbodyBuildOutput build;
+		RopeOptions ropeOptions;
+		ropeOptions.mass = mass;
+		ropeOptions.segmentLength = options.segmentLength;
+		ropeOptions.closed = options.closed;
+		if (RopeBuilder::Build(points, ropeOptions, desc, &build) != RopeResult::Success)
+			return false;
+
+		if (options.pinnedPoints.Size() > 0)
+		{
+			std::vector<uint32_t> pinned;
+			for (uint32_t point : options.pinnedPoints)
+			{
+				if (point < build.particleOfVertex.size() && build.particleOfVertex[point] != SoftbodyBuildOutput::kNoParticle)
+					pinned.push_back(build.particleOfVertex[point]);
+			}
+			desc.PinParticles(pinned);
+		}
+
+		desc.physicsMaterials[0].distanceConstraintCompliance = options.distanceCompliance;
+		desc.physicsMaterials[0].segmentBendConstraintCompliance = options.bendCompliance;
+
+		const std::vector<uint32_t>& segments = build.shapeIndices;
+		std::vector<Math::Vector3> centreline;
+		centreline.reserve(segments.size() / 2 + 1);
+		for (size_t s = 0; s < segments.size(); s += 2)
+			centreline.push_back(desc.particles[segments[s]].position);
+		if (!options.closed)
+			centreline.push_back(desc.particles[segments.back()].position);
+
+		Mesh tube = GenMeshTube(centreline.data(), (int)centreline.size(), options.closed, options.radius, options.sides, options.ringsPerSegment);
+		if (tube.vertexCount == 0)
+			return false;
+
+		out.color = color;
+		out.model = LoadModelFromMesh(tube);
+		out.embeddings.resize(1);
+		out.embeddings[0].Bind(desc, segments, reinterpret_cast<const Math::Vector3*>(out.model.meshes[0].vertices), out.model.meshes[0].vertexCount);
+
+		out.body = world.Add(desc, pose);
+		out.collider = world.Add(ColliderDescription(out.body, world.Add(SoftbodySegmentsShapeDescription(out.body, segments, options.radius, options.selfCollision))));
+		return true;
 	}
 }

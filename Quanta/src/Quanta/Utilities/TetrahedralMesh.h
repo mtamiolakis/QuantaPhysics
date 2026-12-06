@@ -3,126 +3,69 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Math.h>
-#include <Quanta/Softbodies/SoftbodyDescription.h>
 
-#include <vector>
-#include <cassert>
+#include <cstdint>
 #include <string>
-#include <cctype>
-#include <fstream>
-#include <locale>
-#include <sstream>
-#include <unordered_map>
+#include <string_view>
+#include <vector>
 
 namespace Quanta::Utilities
 {
-	struct QUANTA_API TetrahedralSubMeshDescriptor
+	// A range of tetrahedra, e.g. one physical volume of a .msh file.
+	struct TetrahedralSubMesh
 	{
-		/// <summary>
-		/// Index of the first vertex of this submesh.
-		/// </summary>
-		int indexStart;
+		int firstTetrahedron = 0;
+		int tetrahedronCount = 0;
+		std::string name;          // The physical volume's name; empty if it has none
+		int physicalTag = -1;      // -1 if it has none
+	};
 
-		/// <summary>
-		/// The number of vertices this submesh has.
-		/// </summary>
-		int indexCount;
+	// A named set of vertices from a surface, curve or point physical group.
+	struct TetrahedralVertexSet
+	{
+		std::string name;
+		int dimension = 0;                // 0 points, 1 curves, 2 surfaces
+		int physicalTag = -1;
+		std::vector<uint32_t> vertices;   // Sorted, no duplicates
 	};
 
 	struct QUANTA_API TetrahedralMesh
 	{
-	private:
-		std::vector<TetrahedralSubMeshDescriptor> subMeshDescriptors = {};
+		std::vector<Math::Vector3> vertices;
+		std::vector<uint32_t> tetrahedra;              // 4 per tetrahedron, grouped by submesh
+		std::vector<TetrahedralSubMesh> subMeshes;     // Disjoint, covering all tetrahedra
+		std::vector<TetrahedralVertexSet> vertexSets;
 
-	public:
-		std::vector<Quanta::Math::Vector3> vertices = {};
-
-		std::vector<int> tetrahedra = {};
-
-		size_t VertexCount() const;
-
-		size_t TetrahedraCount() const;
-
-		size_t SubMeshCount() const;
-
-		void SetSubMeshCount(int count);
-
-		void SetSubMesh(int index, const TetrahedralSubMeshDescriptor& desc);
-
-		const TetrahedralSubMeshDescriptor& GetSubMesh(int index) const;
+		int FindSubMesh(std::string_view name) const;     // -1 if none
+		int FindVertexSet(std::string_view name) const;   // -1 if none
 	};
 
-	struct QUANTA_API MshImportOptions
+	enum class UpAxis : uint8_t { Y, Z };
+
+	struct MshImportOptions
 	{
-		/// Scale to be applied to the mesh.
 		float scaleFactor = 1.0f;
+		UpAxis upAxis = UpAxis::Y;                    // Z rotates the mesh so the file's +Z becomes +Y
+		bool flipWinding = false;                     // For files written with the other handedness
 
-		/// Group tetrahedra into submeshes by elementary entity.
-		/// If disabled, all tetrahedra end up in a single submesh.
-		bool importSubMeshes = true;
-
-		/// Swap two vertices of every tetrahedron (flips the sign of its volume).
-		bool flipWinding = false;
-	};
-
-	struct TetrahedronData
-	{
-		int elementaryEntity = 0;
-		long long nodeIds[4] = {};            // node IDs as written in the file
-	};
-
-	struct SoftbodyConversionOptions
-	{
-		/// <summary>
-		/// Defines how to assign each particle's mass.
-		/// </summary>
-		enum class MassDistribution
+		enum class SubMeshSource : uint8_t
 		{
-			/// <summary>
-			/// All particles of a submesh have the same mass
-			/// </summary>
-			ParticleBased,
-
-			/// <summary>
-			/// Each particle mass is calculated so that the submesh
-			/// has a uniform mass distribution.
-			/// </summary>
-			Uniform
+			PhysicalGroups,       // One per physical volume; entities in several take the first, entities in none share one unnamed submesh
+			ElementaryEntities,   // One per geometric volume
+			None                  // One for everything
 		};
+		SubMeshSource subMeshSource = SubMeshSource::PhysicalGroups;
 
-		/// <summary>
-		/// Defines how two submeshes are connected together.
-		/// </summary>
-		enum class SubMeshConnection
-		{
-			/// <summary>
-			/// One particle per intersection vertex.
-			/// 
-			/// Use this option if the softbody will remain as 1 object during the simulation.
-			/// </summary>
-			Weld,
-
-			/// <summary>
-			/// The particles at the intersection vertices
-			/// are duplicated and connected with 0-length
-			/// distance constraints.
-			/// 
-			/// Use this option if you plan to separate the submeshes during the simulation
-			/// by destroying the connection.
-			/// </summary>
-			Glue
-		};
-
-		std::vector<float> massPerSubmesh = {};
-
-		MassDistribution massDistribution;
-
-		SubMeshConnection subMeshConnection;
+		bool importVertexSets = true;                 // Surface, curve and point physical groups -> vertex sets
 	};
 
-	constexpr int kMshTetrahedronType = 4;
+	struct MshImportReport
+	{
+		std::string error;                            // Empty on success
+		int skippedElements = 0;                      // Volume elements that aren't tetrahedra (hexahedra, prisms, pyramids, ...)
+		int skippedSections = 0;                      // $NodeData, $ElementData, $Periodic, $PartitionedEntities, ...
+	};
 
-	bool QUANTA_API ImportTetrahedralMeshFromMshFile(const std::string& filePath, const MshImportOptions& options, TetrahedralMesh& outMesh, std::string* outError);
-
-	bool QUANTA_API ConvertTetrahedralMeshToSoftbody(const TetrahedralMesh& tetMesh, SoftbodyDescription& outSoftbody, const SoftbodyConversionOptions& options);
+	// Reads Gmsh .msh 4.1 files, ASCII or binary. Second-order tetrahedra keep their corners.
+	bool QUANTA_API ImportTetrahedralMeshFromMshFile(const std::string& filePath, const MshImportOptions& options, TetrahedralMesh& outMesh, MshImportReport* report = nullptr);
 }
