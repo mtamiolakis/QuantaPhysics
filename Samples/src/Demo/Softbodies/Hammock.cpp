@@ -186,25 +186,12 @@ namespace QuantaRenderer::Demos
 			}
 
 			// Pin the four corners: the particles furthest out along each diagonal of the XZ plane.
-			const float signs[4][2] = { { 1.0f, 1.0f },{ 1.0f, -1.0f },{ -1.0f, 1.0f },{ -1.0f, -1.0f } };
-			for (const auto& s : signs)
-			{
-				size_t corner = 0;
-				float best = -std::numeric_limits<float>::max();
+			const qm::Vector3 diagonals[4] = { qm::Vector3(1.0f, 0.0f, 1.0f), qm::Vector3(1.0f, 0.0f, -1.0f), qm::Vector3(-1.0f, 0.0f, 1.0f), qm::Vector3(-1.0f, 0.0f, -1.0f) };
+			std::vector<uint32_t> corners;
+			for (const qm::Vector3& diagonal : diagonals)
+				ParticleSelection::Furthest(clothDesc, diagonal, 0.0f, corners);
 
-				for (size_t i = 0; i < clothDesc.particles.size(); i++)
-				{
-					const qm::Vector3& p = clothDesc.particles[i].position;
-					const float along = s[0] * p.x + s[1] * p.z;
-					if (along > best)
-					{
-						best = along;
-						corner = i;
-					}
-				}
-
-				clothDesc.particles[corner].inverseMass = 0.0f;
-			}
+			clothDesc.PinParticles(corners);
 
 			// 3. Spawn cloth
 			clothDesc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;

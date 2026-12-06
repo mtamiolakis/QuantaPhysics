@@ -2,6 +2,10 @@
 
 #include <Quanta.h>
 
+#include <cfloat>
+#include <cmath>
+#include <vector>
+
 namespace QuantaRenderer::Demos::Utilities
 {
 	constexpr const float kFloorHeight = 0.5f;
@@ -442,8 +446,10 @@ namespace QuantaRenderer::Demos::Utilities
 
 	// ------ Softbodies ------
 
-	// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
-	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc)
+	// Imports a .msh file at a scale and builds a softbody description from it, as positioned in the file.
+	// 'outSurface', if given, gets its outward surface triangles, and 'outSize' the size of its bounds.
+	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
+		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::Utilities::MshImportOptions importOptions = {};
 		importOptions.scaleFactor = scale;
@@ -459,11 +465,29 @@ namespace QuantaRenderer::Demos::Utilities
 		Quanta::VolumetricBuildOptions buildOptions;
 		buildOptions.mass = mass;
 
+		Quanta::SoftbodyBuildOutput build;
 		outDesc = {};
-		if (Quanta::VolumetricSoftbodyBuilder::Build(mesh, buildOptions, outDesc) != Quanta::VolumetricBuildResult::Success)
+		if (Quanta::VolumetricSoftbodyBuilder::Build(mesh, buildOptions, outDesc, &build) != Quanta::VolumetricBuildResult::Success)
 		{
 			printf("Couldn't convert %s to a softbody\n", path);
 			return false;
+		}
+
+		if (outSurface != nullptr)
+			*outSurface = std::move(build.shapeIndices);
+
+		if (outSize != nullptr)
+		{
+			Quanta::Math::Vector3 min(FLT_MAX, FLT_MAX, FLT_MAX);
+			Quanta::Math::Vector3 max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+			for (const Quanta::ParticleDescription& particle : outDesc.particles)
+			{
+				min.x = std::fmin(min.x, particle.position.x); max.x = std::fmax(max.x, particle.position.x);
+				min.y = std::fmin(min.y, particle.position.y); max.y = std::fmax(max.y, particle.position.y);
+				min.z = std::fmin(min.z, particle.position.z); max.z = std::fmax(max.z, particle.position.z);
+			}
+
+			*outSize = max - min;
 		}
 
 		return true;
@@ -479,7 +503,8 @@ namespace QuantaRenderer::Demos::Utilities
 		using namespace Quanta;
 
 		SoftbodyDescription desc;
-		if (!ImportSoftbody(path, scale, mass, desc))
+		std::vector<uint32_t> surface;
+		if (!ImportSoftbody(path, scale, mass, desc, &surface))
 			return {};
 
 		const SoftbodyHandle body = physicsWorld->Add(desc, pose);
@@ -491,7 +516,7 @@ namespace QuantaRenderer::Demos::Utilities
 			shape = physicsWorld->Add(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
 			break;
 		case ShapeType::SoftbodyTriangles:
-			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, contactRadius, selfCollision));
+			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
 			break;
 		default:
 			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);

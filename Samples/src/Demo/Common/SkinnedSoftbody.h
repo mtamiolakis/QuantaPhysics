@@ -4,8 +4,6 @@
 #include <Rendering/MeshUtilities.h>
 #include <Rendering/RenderList.h>
 
-#include <algorithm>
-#include <limits>
 #include <vector>
 
 namespace QuantaRenderer::Demos::Utilities
@@ -117,13 +115,10 @@ namespace QuantaRenderer::Demos::Utilities
 
 		if (options.pinDirection.LengthSqr() > 0.0f)
 		{
-			float furthest = -std::numeric_limits<float>::max();
-			for (const auto& particle : desc.particles)
-				furthest = std::max(furthest, Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection));
-
-			for (auto& particle : desc.particles)
-				if (Math::Vector3::Dot(pose.rotation.Rotate(particle.position), options.pinDirection) >= furthest - 1e-3f)
-					particle.inverseMass = 0.0f;
+			// pinDirection is in world space, the description in body space.
+			std::vector<uint32_t> pinned;
+			ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(options.pinDirection), 1e-3f, pinned);
+			desc.PinParticles(pinned);
 		}
 
 		desc.physicsMaterials[0].distanceConstraintCompliance = options.distanceCompliance;
