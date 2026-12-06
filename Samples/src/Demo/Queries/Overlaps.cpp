@@ -60,15 +60,15 @@ namespace QuantaRenderer::Demos
 			importOptions.scaleFactor = scale;
 
 			Quanta::Utilities::TetrahedralMesh mesh = {};
-			std::string error;
-			if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &error) || mesh.VertexCount() == 0)
+			Quanta::Utilities::MshImportReport report;
+			if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &report))
 			{
-				printf("[Overlaps] Couldn't import %s: %s\n", path, error.c_str());
+				printf("[Overlaps] Couldn't import %s: %s\n", path, report.error.c_str());
 				return false;
 			}
 
 			// The conversion wants one mass per submesh: the total is split evenly between them.
-			const int subMeshCount = (int)mesh.SubMeshCount();
+			const int subMeshCount = (int)mesh.subMeshes.size();
 			const Quanta::Utilities::SoftbodyConversionOptions conversionOptions
 			{
 				std::vector<float>(subMeshCount, mass / (float)subMeshCount),
