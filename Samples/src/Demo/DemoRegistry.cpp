@@ -23,6 +23,7 @@
 #include <Demo/Softbodies/Cloth.h>
 #include <Demo/Softbodies/Hammock.h>
 #include <Demo/Softbodies/SoftbodyElasticity.h>
+#include <Demo/Softbodies/Ropes.h>
 
 // Forces
 #include <Demo/Forces/MagnetCrane.h>
@@ -64,6 +65,7 @@ namespace QuantaRenderer::Demos
 		{ "Softbodies", "Cloth", &Create<Cloth> },
 		{ "Softbodies", "Hammock", &Create<Hammock> },
 		{ "Softbodies", "Elasticity", &Create<SoftbodyElasticity> },
+		{ "Softbodies", "Ropes", &Create<Ropes> },
 
 		{ "Forces", "MagnetCrane", &Create<MagnetCrane> },
 		{ "Forces", "Fluids", &Create<Fluids> },
