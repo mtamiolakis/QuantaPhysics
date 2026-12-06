@@ -83,6 +83,7 @@ namespace Quanta
 	class QUANTA_API PhysicsWorld
 	{
 		friend class TriggerSystem; // For overlap checks and collision matrix access
+		friend class ColliderRef;   // For the input checks on collider setters
 
 	private:
 		PhysicsWorldConfiguration config;
@@ -121,7 +122,7 @@ namespace Quanta
 		// ------ Feedback logs for legal but surprising input (PhysicsWorldValidation.cpp): empty without QT_ENABLE_DIAGNOSTICS ------
 		void WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const;
 		void WarnIfJointCantMove(const DistanceJointDescription& desc);
-		void WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const;
+		void WarnIfStaticShapeOnDynamicBody(const OwnerHandle owner, const ShapeHandle shape, const bool isTrigger) const;
 		void ErrorIfInUse(const ShapeHandle shape) const;
 		void ErrorIfInUse(const SurfaceMaterialHandle material) const;
 
@@ -724,7 +725,7 @@ namespace Quanta
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
 			Validate(desc);
-			WarnIfStaticShapeOnDynamicBody(desc);
+			WarnIfStaticShapeOnDynamicBody(desc.owner, desc.shape, desc.isTrigger);
 
 			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
