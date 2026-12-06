@@ -1,6 +1,15 @@
 #include "InspectorPanel.h"
 
 #include <Quanta.h>
+#include <Quanta/Shapes/Refs/SphereShapeRef.h>
+#include <Quanta/Shapes/Refs/BoxShapeRef.h>
+#include <Quanta/Shapes/Refs/CapsuleShapeRef.h>
+#include <Quanta/Shapes/Refs/ConvexHullShapeRef.h>
+#include <Quanta/Shapes/Refs/TriangleMeshShapeRef.h>
+#include <Quanta/Shapes/Refs/HeightFieldShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyParticlesShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodySegmentsShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyTrianglesShapeRef.h>
 #include <Application/ApplicationContext.h>
 
 #include <imgui.h>
@@ -56,6 +65,31 @@ namespace QuantaRenderer::UI
 			va_start(args, format);
 			ImGui::TextV(format, args);
 			va_end(args);
+		}
+
+		// How many colliders use the shape. Shared shapes are read-only: returns false for them.
+		bool DrawShapeUsers(const Quanta::ShapeRefBase& shape)
+		{
+			const uint32_t users = shape.GetColliderCount();
+			Row("Used by", "%u collider%s", users, users == 1 ? "" : "s");
+			if (users <= 1)
+				return true;
+
+			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "Shared: read-only. Give the collider its own shape to edit it.");
+			return false;
+		}
+
+		// What every softbody shape shows: its body, particles and self collision, and an editable radius.
+		void DrawSoftShapeCommon(const Quanta::SoftShapeRefBase& shape)
+		{
+			Row("Body", "%d", (int)shape.GetBody());
+			Row("Particles", "%u", shape.GetParticleCount());
+			Row("Self collision", "%s", shape.HasSelfCollision() ? "yes" : "no");
+
+			float radius = shape.GetRadius();
+			if (ImGui::DragFloat("Contact radius", &radius, 0.001f, 0.001f, 1.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic))
+				shape.SetRadius(radius);
+			ImGui::SetItemTooltip("How far from the particles contacts start: the particles' radius, the tube's or the skin's.");
 		}
 
 		// A combo box for a CombineMode. Returns true when the user picked a different one.
@@ -802,17 +836,27 @@ namespace QuantaRenderer::UI
 		Row("Handle", "%d", (int)handle);
 		Row("Type", "%s", kShapeTypeNames[(int)colShapeHandle.GetShapeType()]);
 
-		if (collider.GetShape().GetShapeType() == ShapeType::SoftbodyParticles)
+		if (colShapeHandle.GetShapeType() == ShapeType::SoftbodyParticles)
 		{
-			// TODO: Add more info.
+			const auto shape = world.GetShapeReference<SoftbodyParticlesShapeRef>(colShapeHandle);
+			DrawSoftShapeCommon(shape);
 		}
-		else if (collider.GetShape().GetShapeType() == ShapeType::SoftbodySegments)
+		else if (colShapeHandle.GetShapeType() == ShapeType::SoftbodySegments)
 		{
-			// TODO: Add more info.
+			const auto shape = world.GetShapeReference<SoftbodySegmentsShapeRef>(colShapeHandle);
+			DrawSoftShapeCommon(shape);
+			Row("Segments", "%u", shape.GetSegmentCount());
 		}
-		else if (collider.GetShape().GetShapeType() == ShapeType::SoftbodyTriangles)
+		else if (colShapeHandle.GetShapeType() == ShapeType::SoftbodyTriangles)
 		{
-			// TODO: Add more info.
+			const auto shape = world.GetShapeReference<SoftbodyTrianglesShapeRef>(colShapeHandle);
+			DrawSoftShapeCommon(shape);
+			Row("Triangles", "%u", shape.GetTriangleCount());
+
+			bool doubleSided = shape.IsDoubleSided();
+			if (ImGui::Checkbox("Double sided", &doubleSided))
+				shape.SetDoubleSided(doubleSided);
+			ImGui::SetItemTooltip("Whether the triangles collide from both sides, or from their front only.");
 		}
 		else
 		{
@@ -833,26 +877,66 @@ namespace QuantaRenderer::UI
 			{
 			case ShapeType::Box:
 			{
-				const BoxDescription box = world.GetDescription<BoxDescription>(colShapeHandle);
-				Row("Shape", "Box  %.3f x %.3f x %.3f m", box.extents.x, box.extents.y,box.extents.z);
+				const auto box = world.GetShapeReference<BoxShapeRef>(colShapeHandle);
+				ImGui::BeginDisabled(!DrawShapeUsers(box));
+
+				const Math::Vector3 extents = box.GetExtents();
+				float size[3] = { extents.x, extents.y, extents.z };
+				if (ImGui::DragFloat3("Box extents", size, 0.01f, 0.01f, 100.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+					box.SetExtents(Math::Vector3(size[0], size[1], size[2]));
+				ImGui::SetItemTooltip("Full width, height and length.");
+
+				ImGui::EndDisabled();
 				break;
 			}
 			case ShapeType::Sphere:
 			{
-				const SphereDescription sphere = world.GetDescription<SphereDescription>(colShapeHandle);
-				Row("Shape", "Sphere  r %.3f m", sphere.radius);
+				const auto sphere = world.GetShapeReference<SphereShapeRef>(colShapeHandle);
+				ImGui::BeginDisabled(!DrawShapeUsers(sphere));
+
+				float radius = sphere.GetRadius();
+				if (ImGui::DragFloat("Sphere radius", &radius, 0.005f, 0.01f, 50.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+					sphere.SetRadius(radius);
+
+				ImGui::EndDisabled();
 				break;
 			}
 			case ShapeType::Capsule:
 			{
-				const CapsuleDescription capsule = world.GetDescription<CapsuleDescription>(colShapeHandle);
-				Row("Shape", "Capsule  r %.3f m, length %.3f m", capsule.radius, capsule.height);
+				const auto capsule = world.GetShapeReference<CapsuleShapeRef>(colShapeHandle);
+				ImGui::BeginDisabled(!DrawShapeUsers(capsule));
+
+				float radius = capsule.GetRadius();
+				if (ImGui::DragFloat("Capsule radius", &radius, 0.005f, 0.01f, 50.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+					capsule.SetRadius(radius);
+
+				float height = capsule.GetHeight();
+				if (ImGui::DragFloat("Capsule height", &height, 0.01f, 0.0f, 100.0f, "%.3f m", ImGuiSliderFlags_AlwaysClamp))
+					capsule.SetHeight(height);
+				ImGui::SetItemTooltip("The height of the cylinder part, without the caps.");
+
+				ImGui::EndDisabled();
 				break;
 			}
 			case ShapeType::ConvexHull:
 			{
-				const ConvexHullDescription hull = world.GetDescription<ConvexHullDescription>(colShapeHandle);
-				Row("Shape", "Convex hull  %zu vertices, %zu faces", hull.vertices.size(), hull.faceVertexCounts.size());
+				const auto hull = world.GetShapeReference<ConvexHullShapeRef>(colShapeHandle);
+				DrawShapeUsers(hull);
+				Row("Shape", "Convex hull  %d vertices, %d faces, %d edges", hull.GetVertexCount(), hull.GetFaceCount(), hull.GetEdgeCount());
+				break;
+			}
+			case ShapeType::TriangleMesh:
+			{
+				const auto mesh = world.GetShapeReference<TriangleMeshShapeRef>(colShapeHandle);
+				DrawShapeUsers(mesh);
+				Row("Shape", "Triangle mesh  %u vertices, %u triangles", mesh.GetVertexCount(), mesh.GetTriangleCount());
+				break;
+			}
+			case ShapeType::HeightField:
+			{
+				const auto field = world.GetShapeReference<HeightFieldShapeRef>(colShapeHandle);
+				DrawShapeUsers(field);
+				Row("Shape", "Height field  %u x %u samples, %u triangles", field.GetCountX(), field.GetCountZ(), field.GetTriangleCount());
 				break;
 			}
 			default:
