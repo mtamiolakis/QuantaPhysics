@@ -172,12 +172,21 @@ namespace Quanta
 			// Stored relative to the body's mass frame.
 			col.localPose = BodyToMass(body, normalized);
 
+			// The collider moved, recalculate automatic centre of mass and inertia if needed.
+			// Mass first: collider poses are kept in the mass frame.
+			const Math::Pose massPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);
+			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+
 			// Apply new bounds
 			const PhysicsWorldOptions& options = physicsWorld->GetWorldOptions();
 			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, options.broadPhaseMargin, options.speculativeDistance);
 
-			// The collider moved, recalculate automatic centre of mass and inertia if needed.
-			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);
+			// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the collider's pairs just detect again.
+			const Math::Pose& newMassPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);
+			if (!(newMassPose.position == massPose.position) || !(newMassPose.rotation == massPose.rotation))
+				physicsWorld->RemoveContactsOf(body);
+			else
+				physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
 			if (!col.GetIsTrigger())
 				WakeAffectedBodies();
@@ -194,6 +203,8 @@ namespace Quanta
 			col.localPose = normalized;
 			physicsWorld->colliders.GetInternalColliderWorldPose(handle) = normalized;
 			physicsWorld->broadPhase.UpdateProxy(col.broadPhaseProxy, physicsWorld->shapes.ComputeBounds(col.shape, normalized), 0.0f);
+
+			physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
 			// Wake up any bodies in the updated position
 			if (!col.GetIsTrigger())
