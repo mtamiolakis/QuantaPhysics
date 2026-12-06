@@ -536,17 +536,17 @@ namespace Quanta
 #endif
 	}
 
-	void PhysicsWorld::WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const
+	void PhysicsWorld::WarnIfStaticShapeOnDynamicBody(const OwnerHandle owner, const ShapeHandle shape, const bool isTrigger) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		if (desc.owner.GetOwnerType() != OwnerType::Rigidbody || desc.isTrigger)
+		if (owner.GetOwnerType() != OwnerType::Rigidbody || isTrigger)
 			return;
 
-		const ShapeType type = desc.shape.GetShapeType();
+		const ShapeType type = shape.GetShapeType();
 		if (type != ShapeType::TriangleMesh && type != ShapeType::HeightField)
 			return;
 
-		const RigidbodyHandle body(desc.owner.GetOwnerHandle());
+		const RigidbodyHandle body(owner.GetOwnerHandle());
 		if (BodyExists(body) && rigidbodies.GetInternalBodyState(body).invMass != 0.0f)
 			QT_LOG_WARNING("Collider on dynamic rigidbody %d: %s shapes have no volume, so they add no mass or inertia to the body. They're meant for static and kinematic bodies",
 				(int)body, type == ShapeType::TriangleMesh ? "Triangle mesh" : "Height field");
@@ -556,17 +556,13 @@ namespace Quanta
 	void PhysicsWorld::ErrorIfInUse(const ShapeHandle shape) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		// Freed collider slots have no shape, so only live colliders match.
-		int users = 0;
-		for (const Collider& col : colliders.colliders)
-			if (col.shape.IsValid() && col.shape.GetRawValue() == shape.GetRawValue())
-				users++;
+		const uint32_t users = shapes.GetUserCount(shape);
 
 		static const char* const kNames[] = { "sphere", "box", "capsule", "convex hull", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
 		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
 
 		if (users > 0)
-			QT_LOG_ERROR("Removing a %s shape (index %d) that %d collider(s) still use: they'll refer to a freed or reused shape. Remove the colliders first",
+			QT_LOG_ERROR("Can't remove a %s shape (index %d): %u collider(s) still use it. Remove the colliders first",
 				shape.GetShapeTypeIndex() < (int)ShapeType::Count ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
 #endif
 	}

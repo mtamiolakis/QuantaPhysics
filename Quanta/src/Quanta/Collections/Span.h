@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Platform.h>
+#include <Quanta/Diagnostics/Assert.h>
 
 #include <vector>
 

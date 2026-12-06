@@ -2,6 +2,7 @@
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Shapes/DynamicShapeCore.h>
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_set>
 
 namespace Quanta
 {
@@ -112,17 +114,36 @@ namespace Quanta
 			}
 		}
 
+		// The description's segments, or consecutive particles.
+		std::vector<uint32_t> ResolvedSegments(const SoftbodyView& view) const
+		{
+			if (!requestedSegments.empty())
+				return requestedSegments;
+
+			std::vector<uint32_t> chain;
+			for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.size; i++)
+			{
+				chain.push_back(i);
+				chain.push_back(i + 1);
+			}
+			return chain;
+		}
+
+		// After an edit. Not attached yet: OnAttach builds from the new request.
+		void Rebuild(const SoftbodyView& view)
+		{
+			if (core.collider.IsValid())
+				BuildPrimitives(view, core.attachedVersion);
+		}
+
+		static uint64_t SegmentKey(uint32_t a, uint32_t b)
+		{
+			return a < b ? ((uint64_t)a << 32) | b : ((uint64_t)b << 32) | a;
+		}
+
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
-			std::vector<uint32_t> bodySegments = requestedSegments;
-			if (bodySegments.empty())
-			{
-				for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.size; i++)
-				{
-					bodySegments.push_back(i);
-					bodySegments.push_back(i + 1);
-				}
-			}
+			const std::vector<uint32_t> bodySegments = ResolvedSegments(view);
 
 			QT_ASSERT(bodySegments.size() % 2 == 0, "Segments need 2 particle indices each");
 
@@ -167,6 +188,76 @@ namespace Quanta
 		SoftbodySegmentsShapeDescription ToDescription() const
 		{
 			return SoftbodySegmentsShapeDescription(core.body, requestedSegments, requestedRadius, core.selfCollision);
+		}
+
+		// ------ Editing (through SoftbodySegmentsShapeRef) ------
+		// The first edit turns the default (consecutive particles) into a list.
+
+		// Adds segments, 2 body particles each, skipping ones already in the shape. Returns how many were added.
+		uint32_t AddSegments(Collections::Span<uint32_t> particlePairs, const SoftbodyView& view)
+		{
+			QT_ASSERT(particlePairs.Size() % 2 == 0, "Segments need 2 particle indices each");
+
+			std::vector<uint32_t> current = ResolvedSegments(view);
+			std::unordered_set<uint64_t> existing;
+			for (size_t i = 0; i + 1 < current.size(); i += 2)
+				existing.insert(SegmentKey(current[i], current[i + 1]));
+
+			uint32_t added = 0;
+			for (int i = 0; i + 1 < particlePairs.Size(); i += 2)
+			{
+				const uint32_t a = particlePairs[i], b = particlePairs[i + 1];
+				const bool valid = a < (uint32_t)view.positions.size && b < (uint32_t)view.positions.size && a != b;
+				QT_ASSERT(valid, "A segment needs 2 different particles of the body");
+				if (!valid || !existing.insert(SegmentKey(a, b)).second)
+					continue;
+
+				current.push_back(a);
+				current.push_back(b);
+				added++;
+			}
+
+			if (added > 0)
+			{
+				requestedSegments = std::move(current);
+				Rebuild(view);
+			}
+			return added;
+		}
+
+		// Removes segments by their index in the shape. Returns how many were removed. Never removes them all: remove the collider instead.
+		uint32_t RemoveSegments(Collections::Span<uint32_t> segmentIndices, const SoftbodyView& view)
+		{
+			const std::vector<uint32_t> current = ResolvedSegments(view);
+			const uint32_t count = (uint32_t)(current.size() / 2);
+
+			std::vector<uint8_t> removed(count, 0);
+			for (const uint32_t s : segmentIndices)
+			{
+				QT_ASSERT(s < count, "Segment index out of range");
+				if (s < count)
+					removed[s] = 1;
+			}
+
+			std::vector<uint32_t> kept;
+			kept.reserve(current.size());
+			for (uint32_t s = 0; s < count; s++)
+			{
+				if (removed[s])
+					continue;
+
+				kept.push_back(current[2 * s]);
+				kept.push_back(current[2 * s + 1]);
+			}
+
+			const uint32_t removedCount = count - (uint32_t)(kept.size() / 2);
+			QT_ASSERT(removedCount == 0 || !kept.empty(), "Removing every segment of a shape: remove its collider instead");
+			if (removedCount == 0 || kept.empty())
+				return 0;
+
+			requestedSegments = std::move(kept);
+			Rebuild(view);
+			return removedCount;
 		}
 
 		// ------ Lifecycle (called by the engine, one task per shape) ------
@@ -247,6 +338,17 @@ namespace Quanta
 
 		const Math::Bounds& GetBounds() const { return core.bounds; }
 		float GetRadius() const { return core.radius; }
+
+		// Takes effect at once: the bounds follow it.
+		void SetRadius(float radius, const SoftbodyView& view)
+		{
+			requestedRadius = radius;
+			core.radius = radius;
+
+			if (core.collider.IsValid())
+				core.ComputeBounds(view, 0.0f);
+		}
+
 
 		// Points: the segments' ends.
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }

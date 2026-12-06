@@ -6,6 +6,7 @@
 
 #include <Quanta/Shapes/ShapeType.h>
 #include <Quanta/Shapes/ShapeCategory.h>
+#include <Quanta/Shapes/AngularExpansion.h>
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Queries/RaycastResult.h>
@@ -42,6 +43,11 @@ namespace Quanta
 				std::abs(axis.z) + radius);
 
 			return Math::Bounds::FromMinMax(worldPose.position - r, worldPose.position + r);
+		}
+
+		void ExpandBoundsForRotation(Math::Bounds& bounds, float turn) const
+		{
+			ExpandBounds(bounds, AngularBoundsExpansion(turn, halfHeight + radius, halfHeight));
 		}
 
 		// Computes the inertia tensor for a mass of 1.

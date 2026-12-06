@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Shapes/DynamicShapeCore.h>
+#include <Quanta/Collections/Span.h>
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/RayShapeHit.h>
 #include <Quanta/Math/Geometry.h>
@@ -34,24 +35,28 @@ namespace Quanta
 		float requestedRadius = 0.0f;
 		std::vector<uint32_t> requestedParticles; // The description's particles. Empty: the surface
 
+		// The description's particles, or all of the body's.
+		std::vector<uint32_t> ResolvedParticles(const SoftbodyView& view) const
+		{
+			if (!requestedParticles.empty())
+				return requestedParticles;
+
+			std::vector<uint32_t> all(view.positions.size);
+			for (uint32_t i = 0; i < (uint32_t)all.size(); i++)
+				all[i] = i;
+			return all;
+		}
+
+		// After an edit. Not attached yet: OnAttach builds from the new request.
+		void Rebuild(const SoftbodyView& view)
+		{
+			if (core.collider.IsValid())
+				BuildPrimitives(view, core.attachedVersion);
+		}
+
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
-			std::vector<uint32_t> bodyParticles = requestedParticles;
-
-			// If not set use all particles
-			core.vertices.clear();
-			if (bodyParticles.empty())
-			{
-				core.vertices.reserve(view.positions.size);
-				for (uint32_t i = 0; i < view.positions.size; i++)
-				{
-					core.vertices.push_back(i);
-				}
-			}
-			else
-			{
-				core.vertices = bodyParticles;
-			}
+			core.vertices = ResolvedParticles(view);
 
 			core.radius = requestedRadius;
 			core.attachedVersion = topologyVersion;
@@ -74,6 +79,64 @@ namespace Quanta
 		SoftbodyParticlesShapeDescription ToDescription() const
 		{
 			return SoftbodyParticlesShapeDescription(core.body, requestedParticles, requestedRadius, core.selfCollision);
+		}
+
+		// ------ Editing (through SoftbodyParticlesShapeRef) ------
+		// The first edit turns the default (all particles) into a list: particles the body gains later aren't added.
+
+		// Adds body particles, skipping the ones already in the shape. Returns how many were added.
+		uint32_t AddParticles(Collections::Span<uint32_t> particles, const SoftbodyView& view)
+		{
+			std::vector<uint32_t> current = ResolvedParticles(view);
+
+			std::vector<uint8_t> used(view.positions.size, 0);
+			for (const uint32_t particle : current)
+				if (particle < used.size())
+					used[particle] = 1;
+
+			uint32_t added = 0;
+			for (const uint32_t particle : particles)
+			{
+				QT_ASSERT(particle < used.size(), "Particle index out of range");
+				if (particle >= used.size() || used[particle])
+					continue;
+
+				used[particle] = 1;
+				current.push_back(particle);
+				added++;
+			}
+
+			if (added > 0)
+			{
+				requestedParticles = std::move(current);
+				Rebuild(view);
+			}
+			return added;
+		}
+
+		// Removes body particles. Returns how many were removed. Never removes them all: remove the collider instead.
+		uint32_t RemoveParticles(Collections::Span<uint32_t> particles, const SoftbodyView& view)
+		{
+			std::vector<uint8_t> removed(view.positions.size, 0);
+			for (const uint32_t particle : particles)
+				if (particle < removed.size())
+					removed[particle] = 1;
+
+			const std::vector<uint32_t> current = ResolvedParticles(view);
+			std::vector<uint32_t> kept;
+			kept.reserve(current.size());
+			for (const uint32_t particle : current)
+				if (particle >= removed.size() || !removed[particle])
+					kept.push_back(particle);
+
+			const uint32_t count = (uint32_t)(current.size() - kept.size());
+			QT_ASSERT(count == 0 || !kept.empty(), "Removing every particle of a shape: remove its collider instead");
+			if (count == 0 || kept.empty())
+				return 0;
+
+			requestedParticles = std::move(kept);
+			Rebuild(view);
+			return count;
 		}
 
 		// Called once, from the engine, when the shape's collider is added.
@@ -125,6 +188,17 @@ namespace Quanta
 
 		const Math::Bounds& GetBounds() const { return core.bounds; }
 		float GetRadius() const { return core.radius; }
+
+		// Takes effect at once: the bounds follow it.
+		void SetRadius(float radius, const SoftbodyView& view)
+		{
+			requestedRadius = radius;
+			core.radius = radius;
+
+			if (core.collider.IsValid())
+				core.ComputeBounds(view, 0.0f);
+		}
+
 		uint32_t PointCount() const { return (uint32_t)core.packed.size(); }
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
 		// Where the point was at the start of the last substep. Valid after Prepare.

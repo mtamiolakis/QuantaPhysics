@@ -83,6 +83,7 @@ namespace Quanta
 	class QUANTA_API PhysicsWorld
 	{
 		friend class TriggerSystem; // For overlap checks and collision matrix access
+		friend class ColliderRef;   // For the input checks on collider setters
 
 	private:
 		PhysicsWorldConfiguration config;
@@ -121,7 +122,7 @@ namespace Quanta
 		// ------ Feedback logs for legal but surprising input (PhysicsWorldValidation.cpp): empty without QT_ENABLE_DIAGNOSTICS ------
 		void WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const;
 		void WarnIfJointCantMove(const DistanceJointDescription& desc);
-		void WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const;
+		void WarnIfStaticShapeOnDynamicBody(const OwnerHandle owner, const ShapeHandle shape, const bool isTrigger) const;
 		void ErrorIfInUse(const ShapeHandle shape) const;
 		void ErrorIfInUse(const SurfaceMaterialHandle material) const;
 
@@ -664,7 +665,13 @@ namespace Quanta
 		void Remove(const ShapeHandle handle)
 		{
 			QT_ASSERT(shapes.ShapeExists(handle), "Removing a shape that doesn't exist");
-			ErrorIfInUse(handle);
+
+			if (shapes.GetUserCount(handle) > 0)
+			{
+				ErrorIfInUse(handle);
+				return;
+			}
+
 			shapes.Remove(handle);
 		}
 
@@ -680,6 +687,13 @@ namespace Quanta
 		{
 			Validate(desc);
 			return surfaceMaterials.Add(desc);
+		}
+
+		template <typename TShapeRef>
+		TShapeRef GetShapeReference(const ShapeHandle handle)
+		{
+			static_assert(std::is_base_of_v<ShapeRefBase, TShapeRef>, "TShapeRef must be a shape reference type.");
+			return TShapeRef(handle, this);
 		}
 
 		// Updates the material
@@ -711,7 +725,7 @@ namespace Quanta
 		ColliderHandle Add(const ColliderDescription& desc)
 		{
 			Validate(desc);
-			WarnIfStaticShapeOnDynamicBody(desc);
+			WarnIfStaticShapeOnDynamicBody(desc.owner, desc.shape, desc.isTrigger);
 
 			auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
 
@@ -840,6 +854,90 @@ namespace Quanta
 		{
 			for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(body))
 				contactCache.RemovePairsOf(collider, contactConstraints);
+		}
+
+		// The collider that alone uses the shape. Invalid when the shape is shared or unused.
+		// Scans the colliders once if the owner isn't known (the shape went from shared to one user).
+		ColliderHandle FindShapeOwner(const ShapeHandle shape)
+		{
+			if (shapes.GetUserCount(shape) != 1)
+				return ColliderHandle();
+
+			const ColliderHandle known = shapes.GetKnownOwner(shape);
+			if (known.IsValid())
+				return known;
+
+			// Freed collider slots have no shape, so only live colliders match.
+			for (int i = 0; i < (int)colliders.colliders.size(); i++)
+			{
+				if (colliders.colliders[i].shape == shape)
+				{
+					shapes.SetKnownOwner(shape, ColliderHandle(i));
+					return ColliderHandle(i);
+				}
+			}
+
+			QT_ASSERT(false, "A shape with one user has no collider using it");
+			return ColliderHandle();
+		}
+
+		// After a collider's shape changed in place: its bounds, its body's automatic mass properties, its contacts, and waking.
+		void OnColliderShapeChanged(const ColliderHandle handle)
+		{
+			const Collider& col = colliders.GetInternalCollider(handle);
+			const PhysicsWorldOptions& options = GetWorldOptions();
+			const bool wakes = !col.GetIsTrigger();
+
+			switch (col.owner.GetOwnerType())
+			{
+			case OwnerType::Rigidbody:
+			{
+				const RigidbodyHandle body = col.owner.GetOwnerHandle();
+				const Math::Pose massPose = rigidbodies.GetInternalLocalMassPose(body);
+
+				// Mass first: collider poses are kept in the mass frame.
+				rigidbodies.UpdateAutomaticMassProperties(body, colliders, joints, shapes);
+				colliders.UpdateRigidbodyColliders(body, rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+
+				// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the pairs just detect again.
+				const Math::Pose& newMassPose = rigidbodies.GetInternalLocalMassPose(body);
+				if (!(newMassPose.position == massPose.position) || !(newMassPose.rotation == massPose.rotation))
+					RemoveContactsOf(body);
+				else
+					contactCache.ForceClearDetectionPoses(handle);
+
+				if (wakes)
+					MarkToWake(body);
+				break;
+			}
+			case OwnerType::None:
+			{
+				// Bodies around the old bounds, then around the new ones.
+				if (wakes)
+					MarkToWakeAroundCollider(handle);
+
+				broadPhase.UpdateProxy(col.broadPhaseProxy, shapes.ComputeBounds(col.shape, colliders.GetInternalColliderWorldPose(handle)), 0.0f);
+				contactCache.ForceClearDetectionPoses(handle);
+
+				if (wakes)
+					MarkToWakeAroundCollider(handle);
+				break;
+			}
+			case OwnerType::Softbody:
+			{
+				// Soft contacts are made again every step: only the bounds.
+				Math::Bounds bounds = shapes.ComputeBounds(col.shape, Math::Pose::Identity());
+				bounds.min -= options.speculativeDistance;
+				bounds.max += options.speculativeDistance;
+				broadPhase.UpdateProxy(col.broadPhaseProxy, bounds, options.broadPhaseMargin);
+
+				if (wakes)
+					MarkToWake(SoftbodyHandle(col.owner.GetOwnerHandle()));
+				break;
+			}
+			default:
+				break;
+			}
 		}
 
 		// The contact that begun/ended during the last step.
