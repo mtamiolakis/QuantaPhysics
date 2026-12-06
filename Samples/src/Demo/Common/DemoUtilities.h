@@ -456,17 +456,11 @@ namespace QuantaRenderer::Demos::Utilities
 			return false;
 		}
 
-		// The conversion wants one mass per submesh: the total is split evenly between them.
-		const int subMeshCount = (int)mesh.subMeshes.size();
-		const Quanta::Utilities::SoftbodyConversionOptions conversionOptions
-		{
-			std::vector<float>(subMeshCount, mass / (float)subMeshCount),
-			Quanta::Utilities::SoftbodyConversionOptions::MassDistribution::Uniform,
-			Quanta::Utilities::SoftbodyConversionOptions::SubMeshConnection::Weld
-		};
+		Quanta::VolumetricBuildOptions buildOptions;
+		buildOptions.mass = mass;
 
 		outDesc = {};
-		if (!Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(mesh, outDesc, conversionOptions) || outDesc.particles.empty())
+		if (Quanta::VolumetricSoftbodyBuilder::Build(mesh, buildOptions, outDesc) != Quanta::VolumetricBuildResult::Success)
 		{
 			printf("Couldn't convert %s to a softbody\n", path);
 			return false;

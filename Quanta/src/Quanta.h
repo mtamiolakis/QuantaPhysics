@@ -88,6 +88,7 @@
 #include <Quanta/Softbodies/Builder/ParticleSelection.h>
 #include <Quanta/Softbodies/Builder/RopeBuilder.h>
 #include <Quanta/Softbodies/Builder/ClothBuilder.h>
+#include <Quanta/Softbodies/Builder/VolumetricSoftbodyBuilder.h>
 #include <Quanta/Utilities/TetrahedralMesh.h>
 #include <Quanta/Utilities/TetrahedralMeshEmbedding.h>
 #include <Quanta/Utilities/TriangleMeshEmbedding.h>
