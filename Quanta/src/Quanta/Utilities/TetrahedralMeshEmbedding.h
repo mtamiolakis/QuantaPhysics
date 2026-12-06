@@ -4,11 +4,13 @@
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Math/Geometry.h>
 
+#include <array>
 #include <limits>
+#include <vector>
 
 namespace Quanta::Utilities
 {
-	// A vertex embedded in a tetrahedron (volume constraint).
+	// A vertex embedded in a tetrahedron.
 	struct TetEmbeddedVertex
 	{
 		int a, b, c, d;			// Particle indices
@@ -16,7 +18,7 @@ namespace Quanta::Utilities
 	};
 
 
-	// Embeds a visual mesh, inside a tetrahedral simulation (one with TetrahedronVolumeConstraints).
+	// Embeds a visual mesh inside a tetrahedral simulation (one with tetrahedron volume or elasticity constraints).
 	class TetrahedralMeshEmbedding
 	{
 	private:
@@ -31,16 +33,29 @@ namespace Quanta::Utilities
 		bool Bind(const SoftbodyDescription& desc, const Math::Vector3* vertices, const int vertexCount)
 		{
 			using namespace Quanta::Math;
-			
+
 			// Note:	If we ever decide that particle indices will change at runtime (for optimization or other reasons)
 			//			this will break. We must then use the handles of the particles to compute their actual index.
 
 			bindings.clear();
 
-			// Can't bind without tets.
-			if (desc.tetrahedronVolumeConstraints.size() == 0)
+			// The tetrahedra: the volume constraints', or the elasticity constraints' when there are none.
+			std::vector<std::array<int, 4>> tets;
+			tets.reserve(desc.tetrahedronVolumeConstraints.size());
+			for (const TetrahedronVolumeConstraintDescription& c : desc.tetrahedronVolumeConstraints)
+				tets.push_back({ c.particleAIndex, c.particleBIndex, c.particleCIndex, c.particleDIndex });
+
+			if (tets.empty())
 			{
-				QT_LOG_ERROR("Mesh embedding: the softbody has no tetrahedron volume constraints to bind the mesh to");
+				tets.reserve(desc.tetrahedronElasticityConstraints.size());
+				for (const TetrahedronElasticityConstraintDescription& c : desc.tetrahedronElasticityConstraints)
+					tets.push_back({ c.particleAIndex, c.particleBIndex, c.particleCIndex, c.particleDIndex });
+			}
+
+			// Can't bind without tets.
+			if (tets.empty())
+			{
+				QT_LOG_ERROR("Mesh embedding: the softbody has no tetrahedron volume or elasticity constraints to bind the mesh to");
 				return false;
 			}
 
@@ -48,106 +63,51 @@ namespace Quanta::Utilities
 
 			bool bindingSuccessful = true;
 
-			// For each vertex find the tetrahedron it belongs to.
 			for (int i = 0; i < vertexCount; i++)
 			{
 				const Vector3& v = vertices[i];
-				bool bound = false;
 
-				// Find the tetrahedron this vertex belongs to.
-				for (int tet = 0; tet < desc.tetrahedronVolumeConstraints.size(); tet++)
+				// The tetrahedron containing the vertex, or else the closest one.
+				int boundTet = -1;
+				float closestDistanceSqr = std::numeric_limits<float>::max();
+				for (int t = 0; t < (int)tets.size(); t++)
 				{
-					const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[tet];
+					const std::array<int, 4>& tet = tets[t];
+					const Vector3& a = desc.particles[tet[0]].position;
+					const Vector3& b = desc.particles[tet[1]].position;
+					const Vector3& c = desc.particles[tet[2]].position;
+					const Vector3& d = desc.particles[tet[3]].position;
 
-					// Particles
-					const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];
-					const ParticleDescription& pB = desc.particles[volDesc.particleBIndex];
-					const ParticleDescription& pC = desc.particles[volDesc.particleCIndex];
-					const ParticleDescription& pD = desc.particles[volDesc.particleDIndex];
-
-					// Is vertex inside tet?
-					if (PointInTetrahedron(v, pA.position, pB.position, pC.position, pD.position))
+					if (PointInTetrahedron(v, a, b, c, d))
 					{
-						TetEmbeddedVertex binding;
+						boundTet = t;
+						break;
+					}
 
-						binding.a = volDesc.particleAIndex;
-						binding.b = volDesc.particleBIndex;
-						binding.c = volDesc.particleCIndex;
-						binding.d = volDesc.particleDIndex;
-
-						// Get barycentric coords and bind
-						if (TetrahedronBarycentric(v, pA.position, pB.position, pC.position, pD.position, binding.wa, binding.wb, binding.wc, binding.wd))
-						{
-							bindings.push_back(binding);
-
-							bound = true;
-							break;
-						}
+					const float distanceSqr = PointTetrahedronDistanceSq(v, a, b, c, d);
+					if (distanceSqr < closestDistanceSqr)
+					{
+						closestDistanceSqr = distanceSqr;
+						boundTet = t;
 					}
 				}
 
-				if (!bound)
+				const std::array<int, 4>& tet = tets[boundTet];
+				TetEmbeddedVertex binding;
+				binding.a = tet[0];
+				binding.b = tet[1];
+				binding.c = tet[2];
+				binding.d = tet[3];
+
+				if (!TetrahedronBarycentric(v, desc.particles[tet[0]].position, desc.particles[tet[1]].position,
+					desc.particles[tet[2]].position, desc.particles[tet[3]].position, binding.wa, binding.wb, binding.wc, binding.wd))
 				{
-					float closestTetDistanceSqr = std::numeric_limits<float>::max();
-					int closestTetIndex = -1;
-
-					// If we reach here it means that the vertex is not
-					// inside a tetrahedron. Bind it to the closest tet instead.
-					for (int tet = 0; tet < desc.tetrahedronVolumeConstraints.size(); tet++)
-					{
-						const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[tet];
-
-						// Particles
-						const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];
-						const ParticleDescription& pB = desc.particles[volDesc.particleBIndex];
-						const ParticleDescription& pC = desc.particles[volDesc.particleCIndex];
-						const ParticleDescription& pD = desc.particles[volDesc.particleDIndex];
-
-						// Compute distance to tet.
-						const float distance = PointTetrahedronDistanceSq(v, pA.position, pB.position, pC.position, pD.position);
-
-						if (distance < closestTetDistanceSqr)
-						{
-							closestTetDistanceSqr = distance;
-							closestTetIndex = tet;
-						}
-					}
-
-					// Bind it to the found tet.
-					{
-						const TetrahedronVolumeConstraintDescription& volDesc = desc.tetrahedronVolumeConstraints[closestTetIndex];
-
-						// Particles
-						const ParticleDescription& pA = desc.particles[volDesc.particleAIndex];
-						const ParticleDescription& pB = desc.particles[volDesc.particleBIndex];
-						const ParticleDescription& pC = desc.particles[volDesc.particleCIndex];
-						const ParticleDescription& pD = desc.particles[volDesc.particleDIndex];
-
-						TetEmbeddedVertex binding;
-
-						binding.a = volDesc.particleAIndex;
-						binding.b = volDesc.particleBIndex;
-						binding.c = volDesc.particleCIndex;
-						binding.d = volDesc.particleDIndex;
-
-						//Get barycentric coords
-						if (TetrahedronBarycentric(v, pA.position, pB.position, pC.position, pD.position, binding.wa, binding.wb, binding.wc, binding.wd))
-						{
-							bindings.push_back(binding);
-						}
-						else
-						{
-							binding.wa = 1.0f;
-							binding.wb = .0f;
-							binding.wc = .0f;
-							binding.wd = .0f;
-
-							bindings.push_back(binding);
-
-							bindingSuccessful = false;
-						}
-					}
+					binding.wa = 1.0f;
+					binding.wb = binding.wc = binding.wd = 0.0f;
+					bindingSuccessful = false;
 				}
+
+				bindings.push_back(binding);
 			}
 
 			return bindingSuccessful;
