@@ -91,4 +91,5 @@
 #include <Quanta/Softbodies/Builder/VolumetricSoftbodyBuilder.h>
 #include <Quanta/Utilities/TetrahedralMesh.h>
 #include <Quanta/Utilities/TetrahedralMeshEmbedding.h>
+#include <Quanta/Utilities/SegmentMeshEmbedding.h>
 #include <Quanta/Utilities/TriangleMeshEmbedding.h>
