@@ -163,11 +163,14 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3* vertices = reinterpret_cast<const qm::Vector3*>(simulationMesh.vertices);
 		std::vector<uint32_t> indices(simulationMesh.indices, simulationMesh.indices + simulationMesh.triangleCount * 3);
 
-		Quanta::ClothBuilder cb;
 		SoftbodyDescription clothDesc;
-		std::vector<uint32_t> clothTriangles;
-		if (cb.Build(vertices, simulationMesh.vertexCount, indices.data(), (int)indices.size(), clothDesc, 2.0f, ClothBuilder::MassDistribution::Uniform, &clothTriangles) == ClothResult::Success)
+		SoftbodyBuildOutput clothBuild;
+		ClothOptions clothOptions;
+		clothOptions.mass = 2.0f;
+		if (ClothBuilder::Build({ vertices, simulationMesh.vertexCount }, indices, clothOptions, clothDesc, &clothBuild) == ClothResult::Success)
 		{
+			const std::vector<uint32_t>& clothTriangles = clothBuild.shapeIndices;
+
 			// 2. Render mesh (high resolution), bound in the same local space as the description, before spawning
 			int modelIndex = surfaceMeshModels.size();
 			surfaceMeshModels.push_back(LoadModel(kClothRenderPath));

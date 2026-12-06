@@ -55,7 +55,7 @@ namespace Quanta::Utilities
 
 	public:
 		// Called once to bind the mesh to the triangles, at the description's particle positions.
-		// 'simTriangles' are in particle indices, e.g. ClothBuilder's outTriangles.
+		// 'simTriangles' are in particle indices, e.g. a ClothBuilder output's shapeIndices.
 		bool Bind(const SoftbodyDescription& desc, const std::vector<uint32_t>& simTriangles, const Math::Vector3* vertices, const int vertexCount)
 		{
 			using namespace Quanta::Math;

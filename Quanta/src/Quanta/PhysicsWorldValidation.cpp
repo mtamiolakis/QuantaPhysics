@@ -168,6 +168,12 @@ namespace Quanta
 			QT_ASSERT(IsFinite(c.invRestEdges[0]) && IsFinite(c.invRestEdges[1]) && IsFinite(c.invRestEdges[2]), "A tetrahedron elasticity constraint's inverse rest edges must be finite");
 			QT_ASSERT(IsIndex(c.physicsMaterialIndex, materialCount), "A tetrahedron elasticity constraint's material index is out of range");
 		}
+
+		for (const ParticleGroupDescription& group : desc.particleGroups)
+		{
+			for (const uint32_t particle : group.particles)
+				QT_ASSERT(IsIndex(particle, particleCount), "A particle group's particle index is out of range");
+		}
 	}
 
 	// ------ Joints -------

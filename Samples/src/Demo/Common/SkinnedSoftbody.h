@@ -103,14 +103,17 @@ namespace QuantaRenderer::Demos::Utilities
 		const Math::Vector3* vertices = reinterpret_cast<const Math::Vector3*>(simulationMesh.vertices);
 		const std::vector<uint32_t> indices(simulationMesh.indices, simulationMesh.indices + simulationMesh.triangleCount * 3);
 
-		ClothBuilder builder;
 		SoftbodyDescription desc;
-		std::vector<uint32_t> triangles;
-		const ClothResult result = builder.Build(vertices, simulationMesh.vertexCount, indices.data(), (int)indices.size(), desc, mass, ClothBuilder::MassDistribution::Uniform, &triangles);
+		SoftbodyBuildOutput build;
+		ClothOptions clothOptions;
+		clothOptions.mass = mass;
+		const ClothResult result = ClothBuilder::Build({ vertices, simulationMesh.vertexCount }, indices, clothOptions, desc, &build);
 		UnloadModel(simulationModel);
 
 		if (result != ClothResult::Success)
 			return false;
+
+		const std::vector<uint32_t>& triangles = build.shapeIndices;
 
 		if (options.pinDirection.LengthSqr() > 0.0f)
 		{
