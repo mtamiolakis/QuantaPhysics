@@ -635,6 +635,17 @@ namespace QuantaRenderer::UI
 		if (world.GetWorldOptions().enableSleeping)
 		{
 			ImGui::Separator();
+
+			float sleepVelocity = body.GetSleepVelocityThreshold();
+			if (ImGui::DragFloat("Sleep velocity", &sleepVelocity, 0.001f, 0.0f, 1.0f, "%.3f m/s", ImGuiSliderFlags_AlwaysClamp))
+				body.SetSleepVelocityThreshold(sleepVelocity);
+			ImGui::SetItemTooltip("Slower than this on average over the sleep time, the body may sleep.");
+
+			float sleepTime = body.GetSleepTime();
+			if (ImGui::DragFloat("Sleep time", &sleepTime, 0.01f, 0.0f, 5.0f, "%.2f s", ImGuiSliderFlags_AlwaysClamp))
+				body.SetSleepTime(sleepTime);
+			ImGui::SetItemTooltip("How long the body must stay under the sleep velocity to become a sleep candidate.");
+
 			Row("Sleep Candidate: ", world.IsSleepCandidate(RigidbodyHandle(bodyHandle)) ? "yes" : "no");
 			Row("Sleeping: ", body.IsSleeping() ? "yes" : "no");
 
@@ -755,6 +766,17 @@ namespace QuantaRenderer::UI
 		if (world.GetWorldOptions().enableSleeping)
 		{
 			ImGui::Separator();
+
+			float sleepVelocity = ref.GetSleepVelocityThreshold();
+			if (ImGui::DragFloat("Sleep velocity", &sleepVelocity, 0.001f, 0.0f, 1.0f, "%.3f m/s", ImGuiSliderFlags_AlwaysClamp))
+				ref.SetSleepVelocityThreshold(sleepVelocity);
+			ImGui::SetItemTooltip("Particles slower than this on average over the sleep time let the body sleep.");
+
+			float sleepTime = ref.GetSleepTime();
+			if (ImGui::DragFloat("Sleep time", &sleepTime, 0.01f, 0.0f, 5.0f, "%.2f s", ImGuiSliderFlags_AlwaysClamp))
+				ref.SetSleepTime(sleepTime);
+			ImGui::SetItemTooltip("How long the particles must stay under the sleep velocity to become a sleep candidate.");
+
 			Row("Sleep Candidate: ", world.IsSleepCandidate(SoftbodyHandle(bodyHandle)) ? "yes" : "no");
 			Row("Sleeping: ", ref.IsSleeping() ? "yes" : "no");
 

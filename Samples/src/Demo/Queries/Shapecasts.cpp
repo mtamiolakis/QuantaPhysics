@@ -57,54 +57,6 @@ namespace QuantaRenderer::Demos
 		{
 			return { v.x, v.y, v.z };
 		}
-
-		// Imports a .msh file at a scale and converts it to a softbody description, centred on its bounds.
-		bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc, qm::Vector3& outSize)
-		{
-			Quanta::Utilities::MshImportOptions importOptions = {};
-			importOptions.scaleFactor = scale;
-
-			Quanta::Utilities::TetrahedralMesh mesh = {};
-			std::string error;
-			if (!Quanta::Utilities::ImportTetrahedralMeshFromMshFile(path, importOptions, mesh, &error) || mesh.VertexCount() == 0)
-			{
-				printf("[Raycasts] Couldn't import %s: %s\n", path, error.c_str());
-				return false;
-			}
-
-			// The conversion wants one mass per submesh: the total is split evenly between them.
-			const int subMeshCount = (int)mesh.SubMeshCount();
-			const Quanta::Utilities::SoftbodyConversionOptions conversionOptions
-			{
-				std::vector<float>(subMeshCount, mass / (float)subMeshCount),
-				Quanta::Utilities::SoftbodyConversionOptions::MassDistribution::Uniform,
-				Quanta::Utilities::SoftbodyConversionOptions::SubMeshConnection::Weld
-			};
-
-			outDesc = {};
-			if (!Quanta::Utilities::ConvertTetrahedralMeshToSoftbody(mesh, outDesc, conversionOptions) || outDesc.particles.empty())
-			{
-				printf("[Raycasts] Couldn't convert %s to a softbody\n", path);
-				return false;
-			}
-
-			// Centred on its bounds. Moving it doesn't change the constraints' rest lengths and volumes.
-			qm::Vector3 min(FLT_MAX, FLT_MAX, FLT_MAX);
-			qm::Vector3 max(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-			for (const Quanta::ParticleDescription& particle : outDesc.particles)
-			{
-				min.x = std::fmin(min.x, particle.position.x); max.x = std::fmax(max.x, particle.position.x);
-				min.y = std::fmin(min.y, particle.position.y); max.y = std::fmax(max.y, particle.position.y);
-				min.z = std::fmin(min.z, particle.position.z); max.z = std::fmax(max.z, particle.position.z);
-			}
-
-			const qm::Vector3 center = 0.5f * (min + max);
-			for (Quanta::ParticleDescription& particle : outDesc.particles)
-				particle.position = particle.position - center;
-
-			outSize = max - min;
-			return true;
-		}
 	}
 
 	Shapecasts::Shapecasts()
@@ -130,14 +82,14 @@ namespace QuantaRenderer::Demos
 		// Rest lengths and volumes are computed at conversion, so the mesh has to be scaled on import:
 		// once at scale 1 to measure it, then again at the scale that gives the wanted diameter.
 		qm::Vector3 size;
-		if (!ImportSoftbody(kBallPath, 1.0f, kBallMass, ballDescription, size))
+		if (!Utilities::ImportSoftbody(kBallPath, 1.0f, kBallMass, ballDescription, nullptr, &size))
 			return false;
 
 		const float largest = std::fmax(size.x, std::fmax(size.y, size.z));
 		if (largest <= 0.0f)
 			return false;
 
-		bool success = ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, size);
+		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, nullptr, &size);
 		ballDescription.gravityScale = 0;
 		return success;
 	}

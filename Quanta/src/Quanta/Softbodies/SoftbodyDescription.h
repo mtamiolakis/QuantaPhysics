@@ -3,6 +3,8 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Math.h>
+#include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Collections/Span.h>
 
 namespace Quanta {
 
@@ -129,6 +131,13 @@ namespace Quanta {
 		}
 	};
 
+	// A set of particles: for selecting and pinning. 
+	// Groups may overlap.
+	struct ParticleGroupDescription
+	{
+		std::vector<uint32_t> particles;
+	};
+
 	struct QUANTA_API SoftbodyDescription
 	{
 	public:
@@ -143,6 +152,8 @@ namespace Quanta {
 		std::vector<SegmentBendConstraintDescription> segmentBendConstraints;
 
 		std::vector<TetrahedronElasticityConstraintDescription> tetrahedronElasticityConstraints;
+
+		std::vector<ParticleGroupDescription> particleGroups;
 
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
@@ -160,6 +171,7 @@ namespace Quanta {
 			this->segmentBendConstraints = {};
 			this->tetrahedronElasticityConstraints = {};
 
+			this->particleGroups = {};
 			this->physicsMaterials = {};
 			this->physicsMaterials.push_back(SoftPhysicsMaterialDescription::Default());
 		}
@@ -174,6 +186,28 @@ namespace Quanta {
 			}
 
 			return b;
+		}
+
+		// Pins the particles (inverse mass 0), so they stay at their spawn position.
+		void PinParticles(Collections::Span<uint32_t> indices)
+		{
+			for (const uint32_t particle : indices)
+			{
+				QT_ASSERT(particle < particles.size(), "Pinning a particle that doesn't exist");
+				particles[particle].inverseMass = 0.0f;
+			}
+		}
+
+		// Removes the particles, constraints and groups, keeping the materials and settings.
+		void ClearGeometry()
+		{
+			particles.clear();
+			distanceConstraints.clear();
+			tetrahedronVolumeConstraints.clear();
+			dihedralBendConstraints.clear();
+			segmentBendConstraints.clear();
+			tetrahedronElasticityConstraints.clear();
+			particleGroups.clear();
 		}
 	};
 }
