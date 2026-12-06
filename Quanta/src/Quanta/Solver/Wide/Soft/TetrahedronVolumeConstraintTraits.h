@@ -8,7 +8,7 @@
 
 namespace Quanta
 {
-	// The softbody volume constraint, solved wide: C = 6 (V - restVolume), with 6V = dot(cross(pc - pa, pb - pa), pd - pa).
+	// The softbody volume constraint, solved wide: C = 6 (V - restVolume), with 6V = dot(cross(pb - pa, pc - pa), pd - pa).
 	template <>
 	struct SolverConstraintTraits<TetrahedronVolumeConstraint>
 	{
@@ -66,10 +66,10 @@ namespace Quanta
 			ParticleWide<F> d = GatherParticles<F>(bundle.particles[3]);
 
 			// Gradients
-			const Vector3 gA = Simd::Cross(c.position - b.position, d.position - b.position);
-			const Vector3 gB = Simd::Cross(d.position - a.position, c.position - a.position);
-			const Vector3 gC = Simd::Cross(b.position - a.position, d.position - a.position);
-			const Vector3 gD = Simd::Cross(c.position - a.position, b.position - a.position);
+			const Vector3 gA = Simd::Cross(d.position - b.position, c.position - b.position);
+			const Vector3 gB = Simd::Cross(c.position - a.position, d.position - a.position);
+			const Vector3 gC = Simd::Cross(d.position - a.position, b.position - a.position);
+			const Vector3 gD = Simd::Cross(b.position - a.position, c.position - a.position);
 
 			const F w = Simd::MulAdd(a.invMass, Simd::LengthSquared(gA),
 				Simd::MulAdd(b.invMass, Simd::LengthSquared(gB),

@@ -352,7 +352,7 @@ namespace Quanta
 				if (options.surfaceTriangles)
 				{
 					// Each face wound so its normal points away from the corner it doesn't use, for a positive volume tetrahedron.
-					static constexpr int kFaces[4][3] = { { 0, 1, 2 }, { 0, 3, 1 }, { 0, 2, 3 }, { 1, 3, 2 } };
+					static constexpr int kFaces[4][3] = { { 0, 2, 1 }, { 0, 1, 3 }, { 0, 3, 2 }, { 1, 2, 3 } };
 
 					std::vector<Face> faces;
 					faces.reserve((size_t)builtCount * 4);
