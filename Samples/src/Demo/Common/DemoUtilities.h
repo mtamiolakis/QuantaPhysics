@@ -448,7 +448,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 	// Imports a .msh file at a scale and builds a softbody description from it, as positioned in the file.
 	// 'outSurface', if given, gets its outward surface triangles, and 'outSize' the size of its bounds.
-	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
+	inline bool ImportSoftbody(const char* path, float scale, const Quanta::VolumetricBuildOptions& buildOptions, Quanta::SoftbodyDescription& outDesc,
 		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::Utilities::MshImportOptions importOptions = {};
@@ -461,9 +461,6 @@ namespace QuantaRenderer::Demos::Utilities
 			printf("Couldn't import %s: %s\n", path, report.error.c_str());
 			return false;
 		}
-
-		Quanta::VolumetricBuildOptions buildOptions;
-		buildOptions.mass = mass;
 
 		Quanta::SoftbodyBuildOutput build;
 		outDesc = {};
@@ -491,6 +488,14 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		return true;
+	}
+
+	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
+		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+	{
+		Quanta::VolumetricBuildOptions buildOptions;
+		buildOptions.mass = mass;
+		return ImportSoftbody(path, scale, buildOptions, outDesc, outSurface, outSize);
 	}
 
 	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:

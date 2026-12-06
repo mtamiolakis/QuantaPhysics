@@ -46,19 +46,35 @@ namespace QuantaRenderer::Demos::Utilities
 		float bendCompliance = 250.0f;         // Bend: higher is softer
 	};
 
+	struct SkinnedSoftbodyOptions
+	{
+		Quanta::VolumetricBuildOptions build;     // Which constraints to build. Its mass is replaced by SpawnSkinnedSoftbody's
+		float contactRadius = 0.03f;              // m - Surface thickness
+		float distanceCompliance = 0.005f;        // Edges
+		float volumeCompliance = 0.0f;            // Volumes: 0 is incompressible
+		float youngModulus = 50000.0f;            // Pa - Elasticity stiffness
+		float poissonRatio = 0.45f;               // Elasticity volume preservation, below 0.5
+	};
+
 	inline bool SpawnSkinnedSoftbody(Quanta::PhysicsWorld& world, const char* tetMeshPath, const char* surfaceMeshPath, float scale, float mass,
-		const Quanta::Math::Pose& pose, Color color, SkinnedSoftbody& out)
+		const Quanta::Math::Pose& pose, Color color, SkinnedSoftbody& out, const SkinnedSoftbodyOptions& options = {})
 	{
 		using namespace Quanta;
 
+		VolumetricBuildOptions buildOptions = options.build;
+		buildOptions.mass = mass;
+
 		SoftbodyDescription desc;
-		if (!ImportSoftbody(tetMeshPath, scale, mass, desc))
+		std::vector<uint32_t> surface;
+		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &surface))
 			return false;
 
 		for (SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
 		{
-			material.distanceConstraintCompliance = 0.005f;
-			material.tetrahedronVolumeConstraintCompliance = 0.0f;
+			material.distanceConstraintCompliance = options.distanceCompliance;
+			material.tetrahedronVolumeConstraintCompliance = options.volumeCompliance;
+			material.tetrahedronElasticityYoungModulus = options.youngModulus;
+			material.tetrahedronElasticityPoissonRatio = options.poissonRatio;
 		}
 
 		// The surface mesh is bound in the file's frame, scaled like the tetrahedra.
@@ -78,7 +94,7 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		out.body = world.Add(desc, pose);
-		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, 0.03f))));
+		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
 		return true;
 	}
 
