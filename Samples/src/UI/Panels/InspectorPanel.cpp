@@ -763,7 +763,6 @@ namespace QuantaRenderer::UI
 		ImGui::TextDisabled("Compliance changes apply at the next step.");
 
 		// ----- Sleeping -----
-		// ----- Sleeping -----
 		if (world.GetWorldOptions().enableSleeping)
 		{
 			ImGui::Separator();
