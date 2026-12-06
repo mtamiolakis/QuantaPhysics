@@ -536,17 +536,17 @@ namespace Quanta
 #endif
 	}
 
-	void PhysicsWorld::WarnIfStaticShapeOnDynamicBody(const ColliderDescription& desc) const
+	void PhysicsWorld::WarnIfStaticShapeOnDynamicBody(const OwnerHandle owner, const ShapeHandle shape, const bool isTrigger) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		if (desc.owner.GetOwnerType() != OwnerType::Rigidbody || desc.isTrigger)
+		if (owner.GetOwnerType() != OwnerType::Rigidbody || isTrigger)
 			return;
 
-		const ShapeType type = desc.shape.GetShapeType();
+		const ShapeType type = shape.GetShapeType();
 		if (type != ShapeType::TriangleMesh && type != ShapeType::HeightField)
 			return;
 
-		const RigidbodyHandle body(desc.owner.GetOwnerHandle());
+		const RigidbodyHandle body(owner.GetOwnerHandle());
 		if (BodyExists(body) && rigidbodies.GetInternalBodyState(body).invMass != 0.0f)
 			QT_LOG_WARNING("Collider on dynamic rigidbody %d: %s shapes have no volume, so they add no mass or inertia to the body. They're meant for static and kinematic bodies",
 				(int)body, type == ShapeType::TriangleMesh ? "Triangle mesh" : "Height field");
