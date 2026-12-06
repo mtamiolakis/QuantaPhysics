@@ -342,12 +342,12 @@ namespace Quanta::ConstraintSolvers
 	// Solves one volume constraint.
 	inline void SolveTetrahedronVolumeConstraint(Quanta::Particle& a, Quanta::Particle& b, Quanta::Particle& c, Quanta::Particle& d, float restVolume6, float compliance, float invDtSqr)
 	{
-		// C = 6(V - Vrest), with 6V = dot(cross(pc - pa, pb - pa), pd - pa)
+		// C = 6(V - Vrest), with 6V = dot(cross(pb - pa, pc - pa), pd - pa)
 		// Gradients of C:
-		//   gA = cross(pc - pb, pd - pb)
-		//   gB = cross(pd - pa, pc - pa)
-		//   gC = cross(pb - pa, pd - pa)
-		//   gD = cross(pc - pa, pb - pa)
+		//   gA = cross(pd - pb, pc - pb)
+		//   gB = cross(pc - pa, pd - pa)
+		//   gC = cross(pd - pa, pb - pa)
+		//   gD = cross(pb - pa, pc - pa)
 
 		using Quanta::Math::Vector3;
 
@@ -356,10 +356,10 @@ namespace Quanta::ConstraintSolvers
 		const Vector3 pc = c.pos;
 		const Vector3 pd = d.pos;
 
-		const Vector3 gA = Vector3::Cross(pc - pb, pd - pb);
-		const Vector3 gB = Vector3::Cross(pd - pa, pc - pa);
-		const Vector3 gC = Vector3::Cross(pb - pa, pd - pa);
-		const Vector3 gD = Vector3::Cross(pc - pa, pb - pa);
+		const Vector3 gA = Vector3::Cross(pd - pb, pc - pb);
+		const Vector3 gB = Vector3::Cross(pc - pa, pd - pa);
+		const Vector3 gC = Vector3::Cross(pd - pa, pb - pa);
+		const Vector3 gD = Vector3::Cross(pb - pa, pc - pa);
 
 		const float w = a.invMass * gA.LengthSqr() + b.invMass * gB.LengthSqr() +
 			c.invMass * gC.LengthSqr() + d.invMass * gD.LengthSqr();

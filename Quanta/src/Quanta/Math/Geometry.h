@@ -62,8 +62,8 @@ namespace Quanta::Math
 	// The volume of a tetrahedron defined by the points a, b, c, d
 	inline float TetrahedronVolume(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d)
 	{
-		// V = 1/6((c-a) x (b-a)) . (d-a)
-		return Vector3::Dot(Vector3::Cross(c - a, b - a), d - a) / 6.0f;
+		// V = 1/6((b-a) x (c-a)) . (d-a)
+		return Vector3::Dot(Vector3::Cross(b - a, c - a), d - a) / 6.0f;
 	}
 
 	// Gets the closest point on the line segment (a,b) from pt.
