@@ -89,7 +89,7 @@
 #include <Quanta/Forces/ForceFieldDescription.h>
 
 // Contacts
-#include <Quanta/Collisions/HitFeature.h>
+#include <Quanta/Collisions/ShapeFeature.h>
 #include <Quanta/Collisions/TriggerEvents.h>
 #include <Quanta/Collisions/Contacts/ContactEvents.h>
 #include <Quanta/Collisions/Contacts/ContactPoint.h>

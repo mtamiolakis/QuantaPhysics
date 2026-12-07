@@ -9,7 +9,7 @@
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Math/Math.h>
 #include <Quanta/Diagnostics/Assert.h>
-#include <Quanta/Collisions/HitFeature.h>
+#include <Quanta/Collisions/ShapeFeature.h>
 
 #include <cstdint>
 
@@ -24,7 +24,7 @@ namespace Quanta
 
 	private:
 		const PhysicsWorld* world = nullptr;
-		HitFeature feature = HitFeature::Shape;
+		ShapeFeature feature = ShapeFeature::Convex;
 		int index = -1;                                 // The triangle, particle or segment hit
 		Math::Vector3 barycentric = Math::Vector3::Zero();   // barycentric weights for the hit element
 
@@ -42,7 +42,7 @@ namespace Quanta
 		Math::Vector3 worldNormal = Math::Vector3::Zero();
 
 		// Gets the part of a collider that was hit.
-		HitFeature GetFeature() const
+		ShapeFeature GetFeature() const
 		{
 			return feature;
 		}
@@ -83,7 +83,7 @@ namespace Quanta
 		// Asserts, and returns -1, otherwise.
 		int GetTriangleIndex() const
 		{
-			const bool valid = feature == HitFeature::Triangle || feature == HitFeature::SoftTriangle;
+			const bool valid = feature == ShapeFeature::Triangle || feature == ShapeFeature::SoftTriangle;
 			QT_ASSERT(valid, "The hit isn't on a triangle");
 			return valid ? index : -1;
 		}
@@ -92,41 +92,41 @@ namespace Quanta
 		// Asserts, and returns -1, otherwise.
 		int GetParticleIndex() const
 		{
-			QT_ASSERT(feature == HitFeature::SoftParticle, "The hit isn't on a particle");
-			return feature == HitFeature::SoftParticle ? index : -1;
+			QT_ASSERT(feature == ShapeFeature::SoftParticle, "The hit isn't on a particle");
+			return feature == ShapeFeature::SoftParticle ? index : -1;
 		}
 
 		// Softbody segment hits.
 		// Asserts, and returns -1, otherwise.
 		int GetSegmentIndex() const
 		{
-			QT_ASSERT(feature == HitFeature::SoftSegment, "The hit isn't on a segment");
-			return feature == HitFeature::SoftSegment ? index : -1;
+			QT_ASSERT(feature == ShapeFeature::SoftSegment, "The hit isn't on a segment");
+			return feature == ShapeFeature::SoftSegment ? index : -1;
 		}
 
 		// The corner weights at the hit point: three for triangles, (1 - t, t, 0) for segments, (1, 0, 0) for particles.
 		// Asserts, and returns zero, for shape hits.
 		Math::Vector3 GetBarycentric() const
 		{
-			if (feature == HitFeature::SoftParticle)
+			if (feature == ShapeFeature::SoftParticle)
 				return Math::Vector3(1.0f, 0.0f, 0.0f);
 
-			const bool valid = feature == HitFeature::Triangle || feature == HitFeature::SoftTriangle || feature == HitFeature::SoftSegment;
+			const bool valid = feature == ShapeFeature::Triangle || feature == ShapeFeature::SoftTriangle || feature == ShapeFeature::SoftSegment;
 			QT_ASSERT(valid, "The hit has no corner weights");
 			return valid ? barycentric : Math::Vector3::Zero();
 		}
 
 		// The hit kind for a shape type: convex shapes have no element.
-		static HitFeature FeatureOf(ShapeType type)
+		static ShapeFeature FeatureOf(ShapeType type)
 		{
 			switch (type)
 			{
 			case ShapeType::TriangleMesh:
-			case ShapeType::HeightField:        return HitFeature::Triangle;
-			case ShapeType::SoftbodyParticles:  return HitFeature::SoftParticle;
-			case ShapeType::SoftbodySegments:   return HitFeature::SoftSegment;
-			case ShapeType::SoftbodyTriangles:  return HitFeature::SoftTriangle;
-			default:                            return HitFeature::Shape;
+			case ShapeType::HeightField:        return ShapeFeature::Triangle;
+			case ShapeType::SoftbodyParticles:  return ShapeFeature::SoftParticle;
+			case ShapeType::SoftbodySegments:   return ShapeFeature::SoftSegment;
+			case ShapeType::SoftbodyTriangles:  return ShapeFeature::SoftTriangle;
+			default:                            return ShapeFeature::Convex;
 			}
 		}
 

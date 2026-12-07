@@ -271,8 +271,8 @@ TEST_SUITE("Events")
 		const Vector3 a = vertices[0], b = vertices[2], c = vertices[1];
 		for (const ContactPointInfo& p : points)
 		{
-			CHECK(p.featureA.feature == HitFeature::Shape);
-			CHECK(p.featureB.feature == HitFeature::Triangle);
+			CHECK(p.featureA.feature == ShapeFeature::Convex);
+			CHECK(p.featureB.feature == ShapeFeature::Triangle);
 			CHECK(p.featureB.index == 0);
 
 			// The barycentric rebuilds the point on the triangle.
@@ -315,16 +315,16 @@ TEST_SUITE("Events")
 
 		for (const ContactPointInfo& p : fromSoft)
 		{
-			CHECK(p.featureA.feature == HitFeature::SoftParticle);
+			CHECK(p.featureA.feature == ShapeFeature::SoftParticle);
 			CHECK(p.featureA.index >= 0);
 			CHECK(p.featureA.index < 4);
-			CHECK(p.featureB.feature == HitFeature::Shape);
+			CHECK(p.featureB.feature == ShapeFeature::Convex);
 			CHECK(p.normal.y == doctest::Approx(-1.0f).epsilon(0.01));
 		}
 
 		const std::vector<ContactPointInfo> fromGround = Points(ctx.world, ground, soft);
 		REQUIRE(fromGround.size() == fromSoft.size());
-		CHECK(fromGround[0].featureB.feature == HitFeature::SoftParticle);
+		CHECK(fromGround[0].featureB.feature == ShapeFeature::SoftParticle);
 		CHECK(fromGround[0].normal.y == doctest::Approx(1.0f).epsilon(0.01));
 
 		// Together the particles carry the weight over the step.
@@ -355,9 +355,9 @@ TEST_SUITE("Events")
 		CHECK(fromUpper.size() == Points(*begin).size());
 
 		const ContactPointInfo& p = fromUpper[0];
-		CHECK(p.featureA.feature == HitFeature::SoftParticle);
+		CHECK(p.featureA.feature == ShapeFeature::SoftParticle);
 		CHECK(p.featureA.index == 0);
-		CHECK(p.featureB.feature == HitFeature::SoftParticle);
+		CHECK(p.featureB.feature == ShapeFeature::SoftParticle);
 		CHECK(p.featureB.index == 2);
 		CHECK(p.normal.y == doctest::Approx(-1.0f).epsilon(0.05));
 		CHECK(p.separation < 0.05f);
@@ -445,8 +445,8 @@ TEST_SUITE("Events")
 		const Vector3 a = vertices[0], b = vertices[2], c = vertices[1];
 		for (const ContactPointInfo& p : points)
 		{
-			CHECK(p.featureA.feature == HitFeature::SoftParticle);
-			CHECK(p.featureB.feature == HitFeature::Triangle);
+			CHECK(p.featureA.feature == ShapeFeature::SoftParticle);
+			CHECK(p.featureB.feature == ShapeFeature::Triangle);
 			CHECK(p.featureB.index == 0);
 
 			// The barycentric rebuilds the point on the triangle.
