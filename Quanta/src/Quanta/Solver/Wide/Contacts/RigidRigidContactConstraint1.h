@@ -107,7 +107,7 @@ namespace Quanta
 			const Vector turnA = TurnSince(a, Load<F>(data.rotationA));
 			const Vector turnB = TurnSince(b, Load<F>(data.rotationB));
 
-			SolveNormal<F>(data.point, n, turnA, turnB, a, b, context.firstSubstep);
+			SolveNormal<F>(data.point, n, turnA, turnB, a, b, context.firstSubstep, context.maxPush);
 
 			// ---- Friction, at the point ----
 			const F zero = Ops::Zero();
