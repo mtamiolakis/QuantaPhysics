@@ -78,7 +78,7 @@ namespace Quanta
 		void SolveSoftContactVelocities();
 
 		// The rigid contacts, colour by colour: the serial bucket first, then the colours in order.
-		void SolveContactPositions(float h, bool firstSubstep, Collections::ThreadPool& threadPool);
+		void SolveContactPositions(float h, bool firstSubstep, float maxDepenetrationVelocity, Collections::ThreadPool& threadPool);
 		void SolveContactVelocities(float h, float restitutionThreshold, Collections::ThreadPool& threadPool);
 
 		// What a contact's colour is reserved on: its moving rigidbodies.

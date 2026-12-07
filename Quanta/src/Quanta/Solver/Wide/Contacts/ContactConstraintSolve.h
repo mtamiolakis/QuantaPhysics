@@ -86,10 +86,10 @@ namespace Quanta::ContactConstraintSolve
 		body.rotation = Simd::Select(mask, body.rotation, before);
 	}
 
-	// Pushes one point out along its normal, and records the size of the push.
+	// Pushes one point out along its normal, at most maxPush per substep, and records the size of the push.
 	template <typename F>
 	inline void SolveNormal(ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
-		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const bool firstSubstep)
+		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const bool firstSubstep, const float maxPush)
 	{
 		using Ops = Simd::WideOps<F>;
 		using Vector = Simd::Vector3Wide<F>;
@@ -103,7 +103,7 @@ namespace Quanta::ContactConstraintSolve
 		// The contact moves with the centers of mass, at the offsets it was detected at. The depth also follows the turning, to first order.
 		const Vector turnedA = a.position + offsetA + Simd::Cross(turnA, offsetA);
 		const Vector turnedB = b.position + offsetB + Simd::Cross(turnB, offsetB);
-		const F depth = Simd::Dot(turnedA - turnedB, n);
+		const F depth = Simd::Min(Simd::Dot(turnedA - turnedB, n), Ops::Splat(maxPush));
 
 		const Arm<F> armA = LinearArm(a, offsetA, n);
 		const Arm<F> armB = LinearArm(b, offsetB, n);
