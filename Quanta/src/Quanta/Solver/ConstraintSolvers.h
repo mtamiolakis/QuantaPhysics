@@ -2,6 +2,7 @@
 
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/MotionLocks.h>
 
 // Joints
 #include <Quanta/Joints/Joint.h>
@@ -11,6 +12,18 @@ namespace Quanta::ConstraintSolvers
 	inline bool IsKinematic(const RigidbodyState& body)
 	{
 		return body.invMass <= 0.0f;
+	}
+
+	// 1 for free axis, 0 for locked
+	inline Math::Vector3 FreeLinearAxes(const uint32_t locks)
+	{
+		return Math::Vector3((locks & 1u) ? 0.0f : 1.0f, (locks & 2u) ? 0.0f : 1.0f, (locks & 4u) ? 0.0f : 1.0f);
+	}
+
+	// 1 for free axis, 0 for locked
+	inline Math::Vector3 FreeAngularAxes(const uint32_t locks)
+	{
+		return Math::Vector3((locks & 8u) ? 0.0f : 1.0f, (locks & 16u) ? 0.0f : 1.0f, (locks & 32u) ? 0.0f : 1.0f);
 	}
 
 	// Transforms a point given in the body's local mass frame to world space.
@@ -28,11 +41,18 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// The world-space inverse inertia, R * diag(invInertia) * RTransposed.
+	// Includes locked axis, with their rows/columns being zero
 	inline Math::Matrix3x3 WorldInverseInertia(const RigidbodyState& body)
 	{
 		const Math::Matrix3x3 r = Math::Matrix3x3::RotationMatrix(body.rotation);
 		const Math::Matrix3x3 scaled(body.invInertia.x * r.col[0], body.invInertia.y * r.col[1], body.invInertia.z * r.col[2]);
-		return scaled * r.Transposed();
+		const Math::Matrix3x3 world = scaled * r.Transposed();
+
+		if ((body.motionLocks & MotionLocks::kAngularBits) == 0)
+			return world;
+
+		const Math::Vector3 a = FreeAngularAxes(body.motionLocks);
+		return Math::Matrix3x3(a.x * (a * world.col[0]), a.y * (a * world.col[1]), a.z * (a * world.col[2]));
 	}
 
 	// How easily the point at offset 'r' from the body's center of mass moves along the direction 'n'.
