@@ -653,7 +653,7 @@ namespace Quanta
 		reversePoints = !reversePoints;
 
 		// Rigid contacts, by colour.
-		SolveContactPositions(h, firstSubstep, threadPool);
+		SolveContactPositions(h, firstSubstep, worldOptions.maxDepenetrationVelocity, threadPool);
 
 		// TODO: Add softbodies to the graph
 		SolveRigidParticleContacts(worldOptions, invHSqr);
@@ -1220,12 +1220,12 @@ namespace Quanta
 	constexpr uint32_t kMinContactStageWork = 160;       // Smaller colours run on one thread
 	constexpr uint32_t kMinContactWorkPerBlock = 32;
 
-	void XPBDSolver::SolveContactPositions(float h, bool firstSubstep, Collections::ThreadPool& threadPool)
+	void XPBDSolver::SolveContactPositions(float h, bool firstSubstep, float maxDepenetrationVelocity, Collections::ThreadPool& threadPool)
 	{
 		QT_PROFILE_SCOPE("Coloured Positions");
 
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
-		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, 0.0f,  firstSubstep };
+		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, 0.0f, firstSubstep, maxDepenetrationVelocity * h };
 
 		SolveGraphColours(threadPool, kMinContactWorkPerWorker, kMinContactWorkPerBlock,
 			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },

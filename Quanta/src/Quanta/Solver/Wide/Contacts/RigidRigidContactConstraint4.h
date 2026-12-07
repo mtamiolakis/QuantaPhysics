@@ -128,7 +128,7 @@ namespace Quanta
 			for (int k = 0; k < kPoints; k++)
 			{
 				const int i = context.reversePoints ? kPoints - 1 - k : k;
-				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b, context.firstSubstep);
+				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b, context.firstSubstep, context.maxPush);
 			}
 
 			// ---- Patch friction, at the middle of the touching points ----

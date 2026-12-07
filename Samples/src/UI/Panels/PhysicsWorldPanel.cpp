@@ -83,6 +83,9 @@ namespace QuantaRenderer::UI
 		ImGui::SetItemTooltip("Softbody particle velocities above this are clamped.");
 		optionsChanged |= ImGui::DragFloat("Restitution Threshold", &options.restitutionThreshold, 0.01f, 0.1f, 10.0f, "%.2f m/s", ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Contacts with relative velocity below this will not bounce. Should not be set below 2 * |gravity| * substepTime, so resting contacts don't jitter.");
+		optionsChanged |= ImGui::DragFloat("Max Depenetration Velocity", &options.maxDepenetrationVelocity, 0.01f, 0.1f, 20.0f, "%.2f m/s", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("The max velocity objects gain while resolving collisions.");
+
 
 		ImGui::SeparatorText("Sleeping");
 		optionsChanged |= ImGui::Checkbox("Enable sleeping", &options.enableSleeping);
