@@ -31,12 +31,12 @@ namespace Quanta
 
 		struct EventLists
 		{
-			std::vector<TriggerEvent> begin;
-			std::vector<TriggerEvent> end;
+			std::vector<TriggerBeginEvent> begin;
+			std::vector<TriggerEndEvent> end;
 		};
 
-		EventLists events;						// This step's, valid until the next step
-		std::vector<TriggerEvent> pendingEnd;   // From removals between steps, reported with the next step's events
+		EventLists events;							// This step's, valid until the next step
+		std::vector<TriggerEndEvent> pendingEnd;	// From removals between steps, reported with the next step's events
 
 		void UpdateTrigger(PhysicsWorld& world, TriggerState& state);
 

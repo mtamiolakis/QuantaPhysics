@@ -471,9 +471,9 @@ TEST_SUITE("Events")
 			ctx.Step();
 			const TriggerEvents& events = ctx.world.GetTriggerEvents();
 
-			for (const TriggerEvent& e : events.begin)
+			for (const TriggerBeginEvent& e : events.begin)
 			{
-				if (e.trigger != trigger || e.visitor != ballCollider)
+				if (e.GetTrigger() != trigger || e.GetVisitor() != ballCollider)
 					continue;
 
 				begins++;
@@ -481,8 +481,8 @@ TEST_SUITE("Events")
 				listedWhileInside = std::find(overlaps.begin(), overlaps.end(), ballCollider) != overlaps.end();
 			}
 
-			for (const TriggerEvent& e : events.end)
-				if (e.trigger == trigger && e.visitor == ballCollider)
+			for (const TriggerEndEvent& e : events.end)
+				if (e.GetTrigger() == trigger && e.GetVisitor() == ballCollider)
 					ends++;
 		}
 
