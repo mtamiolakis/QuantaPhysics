@@ -668,7 +668,7 @@ namespace Quanta
 		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
 		// v += impulse / mass
-		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += state.invMass * impulse;
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += ConstraintSolvers::ApplyInverseMass(state, impulse);
 
 		if (wake)
 			WakeUp();
@@ -685,12 +685,8 @@ namespace Quanta
 
 		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
 
-		// w += I^-1 * impulse. The inverse inertia is diagonal in the mass frame,
-		// so rotate the impulse into that frame, scale it, and rotate the result back to world space.
-		const Math::Vector3 localImpulse = state.rotation.Inverse().Rotate(impulse);
-		const Math::Vector3 deltaAngularVel = state.rotation.Rotate(localImpulse * state.invInertia);
-
-		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += deltaAngularVel;
+		// w += I^-1 * impulse
+		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += ConstraintSolvers::ApplyInverseInertia(state, impulse);
 
 		if (wake)
 			WakeUp();

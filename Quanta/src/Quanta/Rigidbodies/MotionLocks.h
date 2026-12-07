@@ -20,16 +20,6 @@ namespace Quanta
 		bool angularY = false;
 		bool angularZ = false;
 
-		// Moves in the XY plane and turns about Z only.
-		static MotionLocks Plane2D()
-		{
-			MotionLocks locks;
-			locks.linearZ = true;
-			locks.angularX = true;
-			locks.angularY = true;
-			return locks;
-		}
-
 		// Bits 3-5: angular x, y, z. Bits 0-2: linear x, y, z. 
 		uint32_t ToBits() const
 		{
