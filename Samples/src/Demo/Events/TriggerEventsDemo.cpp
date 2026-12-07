@@ -97,10 +97,10 @@ namespace QuantaRenderer::Demos
 	{
 		// Store contact events
 		const Quanta::TriggerEvents events = physicsWorld.GetTriggerEvents();
-		for (const Quanta::TriggerEvent& e : events.begin)
-			triggering.insert(Quanta::ColliderPair(e.trigger, e.visitor));
-		for (const Quanta::TriggerEvent& e : events.end)
-			triggering.erase(Quanta::ColliderPair(e.trigger, e.visitor));
+		for (const Quanta::TriggerBeginEvent& e : events.begin)
+			triggering.insert(Quanta::ColliderPair(e.GetTrigger(), e.GetVisitor()));
+		for (const Quanta::TriggerEndEvent& e : events.end)
+			triggering.erase(Quanta::ColliderPair(e.GetTrigger(), e.GetVisitor()));
 	}
 
 	void TriggerEventsDemo::Submit(RenderList& list)
