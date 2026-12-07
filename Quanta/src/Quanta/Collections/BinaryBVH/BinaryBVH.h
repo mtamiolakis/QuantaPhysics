@@ -794,7 +794,6 @@ namespace Quanta::Collections
 
         // ----- Incremental changes -----
 
-        // TODO: Use branch-and-bound sibling search here, like Box3D, if trees built by Add show slow queries in the profiler.
         /// <summary>
         /// Adds the given bounding box to the tree and returns its leaf index.
         /// </summary>
@@ -803,6 +802,7 @@ namespace Quanta::Collections
         /// <returns>The index of the leaf this bounding box will be located in.</returns>
         int Add(Math::Bounds bounds, RefinementOptions refinement = RefinementOptions::NoRefinement)
         {
+            // TODO: Use branch-and-bound sibling search here, if trees built by Add show slow queries in the profiler.
             using namespace Simd;
 
             Bounds4 bounds4 = Bounds4::FromBounds(bounds);
@@ -1206,14 +1206,14 @@ namespace Quanta::Collections
             Cast(CreateRay(box.Center(), direction, box.HalfExtents()), maxT, onLeaf);
         }
 
-        // TODO: Only visit moved subtrees (Box3D) if we detect large spikes from pair finding in scenes with many resting bodies.
-        // TODO: Split the recursion into parallel tasks if pair finding shows large spikes in big scenes.
         /// <summary>
         /// Calls onPair(leafA, leafB) once for every pair of leaves with overlapping bounds.
         /// </summary>
         template <typename F>
         void FindSelfOverlaps(F&& onPair) const
         {
+            // TODO: Split the recursion into parallel tasks if pair finding shows large spikes in big scenes.
+            // TODO: Only visit moved subtrees if we detect large spikes from pair finding in scenes with many resting bodies.
             if (LeafCount() < 2)
                 return;
 
