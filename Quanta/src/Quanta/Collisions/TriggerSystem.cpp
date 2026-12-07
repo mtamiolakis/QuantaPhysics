@@ -26,7 +26,7 @@ namespace Quanta
 		const int index = triggerOfCollider[handle];
 
 		for (ColliderHandle visitor : triggers[index].current)
-			pendingEnd.push_back({ handle, visitor });
+			pendingEnd.push_back(TriggerEndEvent(handle, visitor));
 
 		// Remove swap back
 		triggers[index] = std::move(triggers.back());
@@ -46,7 +46,7 @@ namespace Quanta
 			if (it != state.current.end() && *it == handle)
 			{
 				state.current.erase(it);
-				pendingEnd.push_back({ state.collider, handle });
+				pendingEnd.push_back(TriggerEndEvent(state.collider, handle));
 			}
 		}
 	}
@@ -86,8 +86,11 @@ namespace Quanta
 		// In trigger order: the same events in the same order every run.
 		for (const TriggerState& state : triggers)
 		{
-			for (ColliderHandle visitor : state.began) events.begin.push_back({ state.collider, visitor });
-			for (ColliderHandle visitor : state.ended) events.end.push_back({ state.collider, visitor });
+			for(ColliderHandle visitor : state.began) 
+				events.begin.push_back(TriggerBeginEvent(&world, state.collider, visitor));
+
+			for (ColliderHandle visitor : state.ended) 
+				events.end.push_back(TriggerEndEvent(state.collider, visitor));
 		}
 	}
 

@@ -92,12 +92,12 @@ namespace Quanta
 		// -- Soft features --
 		ContactFeature ParticleFeature(const uint32_t particle)
 		{
-			return { HitFeature::SoftParticle, (int)particle, Math::Vector3(1.0f, 0.0f, 0.0f) };
+			return { ShapeFeature::SoftParticle, (int)particle, Math::Vector3(1.0f, 0.0f, 0.0f) };
 		}
 
 		ContactFeature SegmentFeature(const uint32_t segment, const float t)
 		{
-			return { HitFeature::SoftSegment, (int)segment, Math::Vector3(1.0f - t, t, 0.0f) };
+			return { ShapeFeature::SoftSegment, (int)segment, Math::Vector3(1.0f - t, t, 0.0f) };
 		}
 
 		Math::Vector3 OnSegment(const Softbody& body, const uint32_t(&particles)[2], const float t)
@@ -136,7 +136,7 @@ namespace Quanta
 				c.barycentric.y * body.particles[c.particles[1]].pos +
 				c.barycentric.z * body.particles[c.particles[2]].pos;
 			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.triangleContactRadius * c.normal, c.normal, c.totalCorrectionLambda,
-				{ HitFeature::SoftTriangle, (int)c.triangle, c.barycentric }, c.rigidTriangle };
+				{ ShapeFeature::SoftTriangle, (int)c.triangle, c.barycentric }, c.rigidTriangle };
 		}
 
 		// The record's points of element type T, from the rigid collider to the soft one.
@@ -164,11 +164,11 @@ namespace Quanta
 				// A mesh side names the triangle the point is on.
 				if (mesh.IsValid())
 				{
-					info.featureA.feature = HitFeature::Triangle;
+					info.featureA.feature = ShapeFeature::Triangle;
 					info.featureA.index = (int)p.rigidTriangle;
 
 					Math::Vector3 corners[3];
-					if (GetColliderElementTriangle(world, mesh, HitFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
+					if (GetColliderElementTriangle(world, mesh, ShapeFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
 						Math::ClosestPointOnTriangle(p.onRigid, corners[0], corners[1], corners[2], info.featureA.barycentric);
 				}
 			}
@@ -217,7 +217,7 @@ namespace Quanta
 				c.barycentricB.y * bodyB.particles[c.particlesB[1]].pos +
 				c.barycentricB.z * bodyB.particles[c.particlesB[2]].pos;
 			return { c.bodyA, centerA, centerB, c.normal, c.totalCorrectionLambda,
-				ParticleFeature(c.particleA),{ HitFeature::SoftTriangle, (int)c.triangleB, c.barycentricB } };
+				ParticleFeature(c.particleA),{ ShapeFeature::SoftTriangle, (int)c.triangleB, c.barycentricB } };
 		}
 
 		SoftSoftPoint ReadSoftSoft(const SegmentSegmentContactConstraint& c, const SoftbodyCollection& softbodies)
@@ -549,11 +549,11 @@ namespace Quanta
 			for (int i = 0; i < count; i++)
 			{
 				ContactFeature& feature = meshIsA ? outPoints[i].featureA : outPoints[i].featureB;
-				feature.feature = HitFeature::Triangle;
+				feature.feature = ShapeFeature::Triangle;
 				feature.index = (int)contact.points[i].triangle;
 
 				Math::Vector3 corners[3];
-				if (GetColliderElementTriangle(*this, mesh, HitFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
+				if (GetColliderElementTriangle(*this, mesh, ShapeFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
 					Math::ClosestPointOnTriangle(outPoints[i].position, corners[0], corners[1], corners[2], feature.barycentric);
 			}
 			break;
@@ -662,6 +662,75 @@ namespace Quanta
 			return 0;
 
 		return ReadContactPoints(handle, a, b, outPoints, capacity);
+	}
+
+	// --- Trigger elements ---
+	template <typename F>
+	void PhysicsWorld::ForEachTriggerElement(const ColliderHandle trigger, const ColliderHandle visitor, F&& f) const
+	{
+		if (trigger == visitor || !colliders.ColliderExists(trigger) || !colliders.ColliderExists(visitor))
+			return;
+
+		const Collider& t = colliders.colliders[trigger];
+		const Collider& v = colliders.colliders[visitor];
+		QT_ASSERT(t.GetIsTrigger(), "GetTriggerElements needs a trigger collider");
+
+		// TODO: Add mesh and heightfields with the feature element Triangle
+		if (!t.GetIsTrigger() || v.owner.GetOwnerType() != OwnerType::Softbody)
+			return;
+
+		const Math::Pose& pose = colliders.worldPose[trigger];
+		const auto visit = [&](const auto& shape)
+			{
+				shapes.VisitDynamic(v.shape, [&](const auto& dynamic)
+					{
+						using Dynamic = std::decay_t<decltype(dynamic)>;
+
+						if constexpr (Dynamic::kHasTriangles)
+							OverlapTriangles(shape, pose, dynamic, [&](uint32_t i) { return f(TriggerElement{ ShapeFeature::SoftTriangle, (int)i }); });
+						else if constexpr (Dynamic::kHasSegments)
+							OverlapSegments(shape, pose, dynamic, [&](uint32_t i) { return f(TriggerElement{ ShapeFeature::SoftSegment, (int)i }); });
+						else
+							OverlapPoints(shape, pose, dynamic, [&](uint32_t p) { return f(TriggerElement{ ShapeFeature::SoftParticle, (int)dynamic.PointParticle(p) }); });
+					});
+			};
+
+		switch (t.shape.GetShapeType())
+		{
+		case ShapeType::Sphere:  visit(shapes.Get<Sphere>(t.shape)); break;
+		case ShapeType::Box:     visit(shapes.Get<Box>(t.shape)); break;
+		case ShapeType::Capsule: visit(shapes.Get<Capsule>(t.shape)); break;
+		default: break;
+		}
+	}
+
+	int PhysicsWorld::GetTriggerElementCount(const ColliderHandle trigger, const ColliderHandle visitor) const
+	{
+		int count = 0;
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement&) { count++; return true; });
+		return count;
+	}
+
+	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, TriggerElement* outElements, const int capacity) const
+	{
+		QT_ASSERT(capacity >= 0 && (outElements != nullptr || capacity == 0), "The output needs room for 'capacity' elements");
+
+		if (capacity <= 0)
+			return 0;
+
+		int count = 0;
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e)
+			{
+				outElements[count++] = e;
+				return count < capacity;
+			});
+		return count;
+	}
+
+	void PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements) const
+	{
+		outElements.clear();
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e) { outElements.push_back(e); return true; });
 	}
 
 	// --- Generic ---

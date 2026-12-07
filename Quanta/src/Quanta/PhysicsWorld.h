@@ -164,6 +164,10 @@ namespace Quanta
 			}
 		}
 
+		// Calls f(element) for each of the visitor's elements inside the trigger: return false to stop.
+		template <typename F>
+		void ForEachTriggerElement(ColliderHandle trigger, ColliderHandle visitor, F&& f) const;
+
 		// Casts the ray against every collider it may hit, and calls onHit for each actual hit.
 		// onHit returns the distance to keep searching up to: the same value to keep everything,
 		// a shorter one to only accept nearer hits, or a negative one to stop.
@@ -968,6 +972,17 @@ namespace Quanta
 			QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].GetIsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
 			return triggers.GetOverlaps(trigger);
 		}
+
+		// The number of the visitor's elements inside the trigger now. Runs the same test as GetTriggerElements:
+		// to get the elements, call GetTriggerElements with a large enough capacity instead.
+		int GetTriggerElementCount(ColliderHandle trigger, ColliderHandle visitor) const;
+
+		// Fills up to 'capacity' of the visitor's elements inside the trigger now, computed on request. Softbody visitors only for now.
+		// Returns the number written.
+		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, TriggerElement* outElements, int capacity) const;
+
+		// The visitor's elements inside the trigger now, computed on request. Clears 'outElements' first.
+		void GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
 
 		// ------ Queries ------
 		// Closest hit.

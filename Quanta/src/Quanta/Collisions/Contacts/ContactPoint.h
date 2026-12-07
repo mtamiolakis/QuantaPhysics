@@ -2,15 +2,15 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Handles/ColliderHandle.h>
-#include <Quanta/Collisions/HitFeature.h>
+#include <Quanta/Collisions/ShapeFeature.h>
 
 namespace Quanta
 {
 	// One side of a contact point: the part of the collider that touched.
 	struct ContactFeature
 	{
-		HitFeature feature = HitFeature::Shape;
-		int index = -1;										// The index of the triangle, particle or segment. -1 for shapes
+		ShapeFeature feature = ShapeFeature::Convex;
+		int index = -1;										// The index of the triangle, particle or segment. -1 for Convex
 		Math::Vector3 barycentric = Math::Vector3::Zero();	// Where on the element: (1, 0, 0) for a particle, (1 - t, t, 0) for a segment.
 	};
 

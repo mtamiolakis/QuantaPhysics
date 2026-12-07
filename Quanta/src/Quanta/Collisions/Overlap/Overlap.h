@@ -23,6 +23,8 @@ namespace Quanta
 {
 	// --- Overlap Tests ---
 
+	// ----- Shapes vs Shapes -----
+
 	inline bool TestOverlap(const Sphere& a, const Math::Pose& poseA, const Sphere& b, const Math::Pose& poseB)
 	{
 		return Math::SphereOverlapsSphere(poseA.position, a.radius, poseB.position, b.radius);
@@ -122,25 +124,28 @@ namespace Quanta
 		return (closestPt - particlePos).LengthSqr() <= (shape.radius + particleRadius) * (shape.radius + particleRadius);
 	}
 
-	// ---- Shape vs Non-Convex Shape ----
-	template <typename T, typename NonConvexShape,
-		typename = std::enable_if_t<NonConvexShape::Category == ShapeCategory::NonConvex>>
-		inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const NonConvexShape& mesh, const Math::Pose& meshPose)
+	// ----- Shapes vs Softbody Segments -----
+
+	// Sphere vs Segment
+	inline bool TestOverlap(const Sphere& shape, const Math::Pose& shapePose, const Math::Vector3& a, const Math::Vector3& b, float radius)
 	{
-		const Math::Pose localPose = meshPose.WorldToLocal(shapePose);
-		const Math::Bounds localBounds = shape.ComputeBounds(localPose);
+		return Math::SphereOverlapsCapsule(shapePose.position, shape.radius, a, b, radius);
+	}
 
-		bool hit = false;
-		mesh.QueryTriangles(localBounds, [&](uint32_t t)
-			{
-				Math::Vector3 a, b, c;
-				mesh.GetTriangle(t, a, b, c);
+	// Box vs Segment
+	inline bool TestOverlap(const Box& shape, const Math::Pose& shapePose, const Math::Vector3& a, const Math::Vector3& b, float radius)
+	{
+		return Math::BoxOverlapsCapsule(shapePose, shape.halfExtents, a, b, radius);
+	}
 
-				hit = TestOverlap(shape, localPose, a, b, c, 0.0f);
-				return !hit;   // Stop at the first
-			});
+	// Capsule vs Segment
+	inline bool TestOverlap(const Capsule& shape, const Math::Pose& shapePose, const Math::Vector3& a, const Math::Vector3& b, float radius)
+	{
+		// Convert capsule ends to world space.
+		const Math::Vector3 segA = shapePose.LocalToWorld(Math::Vector3(0.0f, -shape.halfHeight, 0.0f));
+		const Math::Vector3 segB = shapePose.LocalToWorld(Math::Vector3(0.0f, shape.halfHeight, 0.0f));
 
-		return hit;
+		return Math::CapsuleOverlapsCapsule(segA, segB, shape.radius, a, b, radius);
 	}
 
 	// ----- Shapes vs Softbody Triangles -----
@@ -260,6 +265,27 @@ namespace Quanta
 		}
 	}
 
+	// ---- Shape vs Non-Convex Shape ----
+	template <typename T, typename NonConvexShape,
+		typename = std::enable_if_t<NonConvexShape::Category == ShapeCategory::NonConvex>>
+		inline bool TestOverlap(const T& shape, const Math::Pose& shapePose, const NonConvexShape& mesh, const Math::Pose& meshPose)
+	{
+		const Math::Pose localPose = meshPose.WorldToLocal(shapePose);
+		const Math::Bounds localBounds = shape.ComputeBounds(localPose);
+
+		bool hit = false;
+		mesh.QueryTriangles(localBounds, [&](uint32_t t)
+			{
+				Math::Vector3 a, b, c;
+				mesh.GetTriangle(t, a, b, c);
+
+				hit = TestOverlap(shape, localPose, a, b, c, 0.0f);
+				return !hit;   // Stop at the first
+			});
+
+		return hit;
+	}
+
 	// ----- Shapes vs Dynamic Shape Details (Particles/Triangles/Segments) -----
 
 	// The points of a dynamic shape whose spheres overlap a rigid shape. f(point) for each: return false to stop.
@@ -292,9 +318,10 @@ namespace Quanta
 		return any;
 	}
 
-	// A rigid shape against a dynamic shape's triangles (with their thickness).
-	template <typename T, typename Dynamic>
-	inline bool OverlapTriangles(const T& shape, const Math::Pose& pose, const Dynamic& dynamic)
+	// The triangles of a dynamic shape that overlap a rigid shape (with their thickness). f(triangle) for each: return false to stop.
+	// Returns whether any did.
+	template <typename T, typename Dynamic, typename F>
+	inline bool OverlapTriangles(const T& shape, const Math::Pose& pose, const Dynamic& dynamic, F&& f)
 	{
 		const float thickness = dynamic.GetRadius();
 
@@ -305,21 +332,50 @@ namespace Quanta
 		if (!query.Overlaps(dynamic.GetBounds()))
 			return false;
 
-		bool overlaps = false;
+		bool any = false;
 		dynamic.QueryTriangles(query, [&](uint32_t t)
 			{
 				uint32_t v0, v1, v2;
 				dynamic.TriangleCorners(t, v0, v1, v2);
 
-				if (TestOverlap(shape, pose, dynamic.PointPosition(v0), dynamic.PointPosition(v1), dynamic.PointPosition(v2), thickness))
-				{
-					overlaps = true;
-					return false;   // The first one is enough
-				}
-				return true;
+				if (!TestOverlap(shape, pose, dynamic.PointPosition(v0), dynamic.PointPosition(v1), dynamic.PointPosition(v2), thickness))
+					return true;
+
+				any = true;
+				return f(t);
 			});
 
-		return overlaps;
+		return any;
+	}
+
+	// The segments of a dynamic shape that overlap a rigid shape (with their radius). f(segment) for each: return false to stop.
+	// Returns whether any did.
+	template <typename T, typename Dynamic, typename F>
+	inline bool OverlapSegments(const T& shape, const Math::Pose& pose, const Dynamic& dynamic, F&& f)
+	{
+		const float radius = dynamic.GetRadius();
+
+		Math::Bounds query = shape.ComputeBounds(pose);
+		query.min -= radius;
+		query.max += radius;
+
+		if (!query.Overlaps(dynamic.GetBounds()))
+			return false;
+
+		bool any = false;
+		dynamic.QuerySegments(query, [&](uint32_t s)
+			{
+				uint32_t v0, v1;
+				dynamic.SegmentEnds(s, v0, v1);
+
+				if (!TestOverlap(shape, pose, dynamic.PointPosition(v0), dynamic.PointPosition(v1), radius))
+					return true;
+
+				any = true;
+				return f(s);
+			});
+
+		return any;
 	}
 
 	// A rigid shape against a dynamic shape.
@@ -332,7 +388,9 @@ namespace Quanta
 				using Dynamic = std::decay_t<decltype(dynamic)>;
 
 				if constexpr (Dynamic::kHasTriangles)
-					overlaps = OverlapTriangles(shape, pose, dynamic);
+					overlaps = OverlapTriangles(shape, pose, dynamic, [](uint32_t) { return false; });
+				else if constexpr (Dynamic::kHasSegments)
+					overlaps = OverlapSegments(shape, pose, dynamic, [](uint32_t) { return false; });
 				else if constexpr (Dynamic::kHasPoints)
 					overlaps = OverlapPoints(shape, pose, dynamic, [](uint32_t) { return false; });
 				else
@@ -341,5 +399,4 @@ namespace Quanta
 
 		return overlaps;
 	}
-
 }

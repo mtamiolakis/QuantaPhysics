@@ -4,10 +4,10 @@
 
 namespace Quanta
 {
-	// The part of a collider a query hit or a contact touched.
-	enum class HitFeature : uint8_t
+	// The part of a collider's shape a query hit, a contact touched or a trigger holds.
+	enum class ShapeFeature : uint8_t
 	{
-		Shape,          // A convex shape, with no element
+		Convex,         // A convex shape, with no element
 		Triangle,       // A triangle of a mesh or height field
 		SoftParticle,   // A particle of a softbody
 		SoftSegment,    // A segment between two particles of a softbody
