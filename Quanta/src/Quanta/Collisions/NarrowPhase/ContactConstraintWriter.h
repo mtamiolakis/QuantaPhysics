@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include <Quanta/Collisions/NarrowPhase/Contact.h>
 #include <Quanta/Collisions/NarrowPhase/PairContext.h>
 #include <Quanta/Collisions/Contacts/ContactConstraint.h>
@@ -36,7 +38,7 @@ namespace Quanta
 			cc.pointCount = manifold.pointCount;
 			cc.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
 			cc.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
-			cc.material = { c.material.staticFriction, c.material.kineticFriction, c.material.restitution, c.material.rollingResistance };
+			cc.material = RigidMaterial(c);
 
 			for (int i = 0; i < manifold.pointCount; i++)
 			{
@@ -68,7 +70,7 @@ namespace Quanta
 			cc.pointCount = manifold.pointCount;
 			cc.rotationA = stateA != nullptr ? stateA->rotation : Math::Quaternion::Identity();
 			cc.rotationB = stateB != nullptr ? stateB->rotation : Math::Quaternion::Identity();
-			cc.material = { c.material.staticFriction, c.material.kineticFriction, c.material.restitution, c.material.rollingResistance };
+			cc.material = RigidMaterial(c);
 
 			for (int i = 0; i < manifold.pointCount; i++)
 			{
@@ -242,6 +244,26 @@ namespace Quanta
 		{
 			const RigidbodyState* state = BodyState(owner);
 			return state != nullptr ? state->rotation.Inverse().Rotate(worldPoint - state->position) : worldPoint;
+		}
+
+		/// The combined material, with rolling resistance scaled by the radius the pair rolls on.
+		ContactSurfaceMaterialProperties RigidMaterial(const PairContext& c) const
+		{
+			const float a = RollingRadius(c.narrowCtx.shapes, c.colliderA.shape);
+			const float b = RollingRadius(c.narrowCtx.shapes, c.colliderB.shape);
+			const float radius = (a > 0.0f && b > 0.0f) ? std::min(a, b) : std::max(a, b);
+			return { c.material.staticFriction, c.material.kineticFriction, c.material.restitution, c.material.rollingResistance * radius };
+		}
+
+		/// Round shapes roll on their radius, flat ones don't roll.
+		static float RollingRadius(const ShapeCollection& shapes, const ShapeHandle shape)
+		{
+			switch (shape.GetShapeType())
+			{
+			case ShapeType::Sphere:  return shapes.Get<Sphere>(shape).radius;
+			case ShapeType::Capsule: return shapes.Get<Capsule>(shape).radius;
+			default:                 return 0.0f;
+			}
 		}
 
 		const RigidbodyState* BodyState(OwnerHandle owner) const

@@ -131,13 +131,12 @@ namespace Quanta::ContactConstraintSolve
 	struct RollingSum
 	{
 		F lambda;
-		F leverSqr;                     // Squared distance from the rolling body's center to the contact
 		Simd::Vector3Wide<F> normal;
 
 		static RollingSum Zero()
 		{
 			const F zero = Simd::WideOps<F>::Zero();
-			return { zero, zero, Simd::Vector3Wide<F>::Zero() };
+			return { zero, Simd::Vector3Wide<F>::Zero() };
 		}
 	};
 
@@ -191,9 +190,7 @@ namespace Quanta::ContactConstraintSolve
 		const Vector rB = Load<F>(point.offsetB);
 
 		const F touchingLambda = Simd::Select(touching, lambda, zero);
-		const Vector leverArm = Simd::Select(Simd::Greater(a.invMass, zero), rA, rB);
 		rolling.lambda = rolling.lambda + touchingLambda;
-		rolling.leverSqr = Simd::Max(rolling.leverSqr, Simd::Select(touching, Simd::LengthSquared(leverArm), zero));
 		rolling.normal = Simd::MulAdd(n, touchingLambda, rolling.normal);
 
 		// Relative velocity at the contact now, and the normal part the bodies arrived with. Positive: approaching.
@@ -256,7 +253,7 @@ namespace Quanta::ContactConstraintSolve
 
 		// The angular impulse that would stop the rolling, and the most the contact allows.
 		const F stop = speed / Simd::Select(canTurn, k, one);
-		const F allowed = resistance * (rolling.lambda * invH) * Simd::Sqrt(rolling.leverSqr);
+		const F allowed = resistance * (rolling.lambda * invH);
 		const F impulse = Simd::Select(canTurn, Simd::Min(stop, allowed), zero);
 
 		a.angular = Simd::MulAdd(turnA, -impulse, a.angular);

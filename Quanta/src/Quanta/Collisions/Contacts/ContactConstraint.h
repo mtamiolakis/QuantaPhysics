@@ -31,7 +31,7 @@ namespace Quanta
 		float staticFriction;
 		float kineticFriction;
 		float restitution;
-		float rollingResistance;
+		float rollingResistance;	// For rigid contacts: already multiplied by the rolling radius
 	};
 
 	// --- Rigid - Rigid ---
