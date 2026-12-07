@@ -2,6 +2,7 @@
 
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/MotionLocks.h>
 
 // Joints
 #include <Quanta/Joints/Joint.h>
@@ -13,6 +14,36 @@ namespace Quanta::ConstraintSolvers
 		return body.invMass <= 0.0f;
 	}
 
+	// 1 for free axis, 0 for locked
+	inline Math::Vector3 FreeLinearAxes(const uint32_t locks)
+	{
+		return Math::Vector3((locks & 1u) ? 0.0f : 1.0f, (locks & 2u) ? 0.0f : 1.0f, (locks & 4u) ? 0.0f : 1.0f);
+	}
+
+	// 1 for free axis, 0 for locked
+	inline Math::Vector3 FreeAngularAxes(const uint32_t locks)
+	{
+		return Math::Vector3((locks & 8u) ? 0.0f : 1.0f, (locks & 16u) ? 0.0f : 1.0f, (locks & 32u) ? 0.0f : 1.0f);
+	}
+
+	// The body's inverse mass along the unit direction n: none of the locked axes' share.
+	inline float LinearInverseMass(const RigidbodyState& body, const Math::Vector3& n)
+	{
+		if ((body.motionLocks & MotionLocks::kLinearBits) == 0)
+			return body.invMass;
+
+		return body.invMass * Math::Vector3::Dot(FreeLinearAxes(body.motionLocks) * n, n);
+	}
+
+	// The body's inverse mass applied to a world vector: zero along the locked axes.
+	inline Math::Vector3 ApplyInverseMass(const RigidbodyState& body, const Math::Vector3& v)
+	{
+		if ((body.motionLocks & MotionLocks::kLinearBits) == 0)
+			return body.invMass * v;
+
+		return body.invMass * (FreeLinearAxes(body.motionLocks) * v);
+	}
+
 	// Transforms a point given in the body's local mass frame to world space.
 	inline Math::Vector3 LocalToWorldPoint(const RigidbodyState& body, const Math::Vector3& p)
 	{
@@ -20,26 +51,41 @@ namespace Quanta::ConstraintSolvers
 	}
 
 	// Applies the body's world-space inverse inertia to a world-space vector.
+	// Locked axis are accounted for
 	inline Math::Vector3 ApplyInverseInertia(const RigidbodyState& body, const Math::Vector3& v)
 	{
 		// The inverse inertia is diagonal in the mass frame: rotate in, scale, rotate back.
-		const Math::Vector3 local = body.rotation.Conjugate().Rotate(v);
-		return body.rotation.Rotate(local * body.invInertia);
+		if ((body.motionLocks & MotionLocks::kAngularBits) == 0)
+		{
+			const Math::Vector3 local = body.rotation.Conjugate().Rotate(v);
+			return body.rotation.Rotate(local * body.invInertia);
+		}
+
+		const Math::Vector3 free = FreeAngularAxes(body.motionLocks);
+		const Math::Vector3 local = body.rotation.Conjugate().Rotate(free * v);
+		return free * body.rotation.Rotate(local * body.invInertia);
 	}
 
 	// The world-space inverse inertia, R * diag(invInertia) * RTransposed.
+	// Includes locked axis, with their rows/columns being zero
 	inline Math::Matrix3x3 WorldInverseInertia(const RigidbodyState& body)
 	{
 		const Math::Matrix3x3 r = Math::Matrix3x3::RotationMatrix(body.rotation);
 		const Math::Matrix3x3 scaled(body.invInertia.x * r.col[0], body.invInertia.y * r.col[1], body.invInertia.z * r.col[2]);
-		return scaled * r.Transposed();
+		const Math::Matrix3x3 world = scaled * r.Transposed();
+
+		if ((body.motionLocks & MotionLocks::kAngularBits) == 0)
+			return world;
+
+		const Math::Vector3 a = FreeAngularAxes(body.motionLocks);
+		return Math::Matrix3x3(a.x * (a * world.col[0]), a.y * (a * world.col[1]), a.z * (a * world.col[2]));
 	}
 
 	// How easily the point at offset 'r' from the body's center of mass moves along the direction 'n'.
 	inline float GeneralizedInverseMass(const RigidbodyState& body, const Math::Vector3& r, const Math::Vector3& n)
 	{
 		const Math::Vector3 rn = Math::Vector3::Cross(r, n);
-		return body.invMass + Math::Vector3::Dot(rn, ApplyInverseInertia(body, rn));
+		return LinearInverseMass(body, n) + Math::Vector3::Dot(rn, ApplyInverseInertia(body, rn));
 	}
 
 	// Turns the body by the small rotation vector 'rotation': q += 1/2 [rotation, 0] q, renormalised.
@@ -66,7 +112,7 @@ namespace Quanta::ConstraintSolvers
 		if (IsKinematic(body))
 			return;
 
-		body.position += body.invMass * p;
+		body.position += ApplyInverseMass(body, p);
 		TurnBy(body, ApplyInverseInertia(body, Math::Vector3::Cross(r, p)));
 	}
 
@@ -92,7 +138,7 @@ namespace Quanta::ConstraintSolvers
 
 		const Math::Vector3 rn = Math::Vector3::Cross(r, n);
 		const Math::Vector3 turn = ApplyInverseInertia(*body, rn);
-		return { body->invMass + Math::Vector3::Dot(rn, turn), turn };
+		return { LinearInverseMass(*body, n) + Math::Vector3::Dot(rn, turn), turn };
 	}
 
 	// The arm of a rotation about 'n'. Zero for the world (nullptr).
@@ -111,7 +157,7 @@ namespace Quanta::ConstraintSolvers
 		if (IsKinematic(body))
 			return;
 
-		body.position += (body.invMass * lambda) * n;
+		body.position += ApplyInverseMass(body, lambda * n);
 		TurnBy(body, lambda * arm.turn);
 	}
 
@@ -275,7 +321,7 @@ namespace Quanta::ConstraintSolvers
 				return 0.0f;
 
 			const Math::Vector3 rn = Math::Vector3::Cross(r, n);
-			return state->invMass + Math::Vector3::Dot(rn, *invInertia * rn);
+			return LinearInverseMass(*state, n) + Math::Vector3::Dot(rn, *invInertia * rn);
 		}
 
 		// How easily the body turns about n.
@@ -290,7 +336,7 @@ namespace Quanta::ConstraintSolvers
 			if (state == nullptr || IsKinematic(*state))
 				return;
 
-			vel->linearVel += state->invMass * p;
+			vel->linearVel += ApplyInverseMass(*state, p);
 			vel->angularVel += *invInertia * Math::Vector3::Cross(r, p);
 		}
 

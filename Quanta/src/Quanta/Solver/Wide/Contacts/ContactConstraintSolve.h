@@ -53,14 +53,16 @@ namespace Quanta::ContactConstraintSolve
 	{
 		const Simd::Vector3Wide<F> rn = Simd::Cross(r, n);
 		const Simd::Vector3Wide<F> turn = ApplyInverseInertia(body, rn);
-		return { Simd::MulAdd(rn.x, turn.x, Simd::MulAdd(rn.y, turn.y, Simd::MulAdd(rn.z, turn.z, body.invMass))), turn };
+		const F linear = body.locked ? body.invMass * Simd::Dot(PerAxis(n, body.freeLinear), n) : body.invMass;
+		return { Simd::MulAdd(rn.x, turn.x, Simd::MulAdd(rn.y, turn.y, Simd::MulAdd(rn.z, turn.z, linear))), turn };
 	}
 
 	// Moves the masked lanes by lambda along n. The other lanes stay exactly as they are.
 	template <typename F>
 	inline void ApplyArm(RigidbodyWide<F>& body, const Arm<F>& arm, const Simd::Vector3Wide<F>& n, const F lambda, const typename Simd::WideOps<F>::Mask mask)
 	{
-		body.position = Simd::MulAdd(n, body.invMass * lambda, body.position);
+		const Simd::Vector3Wide<F> step = body.locked ? PerAxis(n, body.freeLinear) : n;
+		body.position = Simd::MulAdd(step, body.invMass * lambda, body.position);
 
 		const Simd::QuaternionWide<F> before = body.rotation;
 		TurnBy(body, arm.turn * lambda);
@@ -152,19 +154,20 @@ namespace Quanta::ContactConstraintSolve
 		return b.invInertia[0] * v.x + b.invInertia[1] * v.y + b.invInertia[2] * v.z;
 	}
 
-	// How easily the point at offset r moves along n.
+	// How easily the point at offset r moves along n. Respects locks
 	template <typename F>
 	inline F InverseMassAt(const RigidbodyVelocityWide<F>& b, const Simd::Vector3Wide<F>& r, const Simd::Vector3Wide<F>& n)
 	{
 		const Simd::Vector3Wide<F> rn = Simd::Cross(r, n);
-		return b.invMass + Simd::Dot(rn, ApplyWorldInverseInertia(b, rn));
+		const F linear = b.locked ? b.invMass * Simd::Dot(PerAxis(n, b.freeLinear), n) : b.invMass;
+		return linear + Simd::Dot(rn, ApplyWorldInverseInertia(b, rn));
 	}
 
-	// Adds the impulse p at offset r.
+	// Adds the impulse p at offset r. Respects locks
 	template <typename F>
 	inline void ApplyImpulseAt(RigidbodyVelocityWide<F>& b, const Simd::Vector3Wide<F>& r, const Simd::Vector3Wide<F>& p)
 	{
-		b.linear = Simd::MulAdd(p, b.invMass, b.linear);
+		b.linear = Simd::MulAdd(b.locked ? PerAxis(p, b.freeLinear) : p, b.invMass, b.linear);
 		b.angular += ApplyWorldInverseInertia(b, Simd::Cross(r, p));
 	}
 

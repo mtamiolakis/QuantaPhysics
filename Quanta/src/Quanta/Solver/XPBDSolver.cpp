@@ -523,8 +523,9 @@ namespace Quanta
 							const RigidbodyForces& applied = active.forces[rbi];
 							velocity.linearVel += h * (state.gravityScale * worldOptions.gravity + state.invMass * applied.force);
 
-							// w += h * I^-1 * torque, with the inverse inertia diagonal in the mass frame.
-							const Math::Vector3 localTorque = state.rotation.Conjugate().Rotate(applied.torque);
+							// w += h * I^-1 * torque, with the inverse inertia diagonal in the mass frame. No torque for locked axis.
+							const Math::Vector3 torque = applied.torque * ConstraintSolvers::FreeAngularAxes(state.motionLocks);
+							const Math::Vector3 localTorque = state.rotation.Conjugate().Rotate(torque);
 							velocity.angularVel += h * state.rotation.Rotate(localTorque * state.invInertia);
 
 							// Apply velocity clamping
@@ -559,6 +560,13 @@ namespace Quanta
 							if (maxAngVelSqr < angVelSqr)
 							{
 								velocity.angularVel = worldOptions.maxAngularVelocity / sqrt(angVelSqr) * velocity.angularVel;
+							}
+
+							// Zero speed for locked axis
+							if (state.motionLocks != 0)
+							{
+								velocity.linearVel = velocity.linearVel * ConstraintSolvers::FreeLinearAxes(state.motionLocks);
+								velocity.angularVel = velocity.angularVel * ConstraintSolvers::FreeAngularAxes(state.motionLocks);
 							}
 						}
 
@@ -1176,6 +1184,13 @@ namespace Quanta
 						const float dw = std::abs(dq.w) < 1e-6f ? (dq.w < 0.0f ? -1e-6f : 1e-6f) : dq.w;   // a half turn in one substep: never in practice
 						const float scale = 2.0f * invH / dw;
 						velocity.angularVel = Math::Vector3(scale * dq.x, scale * dq.y, scale * dq.z);
+
+						// Zero out locked axis
+						if (state.motionLocks != 0)
+						{
+							velocity.linearVel = velocity.linearVel * ConstraintSolvers::FreeLinearAxes(state.motionLocks);
+							velocity.angularVel = velocity.angularVel * ConstraintSolvers::FreeAngularAxes(state.motionLocks);
+						}
 					}
 				});
 		}

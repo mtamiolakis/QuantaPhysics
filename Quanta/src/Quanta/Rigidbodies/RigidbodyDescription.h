@@ -5,6 +5,7 @@
 #include <Quanta/Math/Math.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
+#include <Quanta/Rigidbodies/MotionLocks.h>
 
 #include <Quanta/Diagnostics/Assert.h>
 #include <cstdint>
@@ -38,6 +39,7 @@ namespace Quanta
 		float angularDamping = 0.05f;
 
 		float gravityScale = 1.0f;	// Gravity multiplier.
+		MotionLocks motionLocks;	// Locked axis of movement and rotation
 
 		float sleepVelocityThreshold = 0.1f;	// m/s: slower than this on average over sleepTime (measured by how far it moves), the body may sleep.
 		float sleepTime = 0.5f;					// s: how long it must stay that slow.

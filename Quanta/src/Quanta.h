@@ -54,7 +54,19 @@
 // Refs
 #include <Quanta/Softbodies/SoftbodyRef.h>
 #include <Quanta/Rigidbodies/RigidbodyRef.h>
+#include <Quanta/Rigidbodies/MotionLocks.h>
+
 #include <Quanta/Collisions/ColliderRef.h>
+
+#include <Quanta/Shapes/Refs/SphereShapeRef.h>
+#include <Quanta/Shapes/Refs/CapsuleShapeRef.h>
+#include <Quanta/Shapes/Refs/BoxShapeRef.h>
+#include <Quanta/Shapes/Refs/TriangleMeshShapeRef.h>
+#include <Quanta/Shapes/Refs/HeightFieldShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyParticlesShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodySegmentsShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyTrianglesShapeRef.h>
+
 #include <Quanta/Joints/Refs/DistanceJointRef.h>
 #include <Quanta/Joints/Refs/FixedJointRef.h>
 #include <Quanta/Joints/Refs/BallJointRef.h>

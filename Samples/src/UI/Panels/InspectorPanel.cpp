@@ -611,6 +611,36 @@ namespace QuantaRenderer::UI
 		if (inertiaChanged)
 			body.SetInertiaTensor(Math::Vector3(moments[0], moments[1], moments[2]), Math::Quaternion::Euler(inertiaAngles[0], inertiaAngles[1], inertiaAngles[2]));
 
+		// --- Motion Locks ---
+
+		MotionLocks locks = body.GetMotionLocks();
+		bool locksChanged = false;
+
+		ImGui::BeginDisabled(body.IsKinematic());
+
+		ImGui::TextDisabled("Linear Locks:");
+		ImGui::PushID("LinearLocks");
+		locksChanged |= ImGui::Checkbox("X", &locks.linearX);
+		ImGui::SameLine();
+		locksChanged |= ImGui::Checkbox("Y", &locks.linearY);
+		ImGui::SameLine();
+		locksChanged |= ImGui::Checkbox("Z", &locks.linearZ);
+		ImGui::PopID();
+
+		ImGui::TextDisabled("Angular Locks:");
+		ImGui::PushID("AngularLocks");
+		locksChanged |= ImGui::Checkbox("X", &locks.angularX);
+		ImGui::SameLine();
+		locksChanged |= ImGui::Checkbox("Y", &locks.angularY);
+		ImGui::SameLine();
+		locksChanged |= ImGui::Checkbox("Z", &locks.angularZ);
+		ImGui::PopID();
+
+		ImGui::EndDisabled();
+
+		if (locksChanged)
+			body.SetMotionLocks(locks);
+
 		// ---- Pose and velocity ----
 		ImGui::Separator();
 
