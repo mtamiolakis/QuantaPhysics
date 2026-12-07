@@ -25,7 +25,56 @@ namespace Quanta
 		F invMass;
 		Simd::QuaternionWide<F> rotation;
 		Simd::Vector3Wide<F> invInertia;   // In the mass frame
+
+		// MotionLocks 
+		// 1 on the free axes, 0 on the locked ones
+		bool locked;
+		Simd::Vector3Wide<F> freeLinear;
+		Simd::Vector3Wide<F> freeAngular;
 	};
+
+	// Multiplies per axis
+	template <typename F>
+	inline Simd::Vector3Wide<F> PerAxis(const Simd::Vector3Wide<F>& a, const Simd::Vector3Wide<F>& b)
+	{
+		return { a.x * b.x, a.y * b.y, a.z * b.z };
+	}
+
+	// The lanes' motion locks as 1 (free) or 0 (locked) per axis.
+	template <typename F>
+	inline void GatherFreeAxes(RigidbodyState* const* lanes, RigidbodyWide<F>& b)
+	{
+		using Ops = Simd::WideOps<F>;
+		constexpr int N = Simd::kLanes<F>;
+
+		float free[6][N];
+		for (int i = 0; i < N; i++)
+		{
+			const uint32_t locks = lanes[i]->motionLocks;
+			for (int axis = 0; axis < 6; axis++)
+				free[axis][i] = ((locks >> axis) & 1u) != 0 ? 0.0f : 1.0f;
+		}
+
+		b.freeLinear = { Ops::Load(free[0]), Ops::Load(free[1]), Ops::Load(free[2]) };
+		b.freeAngular = { Ops::Load(free[3]), Ops::Load(free[4]), Ops::Load(free[5]) };
+	}
+
+	template <typename F>
+	inline Simd::Vector3Wide<F> GatherFreeLinearAxes(RigidbodyState* const* lanes)
+	{
+		using Ops = Simd::WideOps<F>;
+		constexpr int N = Simd::kLanes<F>;
+
+		float free[3][N];
+		for (int i = 0; i < N; i++)
+		{
+			const uint32_t locks = lanes[i]->motionLocks;
+			for (int axis = 0; axis < 3; axis++)
+				free[axis][i] = ((locks >> axis) & 1u) != 0 ? 0.0f : 1.0f;
+		}
+
+		return { Ops::Load(free[0]), Ops::Load(free[1]), Ops::Load(free[2]) };
+	}
 
 	template <typename F>
 	inline RigidbodyWide<F> GatherRigidbodies(RigidbodyState* const* lanes)
@@ -35,11 +84,13 @@ namespace Quanta
 		const float* positionRows[N];
 		const float* rotationRows[N];
 		const float* inertiaRows[N];
+		uint32_t anyLocks = 0;
 		for (int i = 0; i < N; i++)
 		{
 			positionRows[i] = &lanes[i]->position.x;
 			rotationRows[i] = &lanes[i]->rotation.x;
 			inertiaRows[i] = &lanes[i]->invInertia.x;
+			anyLocks |= lanes[i]->motionLocks;
 		}
 
 		RigidbodyWide<F> b;
@@ -47,6 +98,11 @@ namespace Quanta
 		Simd::LoadColumns(positionRows, b.position.x, b.position.y, b.position.z, b.invMass);
 		Simd::LoadColumns(rotationRows, b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w);
 		Simd::LoadColumns(inertiaRows, b.invInertia.x, b.invInertia.y, b.invInertia.z, unused);
+
+		b.locked = anyLocks != 0;
+		if (b.locked)
+			GatherFreeAxes(lanes, b);
+
 		return b;
 	}
 
@@ -72,11 +128,14 @@ namespace Quanta
 	}
 
 	// Applies each body's world-space inverse inertia to a world-space vector.
+	// Respects locked axis.
 	template <typename F>
 	inline Simd::Vector3Wide<F> ApplyInverseInertia(const RigidbodyWide<F>& b, const Simd::Vector3Wide<F>& v)
 	{
-		const Simd::Vector3Wide<F> local = Simd::Rotate(Simd::Conjugate(b.rotation), v);
-		return Simd::Rotate(b.rotation, Simd::Vector3Wide<F>{ local.x* b.invInertia.x, local.y* b.invInertia.y, local.z* b.invInertia.z });
+		const Simd::Vector3Wide<F> in = b.locked ? PerAxis(v, b.freeAngular) : v;
+		const Simd::Vector3Wide<F> local = Simd::Rotate(Simd::Conjugate(b.rotation), in);
+		const Simd::Vector3Wide<F> world = Simd::Rotate(b.rotation, Simd::Vector3Wide<F>{ local.x* b.invInertia.x, local.y* b.invInertia.y, local.z* b.invInertia.z });
+		return b.locked ? PerAxis(world, b.freeAngular) : world;
 	}
 
 	// Turns each body by the small rotation vector: q += 1/2 [rotation, 0] q, renormalised. Lanes that can't move stay as they are.
