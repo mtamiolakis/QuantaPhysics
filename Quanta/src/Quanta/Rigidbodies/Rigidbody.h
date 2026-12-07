@@ -12,6 +12,7 @@ namespace Quanta
 		
 		Math::Quaternion rotation;
 		Math::Vector3 invInertia;
+		uint32_t motionLocks; // for locked axis
 
 		float linearDamping;
 		float angularDamping;

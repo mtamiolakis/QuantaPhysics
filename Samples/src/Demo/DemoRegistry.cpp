@@ -14,6 +14,7 @@
 #include <Demo/Rigidbodies/RigidbodyPile.h>
 #include <Demo/Rigidbodies/TerrainMesh.h>
 #include <Demo/Rigidbodies/ConvexHull.h>
+#include <Demo/Rigidbodies/AxisLocks.h>
 
 // Softbodies
 #include <Demo/Softbodies/MeshBinding.h>
@@ -59,6 +60,7 @@ namespace QuantaRenderer::Demos
 		{ "Rigidbodies", "Friction", &Create<Ramps> },
 		{ "Rigidbodies", "Stacking", &Create<Stacking> },
 		{ "Rigidbodies", "ConvexShapes", &Create<ConvexHull> },
+		{ "Rigidbodies", "Axis Locks", &Create<AxisLocks> },
 
 		{ "Softbodies", "MeshBinding", &Create<MeshBinding> },
 		{ "Softbodies", "Mesh Ramp", &Create<SoftbodyMeshRamp> },
