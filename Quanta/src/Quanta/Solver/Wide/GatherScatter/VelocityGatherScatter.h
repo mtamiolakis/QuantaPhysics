@@ -76,6 +76,7 @@ namespace Quanta
 		const float* inertiaB[N];
 		const float* inertiaC[N];
 
+		uint32_t anyLocks = 0;
 		for (int i = 0; i < N; i++)
 		{
 			const bool isBody = lanes[i] != dummy;
