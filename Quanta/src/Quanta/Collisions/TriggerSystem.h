@@ -5,7 +5,7 @@
 #include <Quanta/Collisions/TriggerEvents.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collections/ThreadPool.h>
-
+#include <Quanta/Shapes/ShapeType.h>
 
 #include <vector>
 
@@ -31,16 +31,23 @@ namespace Quanta
 
 		struct EventLists
 		{
-			std::vector<TriggerEvent> begin;
-			std::vector<TriggerEvent> end;
+			std::vector<TriggerBeginEvent> begin;
+			std::vector<TriggerEndEvent> end;
 		};
 
-		EventLists events;						// This step's, valid until the next step
-		std::vector<TriggerEvent> pendingEnd;   // From removals between steps, reported with the next step's events
+		EventLists events;							// This step's, valid until the next step
+		std::vector<TriggerEndEvent> pendingEnd;	// From removals between steps, reported with the next step's events
 
 		void UpdateTrigger(PhysicsWorld& world, TriggerState& state);
 
 	public:
+		// Shapes that can be triggers. 
+		static bool SupportsShape(ShapeType type)
+		{
+			// TODO: convex hulls (needs hull vs soft point/segment/triangle tests)
+			return type == ShapeType::Sphere || type == ShapeType::Box || type == ShapeType::Capsule;
+		}
+
 		void AddTrigger(ColliderHandle handle);
 		void RemoveTrigger(ColliderHandle handle);       // End events for everything inside it
 		void OnColliderRemoved(ColliderHandle handle);   // End events in every trigger it's inside

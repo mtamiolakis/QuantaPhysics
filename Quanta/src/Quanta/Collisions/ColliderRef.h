@@ -5,7 +5,7 @@
 #include <Quanta/Math/Math.h>
 
 #include <Quanta/Collisions/OwnerType.h>
-#include <Quanta/Collisions/HitFeature.h>
+#include <Quanta/Collisions/ShapeFeature.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>

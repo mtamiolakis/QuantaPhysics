@@ -364,6 +364,7 @@ namespace Quanta
 		QT_ASSERT(shapes.ShapeExists(desc.shape), "The collider's shape doesn't exist");
 		QT_ASSERT(surfaceMaterials.MaterialExists(desc.surfaceMaterial), "The collider's surface material doesn't exist");
 		QT_ASSERT(IsValidPose(desc.pose), "The collider's pose must be finite, with a non-zero rotation");
+		QT_ASSERT(!desc.isTrigger || TriggerSystem::SupportsShape(desc.shape.GetShapeType()), "The collider's shape can't be used as trigger. Only primitive shapes can be triggers.");
 
 		const bool softShape = ShapeCollection::IsDynamic(desc.shape.GetShapeType());
 		switch (desc.owner.GetOwnerType())

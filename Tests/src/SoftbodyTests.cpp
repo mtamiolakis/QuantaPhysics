@@ -166,7 +166,7 @@ TEST_SUITE("Softbodies")
 		RaycastResult hit;
 		REQUIRE(ctx.world.Raycast(Math::Ray(Vector3(0.0f, 3.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 10.0f), LayerMask::All(), false, hit));
 		CHECK(hit.GetColliderOwnerType() == OwnerType::Softbody);
-		CHECK(hit.GetFeature() == HitFeature::SoftParticle);
+		CHECK(hit.GetFeature() == ShapeFeature::SoftParticle);
 		CHECK(hit.GetParticleIndex() == 2);
 		CHECK(hit.distance == doctest::Approx(3.0f - 0.5f - 0.1f).epsilon(1e-3));
 	}
