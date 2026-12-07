@@ -664,6 +664,75 @@ namespace Quanta
 		return ReadContactPoints(handle, a, b, outPoints, capacity);
 	}
 
+	// --- Trigger elements ---
+	template <typename F>
+	void PhysicsWorld::ForEachTriggerElement(const ColliderHandle trigger, const ColliderHandle visitor, F&& f) const
+	{
+		if (trigger == visitor || !colliders.ColliderExists(trigger) || !colliders.ColliderExists(visitor))
+			return;
+
+		const Collider& t = colliders.colliders[trigger];
+		const Collider& v = colliders.colliders[visitor];
+		QT_ASSERT(t.GetIsTrigger(), "GetTriggerElements needs a trigger collider");
+
+		// TODO: Add mesh and heightfields with the feature element Triangle
+		if (!t.GetIsTrigger() || v.owner.GetOwnerType() != OwnerType::Softbody)
+			return;
+
+		const Math::Pose& pose = colliders.worldPose[trigger];
+		const auto visit = [&](const auto& shape)
+			{
+				shapes.VisitDynamic(v.shape, [&](const auto& dynamic)
+					{
+						using Dynamic = std::decay_t<decltype(dynamic)>;
+
+						if constexpr (Dynamic::kHasTriangles)
+							OverlapTriangles(shape, pose, dynamic, [&](uint32_t i) { return f(TriggerElement{ ShapeFeature::SoftTriangle, (int)i }); });
+						else if constexpr (Dynamic::kHasSegments)
+							OverlapSegments(shape, pose, dynamic, [&](uint32_t i) { return f(TriggerElement{ ShapeFeature::SoftSegment, (int)i }); });
+						else
+							OverlapPoints(shape, pose, dynamic, [&](uint32_t p) { return f(TriggerElement{ ShapeFeature::SoftParticle, (int)dynamic.PointParticle(p) }); });
+					});
+			};
+
+		switch (t.shape.GetShapeType())
+		{
+		case ShapeType::Sphere:  visit(shapes.Get<Sphere>(t.shape)); break;
+		case ShapeType::Box:     visit(shapes.Get<Box>(t.shape)); break;
+		case ShapeType::Capsule: visit(shapes.Get<Capsule>(t.shape)); break;
+		default: break;
+		}
+	}
+
+	int PhysicsWorld::GetTriggerElementCount(const ColliderHandle trigger, const ColliderHandle visitor) const
+	{
+		int count = 0;
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement&) { count++; return true; });
+		return count;
+	}
+
+	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, TriggerElement* outElements, const int capacity) const
+	{
+		QT_ASSERT(capacity >= 0 && (outElements != nullptr || capacity == 0), "The output needs room for 'capacity' elements");
+
+		if (capacity <= 0)
+			return 0;
+
+		int count = 0;
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e)
+			{
+				outElements[count++] = e;
+				return count < capacity;
+			});
+		return count;
+	}
+
+	void PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements) const
+	{
+		outElements.clear();
+		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e) { outElements.push_back(e); return true; });
+	}
+
 	// --- Generic ---
 	void Quanta::PhysicsWorld::Clear()
 	{
