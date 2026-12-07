@@ -31,8 +31,13 @@ namespace Quanta
 		Simd::Vector3Wide<F> angular;
 		Simd::Vector3Wide<F> prevLinear;
 		Simd::Vector3Wide<F> prevAngular;
-		Simd::Vector3Wide<F> invInertia[3];   // World space, by column
+		Simd::Vector3Wide<F> invInertia[3];   // World space, by column. Locked axes already zeroed out
 		F invMass;
+
+		// Locks for the linear motion. 0 for locked, 1 for free
+		bool locked;
+		Simd::Vector3Wide<F> freeLinear;
+
 		RigidbodyVelocity* lanes[Simd::kLanes<F>];   // nullptr for a static side and for padding
 	};
 
@@ -80,6 +85,7 @@ namespace Quanta
 			velocity[i] = isBody ? &active.vel[index] : DummyVelocity();
 			previous[i] = isBody ? &active.prevVel[index] : DummyVelocity();
 			massRows[i] = &lanes[i]->position.x;
+			anyLocks |= lanes[i]->motionLocks;
 
 			const float* const m = &(isBody ? &active.invInertiaWorld[index] : DummyInverseInertia())->col[0].x;
 			inertiaA[i] = m;       // c0x c0y c0z c1x
@@ -95,6 +101,11 @@ namespace Quanta
 		Simd::LoadColumns(inertiaA, b.invInertia[0].x, b.invInertia[0].y, b.invInertia[0].z, b.invInertia[1].x);
 		Simd::LoadColumns(inertiaB, b.invInertia[1].y, b.invInertia[1].z, b.invInertia[2].x, b.invInertia[2].y);
 		Simd::LoadColumns(inertiaC, unusedX, unusedY, unusedZ, b.invInertia[2].z);
+
+		b.locked = (anyLocks & MotionLocks::kLinearBits) != 0;
+		if (b.locked)
+			b.freeLinear = GatherFreeLinearAxes<F>(lanes);
+
 		return b;
 	}
 
