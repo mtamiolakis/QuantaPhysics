@@ -92,12 +92,12 @@ namespace Quanta
 		// -- Soft features --
 		ContactFeature ParticleFeature(const uint32_t particle)
 		{
-			return { HitFeature::SoftParticle, (int)particle, Math::Vector3(1.0f, 0.0f, 0.0f) };
+			return { ShapeFeature::SoftParticle, (int)particle, Math::Vector3(1.0f, 0.0f, 0.0f) };
 		}
 
 		ContactFeature SegmentFeature(const uint32_t segment, const float t)
 		{
-			return { HitFeature::SoftSegment, (int)segment, Math::Vector3(1.0f - t, t, 0.0f) };
+			return { ShapeFeature::SoftSegment, (int)segment, Math::Vector3(1.0f - t, t, 0.0f) };
 		}
 
 		Math::Vector3 OnSegment(const Softbody& body, const uint32_t(&particles)[2], const float t)
@@ -136,7 +136,7 @@ namespace Quanta
 				c.barycentric.y * body.particles[c.particles[1]].pos +
 				c.barycentric.z * body.particles[c.particles[2]].pos;
 			return { AnchorToWorld(rigidbodies, c.rigidOwner, c.localPointRigid), center - c.triangleContactRadius * c.normal, c.normal, c.totalCorrectionLambda,
-				{ HitFeature::SoftTriangle, (int)c.triangle, c.barycentric }, c.rigidTriangle };
+				{ ShapeFeature::SoftTriangle, (int)c.triangle, c.barycentric }, c.rigidTriangle };
 		}
 
 		// The record's points of element type T, from the rigid collider to the soft one.
@@ -164,11 +164,11 @@ namespace Quanta
 				// A mesh side names the triangle the point is on.
 				if (mesh.IsValid())
 				{
-					info.featureA.feature = HitFeature::Triangle;
+					info.featureA.feature = ShapeFeature::Triangle;
 					info.featureA.index = (int)p.rigidTriangle;
 
 					Math::Vector3 corners[3];
-					if (GetColliderElementTriangle(world, mesh, HitFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
+					if (GetColliderElementTriangle(world, mesh, ShapeFeature::Triangle, info.featureA.index, corners[0], corners[1], corners[2]))
 						Math::ClosestPointOnTriangle(p.onRigid, corners[0], corners[1], corners[2], info.featureA.barycentric);
 				}
 			}
@@ -217,7 +217,7 @@ namespace Quanta
 				c.barycentricB.y * bodyB.particles[c.particlesB[1]].pos +
 				c.barycentricB.z * bodyB.particles[c.particlesB[2]].pos;
 			return { c.bodyA, centerA, centerB, c.normal, c.totalCorrectionLambda,
-				ParticleFeature(c.particleA),{ HitFeature::SoftTriangle, (int)c.triangleB, c.barycentricB } };
+				ParticleFeature(c.particleA),{ ShapeFeature::SoftTriangle, (int)c.triangleB, c.barycentricB } };
 		}
 
 		SoftSoftPoint ReadSoftSoft(const SegmentSegmentContactConstraint& c, const SoftbodyCollection& softbodies)
@@ -549,11 +549,11 @@ namespace Quanta
 			for (int i = 0; i < count; i++)
 			{
 				ContactFeature& feature = meshIsA ? outPoints[i].featureA : outPoints[i].featureB;
-				feature.feature = HitFeature::Triangle;
+				feature.feature = ShapeFeature::Triangle;
 				feature.index = (int)contact.points[i].triangle;
 
 				Math::Vector3 corners[3];
-				if (GetColliderElementTriangle(*this, mesh, HitFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
+				if (GetColliderElementTriangle(*this, mesh, ShapeFeature::Triangle, feature.index, corners[0], corners[1], corners[2]))
 					Math::ClosestPointOnTriangle(outPoints[i].position, corners[0], corners[1], corners[2], feature.barycentric);
 			}
 			break;

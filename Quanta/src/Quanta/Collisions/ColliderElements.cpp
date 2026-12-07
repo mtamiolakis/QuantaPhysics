@@ -5,17 +5,17 @@
 
 namespace Quanta
 {
-	int GetColliderElementParticles(const PhysicsWorld& world, const ColliderHandle collider, const HitFeature feature, const int index, int outParticles[3])
+	int GetColliderElementParticles(const PhysicsWorld& world, const ColliderHandle collider, const ShapeFeature feature, const int index, int outParticles[3])
 	{
 		const ShapeHandle shape = world.colliders.GetInternalCollider(collider).shape;
 
 		switch (feature)
 		{
-		case HitFeature::SoftParticle:
+		case ShapeFeature::SoftParticle:
 			outParticles[0] = index;
 			return 1;
 
-		case HitFeature::SoftSegment:
+		case ShapeFeature::SoftSegment:
 		{
 			uint32_t p0, p1;
 			world.shapes.Get<SoftbodySegmentsShape>(shape).SegmentParticles((uint32_t)index, p0, p1);
@@ -24,7 +24,7 @@ namespace Quanta
 			return 2;
 		}
 
-		case HitFeature::SoftTriangle:
+		case ShapeFeature::SoftTriangle:
 		{
 			uint32_t p0, p1, p2;
 			world.shapes.Get<SoftbodyTrianglesShape>(shape).TriangleParticles((uint32_t)index, p0, p1, p2);
@@ -39,12 +39,12 @@ namespace Quanta
 		}
 	}
 
-	bool GetColliderElementTriangle(const PhysicsWorld& world, const ColliderHandle collider, const HitFeature feature, const int index,
+	bool GetColliderElementTriangle(const PhysicsWorld& world, const ColliderHandle collider, const ShapeFeature feature, const int index,
 		Math::Vector3& outA, Math::Vector3& outB, Math::Vector3& outC)
 	{
 		const Collider& c = world.colliders.GetInternalCollider(collider);
 
-		if (feature == HitFeature::Triangle)
+		if (feature == ShapeFeature::Triangle)
 		{
 			// Mesh and height field triangles are in the shape's space.
 			if (c.shape.GetShapeType() == ShapeType::TriangleMesh)
@@ -59,7 +59,7 @@ namespace Quanta
 			return true;
 		}
 
-		if (feature == HitFeature::SoftTriangle)
+		if (feature == ShapeFeature::SoftTriangle)
 		{
 			int particles[3];
 			GetColliderElementParticles(world, collider, feature, index, particles);
