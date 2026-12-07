@@ -8,13 +8,13 @@
 namespace Quanta
 {
 	// The rows are read as blocks of 4 floats.
-	static_assert(offsetof(RigidbodyState, invMass) == 12 && offsetof(RigidbodyState, rotation) == 16 && offsetof(RigidbodyState, invInertia) == 32,
-		"The rigidbody gather expects position + invMass, rotation, and invInertia + a float in consecutive blocks of 4 floats");
+	static_assert(offsetof(RigidbodyState, invMass) == 12 && offsetof(RigidbodyState, rotation) == 16 && offsetof(RigidbodyState, invInertia) == 32 && offsetof(RigidbodyState, motionLocks) == 44,
+		"The rigidbody gather expects position + invMass, rotation, and invInertia + locks in consecutive blocks of 4 floats");
 
 	// Static sides and empty lanes point at this body: it never moves.
 	inline RigidbodyState* DummyRigidbody()
 	{
-		static RigidbodyState dummy = { Math::Vector3::Zero(), 0.0f, Math::Quaternion::Identity(), Math::Vector3::Zero(), 0.0f, 0.0f, 0.0f };
+		static RigidbodyState dummy = { Math::Vector3::Zero(), 0.0f, Math::Quaternion::Identity(), Math::Vector3::Zero(), 0u, 0.0f, 0.0f, 0.0f };
 		return &dummy;
 	}
 

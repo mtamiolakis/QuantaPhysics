@@ -8,6 +8,7 @@
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
 #include <Quanta/ActivityManager/BodyActivity.h>
+#include <Quanta/Rigidbodies/MotionLocks.h>
 
 namespace Quanta
 {
@@ -126,6 +127,10 @@ namespace Quanta
 		float GetGravityScale() const;
 
 		void SetGravityScale(float gravityScale) const;
+
+		MotionLocks GetMotionLocks() const;
+
+		void SetMotionLocks(const MotionLocks& locks) const;
 
 		// ---- Sleeping ----
 		

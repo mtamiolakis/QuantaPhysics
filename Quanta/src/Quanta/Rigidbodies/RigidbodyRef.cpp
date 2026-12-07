@@ -468,6 +468,29 @@ namespace Quanta
 		WakeUp();
 	}
 
+	MotionLocks RigidbodyRef::GetMotionLocks() const
+	{
+		if (!IsValid())
+			return MotionLocks();
+
+		return MotionLocks::FromBits(physicsWorld->rigidbodies.GetInternalBodyState(handle).motionLocks);
+	}
+
+	void RigidbodyRef::SetMotionLocks(const MotionLocks& locks) const
+	{
+		if (!IsValid())
+			return;
+
+		physicsWorld->rigidbodies.GetInternalBodyState(handle).motionLocks = locks.ToBits();
+
+		// Locked axes stop the movement on them.
+		RigidbodyVelocity& velocity = physicsWorld->rigidbodies.GetInternalVelocity(handle);
+		velocity.linearVel = Math::Vector3(locks.linearX ? 0.0f : velocity.linearVel.x, locks.linearY ? 0.0f : velocity.linearVel.y, locks.linearZ ? 0.0f : velocity.linearVel.z);
+		velocity.angularVel = Math::Vector3(locks.angularX ? 0.0f : velocity.angularVel.x, locks.angularY ? 0.0f : velocity.angularVel.y, locks.angularZ ? 0.0f : velocity.angularVel.z);
+
+		WakeUp();
+	}
+
 	// --- Sleeping ---
 
 	bool RigidbodyRef::IsSleepCandidate() const
