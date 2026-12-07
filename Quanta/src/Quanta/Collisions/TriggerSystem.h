@@ -5,7 +5,7 @@
 #include <Quanta/Collisions/TriggerEvents.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Collections/ThreadPool.h>
-
+#include <Quanta/Shapes/ShapeType.h>
 
 #include <vector>
 
@@ -41,6 +41,13 @@ namespace Quanta
 		void UpdateTrigger(PhysicsWorld& world, TriggerState& state);
 
 	public:
+		// Shapes that can be triggers. 
+		static bool SupportsShape(ShapeType type)
+		{
+			// TODO: convex hulls (needs hull vs soft point/segment/triangle tests)
+			return type == ShapeType::Sphere || type == ShapeType::Box || type == ShapeType::Capsule;
+		}
+
 		void AddTrigger(ColliderHandle handle);
 		void RemoveTrigger(ColliderHandle handle);       // End events for everything inside it
 		void OnColliderRemoved(ColliderHandle handle);   // End events in every trigger it's inside

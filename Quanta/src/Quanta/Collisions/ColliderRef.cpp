@@ -74,6 +74,8 @@ namespace Quanta
 		const bool softShape = ShapeCollection::IsDynamic(shape.GetShapeType());
 		QT_ASSERT(!softOwner || softShape, "A softbody collider needs a softbody shape");
 		QT_ASSERT(softOwner || !softShape, "A softbody shape needs its softbody as the collider owner");
+		QT_ASSERT(!col.GetIsTrigger() || TriggerSystem::SupportsShape(shape.GetShapeType()),
+			"Triggers support only primitive shapes (Sphere, Capsule, Box).");
 
 		if (softOwner != softShape)
 			return;
@@ -275,6 +277,9 @@ namespace Quanta
 	{
 		if (!IsValid())
 			return;
+
+		QT_ASSERT(!trigger || TriggerSystem::SupportsShape(physicsWorld->colliders.colliders[handle].shape.GetShapeType()),
+			"Triggers support only primitive shapes (Sphere, Capsule, Box).");
 
 		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
 
