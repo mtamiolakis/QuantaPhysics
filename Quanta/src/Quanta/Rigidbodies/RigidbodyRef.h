@@ -43,6 +43,10 @@ namespace Quanta
 
 		void SetIsKinematic(bool enabled) const;
 
+		// Kinematic bodies only: sets the velocities that move the body to the target pose over the next step of dt.
+		// The velocities are kept afterwards, so call it every step while the body should follow a path.
+		void MoveKinematic(const Math::Pose& target, float dt) const;
+
 		float GetMass() const;
 
 		void SetMass(float mass) const;

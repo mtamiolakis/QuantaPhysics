@@ -99,6 +99,34 @@ namespace Quanta
 		WakeUp();
 	}
 
+	void RigidbodyRef::MoveKinematic(const Math::Pose& target, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(target), "The target pose must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+		QT_ASSERT(!IsValid() || IsKinematic(), "MoveKinematic needs a kinematic body");
+
+		if (!IsValid() || !IsKinematic() || dt <= 0.0f)
+			return;
+
+		const Math::Pose targetMass = target * physicsWorld->rigidbodies.GetInternalLocalMassPose(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+
+		// The shortest rotation from now to the target
+		Math::Quaternion dq = targetMass.rotation * state.rotation.Conjugate();
+		if (dq.w < 0.0f)
+			dq = Math::Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
+
+		const Math::Vector3 axis(dq.x, dq.y, dq.z);
+		const float sinHalf = axis.Length();
+		const Math::Vector3 rotation = sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf) : 2.0f * axis;
+
+		RigidbodyVelocity& velocity = physicsWorld->rigidbodies.GetInternalVelocity(handle);
+		velocity.linearVel = (targetMass.position - state.position) / dt;
+		velocity.angularVel = rotation / dt;
+
+		WakeUp();
+	}
+
 	float RigidbodyRef::GetMass() const
 	{
 		if (!IsValid())
