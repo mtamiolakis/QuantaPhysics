@@ -32,6 +32,7 @@ namespace Quanta
 		float maxAngularVelocity = FLT_MAX;		// rad/s
 		float maxParticleVelocity = FLT_MAX;	// m/s - Max velocity for softbody particles. 
 		float restitutionThreshold = 1.0f;		// m/s - Contacts with relative velocity below this will not bounce. Should not be set below 2 * |gravity| * substepTime, so resting contacts don't jitter.
+		float maxDepenetrationVelocity = 10.0f; // m/s - The fastest a contact pushes overlapping bodies apart. Lower calms overconstrained systems, higher resolves deep penetration faster.
 
 		// Sleeping Options
 		bool enableSleeping = true;
@@ -64,6 +65,7 @@ namespace Quanta
 			pw.maxLinearVelocity = 150.0f;
 			pw.maxAngularVelocity = 50.0f;
 			pw.maxParticleVelocity = 15.0f;
+			pw.maxDepenetrationVelocity = 10.0f;
 
 			pw.enableSleeping = true;
 

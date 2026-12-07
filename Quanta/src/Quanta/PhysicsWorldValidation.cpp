@@ -58,6 +58,7 @@ namespace Quanta
 		QT_ASSERT(options.maxLinearVelocity > 0.0f, "maxLinearVelocity must be positive");
 		QT_ASSERT(options.maxAngularVelocity > 0.0f, "maxAngularVelocity must be positive");
 		QT_ASSERT(options.maxParticleVelocity > 0.0f, "maxParticleVelocity must be positive");
+		QT_ASSERT(options.maxDepenetrationVelocity > 0.0f, "maxDepenetrationVelocity must be positive");
 	}
 
 	void PhysicsWorld::ValidateConfiguration() const
