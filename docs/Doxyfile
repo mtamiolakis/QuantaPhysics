@@ -1,0 +1,44 @@
+PROJECT_NAME           = "Quanta"
+PROJECT_BRIEF          = "A fast multi-body physics engine for games, written in C++"
+PROJECT_NUMBER         = 1.0
+OUTPUT_DIRECTORY       = build/docs
+
+# Sources: the pages and the public headers
+INPUT                  = docs/pages Quanta/src/Quanta.h Quanta/src/Quanta
+FILE_PATTERNS          = *.h *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = docs/pages/index.md
+EXAMPLE_PATH           = docs/examples
+STRIP_FROM_PATH        = Quanta/src
+STRIP_FROM_INC_PATH    = Quanta/src
+
+# Only what has Doxygen comments (/// or /** */) is listed
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+HIDE_UNDOC_MEMBERS     = YES
+HIDE_UNDOC_CLASSES     = YES
+JAVADOC_AUTOBRIEF      = YES
+WARN_IF_UNDOCUMENTED   = NO
+QUIET                  = YES
+
+# The export macro is noise in the reference
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = QUANTA_API=
+
+# HTML only
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+
+HTML_HEADER            = docs/header.html
+HTML_EXTRA_FILES       = docs/doxygen-awesome-css/doxygen-awesome-darkmode-toggle.js
+
+HTML_EXTRA_STYLESHEET  = docs/doxygen-awesome-css/doxygen-awesome.css \
+                         docs/doxygen-awesome-css/doxygen-awesome-sidebar-only.css
+HTML_EXTRA_STYLESHEET += docs/doxygen-awesome-css/doxygen-awesome-sidebar-only-darkmode-toggle.css
+
+HTML_COLORSTYLE        = LIGHT
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
