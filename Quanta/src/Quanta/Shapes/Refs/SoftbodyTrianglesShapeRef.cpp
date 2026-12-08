@@ -33,28 +33,28 @@ namespace Quanta
 		return IsValid() ? physicsWorld->shapes.Get<SoftbodyTrianglesShape>(handle).TriangleCount() : 0;
 	}
 
-	bool SoftbodyTrianglesShapeRef::GetTriangleParticles(uint32_t triangle, uint32_t& p0, uint32_t& p1, uint32_t& p2) const
+	bool SoftbodyTrianglesShapeRef::GetTriangleParticles(uint32_t triangle, uint32_t& shapeParticleIndex0, uint32_t& shapeParticleIndex1, uint32_t& shapeParticleIndex2) const
 	{
 		QT_ASSERT(triangle < GetTriangleCount(), "Soft triangle index out of range");
 		if (triangle >= GetTriangleCount())
 			return false;
 
-		physicsWorld->shapes.Get<SoftbodyTrianglesShape>(handle).TriangleParticles(triangle, p0, p1, p2);
+		physicsWorld->shapes.Get<SoftbodyTrianglesShape>(handle).TriangleCorners(triangle, shapeParticleIndex0, shapeParticleIndex1, shapeParticleIndex2);
 		return true;
 	}
 
-	bool SoftbodyTrianglesShapeRef::AddTriangle(uint32_t p0, uint32_t p1, uint32_t p2) const
+	bool SoftbodyTrianglesShapeRef::AddTriangle(uint32_t softbodyParticleIndex0, uint32_t softbodyParticleIndex1, uint32_t softbodyParticleIndex2) const
 	{
-		const uint32_t corners[3] = { p0, p1, p2 };
+		const uint32_t corners[3] = { softbodyParticleIndex0, softbodyParticleIndex1, softbodyParticleIndex2 };
 		return AddTriangles({ corners, 3 }) == 1;
 	}
 
-	uint32_t SoftbodyTrianglesShapeRef::AddTriangles(Collections::Span<uint32_t> particleTriples) const
+	uint32_t SoftbodyTrianglesShapeRef::AddTriangles(Collections::Span<uint32_t> softbodyParticleIndexTriples) const
 	{
 		if (!CanEdit())
 			return 0;
 
-		const uint32_t count = physicsWorld->shapes.Get<SoftbodyTrianglesShape>(handle).AddTriangles(particleTriples, GetBodyView());
+		const uint32_t count = physicsWorld->shapes.Get<SoftbodyTrianglesShape>(handle).AddTriangles(softbodyParticleIndexTriples, GetBodyView());
 		if (count > 0)
 			OnEdited();
 		return count;

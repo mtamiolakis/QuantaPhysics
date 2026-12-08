@@ -23,7 +23,7 @@ namespace QuantaRenderer::Demos
 
 		staticColliders.push_back(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize));
 
-		bombShape = physicsWorld.Add(Quanta::SphereDescription(0.2f));
+		bombShape = physicsWorld.AddSphereShape(Quanta::SphereDescription(0.2f));
 
 		SpawnWall(qm::Vector3(-4.0f, 0.0f, 0.0f), 6, 10);
 
@@ -69,10 +69,10 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3 eye(camera.position.x, camera.position.y, camera.position.z);
 		const qm::Vector3 forward = (qm::Vector3(camera.target.x, camera.target.y, camera.target.z) - eye).Normalized();
 
-		const RigidbodyHandle body = physicsWorld.Add(RigidbodyDescription(), qm::Pose(eye + forward, qm::Quaternion::Identity()));
-		physicsWorld.Add(ColliderDescription(body, bombShape, qm::Pose::Identity()));
+		const RigidbodyHandle body = physicsWorld.AddRigidbody(RigidbodyDescription(), qm::Pose(eye + forward, qm::Quaternion::Identity()));
+		physicsWorld.AddCollider(ColliderDescription(body, bombShape, qm::Pose::Identity()));
 
-		const RigidbodyRef bomb = physicsWorld.GetReference(body);
+		const RigidbodyRef bomb = physicsWorld.GetRigidbodyRef(body);
 		bomb.SetMass(2.0f);
 		bomb.SetLinearVelocity(launchSpeed * forward);
 
@@ -90,8 +90,8 @@ namespace QuantaRenderer::Demos
 				continue;
 			}
 
-			explosion.position = physicsWorld.GetReference(bombs[i].body).GetPosition();
-			physicsWorld.Remove(bombs[i].body);
+			explosion.position = physicsWorld.GetRigidbodyRef(bombs[i].body).GetPosition();
+			physicsWorld.RemoveRigidbody(bombs[i].body);
 			physicsWorld.Explode(explosion);
 
 			bombs.erase(bombs.begin() + i);

@@ -94,6 +94,24 @@ namespace Quanta {
 			return cnt;
 		}
 
+		// Gets all the active body handles
+		const std::vector<SoftbodyHandle>& GetActiveBodyHandles() const
+		{
+			return GetActiveSet().indexToHandle;
+		}
+
+		// Calls f(SoftbodyHandle) for every softbody.
+		// Don't modify the softbody collection inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			for (const SoftbodySet& set : bodySets)
+			{
+				for(const SoftbodyHandle handle : set.indexToHandle)
+					f(handle);
+			}
+		}
+
 		void Clear();
 
 		Softbody& GetInternalSoftbody(const SoftbodyHandle handle)

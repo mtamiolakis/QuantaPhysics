@@ -331,7 +331,7 @@ namespace Quanta
 			return;
 
 		// Check material exists
-		if (!physicsWorld->surfaceMaterials.MaterialExists(material))
+		if (!physicsWorld->surfaceMaterials.SurfaceMaterialExists(material))
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial = material;

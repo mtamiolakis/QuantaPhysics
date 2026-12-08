@@ -83,11 +83,11 @@ namespace QuantaRenderer::Demos
 		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
-		drum = physicsWorld.Add(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
+		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
 
 		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, ::Color color, bool drawn)
 			{
-				const ColliderHandle collider = physicsWorld.Add(ColliderDescription(drum, physicsWorld.Add(BoxDescription(size)), localPose));
+				const ColliderHandle collider = physicsWorld.AddCollider(ColliderDescription(drum, physicsWorld.AddBoxShape(BoxDescription(size)), localPose));
 				if (drawn)
 					drumParts.push_back({ collider, color });
 			};
@@ -116,17 +116,17 @@ namespace QuantaRenderer::Demos
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
 		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
-		const qm::Pose drumFrame = physicsWorld.GetReference(drum).GetPose().WorldToLocal(worldFrame);
+		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
-		drumHinge = physicsWorld.Add(hinge);
+		drumHinge = physicsWorld.AddHingeJoint(hinge);
 
 		ApplyMotor();
 	}
 
 	void RagdollTumbler::ApplyMotor()
 	{
-		const Quanta::HingeJointRef hinge = physicsWorld.GetJointReference<Quanta::HingeJointRef>(drumHinge);
+		const Quanta::HingeJointRef hinge = physicsWorld.GetHingeJointRef(drumHinge);
 
 		if (motorOn)
 			hinge.SetMotorVelocity(drumSpeed, motorMaxTorque);
@@ -142,7 +142,7 @@ namespace QuantaRenderer::Demos
 		// Removing a body also removes its joints and colliders.
 		for (const Utilities::Ragdoll& ragdoll : ragdolls)
 			for (const Quanta::RigidbodyHandle part : ragdoll.parts)
-				physicsWorld.Remove(part);
+				physicsWorld.RemoveRigidbody(part);
 
 		ragdolls.clear();
 		spawnTarget = 0;
@@ -270,7 +270,7 @@ namespace QuantaRenderer::Demos
 		if (motorChanged)
 			ApplyMotor();
 
-		const Quanta::HingeJointRef hinge = physicsWorld.GetJointReference<Quanta::HingeJointRef>(drumHinge);
+		const Quanta::HingeJointRef hinge = physicsWorld.GetHingeJointRef(drumHinge);
 		ImGui::Text("Drum speed: %.2f rad/s (%.0f rpm)", hinge.GetAngularVelocity(), hinge.GetAngularVelocity() * 60.0f / (2.0f * kPi));
 	}
 }

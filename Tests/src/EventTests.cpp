@@ -73,7 +73,7 @@ namespace
 
 	ColliderHandle AddParticleCollider(TestContext& ctx, const SoftbodyHandle body, const float radius)
 	{
-		return ctx.world.Add(ColliderDescription(body, ctx.world.Add(SoftbodyParticlesShapeDescription(body, radius))));
+		return ctx.world.AddCollider(ColliderDescription(body, ctx.world.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(body, radius))));
 	}
 }
 
@@ -85,7 +85,7 @@ TEST_SUITE("Events")
 		const ColliderHandle ground = ctx.AddGround();
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 2.0f, 0.0f), 0.5f);
 		const ColliderHandle ballCollider = ctx.ColliderOf(ball);
-		ctx.world.GetReference(ballCollider).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(ballCollider).SetContactEventsEnabled(true);
 
 		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), ballCollider, ground) != nullptr; });
 		REQUIRE(began);
@@ -115,7 +115,7 @@ TEST_SUITE("Events")
 		const ColliderHandle ground = ctx.AddGround();
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 2.0f, 0.0f), 0.5f);
 		const ColliderHandle ballCollider = ctx.ColliderOf(ball);
-		ctx.world.GetReference(ballCollider).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(ballCollider).SetContactEventsEnabled(true);
 
 		const ContactBeginEvent* begin = nullptr;
 		ctx.SimulateUntil(2.0f, [&] { begin = FindBegin(ctx.world.GetContactEvents(), ballCollider, ground); return begin != nullptr; });
@@ -201,13 +201,13 @@ TEST_SUITE("Events")
 		const ColliderHandle ground = ctx.AddGround();
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 2.0f, 0.0f), 0.5f);
 		const ColliderHandle ballCollider = ctx.ColliderOf(ball);
-		ctx.world.GetReference(ballCollider).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(ballCollider).SetContactEventsEnabled(true);
 
 		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), ballCollider, ground) != nullptr; });
 		REQUIRE(began);
 
 		// The events stay until the next step, but the contact goes with the body.
-		ctx.world.Remove(ball);
+		ctx.world.RemoveRigidbody(ball);
 		const ContactBeginEvent* begin = FindBegin(ctx.world.GetContactEvents(), ballCollider, ground);
 		REQUIRE(begin != nullptr);
 
@@ -257,8 +257,8 @@ TEST_SUITE("Events")
 
 		// A flat 10x10 quad: triangle 0 is the x > z half.
 		const std::vector<Vector3> vertices = { Vector3(-5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, 5.0f), Vector3(-5.0f, 0.0f, 5.0f) };
-		const ShapeHandle shape = ctx.world.Add(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
-		const ColliderHandle mesh = ctx.world.Add(ColliderDescription(shape, At(Vector3::Zero())));
+		const ShapeHandle shape = ctx.world.AddTriangleMeshShape(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
+		const ColliderHandle mesh = ctx.world.AddCollider(ColliderDescription(shape, At(Vector3::Zero())));
 
 		const RigidbodyHandle box = ctx.AddBox(Vector3(2.0f, 0.6f, -2.0f), Vector3(1.0f, 1.0f, 1.0f));
 		const ColliderHandle boxCollider = ctx.ColliderOf(box);
@@ -287,14 +287,14 @@ TEST_SUITE("Events")
 	{
 		TestContext ctx;
 		const ColliderHandle ground = ctx.AddGround();
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
 		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
-		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(soft).SetContactEventsEnabled(true);
 
 		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), soft, ground) != nullptr; });
 		REQUIRE(began);
 
-		ctx.world.GetReference(tet).ApplyImpulse(Vector3(0.0f, 10.0f, 0.0f));
+		ctx.world.GetSoftbodyRef(tet).ApplyImpulse(Vector3(0.0f, 10.0f, 0.0f));
 		const bool ended = ctx.SimulateUntil(1.0f, [&] { return HasEnd(ctx.world.GetContactEvents(), soft, ground); });
 		CHECK(ended);
 	}
@@ -304,7 +304,7 @@ TEST_SUITE("Events")
 		TestContext ctx;
 		const ColliderHandle ground = ctx.AddGround();
 		const float mass = 1.0f;
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, mass), At(Vector3(0.0f, 0.1f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, mass), At(Vector3(0.0f, 0.1f, 0.0f)));
 		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
 
 		ctx.Simulate(1.0f);
@@ -339,11 +339,11 @@ TEST_SUITE("Events")
 		// The upper one's corner 0 lands on the lower one's top corner (2).
 		const float size = 0.5f;
 		const float radius = 0.1f;
-		const SoftbodyHandle lowerTet = ctx.world.Add(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius, 0.0f)));
-		const SoftbodyHandle upperTet = ctx.world.Add(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius + size + 2.0f * radius + 0.05f, 0.0f)));
+		const SoftbodyHandle lowerTet = ctx.world.AddSoftbody(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius, 0.0f)));
+		const SoftbodyHandle upperTet = ctx.world.AddSoftbody(Tetrahedron(size, 1.0f), At(Vector3(0.0f, radius + size + 2.0f * radius + 0.05f, 0.0f)));
 		const ColliderHandle lower = AddParticleCollider(ctx, lowerTet, radius);
 		const ColliderHandle upper = AddParticleCollider(ctx, upperTet, radius);
-		ctx.world.GetReference(upper).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(upper).SetContactEventsEnabled(true);
 
 		const ContactBeginEvent* begin = nullptr;
 		ctx.SimulateUntil(1.0f, [&] { begin = FindBegin(ctx.world.GetContactEvents(), upper, lower); return begin != nullptr; });
@@ -375,9 +375,9 @@ TEST_SUITE("Events")
 	{
 		TestContext ctx;
 		const ColliderHandle ground = ctx.AddGround();
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 0.1f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 0.1f, 0.0f)));
 		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
-		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(soft).SetContactEventsEnabled(true);
 
 		bool ended = false;
 		const bool slept = ctx.SimulateUntil(5.0f, [&]
@@ -405,14 +405,14 @@ TEST_SUITE("Events")
 	{
 		TestContext ctx;
 		const ColliderHandle ground = ctx.AddGround();
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 1.0f, 0.0f)));
 		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
-		ctx.world.GetReference(soft).SetEnableContactEvents(true);
+		ctx.world.GetColliderRef(soft).SetContactEventsEnabled(true);
 
 		const bool began = ctx.SimulateUntil(2.0f, [&] { return FindBegin(ctx.world.GetContactEvents(), soft, ground) != nullptr; });
 		REQUIRE(began);
 
-		ctx.world.Remove(tet);
+		ctx.world.RemoveSoftbody(tet);
 		const ContactBeginEvent* begin = FindBegin(ctx.world.GetContactEvents(), soft, ground);
 		REQUIRE(begin != nullptr);
 		CHECK(begin->GetContactPointCount() == 0);
@@ -430,11 +430,11 @@ TEST_SUITE("Events")
 
 		// A flat 10x10 quad: triangle 0 is the x > z half.
 		const std::vector<Vector3> vertices = { Vector3(-5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, -5.0f), Vector3(5.0f, 0.0f, 5.0f), Vector3(-5.0f, 0.0f, 5.0f) };
-		const ShapeHandle shape = ctx.world.Add(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
-		const ColliderHandle mesh = ctx.world.Add(ColliderDescription(shape, At(Vector3::Zero())));
+		const ShapeHandle shape = ctx.world.AddTriangleMeshShape(TriangleMeshDescription(vertices, { 0, 2, 1, 0, 3, 2 }));
+		const ColliderHandle mesh = ctx.world.AddCollider(ColliderDescription(shape, At(Vector3::Zero())));
 
 		// Its base corners are all on triangle 0.
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(2.0f, 0.1f, -2.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(2.0f, 0.1f, -2.0f)));
 		const ColliderHandle soft = AddParticleCollider(ctx, tet, 0.05f);
 
 		ctx.Simulate(1.0f);

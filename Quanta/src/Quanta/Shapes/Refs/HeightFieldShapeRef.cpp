@@ -14,6 +14,17 @@ namespace Quanta
 		return ShapeRefBase::IsValid(ShapeType::HeightField);
 	}
 
+	bool HeightFieldShapeRef::IsEdgeActive(uint32_t triangle, int edge) const
+	{
+		QT_ASSERT(edge >= 0 && edge < 3, "Edge out of range");
+		return HasTriangle(triangle) && physicsWorld->shapes.Get<HeightField>(handle).IsEdgeActive(triangle, edge);
+	}
+
+	float HeightFieldShapeRef::GetActiveEdgeAngle() const
+	{
+		return IsValid() ? std::acos(physicsWorld->shapes.Get<HeightField>(handle).activeEdgeCosThreshold) : 0.0f;
+	}
+
 	uint32_t HeightFieldShapeRef::GetCountX() const
 	{
 		return IsValid() ? physicsWorld->shapes.Get<HeightField>(handle).countX : 0;

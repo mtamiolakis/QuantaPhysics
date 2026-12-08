@@ -58,15 +58,15 @@ namespace QuantaRenderer::Demos
 		}
 
 		// Now add the body to the physics world
-		softbody = physicsWorld.Add(softbodyDesc, kSoftbodySpawnPose);
+		softbody = physicsWorld.AddSoftbody(softbodyDesc, kSoftbodySpawnPose);
 
 		//auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f, false);
 		auto descPart = SoftbodyTrianglesShapeDescription(softbody, 0.02f, false);
 
-		ShapeHandle shape = physicsWorld.Add(descPart);
+		ShapeHandle shape = physicsWorld.AddSoftbodyTrianglesShape(descPart);
 
 		// Add collider
-		physicsWorld.Add(ColliderDescription(softbody, shape));
+		physicsWorld.AddCollider(ColliderDescription(softbody, shape));
 	}
 
 	MeshBinding::~MeshBinding()
@@ -87,7 +87,7 @@ namespace QuantaRenderer::Demos
 			{
 				Mesh& mesh = surfaceMeshModel.meshes[m];
 
-				embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), softbody, physicsWorld.softbodies);
+				embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), physicsWorld.GetSoftbodyRef(softbody));
 				SmoothShade(mesh);
 
 				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -116,14 +116,16 @@ namespace QuantaRenderer::Demos
 	{
 		if (showSimulationMesh)
 		{
-			const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(softbody);
+			const Quanta::SoftbodyRef ref = physicsWorld.GetSoftbodyRef(softbody);
 
-			const Quanta::Particle* particles = ref.GetInternalParticles();
-			const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
+			const Quanta::Collections::StridedSpan particlesPos = ref.GetParticlePositions();
 			const int edgeCount = ref.DistanceConstraintCount();
 
 			for (int i = 0; i < edgeCount; i++)
-				DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
+			{
+				auto distanceConstraintRef = ref.GetDistanceConstraintRef(i);
+				DrawLine3D(ToRaylib(particlesPos[distanceConstraintRef.GetParticleAIndex()]), ToRaylib(particlesPos[distanceConstraintRef.GetParticleBIndex()]), Fade(SKYBLUE, 0.6f));
+			}
 		}
 	}
 

@@ -63,7 +63,7 @@ namespace Quanta
 		}
 
 		// Gets if material exists.
-		bool MaterialExists(const SurfaceMaterialHandle handle) const
+		bool SurfaceMaterialExists(const SurfaceMaterialHandle handle) const
 		{
 			return idPool.IsIdUsed(handle);
 		}

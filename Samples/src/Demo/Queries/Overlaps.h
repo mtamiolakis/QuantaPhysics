@@ -81,10 +81,9 @@ namespace QuantaRenderer::Demos
 		void SpawnFloor();
 		bool LoadBall();
 		void SetBallCollider(BallCollider type);
-		float ColliderRadius() const;
-		float QueryParticleRadius() const;
+		float ColliderRadius();
+		float QueryParticleRadius();
 
 		void DrawProbe(Color color) const;
-		void DrawBallWireframe(Color color) const;
 	};
 }

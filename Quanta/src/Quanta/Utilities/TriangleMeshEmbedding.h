@@ -106,17 +106,16 @@ namespace Quanta::Utilities
 		}
 
 		// Called to update the mesh vertices from the simulation.
-		void Deform(Math::Vector3* vertices, const SoftbodyHandle handle, const SoftbodyCollection& softbodies)
+		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody)
 		{
-			const Softbody& body = softbodies.GetInternalSoftbody(handle);
-
-			ComputeParticleNormals(body.particles.size(), [&](uint32_t i) -> const Math::Vector3& { return body.particles[i].pos; });
+			auto particlesPos = softbody.GetParticlePositions();
+			ComputeParticleNormals(softbody.ParticleCount(), [&](uint32_t i) -> const Math::Vector3& { return particlesPos[i]; });
 
 			for (size_t i = 0; i < bindings.size(); i++)
 			{
 				const TriangleEmbeddedVertex& binding = bindings[i];
 
-				const Math::Vector3 onSurface = binding.wa * body.particles[binding.a].pos + binding.wb * body.particles[binding.b].pos + binding.wc * body.particles[binding.c].pos;
+				const Math::Vector3 onSurface = binding.wa * particlesPos[binding.a] + binding.wb * particlesPos[binding.b] + binding.wc * particlesPos[binding.c];
 				vertices[i] = onSurface + binding.height * InterpolatedNormal(binding);
 			}
 		}

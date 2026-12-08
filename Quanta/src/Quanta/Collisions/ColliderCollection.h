@@ -201,7 +201,7 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle, ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase, CollisionFilter& collisionFilter)
 		{
-			QT_ASSERT(idPool.IsIdUsed(handle), "Removing a collider that doesn't exist");
+			QT_ASSERT(ColliderExists(handle), "Removing a collider that doesn't exist");
 
 			// Get the collider data
 			Collider& col = colliders[handle];
@@ -240,7 +240,7 @@ namespace Quanta
 	
 		bool ColliderExists(const ColliderHandle handle) const
 		{
-			return idPool.IsIdUsed(handle);
+			return handle >= 0 && handle < (int)colliders.size() && colliders[handle].shape.IsValid();
 		}
 
 		// Updates the bounds/position of all rigid colliders belonging to active rigidbodies.
@@ -433,6 +433,16 @@ namespace Quanta
 				if (moved.moved)
 					this->colliders[moved.collider].broadPhaseProxy = moved.proxy;
 			}
+		}
+
+		// Calls f(ColliderHandle) for every collider.
+		// Don't modify the collider collection inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			for (int i = 0; i < (int)colliders.size(); i++)
+				if (ColliderExists(ColliderHandle(i)))
+					f(ColliderHandle(i));
 		}
 
 		void Clear()

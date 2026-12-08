@@ -45,12 +45,12 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		Planet planet;
-		const ShapeHandle shape = physicsWorld.Add(SphereDescription(radius));
-		planet.collider = physicsWorld.Add(ColliderDescription(shape, qm::Pose(center, qm::Quaternion::Identity()), 0, 0, false));
+		const ShapeHandle shape = physicsWorld.AddSphereShape(SphereDescription(radius));
+		planet.collider = physicsWorld.AddCollider(ColliderDescription(shape, qm::Pose(center, qm::Quaternion::Identity()), 0, 0, false));
 
 		// Replaces world gravity near the planet with a pull towards its centre.
-		const ForceFieldHandle field = physicsWorld.Add(ForceFieldDescription(FieldRegion::Sphere(center, reach), FieldEffect::RadialGravity(-gravity)));
-		planet.field = physicsWorld.GetReference(field);
+		const ForceFieldHandle field = physicsWorld.AddForceField(ForceFieldDescription(FieldRegion::Sphere(center, reach), FieldEffect::RadialGravity(-gravity)));
+		planet.field = physicsWorld.GetForceFieldRef(field);
 
 		planets.push_back(planet);
 	}
@@ -66,7 +66,7 @@ namespace QuantaRenderer::Demos
 			const Quanta::RigidbodyHandle body = Utilities::SpawnCube(&physicsWorld, qm::Pose(position, qm::Quaternion::Identity()), qm::Vector3(0.4f, 0.4f, 0.4f));
 
 			const bool heavy = i % 2 == 1;
-			physicsWorld.GetReference(body).SetMass(heavy ? 10.0f : 0.5f);
+			physicsWorld.GetRigidbodyRef(body).SetMass(heavy ? 10.0f : 0.5f);
 			(heavy ? heavyBodies : lightBodies).push_back(body);
 		}
 	}
@@ -77,10 +77,10 @@ namespace QuantaRenderer::Demos
 
 		// A ceiling to land on, and gravity pointing up. Priority 1 wins wherever it overlaps a planet.
 		const qm::Vector3 top = flipRoom.pose.position + qm::Vector3(0.0f, flipRoom.halfExtents.y + 0.1f, 0.0f);
-		const ShapeHandle ceiling = physicsWorld.Add(BoxDescription(qm::Vector3(2.0f * flipRoom.halfExtents.x, 0.2f, 2.0f * flipRoom.halfExtents.z)));
-		staticColliders.push_back(physicsWorld.Add(ColliderDescription(ceiling, qm::Pose(top, qm::Quaternion::Identity()), 0, 0, false)));
+		const ShapeHandle ceiling = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(2.0f * flipRoom.halfExtents.x, 0.2f, 2.0f * flipRoom.halfExtents.z)));
+		staticColliders.push_back(physicsWorld.AddCollider(ColliderDescription(ceiling, qm::Pose(top, qm::Quaternion::Identity()), 0, 0, false)));
 
-		physicsWorld.Add(ForceFieldDescription(flipRoom, FieldEffect::Gravity(qm::Vector3(0.0f, gravity, 0.0f), 1)));
+		physicsWorld.AddForceField(ForceFieldDescription(flipRoom, FieldEffect::Gravity(qm::Vector3(0.0f, gravity, 0.0f), 1)));
 
 		for (int i = 0; i < 3; i++)
 			flippedBodies.push_back(Utilities::SpawnCube(&physicsWorld, qm::Pose(qm::Vector3(-0.8f + 0.8f * i, 0.2f, 0.0f), qm::Quaternion::Identity()), qm::Vector3(0.4f, 0.4f, 0.4f)));

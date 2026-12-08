@@ -14,6 +14,20 @@ namespace Quanta
 		return ShapeRefBase::IsValid(ShapeType::TriangleMesh);
 	}
 
+	bool TriangleMeshShapeRef::IsEdgeActive(uint32_t triangle, int edge) const
+	{
+		if (!IsValid())
+			return false;
+
+		QT_ASSERT(triangle < GetTriangleCount() && edge >= 0 && edge < 3, "Triangle or edge out of range");
+		return physicsWorld->shapes.Get<TriangleMesh>(handle).IsEdgeActive(triangle, edge);
+	}
+
+	float TriangleMeshShapeRef::GetActiveEdgeAngle() const
+	{
+		return IsValid() ? std::acos(physicsWorld->shapes.Get<TriangleMesh>(handle).activeEdgeCosThreshold) : 0.0f;
+	}
+
 	uint32_t TriangleMeshShapeRef::GetVertexCount() const
 	{
 		return IsValid() ? (uint32_t)physicsWorld->shapes.Get<TriangleMesh>(handle).vertices.size() : 0;

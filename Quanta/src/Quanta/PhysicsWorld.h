@@ -127,7 +127,7 @@ namespace Quanta
 		friend class ForceFieldRef;
 		friend class ForceFieldEvaluator;
 		friend struct QueryResult;
-		friend int GetColliderElementParticles(const PhysicsWorld& world, ColliderHandle collider, ShapeFeature feature, int index, int outParticles[3]);
+		friend int GetColliderElementSoftbodyParticles(const PhysicsWorld& world, ColliderHandle collider, ShapeFeature feature, int index, int outParticles[3]);
 		friend bool GetColliderElementTriangle(const PhysicsWorld& world, ColliderHandle collider, ShapeFeature feature, int index,
 			Math::Vector3& outA, Math::Vector3& outB, Math::Vector3& outC);
 		friend void ApplyExplosion(PhysicsWorld& world, ColliderHandle collider, const Explosion& explosion);
@@ -137,6 +137,10 @@ namespace Quanta
 		PhysicsWorld();
 		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
 
+		// Step the simulation forward.
+		void TimeStep(float dt);
+
+#pragma region World Options & Config
 		/// <summary>
 		/// Gets the world options.
 		/// </summary>
@@ -147,43 +151,116 @@ namespace Quanta
 
 		const PhysicsWorldConfiguration& GetConfiguration() const;
 
-		// Step the simulation forward.
-		void TimeStep(float dt);
+#pragma endregion
 
-		int GetBodyCount() const;
-
-		// ------ Softbodies -------
+#pragma region Softbodies
 		SoftbodyHandle AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 
 		void RemoveSoftbody(const SoftbodyHandle handle);
+
+		/// <summary>
+		/// Gets whether the softbody exists in the world.
+		/// </summary>
+		/// <param name="handle">The body's handle.</param>
+		/// <returns>True if the body exists, false otherwise.</returns>
+		bool SoftbodyExists(const SoftbodyHandle handle) const
+		{
+			return softbodies.SoftbodyExists(handle);
+		}
 
 		SoftbodyRef GetSoftbodyRef(const SoftbodyHandle handle);
 
 		int GetSoftbodyCount() const;
 
+		/// <summary>
+		/// Gets the awake softbodies.
+		/// Valid until the next step, or until a softbody is added, removed, put to sleep or woken.
+		/// </summary>
+		/// <returns>A span of the handles of the awake softbodies.</returns>
+		Collections::Span<SoftbodyHandle> GetActiveSoftbodies() const
+		{
+			return softbodies.GetActiveBodyHandles();
+		}
+
+		/// <summary>
+		/// Calls f(SoftbodyHandle) for every softbody.
+		/// Don't add or remove softbodies inside f.
+		/// </summary>
+		/// <typeparam name="F">A callable taking a SoftbodyHandle.</typeparam>
+		/// <param name="f">The function to call for each softbody.</param>
+		template <typename F>
+		void ForEachSoftbody(F&& f) const
+		{
+			softbodies.ForEach(f);
+		}
+
 		// Gets the colliders of the given softbody.
 		// Valid until a collider is added to or removed from the body.
 		Collections::Span<ColliderHandle> GetAttachedColliders(const SoftbodyHandle handle) const;
+#pragma endregion
 
-		// ------ Rigidbodies -------
+#pragma region Rigidbodies
 		RigidbodyHandle AddRigidbody(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
 
 		void RemoveRigidbody(const RigidbodyHandle handle);
+
+		/// <summary>
+		/// Gets whether the rigidbody exists in the world.
+		/// </summary>
+		/// <param name="handle">The body's handle.</param>
+		/// <returns>True if the body exists, false otherwise.</returns>
+		bool RigidbodyExists(const RigidbodyHandle handle) const
+		{
+			return rigidbodies.RigidbodyExists(handle);
+		}
 
 		RigidbodyRef GetRigidbodyRef(const RigidbodyHandle handle);
 
 		int GetRigidbodyCount() const;
 
+		/// <summary>
+		/// Gets the awake rigidbodies.
+		/// Valid until the next step, or until a rigidbody is added, removed, put to sleep or woken.
+		/// </summary>
+		/// <returns>A span of the handles of the awake rigidbodies.</returns>
+		Collections::Span<RigidbodyHandle> GetActiveRigidbodies() const
+		{
+			return rigidbodies.GetActiveBodyHandles();
+		}
+
+		/// <summary>
+		/// Calls f(RigidbodyHandle) for every rigidbody.
+		/// Don't add or remove rigidbodies inside f.
+		/// </summary>
+		/// <typeparam name="F">A callable taking a RigidbodyHandle.</typeparam>
+		/// <param name="f">The function to call for each rigidbody.</param>
+		template <typename F>
+		void ForEachRigidbody(F&& f) const
+		{
+			rigidbodies.ForEach(f);
+		}
+
 		// Gets the colliders of the given rigidbody.
 		// Valid until a collider is added to or removed from the body.
 		Collections::Span<ColliderHandle> GetAttachedColliders(const RigidbodyHandle handle) const;
+#pragma endregion
 
-		// ------ Joints -------
+#pragma region Joints
 		JointHandle AddDistanceJoint(const DistanceJointDescription& desc);
 		JointHandle AddFixedJoint(const FixedJointDescription& desc);
 		JointHandle AddBallJoint(const BallJointDescription& desc);
 		JointHandle AddHingeJoint(const HingeJointDescription& desc);
 		JointHandle AddSliderJoint(const SliderJointDescription& desc);
+
+		/// <summary>
+		/// Gets whether the joint exists in the world.
+		/// </summary>
+		/// <param name="handle">The joint's handle.</param>
+		/// <returns>True if the joint exists, false otherwise.</returns>
+		bool JointExists(const JointHandle handle) const
+		{
+			return joints.JointExists(handle);
+		}
 
 		DistanceJointRef GetDistanceJointRef(const JointHandle handle);
 		FixedJointRef GetFixedJointRef(const JointHandle handle);
@@ -195,11 +272,24 @@ namespace Quanta
 
 		int GetJointCount() const;
 
+		/// <summary>
+		/// Calls f(JointHandle) for every joint.
+		/// Don't add or remove joints inside f.
+		/// </summary>
+		/// <typeparam name="F">A callable taking a JointHandle.</typeparam>
+		/// <param name="f">The function to call for each joint.</param>
+		template <typename F>
+		void ForEachJoint(F&& f) const
+		{
+			joints.ForEach(f);
+		}
+
 		// The joints that reached their break limit in the last step.
 		// Note that they are not removed. This is left for the user to do if needed.
 		JointEvents GetJointEvents() const;
+#pragma endregion
 
-		// ------ Shapes -------
+#pragma region Shapes
 		ShapeHandle AddBoxShape(const BoxDescription& desc);
 		ShapeHandle AddSphereShape(const SphereDescription& desc);
 		ShapeHandle AddCapsuleShape(const CapsuleDescription& desc);
@@ -209,6 +299,17 @@ namespace Quanta
 		ShapeHandle AddSoftbodyParticlesShape(const SoftbodyParticlesShapeDescription& desc);
 		ShapeHandle AddSoftbodySegmentsShape(const SoftbodySegmentsShapeDescription& desc);
 		ShapeHandle AddSoftbodyTrianglesShape(const SoftbodyTrianglesShapeDescription& desc);
+
+		/// <summary>
+		/// Gets whether the shape exists in the world, whatever its type.
+		/// Slower than the other Exists checks, so avoid calling it frequently.
+		/// </summary>
+		/// <param name="handle">The shape's handle.</param>
+		/// <returns>True if the shape exists, false otherwise.</returns>
+		bool ShapeExists(const ShapeHandle handle) const
+		{
+			return shapes.ShapeExists(handle);
+		}
 
 		BoxShapeRef GetBoxShapeRef(const ShapeHandle handle);
 		SphereShapeRef GetSphereShapeRef(const ShapeHandle handle);
@@ -221,9 +322,21 @@ namespace Quanta
 		SoftbodyTrianglesShapeRef GetSoftbodyTrianglesShapeRef(const ShapeHandle handle);
 
 		void RemoveShape(const ShapeHandle handle);
+#pragma endregion
 
-		// ------ Surface Materials -------
+#pragma region Surface Materials
 		SurfaceMaterialHandle AddSurfaceMaterial(const SurfaceMaterialDescription& desc);
+
+		/// <summary>
+		/// Gets whether the surface material exists in the world.
+		/// Slower than the other Exists checks, so avoid calling it frequently.
+		/// </summary>
+		/// <param name="handle">The material's handle.</param>
+		/// <returns>True if the material exists, false otherwise.</returns>
+		bool SurfaceMaterialExists(const SurfaceMaterialHandle handle) const
+		{
+			return surfaceMaterials.SurfaceMaterialExists(handle);
+		}
 
 		// Updates the material
 		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
@@ -232,11 +345,34 @@ namespace Quanta
 		void RemoveSurfaceMaterial(const SurfaceMaterialHandle handle);
 
 		SurfaceMaterialDescription GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle);
+#pragma endregion
 
-		// ------ Colliders -------
+#pragma region Colliders
 		ColliderHandle AddCollider(const ColliderDescription& desc);
 
+		/// <summary>
+		/// Gets whether the collider exists in the world.
+		/// </summary>
+		/// <param name="handle">The collider's handle.</param>
+		/// <returns>True if the collider exists, false otherwise.</returns>
+		bool ColliderExists(const ColliderHandle handle) const
+		{
+			return colliders.ColliderExists(handle);
+		}
+
 		ColliderRef GetColliderRef(ColliderHandle handle);
+
+		/// <summary>
+		/// Calls f(ColliderHandle) for every collider.
+		/// Don't add or remove colliders inside f.
+		/// </summary>
+		/// <typeparam name="F">A callable taking a ColliderHandle.</typeparam>
+		/// <param name="f">The function to call for each collider.</param>
+		template <typename F>
+		void ForEachCollider(F&& f) const
+		{
+			colliders.ForEach(f);
+		}
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true);
 
@@ -271,8 +407,32 @@ namespace Quanta
 
 		// The visitor's elements inside the trigger now, computed on request. Clears 'outElements' first.
 		void GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
+#pragma endregion
 
-		// ------ Queries ------
+#pragma region Forces
+		// Pushes every body within the explosion's radius and falloff away from its centre, once, waking them.
+		void Explode(const Explosion& explosion);
+
+		// Adds a region that pushes or pulls the bodies inside it every step, waking the sleeping ones it covers.
+		ForceFieldHandle AddForceField(const ForceFieldDescription& desc);
+
+		/// <summary>
+		/// Gets whether the force field exists in the world.
+		/// </summary>
+		/// <param name="handle">The force field's handle.</param>
+		/// <returns>True if the force field exists, false otherwise.</returns>
+		bool ForceFieldExists(ForceFieldHandle handle) const;
+		
+		ForceFieldRef GetForceFieldRef(ForceFieldHandle handle);
+
+		ForceFieldDescription GetForceFieldDescription(ForceFieldHandle handle) const;
+
+		// Removes a field, waking the sleeping bodies it covered.
+		void RemoveForceField(ForceFieldHandle handle);
+#pragma endregion
+
+#pragma region Queries
+
 		// Closest hit.
 		bool Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit);
 
@@ -350,8 +510,9 @@ namespace Quanta
 		// Writes up to 'capacity' colliders overlapping the box.
 		// Returns the number written.
 		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
+#pragma endregion
 
-		// ------ Sleeping -------
+#pragma region Sleeping
 		int GetSleepingIslandCount() const;
 
 		int GetSleepingBodyCount() const;
@@ -365,31 +526,19 @@ namespace Quanta
 		bool IsSleepCandidate(SoftbodyHandle handle) const;
 
 		void WakeAll();
+#pragma endregion
 
-		// ------ Forces -------
-
-		// Pushes every body within the explosion's radius and falloff away from its centre, once, waking them.
-		void Explode(const Explosion& explosion);
-
-		// Adds a region that pushes or pulls the bodies inside it every step, waking the sleeping ones it covers.
-		ForceFieldHandle AddForceField(const ForceFieldDescription& desc);
-
-		ForceFieldRef GetForceFieldRef(ForceFieldHandle handle);
-
-		ForceFieldDescription GetForceFieldDescription(ForceFieldHandle handle) const;
-
-		bool ForceFieldExists(ForceFieldHandle handle) const;
-
-		// Removes a field, waking the sleeping bodies it covered.
-		void RemoveForceField(ForceFieldHandle handle);
-
+#pragma region Debug & Statistics
 		// ------ Debug view & Statistics -------
+		int GetBodyCount() const;
+
 		const ContactPairCacheStats& GetContactCacheStats() const;
 
 		const SolverColourStats& GetSolverColourStats() const;
 
 		// Draws the world as 'settings' says. Call between steps not during them.
 		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;
+#pragma endregion
 
 		// Clears the simulation of all bodies.
 		void Clear();

@@ -23,7 +23,6 @@ namespace QuantaRenderer::Demos
 		void PreStep(float dt) override;
 		void Submit(RenderList& list) override;
 		void DrawDescription() override;
-		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
 	private:
@@ -79,7 +78,6 @@ namespace QuantaRenderer::Demos
 		float motorMaxTorque = 100000.0f;         // N m
 
 		bool showRenderMesh = true;
-		bool showSimulationMesh = false;
 
 		void SpawnDrum();
 

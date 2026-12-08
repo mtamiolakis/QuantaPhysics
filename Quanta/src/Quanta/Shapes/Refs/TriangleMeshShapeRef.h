@@ -17,6 +17,13 @@ namespace Quanta
 
 		bool IsValid() const override;
 
+		// Whether the triangle's edge can push bodies along its own normal.
+		// Inactive edges (flat or concave seams) push along the face normal, to avoid ghost bumps.
+		bool IsEdgeActive(uint32_t triangle, int edge) const;
+
+		// Convex edges that bend more than this angle (radians) are active.
+		float GetActiveEdgeAngle() const;
+
 		uint32_t GetVertexCount() const;
 		uint32_t GetTriangleCount() const;
 

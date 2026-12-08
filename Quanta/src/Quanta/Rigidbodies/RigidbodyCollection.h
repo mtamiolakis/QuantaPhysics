@@ -108,6 +108,24 @@ namespace Quanta {
 			return cnt;
 		}
 
+		// Gets all the active body handles
+		const std::vector<RigidbodyHandle>& GetActiveBodyHandles() const
+		{
+			return GetActiveSet().indexToHandle;
+		}
+
+		// Calls f(RigidbodyHandle) for every rigidbody.
+		// Don't modify the rigidbody collection inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			for (const RigidbodySet& set : bodySets)
+			{
+				for (const RigidbodyHandle handle : set.indexToHandle)
+					f(handle);
+			}
+		}
+
 		void Clear();
 
 		// ----- Getters for internal data -----

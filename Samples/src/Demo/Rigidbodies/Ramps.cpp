@@ -88,7 +88,7 @@ namespace QuantaRenderer::Demos
 
 		// One material for both the ramp and the box. Friction combines
 		// so with equal values the labelled numbers are exactly what acts on the box.
-		const SurfaceMaterialHandle material = physicsWorld.Add(SurfaceMaterialDescription(boxStaticFriction, boxKineticFriction, 0.0f, 0.0f));
+		const SurfaceMaterialHandle material = physicsWorld.AddSurfaceMaterial(SurfaceMaterialDescription(boxStaticFriction, boxKineticFriction, 0.0f, 0.0f));
 
 		const float angle = rampAngle * (3.14159265f / 180.0f);
 		const float halfLength = 0.5f * kRampSize.x;
@@ -100,8 +100,8 @@ namespace QuantaRenderer::Demos
 			Math::Quaternion::Euler(0.0f, 0.0f, rampAngle));
 		const Math::Pose rampPose = spawnPose * rampLocal;
 
-		const ShapeHandle rampShape = physicsWorld.Add(BoxDescription(kRampSize));
-		ramps.push_back(physicsWorld.Add(ColliderDescription(rampShape, rampPose, material)));
+		const ShapeHandle rampShape = physicsWorld.AddBoxShape(BoxDescription(kRampSize));
+		ramps.push_back(physicsWorld.AddCollider(ColliderDescription(rampShape, rampPose, material)));
 
 		// The box: at the high end, resting on the surface (with a small gap) and aligned with it.
 		const float margin = 0.1f;
@@ -114,8 +114,8 @@ namespace QuantaRenderer::Demos
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld.Add(desc, boxPose);
-		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(boxShape), Math::Pose::Identity(), material));
+		const RigidbodyHandle body = physicsWorld.AddRigidbody(desc, boxPose);
+		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddBoxShape(boxShape), Math::Pose::Identity(), material));
 		boxes.push_back(body);
 
 		// The label: above the high end, straight up in world space.

@@ -2,10 +2,6 @@
 
 #include <Demo/Common/DemoUtilities.h>
 
-#if defined(QT_PROFILE)
-#include <Quanta/Profiler/Profiler.h>
-#endif
-
 #include <imgui.h>
 #include <raylib.h>
 
@@ -41,27 +37,9 @@ namespace QuantaRenderer::Demos
 		constexpr float kBodyMass = 1.0f;
 		constexpr unsigned kSeed = 12345;
 
-		// ---- Benchmark ----
-		constexpr int kRunSteps = 600;
-
 		const Color kWallColor = { 170, 175, 185, 120 };
 		const Color kPegColor = { 90, 95, 110, 255 };
 		const Color kBodyColors[3] = { ORANGE, { 80, 190, 180, 255 }, { 230, 90, 140, 255 } };
-
-		// The time of a profiler scope in the last step (ms), or a negative value without the profiler.
-		double LastStepTime(const char* scope)
-		{
-#if defined(QT_PROFILE)
-			Quanta::Profiler& profiler = Quanta::GetProfiler();
-			std::lock_guard<std::mutex> lock(profiler.mutex);
-
-			const auto it = profiler.stepTimers.find(scope);
-			return it != profiler.stepTimers.end() ? it->second.currTime : 0.0;
-#else
-			(void)scope;
-			return -1.0;
-#endif
-		}
 	}
 
 	RigidbodyPile::RigidbodyPile()
@@ -74,10 +52,10 @@ namespace QuantaRenderer::Demos
 
 		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize);
 
-		bodyShapes[0] = physicsWorld.Add(BoxDescription(qm::Vector3(kBoxSize, kBoxSize, kBoxSize)));
-		bodyShapes[1] = physicsWorld.Add(SphereDescription(kSphereRadius));
-		bodyShapes[2] = physicsWorld.Add(CapsuleDescription(kCapsuleRadius, kCapsuleHeight));
-		pegShape = physicsWorld.Add(SphereDescription(kPegRadius));
+		bodyShapes[0] = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(kBoxSize, kBoxSize, kBoxSize)));
+		bodyShapes[1] = physicsWorld.AddSphereShape(SphereDescription(kSphereRadius));
+		bodyShapes[2] = physicsWorld.AddCapsuleShape(CapsuleDescription(kCapsuleRadius, kCapsuleHeight));
+		pegShape = physicsWorld.AddSphereShape(SphereDescription(kPegRadius));
 
 		SpawnArena();
 		Respawn();
@@ -93,13 +71,13 @@ namespace QuantaRenderer::Demos
 		const float offset = half + 0.5f * kWallThickness;
 		const float length = kArenaSize + 2.0f * kWallThickness;
 
-		const ShapeHandle wallX = physicsWorld.Add(BoxDescription(qm::Vector3(kWallThickness, kWallHeight, length)));
-		const ShapeHandle wallZ = physicsWorld.Add(BoxDescription(qm::Vector3(length, kWallHeight, kWallThickness)));
+		const ShapeHandle wallX = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(kWallThickness, kWallHeight, length)));
+		const ShapeHandle wallZ = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(length, kWallHeight, kWallThickness)));
 
 		for (int side = -1; side <= 1; side += 2)
 		{
-			walls.push_back(physicsWorld.Add(ColliderDescription(wallX, qm::Pose(qm::Vector3(side * offset, 0.5f * kWallHeight, 0.0f), qm::Quaternion::Identity()))));
-			walls.push_back(physicsWorld.Add(ColliderDescription(wallZ, qm::Pose(qm::Vector3(0.0f, 0.5f * kWallHeight, side * offset), qm::Quaternion::Identity()))));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(wallX, qm::Pose(qm::Vector3(side * offset, 0.5f * kWallHeight, 0.0f), qm::Quaternion::Identity()))));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(wallZ, qm::Pose(qm::Vector3(0.0f, 0.5f * kWallHeight, side * offset), qm::Quaternion::Identity()))));
 		}
 	}
 
@@ -109,11 +87,6 @@ namespace QuantaRenderer::Demos
 
 		SpawnPegs(pegGridSize);
 		SpawnBodies(bodyCount);
-
-		run = {};
-		measuring = true;
-		ResetStepTiming();
-		broadPhaseMilliseconds = 0.0f;
 	}
 
 	void RigidbodyPile::SpawnPegs(int gridSize)
@@ -134,7 +107,7 @@ namespace QuantaRenderer::Demos
 					kPegHeight,
 					-0.5f * kArenaSize + (j + 0.5f) * spacing);
 
-				pegs.push_back(physicsWorld.Add(ColliderDescription(pegShape, qm::Pose(position, qm::Quaternion::Identity()))));
+				pegs.push_back(physicsWorld.AddCollider(ColliderDescription(pegShape, qm::Pose(position, qm::Quaternion::Identity()))));
 			}
 		}
 	}
@@ -166,8 +139,8 @@ namespace QuantaRenderer::Demos
 			RigidbodyDescription desc = {};
 			desc.SetMass(kBodyMass);
 
-			const RigidbodyHandle body = physicsWorld.Add(desc, qm::Pose(position, rotation));
-			physicsWorld.Add(ColliderDescription(body, bodyShapes[i % 3], qm::Pose::Identity()));
+			const RigidbodyHandle body = physicsWorld.AddRigidbody(desc, qm::Pose(position, rotation));
+			physicsWorld.AddCollider(ColliderDescription(body, bodyShapes[i % 3], qm::Pose::Identity()));
 
 			bodies.push_back(body);
 		}
@@ -177,47 +150,13 @@ namespace QuantaRenderer::Demos
 	{
 		// Removing a body also removes its collider. The shapes are shared, and stay.
 		for (const Quanta::RigidbodyHandle body : bodies)
-			physicsWorld.Remove(body);
+			physicsWorld.RemoveRigidbody(body);
 
 		for (const Quanta::ColliderHandle peg : pegs)
-			physicsWorld.Remove(peg);
+			physicsWorld.RemoveCollider(peg);
 
 		bodies.clear();
 		pegs.clear();
-		measuring = false;
-	}
-
-	void RigidbodyPile::PostStep(float dt)
-	{
-		const double milliseconds = LastStepMilliseconds();
-
-		const double broadPhase = LastStepTime("Broad Phase");
-		const double updateColliders = LastStepTime("Update Colliders");
-
-		broadPhaseMilliseconds = broadPhaseMilliseconds > 0.0f ? broadPhaseMilliseconds + 0.05f * ((float)broadPhase - broadPhaseMilliseconds) : (float)broadPhase;
-
-		if (!measuring)
-			return;
-
-		run.steps++;
-		run.stepMilliseconds += milliseconds;
-		run.broadPhaseMilliseconds += broadPhase;
-		run.updateCollidersMilliseconds += updateColliders;
-		run.pairs += (double)physicsWorld.broadPhase.GetRigidPairs().size();
-
-		if (run.steps == kRunSteps)
-		{
-			lastRun = run;
-			lastRun.stepMilliseconds /= kRunSteps;
-			lastRun.broadPhaseMilliseconds /= kRunSteps;
-			lastRun.updateCollidersMilliseconds /= kRunSteps;
-			lastRun.pairs /= kRunSteps;
-
-			lastRunBodies = (int)bodies.size();
-			lastRunPegs = (int)pegs.size();
-			hasLastRun = true;
-			measuring = false;
-		}
 	}
 
 	// ---- Drawing ----
@@ -243,10 +182,8 @@ namespace QuantaRenderer::Demos
 	{
 		ImGui::SeparatorText("Description");
 		ImGui::TextWrapped("Boxes, spheres and capsules dropped through a grid of static pegs into a walled arena.");
-		ImGui::TextWrapped("A broad phase benchmark: every body stays active, and the pegs add many static colliders. "
-			"Spawn builds the same scene every time (fixed seed) and averages the timings over the next %d steps, "
-			"so runs before and after a change can be compared.", kRunSteps);
-		ImGui::TextWrapped("Per-phase times (broad phase, collider updates) need the Profile configuration.");
+		ImGui::TextWrapped("Every body stays active, and the pegs add many static colliders. "
+			"Spawn builds the same scene every time (fixed seed).");
 	}
 
 	void RigidbodyPile::DrawDemoGUI()
@@ -261,7 +198,7 @@ namespace QuantaRenderer::Demos
 
 		if (ImGui::Button("Spawn"))
 			Respawn();
-		ImGui::SetItemTooltip("Removes the bodies and pegs, spawns them again and starts a benchmark run.");
+		ImGui::SetItemTooltip("Removes the bodies and pegs, and spawns them again.");
 
 		ImGui::SameLine();
 		if (ImGui::Button("Remove all"))
@@ -269,35 +206,7 @@ namespace QuantaRenderer::Demos
 
 		ImGui::Checkbox("Draw bodies", &drawBodies);
 
-		ImGui::SeparatorText("Benchmark");
-
 		const int statics = (int)pegs.size() + (int)walls.size() + 1;
-		ImGui::Text("%d bodies, %d static colliders, %d substeps", (int)bodies.size(), statics, physicsWorld.GetWorldOptions().solverSubsteps);
-		ImGui::Text("Pairs: %d", (int)physicsWorld.broadPhase.GetRigidPairs().size());
-		ImGui::Text("Step: %.2f ms", StepMilliseconds());
-		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps.");
-
-		if (broadPhaseMilliseconds >= 0.0f)
-			ImGui::Text("Broad phase: %.3f ms", broadPhaseMilliseconds);
-		else
-			ImGui::TextDisabled("Broad phase: needs the Profile configuration");
-
-		if (measuring)
-			ImGui::Text("Measuring: %d / %d steps%s", run.steps, kRunSteps, simulate ? "" : " (paused)");
-
-		if (hasLastRun)
-		{
-			ImGui::SeparatorText("Last run");
-			ImGui::Text("%d bodies, %d pegs, average over %d steps", lastRunBodies, lastRunPegs, kRunSteps);
-			ImGui::Text("Step: %.2f ms", lastRun.stepMilliseconds);
-
-			if (lastRun.broadPhaseMilliseconds >= 0.0)
-			{
-				ImGui::Text("Broad phase: %.3f ms", lastRun.broadPhaseMilliseconds);
-				ImGui::Text("Update colliders: %.3f ms", lastRun.updateCollidersMilliseconds);
-			}
-
-			ImGui::Text("Pairs: %.0f", lastRun.pairs);
-		}
+		ImGui::Text("%d bodies, %d static colliders", (int)bodies.size(), statics);
 	}
 }

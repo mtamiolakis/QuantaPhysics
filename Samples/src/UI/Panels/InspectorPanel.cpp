@@ -30,27 +30,15 @@ namespace QuantaRenderer::UI
 		// Names in CollisionDetectionMode's order.
 		const char* const kCollisionDetectionModeNames[] = { "Discrete", "Speculative" };
 
-		// Is the collider still in the world? A selected body may have been removed since it was clicked and reentered.
-		// TODO: add const getter for collider ref
-		bool ColliderExists(const Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
-		{
-			return world.colliders.ColliderExists(handle);
-		}
-
 		// TODO: Add public api for getting material refs.
-		int CountMaterialUsers(const Quanta::PhysicsWorld& world, Quanta::SurfaceMaterialHandle material)
+		int CountMaterialUsers(Quanta::PhysicsWorld& world, Quanta::SurfaceMaterialHandle material)
 		{
 			int count = 0;
 
-			for (int i = 0; i < (int)world.colliders.colliders.size(); i++)
-			{
-				const Quanta::ColliderHandle handle(i);
-				if (!world.colliders.ColliderExists(handle))
-					continue;
-
-				if ((int)world.colliders.colliders[i].surfaceMaterial == (int)material)
+			world.ForEachCollider([&](Quanta::ColliderHandle handle) {
+				if (world.GetColliderRef(handle).GetSurfaceMaterial() == material)
 					count++;
-			}
+				});
 
 			return count;
 		}
@@ -437,35 +425,35 @@ namespace QuantaRenderer::UI
 
 			ImGui::SeparatorText("Joints");
 
-			const RigidbodyRef bodyRef = world.GetReference(body);
+			const RigidbodyRef bodyRef = world.GetRigidbodyRef(body);
 			int shown = 0;
 
 			for (auto handle : bodyRef.GetAttachedJoints())
 			{
 				ImGui::PushID((int)handle);
 
-				if (const DistanceJointRef joint = world.GetJointReference<DistanceJointRef>(handle); joint.IsValid())
+				if (const DistanceJointRef joint = world.GetDistanceJointRef(handle); joint.IsValid())
 				{
 					// Soft-rigid distance joints show on the softbody, their main body.
 					if (joint.GetType() == JointType::DistanceRigidRigid && joint.GetEndA().rigidbody == body)
 						JointNode(handle, shown, [&]() { DrawDistanceJoint(joint); });
 				}
-				else if (const FixedJointRef joint = world.GetJointReference<FixedJointRef>(handle); joint.IsValid())
+				else if (const FixedJointRef joint = world.GetFixedJointRef(handle); joint.IsValid())
 				{
 					if (joint.GetBody() == body)
 						JointNode(handle, shown, [&]() { DrawFixedJoint(joint); });
 				}
-				else if (const BallJointRef joint = world.GetJointReference<BallJointRef>(handle); joint.IsValid())
+				else if (const BallJointRef joint = world.GetBallJointRef(handle); joint.IsValid())
 				{
 					if (joint.GetBody() == body)
 						JointNode(handle, shown, [&]() { DrawBallJoint(joint); });
 				}
-				else if (const HingeJointRef joint = world.GetJointReference<HingeJointRef>(handle); joint.IsValid())
+				else if (const HingeJointRef joint = world.GetHingeJointRef(handle); joint.IsValid())
 				{
 					if (joint.GetBody() == body)
 						JointNode(handle, shown, [&]() { DrawHingeJoint(joint); });
 				}
-				else if (const SliderJointRef joint = world.GetJointReference<SliderJointRef>(handle); joint.IsValid())
+				else if (const SliderJointRef joint = world.GetSliderJointRef(handle); joint.IsValid())
 				{
 					if (joint.GetBody() == body)
 						JointNode(handle, shown, [&]() { DrawSliderJoint(joint); });
@@ -487,12 +475,12 @@ namespace QuantaRenderer::UI
 
 			int shown = 0;
 
-			for (const JointHandle handle : world.GetReference(body).GetAttachedJoints())
+			for (const JointHandle handle : world.GetSoftbodyRef(body).GetAttachedJoints())
 			{
 				ImGui::PushID((int)handle);
 
 				// End A is always a particle for the soft distance joints: the joint shows on that particle's softbody.
-				if (const DistanceJointRef joint = world.GetJointReference<DistanceJointRef>(handle); joint.IsValid())
+				if (const DistanceJointRef joint = world.GetDistanceJointRef(handle); joint.IsValid())
 				{
 					if (joint.GetType() != JointType::DistanceRigidRigid && joint.GetEndA().softbody == body)
 						JointNode(handle, shown, [&]() { DrawDistanceJoint(joint); });
@@ -516,7 +504,7 @@ namespace QuantaRenderer::UI
 			return;
 		}
 
-		if (!context.hasSelection || !ColliderExists(*world, context.selectedCollider))
+		if (!context.hasSelection || !world->ColliderExists(context.selectedCollider))
 		{
 			context.hasSelection = false;
 			ImGui::TextDisabled("Left click a body to inspect it. Escape clears the selection.");
@@ -525,19 +513,18 @@ namespace QuantaRenderer::UI
 
 		const Quanta::ColliderHandle handle = context.selectedCollider;
 
-		// TODO: no public API for colliders yet (the collider's owner).
-		const Quanta::OwnerHandle owner = world->colliders.colliders[handle].owner;
+		const auto col = world->GetColliderRef(handle);
 
-		switch (owner.GetOwnerType())
+		switch (col.GetColliderOwnerType())
 		{
 		case Quanta::OwnerType::Rigidbody:
-			if (world->GetReference(Quanta::RigidbodyHandle(owner.GetOwnerHandle())).IsValid())
-				DrawRigidbody(*world, owner.GetOwnerHandle());
+			if (world->GetRigidbodyRef(col.GetRigidbody()).IsValid())
+				DrawRigidbody(*world, col.GetRigidbody());
 			break;
 
 		case Quanta::OwnerType::Softbody:
-			if (world->GetReference(Quanta::SoftbodyHandle(owner.GetOwnerHandle())).IsValid())
-				DrawSoftbody(*world, owner.GetOwnerHandle());
+			if (world->GetSoftbodyRef(col.GetSoftbody()).IsValid())
+				DrawSoftbody(*world, col.GetSoftbody());
 			break;
 
 		default:
@@ -556,7 +543,7 @@ namespace QuantaRenderer::UI
 	{
 		using namespace Quanta;
 
-		const RigidbodyRef body = world.GetReference(RigidbodyHandle(bodyHandle));
+		const RigidbodyRef body = world.GetRigidbodyRef(RigidbodyHandle(bodyHandle));
 
 		ImGui::SeparatorText("Rigidbody");
 		Row("Handle", "%d", bodyHandle);
@@ -565,7 +552,7 @@ namespace QuantaRenderer::UI
 
 		bool kinematic = body.IsKinematic();
 		if (ImGui::Checkbox("Kinematic", &kinematic))
-			body.SetIsKinematic(kinematic);
+			body.SetKinematic(kinematic);
 		ImGui::SetItemTooltip("Moves only by its velocity; nothing pushes it. Its mass and inertia are kept for when it's switched back.");
 
 		float mass = body.GetMass();
@@ -578,7 +565,7 @@ namespace QuantaRenderer::UI
 			body.SetCollisionDetectionMode((CollisionDetectionMode)detectionMode);
 
 		// Centre of mass: relative to the body's origin. Editing it makes it custom.
-		bool automaticCenter = body.GetIsAutomaticCenterOfMassEnabled();
+		bool automaticCenter = body.IsAutomaticCenterOfMass();
 		if (ImGui::Checkbox("Automatic center of mass", &automaticCenter))
 			body.SetAutomaticCenterOfMass(automaticCenter);
 		ImGui::SetItemTooltip("On: follows the colliders. Off: kept where it is (or where you set it).");
@@ -593,7 +580,7 @@ namespace QuantaRenderer::UI
 		Row("World center", "%.3f %.3f %.3f", worldCenter.x, worldCenter.y, worldCenter.z);
 
 		// Inertia: about the centre of mass, the mass included. Editing it makes it custom.
-		bool automaticInertia = body.GetIsAutomaticInertiaTensorEnabled();
+		bool automaticInertia = body.IsAutomaticInertiaTensor();
 		if (ImGui::Checkbox("Automatic inertia tensor", &automaticInertia))
 			body.SetAutomaticInertiaTensor(automaticInertia);
 		ImGui::SetItemTooltip("On: follows the colliders and the mass. Off: kept as it is (or as you set it).");
@@ -729,7 +716,7 @@ namespace QuantaRenderer::UI
 	{
 		using namespace Quanta;
 
-		const SoftbodyRef ref = world.GetReference(SoftbodyHandle(bodyHandle));
+		const SoftbodyRef ref = world.GetSoftbodyRef(SoftbodyHandle(bodyHandle));
 
 		ImGui::SeparatorText("Softbody");
 		Row("Handle", "%d", bodyHandle);
@@ -741,11 +728,11 @@ namespace QuantaRenderer::UI
 
 
 		// Where it is: the average of its particles. Moving a whole softbody has no engine function yet: read-only.
-		const Particle* particles = ref.GetInternalParticles();
+		auto particlesPos = ref.GetParticlePositions();
 		const int particleCount = ref.ParticleCount();
 		Math::Vector3 center = Math::Vector3::Zero();
 		for (int i = 0; i < particleCount; i++)
-			center = center + particles[i].pos;
+			center = center + particlesPos[i];
 		if (particleCount > 0)
 			center = center * (1.0f / (float)particleCount);
 		Row("Center", "%.3f %.3f %.3f", center.x, center.y, center.z);
@@ -859,7 +846,7 @@ namespace QuantaRenderer::UI
 	{
 		using namespace Quanta;
 
-		ColliderRef collider = world.GetReference(handle);
+		ColliderRef collider = world.GetColliderRef(handle);
 		ShapeHandle colShapeHandle = collider.GetShape();
 
 		ImGui::SeparatorText("Collider");
@@ -868,18 +855,18 @@ namespace QuantaRenderer::UI
 
 		if (colShapeHandle.GetShapeType() == ShapeType::SoftbodyParticles)
 		{
-			const auto shape = world.GetShapeReference<SoftbodyParticlesShapeRef>(colShapeHandle);
+			const auto shape = world.GetSoftbodyParticlesShapeRef(colShapeHandle);
 			DrawSoftShapeCommon(shape);
 		}
 		else if (colShapeHandle.GetShapeType() == ShapeType::SoftbodySegments)
 		{
-			const auto shape = world.GetShapeReference<SoftbodySegmentsShapeRef>(colShapeHandle);
+			const auto shape = world.GetSoftbodySegmentsShapeRef(colShapeHandle);
 			DrawSoftShapeCommon(shape);
 			Row("Segments", "%u", shape.GetSegmentCount());
 		}
 		else if (colShapeHandle.GetShapeType() == ShapeType::SoftbodyTriangles)
 		{
-			const auto shape = world.GetShapeReference<SoftbodyTrianglesShapeRef>(colShapeHandle);
+			const auto shape = world.GetSoftbodyTrianglesShapeRef(colShapeHandle);
 			DrawSoftShapeCommon(shape);
 			Row("Triangles", "%u", shape.GetTriangleCount());
 
@@ -907,7 +894,7 @@ namespace QuantaRenderer::UI
 			{
 			case ShapeType::Box:
 			{
-				const auto box = world.GetShapeReference<BoxShapeRef>(colShapeHandle);
+				const auto box = world.GetBoxShapeRef(colShapeHandle);
 				ImGui::BeginDisabled(!DrawShapeUsers(box));
 
 				const Math::Vector3 extents = box.GetExtents();
@@ -921,7 +908,7 @@ namespace QuantaRenderer::UI
 			}
 			case ShapeType::Sphere:
 			{
-				const auto sphere = world.GetShapeReference<SphereShapeRef>(colShapeHandle);
+				const auto sphere = world.GetSphereShapeRef(colShapeHandle);
 				ImGui::BeginDisabled(!DrawShapeUsers(sphere));
 
 				float radius = sphere.GetRadius();
@@ -933,7 +920,7 @@ namespace QuantaRenderer::UI
 			}
 			case ShapeType::Capsule:
 			{
-				const auto capsule = world.GetShapeReference<CapsuleShapeRef>(colShapeHandle);
+				const auto capsule = world.GetCapsuleShapeRef(colShapeHandle);
 				ImGui::BeginDisabled(!DrawShapeUsers(capsule));
 
 				float radius = capsule.GetRadius();
@@ -950,21 +937,21 @@ namespace QuantaRenderer::UI
 			}
 			case ShapeType::ConvexHull:
 			{
-				const auto hull = world.GetShapeReference<ConvexHullShapeRef>(colShapeHandle);
+				const auto hull = world.GetConvexHullShapeRef(colShapeHandle);
 				DrawShapeUsers(hull);
 				Row("Shape", "Convex hull  %d vertices, %d faces, %d edges", hull.GetVertexCount(), hull.GetFaceCount(), hull.GetEdgeCount());
 				break;
 			}
 			case ShapeType::TriangleMesh:
 			{
-				const auto mesh = world.GetShapeReference<TriangleMeshShapeRef>(colShapeHandle);
+				const auto mesh = world.GetTriangleMeshShapeRef(colShapeHandle);
 				DrawShapeUsers(mesh);
 				Row("Shape", "Triangle mesh  %u vertices, %u triangles", mesh.GetVertexCount(), mesh.GetTriangleCount());
 				break;
 			}
 			case ShapeType::HeightField:
 			{
-				const auto field = world.GetShapeReference<HeightFieldShapeRef>(colShapeHandle);
+				const auto field = world.GetHeightFieldShapeRef(colShapeHandle);
 				DrawShapeUsers(field);
 				Row("Shape", "Height field  %u x %u samples, %u triangles", field.GetCountX(), field.GetCountZ(), field.GetTriangleCount());
 				break;
@@ -980,17 +967,17 @@ namespace QuantaRenderer::UI
 		if (ImGui::SliderInt("Layer", &layer, 0, 31, "%d", ImGuiSliderFlags_AlwaysClamp))
 			collider.SetLayer((uint8_t)layer);
 
-		bool isTrigger = collider.GetIsTrigger();
+		bool isTrigger = collider.IsTrigger();
 		if (ImGui::Checkbox("Trigger", &isTrigger))
-			collider.SetIsTrigger(isTrigger);
+			collider.SetTrigger(isTrigger);
 	}
 
 	void InspectorPanel::DrawSurfaceMaterial(Quanta::PhysicsWorld& world, const Quanta::ColliderHandle& handle)
 	{
 		using namespace Quanta;
 
-		const SurfaceMaterialHandle materialHandle = world.colliders.colliders[handle].surfaceMaterial;
-		if (!world.surfaceMaterials.MaterialExists(materialHandle))
+		const SurfaceMaterialHandle materialHandle = world.GetColliderRef(handle).GetSurfaceMaterial();
+		if (!world.SurfaceMaterialExists(materialHandle))
 			return;
 
 		ImGui::SeparatorText("Surface material");
@@ -1003,7 +990,7 @@ namespace QuantaRenderer::UI
 			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "Shared: changes apply to all %d colliders.", users);
 
 		// Read and written through the world.
-		SurfaceMaterialDescription desc = world.GetDescription(materialHandle);
+		SurfaceMaterialDescription desc = world.GetSurfaceMaterialDescription(materialHandle);
 
 		bool changed = false;
 		changed |= ImGui::DragFloat("Static friction", &desc.staticFriction, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1015,6 +1002,6 @@ namespace QuantaRenderer::UI
 		changed |= CombineCombo("Rolling Resistance combine", desc.rollingCombine);
 
 		if (changed)
-			world.Update(materialHandle, desc);
+			world.UpdateSurfaceMaterial(materialHandle, desc);
 	}
 }

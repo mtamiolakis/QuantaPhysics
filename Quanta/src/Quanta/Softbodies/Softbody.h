@@ -426,12 +426,12 @@ namespace Quanta
 		// Gets a readonly view in the softbody data.
 		SoftbodyView GetView() const
 		{
-			const size_t particleCount = particles.size();
+			const int particleCount = (int)particles.size();
 
 			// Tetrahedra from the volume constraints, or the elasticity constraints for bodies without them.
 			const uint32_t* tets = nullptr;
-			size_t tetStride = sizeof(TetrahedronVolumeConstraint);
-			size_t tetCount = tetrahedronVolumeConstraints.size();
+			int tetStride = sizeof(TetrahedronVolumeConstraint);
+			int tetCount = (int)tetrahedronVolumeConstraints.size();
 
 			if (tetCount > 0)
 				tets = &tetrahedronVolumeConstraints[0].a;
@@ -439,14 +439,14 @@ namespace Quanta
 			{
 				tets = &tetrahedronElasticityConstraints[0].a;
 				tetStride = sizeof(TetrahedronElasticityConstraint);
-				tetCount = tetrahedronElasticityConstraints.size();
+				tetCount = (int)tetrahedronElasticityConstraints.size();
 			}
 
 			return SoftbodyView{
-				SoftbodyView::StridedArrayView(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
-				SoftbodyView::StridedArrayView(prevPos.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(vel.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(tets, tetStride, tetCount)
+				Collections::StridedSpan<Math::Vector3>(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
+				Collections::StridedSpan<Math::Vector3>(prevPos.data(), sizeof(Math::Vector3), particleCount),
+				Collections::StridedSpan<Math::Vector3>(vel.data(), sizeof(Math::Vector3), particleCount),
+				Collections::StridedSpan<uint32_t>(tets, tetStride, tetCount)
 			};
 		}
 

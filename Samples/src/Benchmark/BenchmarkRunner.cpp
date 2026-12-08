@@ -154,7 +154,8 @@ namespace QuantaRenderer
 		stageSums.clear();
 
 		substeps = world != nullptr ? world->GetWorldOptions().solverSubsteps : 0;
-		workers = world != nullptr ? world->threadPool.GetWorkerCount() : 0;
+		// The pool runs at least one worker (the calling thread).
+		workers = world != nullptr ? (world->GetConfiguration().workerCount > 1 ? world->GetConfiguration().workerCount : 1) : 0;
 
 		state = State::Run;
 	}
@@ -196,9 +197,10 @@ namespace QuantaRenderer
 				jointCount = world->GetJointCount();
 
 				particleCount = 0;
-				for (const Quanta::SoftbodySet& set : world->softbodies.bodySets)
-					for (const Quanta::Softbody& body : set.bodies)
-						particleCount += (int)body.particles.size();
+				world->ForEachSoftbody([&](Quanta::SoftbodyHandle h)
+					{
+						particleCount += world->GetSoftbodyRef(h).ParticleCount();
+					});
 			}
 
 #if defined(QT_PROFILE)

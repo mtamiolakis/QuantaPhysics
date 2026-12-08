@@ -25,11 +25,15 @@ namespace Quanta
 	private:
 		const PhysicsWorld* world = nullptr;
 		ShapeFeature feature = ShapeFeature::Convex;
-		int index = -1;                                 // The triangle, particle or segment hit
+		int index = -1;                                 // The triangle, shape particle or segment hit, in the shape
 		Math::Vector3 barycentric = Math::Vector3::Zero();   // barycentric weights for the hit element
 
 		// Asserts, and returns false, if the collider has changed since this query happened.
 		bool IsColliderUnchanged() const;
+
+		// The hit's softbody particles: 1 for particles, 2 for segments, 3 for triangles.
+		// Asserts, and returns 0, for other hits.
+		int GetSoftbodyParticles(int outParticles[3]) const;
 
 	protected:
 		ColliderHandle collider;
@@ -88,9 +92,9 @@ namespace Quanta
 			return valid ? index : -1;
 		}
 
-		// Softbody particle hits.
+		// Softbody particle hits: the particle's index in the shape (see the shape ref's ToSoftbodyParticleIndex).
 		// Asserts, and returns -1, otherwise.
-		int GetParticleIndex() const
+		int GetShapeParticleIndex() const
 		{
 			QT_ASSERT(feature == ShapeFeature::SoftParticle, "The hit isn't on a particle");
 			return feature == ShapeFeature::SoftParticle ? index : -1;
@@ -131,10 +135,6 @@ namespace Quanta
 		}
 
 		// --- Helpers, computed on request, when needed ---
-
-		// The hit's particles, in the softbody: 1 for particles, 2 for segments, 3 for triangles.
-		// Asserts, and returns 0, for other hits.
-		int GetParticles(int outParticles[3]) const;
 
 		// The velocity of the hit point.
 		Math::Vector3 GetPointVelocity() const;

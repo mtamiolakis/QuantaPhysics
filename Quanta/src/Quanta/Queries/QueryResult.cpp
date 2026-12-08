@@ -19,12 +19,12 @@ namespace Quanta
 		return unchanged;
 	}
 
-	int QueryResult::GetParticles(int outParticles[3]) const
+	int QueryResult::GetSoftbodyParticles(int outParticles[3]) const
 	{
 		if (!IsColliderUnchanged())
 			return 0;
 
-		const int count = GetColliderElementParticles(*world, collider, feature, index, outParticles);
+		const int count = GetColliderElementSoftbodyParticles(*world, collider, feature, index, outParticles);
 		QT_ASSERT(count > 0, "The hit isn't on a softbody");
 		return count;
 	}
@@ -49,7 +49,7 @@ namespace Quanta
 			const Softbody& body = world->softbodies.GetInternalSoftbody(SoftbodyHandle(owner.GetOwnerHandle()));
 
 			int particles[3];
-			const int count = GetParticles(particles);
+			const int count = GetSoftbodyParticles(particles);
 			const Math::Vector3 weights = GetBarycentric();
 			const float w[3] = { weights.x, weights.y, weights.z };
 

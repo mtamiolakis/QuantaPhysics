@@ -624,6 +624,15 @@ namespace Quanta
 			return res;
 		}
 
+		// Calls f(JointHandle) for every joint.
+		// Don't modify the joint collection inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			for (const JointSet& set : jointSets)
+				set.ForEach(f);
+		}
+
 		/// <summary>
 		/// Removes all joints from the collection.
 		/// </summary>

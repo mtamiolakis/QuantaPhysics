@@ -81,10 +81,10 @@ namespace QuantaRenderer::Demos
 		ballLoaded = LoadBall();
 		if (ballLoaded)
 		{
-			ball = physicsWorld.Add(ballDescription, Math::Pose(kBallCenter, Math::Quaternion::Identity()));
+			ball = physicsWorld.AddSoftbody(ballDescription, Math::Pose(kBallCenter, Math::Quaternion::Identity()));
 
 			// The surface, for the surface collider and the 'surface only' filter, and the particles' radius from its edges.
-			const SoftbodyRef ref = physicsWorld.GetReference(ball);
+			const SoftbodyRef ref = physicsWorld.GetSoftbodyRef(ball);
 			std::vector<uint32_t> surfaceTriangles;
 			ref.ComputeSurfaceTriangles(surfaceTriangles);
 			ref.ComputeTriangleParticles(surfaceTriangles, ballSurfaceParticles);   // In index order: sorted
@@ -103,9 +103,9 @@ namespace QuantaRenderer::Demos
 		// Static colliders: no body, the pose is the world pose. Rotated, so the tests see every orientation.
 		auto addStatic = [&](const auto& shape, const Math::Vector3& position, const Math::Vector3& euler, bool isTrigger)
 		{
-			const ShapeHandle handle = physicsWorld.Add(shape);
+			const ShapeHandle handle = Utilities::AddShape(&physicsWorld, shape);
 			const Math::Pose pose(position, Math::Quaternion::Euler(euler.x, euler.y, euler.z));
-			sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger, isTrigger? kTriggerColor : kSceneColor });
+			sceneColliders.push_back({ physicsWorld.AddCollider(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger, isTrigger? kTriggerColor : kSceneColor });
 		};
 
 		// A ring of eight shapes around the ball, alternating types.
@@ -162,9 +162,9 @@ namespace QuantaRenderer::Demos
 
 		UnloadModel(floorModel);
 
-		const ShapeHandle handle = physicsWorld.Add(desc);
+		const ShapeHandle handle = physicsWorld.AddTriangleMeshShape(desc);
 		const Math::Pose pose(kFloorPos, qm::Quaternion::Identity());
-		sceneColliders.push_back({ physicsWorld.Add(ColliderDescription(handle, pose, 0, 0, false)), false, kFloorColor });
+		sceneColliders.push_back({ physicsWorld.AddCollider(ColliderDescription(handle, pose, 0, 0, false)), false, kFloorColor });
 	}
 
 	bool Overlaps::LoadBall()
@@ -196,38 +196,51 @@ namespace QuantaRenderer::Demos
 		// Replace the collider and its shape: a dynamic shape belongs to one collider.
 		if (ballCollider.IsValid())
 		{
-			physicsWorld.Remove(ballCollider);
-			physicsWorld.Remove(ballShape);
+			physicsWorld.RemoveCollider(ballCollider);
+			physicsWorld.RemoveShape(ballShape);
 		}
 
 		switch (type)
 		{
 		case BallCollider::AllParticles:
-			ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, ballParticleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, ballParticleRadius));
 			break;
 		case BallCollider::SurfaceParticles:
-			ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, ballSurfaceParticles, ballParticleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, ballSurfaceParticles, ballParticleRadius));
 			break;
 		case BallCollider::SurfaceTriangles:
-			ballShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(ball, ballParticleRadius));
+			ballShape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(ball, ballParticleRadius));
 			break;
 		}
 
-		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
+		ballCollider = physicsWorld.AddCollider(ColliderDescription(ball, ballShape));
 	}
 
-	float Overlaps::ColliderRadius() const
+	float Overlaps::ColliderRadius()
 	{
 		if (!ballLoaded)
 			return 0.0f;
 
 		// The radius the shape uses: the particles' radius, or the triangles' thickness.
 		float radius = 0.0f;
-		physicsWorld.shapes.VisitDynamic(ballShape, [&](const auto& shape) { radius = shape.GetRadius(); });
+
+		switch (ballColliderType)
+		{
+		case BallCollider::AllParticles:
+			radius = physicsWorld.GetSoftbodyParticlesShapeRef(ballShape).GetRadius();
+			break;
+		case BallCollider::SurfaceParticles:
+			radius = physicsWorld.GetSoftbodyParticlesShapeRef(ballShape).GetRadius();
+			break;
+		case BallCollider::SurfaceTriangles:
+			radius = physicsWorld.GetSoftbodyTrianglesShapeRef(ballShape).GetRadius();
+			break;
+		}
+
 		return radius;
 	}
 
-	float Overlaps::QueryParticleRadius() const
+	float Overlaps::QueryParticleRadius()
 	{
 		return useColliderRadius ? ColliderRadius() : particleRadius;
 	}
@@ -273,7 +286,7 @@ namespace QuantaRenderer::Demos
 			if (!ballLoaded || !queryParticles)
 				return;
 
-			const SoftbodyRef ref = physicsWorld.GetReference(ball);
+			const SoftbodyRef ref = physicsWorld.GetSoftbodyRef(ball);
 			ref.QueryParticles(shape, pose, QueryParticleRadius(), overlappedParticles);
 
 			// The query has no surface option: keep only the surface particles here.
@@ -379,19 +392,6 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void Overlaps::DrawBallWireframe(Color color) const
-	{
-		// GetReference isn't const in the engine, but this only reads.
-		const Quanta::SoftbodyRef ref = const_cast<Quanta::PhysicsWorld&>(physicsWorld).GetReference(ball);
-
-		const Quanta::Particle* particles = ref.GetInternalParticles();
-		const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
-		const int edgeCount = ref.DistanceConstraintCount();
-
-		for (int i = 0; i < edgeCount; i++)
-			DrawLine3D(ToRaylib(particles[edges[i].a].pos), ToRaylib(particles[edges[i].b].pos), color);
-	}
-
 	void Overlaps::DrawDemoDebug()
 	{
 		DrawProbe(hits.empty() ? LIME : kHitColor);
@@ -445,11 +445,11 @@ namespace QuantaRenderer::Demos
 		ImGui::Text("Overlapping: %d collider%s", (int)hits.size(), hits.size() == 1 ? "" : "s");
 		for (Quanta::ColliderHandle c : hits)
 		{
-			const Quanta::Collider& col = physicsWorld.colliders.colliders[c];
-			if (col.owner.GetOwnerType() == Quanta::OwnerType::Softbody)
+			const Quanta::ColliderRef col = physicsWorld.GetColliderRef(c);
+			if (col.GetColliderOwnerType() == Quanta::OwnerType::Softbody)
 				ImGui::BulletText("%d  Softbody", (int)c);
 			else
-				ImGui::BulletText("%d  %s%s", (int)c, ShapeName(col.shape.GetShapeType()), col.GetIsTrigger() ? " (trigger)" : "");
+				ImGui::BulletText("%d  %s%s", (int)c, ShapeName(col.GetShape().GetShapeType()), col.IsTrigger() ? " (trigger)" : "");
 		}
 
 		ImGui::SeparatorText("Softbody");
