@@ -57,7 +57,7 @@ namespace Quanta
 		return true;
 	}
 
-	bool TriangleMeshShapeRef::GetTriangleIndices(int triangle, int& i0, int& i1, int& i2) const
+	bool TriangleMeshShapeRef::GetTriangleVertices(int triangle, int& vertexIndex0, int& vertexIndex1, int& vertexIndex2) const
 	{
 		QT_ASSERT(triangle >= 0 && triangle < GetTriangleCount(), "Triangle mesh triangle index out of range");
 		if (triangle < 0 || triangle >= GetTriangleCount())
@@ -65,9 +65,9 @@ namespace Quanta
 
 		uint32_t v0, v1, v2;
 		physicsWorld->shapes.Get<TriangleMesh>(handle).TriangleVertices((uint32_t)triangle, v0, v1, v2);
-		i0 = (int)v0;
-		i1 = (int)v1;
-		i2 = (int)v2;
+		vertexIndex0 = (int)v0;
+		vertexIndex1 = (int)v1;
+		vertexIndex2 = (int)v2;
 		return true;
 	}
 
