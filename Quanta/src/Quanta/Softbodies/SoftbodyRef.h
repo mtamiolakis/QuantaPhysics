@@ -51,13 +51,36 @@ namespace Quanta
 
 		bool IsValid() const;
 
+		/// <summary>
+		/// Gets if the particle is pinned in place.
+		/// </summary>
+		/// <returns>true if particle is pinned, false otherwise.</returns>
 		bool IsPinned() const;
 
-		// Use 0 for pinning the particle in place.
-		void SetInvMass(float invMass) const;
+		/// <summary>
+		/// Pins/Unpins a particle.
+		/// Pinning stops the particle where it is. 
+		/// Unpinning gives it back its mass and keeps its velocity.
+		/// </summary>
+		/// <param name="pinned">set to true to pin, false to unpin.</param>
+		void SetPinned(bool pinned) const;
 
-		float GetInvMass() const;
+		/// <summary>
+		/// Gets the mass the particle has.
+		/// </summary>
+		/// <returns>the particle's mass.</returns>
+		float GetMass() const;
 
+		/// <summary>
+		/// Changes the mass of the particle.
+		/// </summary>
+		/// <param name="mass">The new mass of the particle.</param>
+		void SetMass(float mass) const;
+
+		/// <summary>
+		/// Gets the particle's position.
+		/// </summary>
+		/// <returns>the particle's position.</returns>
 		Math::Vector3 GetPosition() const;
 
 		// Moves the particle at the given 'position'. Queries see the new position after the next step.

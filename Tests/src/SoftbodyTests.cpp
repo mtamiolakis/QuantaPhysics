@@ -15,7 +15,7 @@ namespace
 		SoftbodyDescription desc;
 		const Vector3 corners[4] = { Vector3(0.0f, 0.0f, 0.0f), Vector3(size, 0.0f, 0.0f), Vector3(0.0f, size, 0.0f), Vector3(0.0f, 0.0f, size) };
 		for (const Vector3& c : corners)
-			desc.particles.push_back({ c, 4.0f / mass });
+			desc.particles.push_back({ c, mass / 4.0f });
 
 		const int edges[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 		for (const auto& e : edges)
@@ -31,7 +31,7 @@ namespace
 		SoftbodyDescription desc;
 		desc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
 		for (int i = 0; i < count; i++)
-			desc.particles.push_back({ Vector3(i * spacing, 0.0f, 0.0f), i == 0 ? 0.0f : 1.0f / particleMass });
+			desc.particles.push_back({ Vector3(i * spacing, 0.0f, 0.0f), particleMass, i == 0 });
 		for (int i = 0; i + 1 < count; i++)
 			desc.distanceConstraints.push_back({ i, i + 1, spacing, 0 });
 		return desc;
