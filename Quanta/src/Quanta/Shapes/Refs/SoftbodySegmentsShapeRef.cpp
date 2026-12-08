@@ -14,28 +14,35 @@ namespace Quanta
 		return ShapeRefBase::IsValid(ShapeType::SoftbodySegments);
 	}
 
-	uint32_t SoftbodySegmentsShapeRef::GetSegmentCount() const
+	int SoftbodySegmentsShapeRef::GetSegmentCount() const
 	{
-		return IsValid() ? physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).SegmentCount() : 0;
+		return IsValid() ? (int)physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).SegmentCount() : 0;
 	}
 
-	bool SoftbodySegmentsShapeRef::GetSegmentParticles(uint32_t segment, uint32_t& shapeParticleIndex0, uint32_t& shapeParticleIndex1) const
+	bool SoftbodySegmentsShapeRef::GetSegmentParticles(int segment, int& shapeParticleIndex0, int& shapeParticleIndex1) const
 	{
-		QT_ASSERT(segment < GetSegmentCount(), "Soft segment index out of range");
-		if (segment >= GetSegmentCount())
+		QT_ASSERT(segment >= 0 && segment < GetSegmentCount(), "Soft segment index out of range");
+		if (segment < 0 || segment >= GetSegmentCount())
 			return false;
 
-		physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).SegmentEnds(segment, shapeParticleIndex0, shapeParticleIndex1);
+		uint32_t v0, v1;
+		physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).SegmentEnds((uint32_t)segment, v0, v1);
+		shapeParticleIndex0 = (int)v0;
+		shapeParticleIndex1 = (int)v1;
 		return true;
 	}
 
-	bool SoftbodySegmentsShapeRef::AddSegment(uint32_t softbodyParticleIndex0, uint32_t softbodyParticleIndex1) const
+	bool SoftbodySegmentsShapeRef::AddSegment(int softbodyParticleIndex0, int softbodyParticleIndex1) const
 	{
-		const uint32_t pair[2] = { softbodyParticleIndex0, softbodyParticleIndex1 };
+		QT_ASSERT(softbodyParticleIndex0 >= 0 && softbodyParticleIndex1 >= 0, "Softbody particle index out of range");
+		if (softbodyParticleIndex0 < 0 || softbodyParticleIndex1 < 0)
+			return false;
+
+		const uint32_t pair[2] = { (uint32_t)softbodyParticleIndex0, (uint32_t)softbodyParticleIndex1 };
 		return AddSegments({ pair, 2 }) == 1;
 	}
 
-	uint32_t SoftbodySegmentsShapeRef::AddSegments(Collections::Span<uint32_t> softbodyParticleIndexPairs) const
+	int SoftbodySegmentsShapeRef::AddSegments(Collections::Span<uint32_t> softbodyParticleIndexPairs) const
 	{
 		if (!CanEdit())
 			return 0;
@@ -43,15 +50,20 @@ namespace Quanta
 		const uint32_t count = physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).AddSegments(softbodyParticleIndexPairs, GetBodyView());
 		if (count > 0)
 			OnEdited();
-		return count;
+		return (int)count;
 	}
 
-	bool SoftbodySegmentsShapeRef::RemoveSegment(uint32_t segment) const
+	bool SoftbodySegmentsShapeRef::RemoveSegment(int segment) const
 	{
-		return RemoveSegments({ &segment, 1 }) == 1;
+		QT_ASSERT(segment >= 0, "Soft segment index out of range");
+		if (segment < 0)
+			return false;
+
+		const uint32_t index = (uint32_t)segment;
+		return RemoveSegments({ &index, 1 }) == 1;
 	}
 
-	uint32_t SoftbodySegmentsShapeRef::RemoveSegments(Collections::Span<uint32_t> segments) const
+	int SoftbodySegmentsShapeRef::RemoveSegments(Collections::Span<uint32_t> segments) const
 	{
 		if (!CanEdit())
 			return 0;
@@ -59,7 +71,7 @@ namespace Quanta
 		const uint32_t count = physicsWorld->shapes.Get<SoftbodySegmentsShape>(handle).RemoveSegments(segments, GetBodyView());
 		if (count > 0)
 			OnEdited();
-		return count;
+		return (int)count;
 	}
 
 	const DynamicShapeCore* SoftbodySegmentsShapeRef::GetCore() const

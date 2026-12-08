@@ -27,7 +27,7 @@ namespace Quanta
 
 		// How many colliders use the shape. 
 		// Above 1, it's read-only.
-		uint32_t GetColliderCount() const;
+		int GetColliderCount() const;
 
 	protected:
 		ShapeRefBase() : handle(), physicsWorld(nullptr) {}
