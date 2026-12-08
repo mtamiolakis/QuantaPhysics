@@ -768,7 +768,7 @@ namespace QuantaRenderer::Demos
 				ray.position.z + grabDistance * ray.direction.z);
 
 			// The constructor puts the world in end B.
-			physicsWorld.GetDistanceJointRef(grabJoint).SetAnchorB(grabTarget);
+			physicsWorld.GetDistanceJointRef(grabJoint).SetConnectedAnchor(grabTarget);
 		}
 
 		Quanta::Math::Vector3 GrabbedPoint()

@@ -174,8 +174,8 @@ namespace Quanta
 			JointSet& activeSet = GetActiveSet();
 			JointHandle handle = JointHandle(idPool.Get());
 
-			const DistanceJointEnd& a = desc.GetEndA();
-			const DistanceJointEnd& b = desc.GetEndB();
+			const DistanceJointEnd& a = desc.GetEnd();
+			const DistanceJointEnd& b = desc.GetConnectedEnd();
 			const DistanceJointSettings settings = { desc.minDistance, desc.maxDistance, desc.compliance, desc.damping };
 
 			// Rigid anchors are given relative to the body's origin: the solver works in the mass frame. World anchors stay as they are.

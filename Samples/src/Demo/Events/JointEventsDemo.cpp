@@ -186,8 +186,8 @@ namespace QuantaRenderer::Demos
 		if (!joints[distanceJoint])
 		{
 			Quanta::DistanceJointRef jointRef = physicsWorld.GetDistanceJointRef(distanceJoint);
-			Quanta::RigidbodyRef bodyA = physicsWorld.GetRigidbodyRef(jointRef.GetEndA().rigidbody);
-			Quanta::RigidbodyRef bodyB = physicsWorld.GetRigidbodyRef(jointRef.GetEndB().rigidbody);
+			Quanta::RigidbodyRef bodyA = physicsWorld.GetRigidbodyRef(jointRef.GetEnd().rigidbody);
+			Quanta::RigidbodyRef bodyB = physicsWorld.GetRigidbodyRef(jointRef.GetConnectedEnd().rigidbody);
 
 			DrawLine3D(ToRaylib(bodyA.GetPosition()), ToRaylib(bodyB.GetPosition()), ORANGE);
 		}

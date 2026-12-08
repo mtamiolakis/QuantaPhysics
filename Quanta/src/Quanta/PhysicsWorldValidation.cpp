@@ -191,7 +191,7 @@ namespace Quanta
 	void PhysicsWorld::Validate(const DistanceJointDescription& desc)
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
-		const DistanceJointEnd* ends[2] = { &desc.GetEndA(), &desc.GetEndB() };
+		const DistanceJointEnd* ends[2] = { &desc.GetEnd(), &desc.GetConnectedEnd() };
 		for (const DistanceJointEnd* end : ends)
 		{
 			QT_ASSERT(IsFinite(end->anchor), "A distance joint's anchor must be finite");
@@ -208,8 +208,8 @@ namespace Quanta
 			}
 		}
 
-		const DistanceJointEnd& a = desc.GetEndA();
-		const DistanceJointEnd& b = desc.GetEndB();
+		const DistanceJointEnd& a = desc.GetEnd();
+		const DistanceJointEnd& b = desc.GetConnectedEnd();
 		QT_ASSERT(!(a.kind == DistanceJointEnd::Kind::Rigidbody && b.kind == DistanceJointEnd::Kind::Rigidbody && a.rigidbody == b.rigidbody),
 			"A distance joint connects a rigidbody to itself");
 		QT_ASSERT(!(a.kind == DistanceJointEnd::Kind::Particle && b.kind == DistanceJointEnd::Kind::Particle && a.softbody == b.softbody && a.particle == b.particle),
@@ -533,7 +533,7 @@ namespace Quanta
 				}
 			};
 
-		if (immovable(desc.GetEndA()) && immovable(desc.GetEndB()))
+		if (immovable(desc.GetEnd()) && immovable(desc.GetConnectedEnd()))
 			QT_LOG_WARNING("Distance joint: neither end can move (the world, kinematic rigidbodies or pinned particles), so the joint has no effect");
 #endif
 	}
