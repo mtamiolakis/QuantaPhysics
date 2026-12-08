@@ -50,11 +50,26 @@ namespace Quanta
 
 		bool IsValid() const;
 
+		bool IsPinned() const;
+
+		// Use 0 for pinning the particle in place.
 		void SetInvMass(float invMass) const;
 
 		float GetInvMass() const;
 
 		Math::Vector3 GetPosition() const;
+
+		// Moves the particle at the given 'position'. Queries see the new position after the next step.
+		void SetPosition(const Math::Vector3& position) const;
+
+		Math::Vector3 GetVelocity() const;
+
+		void SetVelocity(const Math::Vector3& velocity) const;
+
+		// Only for pinned particles.
+		// Sets the velocity that moves the particle to the target over the next step of dt.
+		// The velocity is kept afterwards, so call it every step while the particle should follow a path.
+		void MovePinned(const Math::Vector3& target, float dt) const;
 
 		// Applies 'force' (N, world space) to this particle for the next step. Ignored if the particle is pinned.
 		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
@@ -256,6 +271,14 @@ namespace Quanta
 		void SetGravityScale(float gravityScale) const;
 		
 		void StopMotion() const;
+
+		// Moves every pinned particle by the given rigid transform over the next step of dt (same as ParticleRef::MovePinned, but acts on all particles).
+		// To follow a pose: transform = newPose * oldPose.Inverse().
+		void MovePinnedParticles(const Math::Pose& transform, float dt) const;
+
+		// Moves the given pinned particles by the given rigid transform over the next step of dt (same as ParticleRef::MovePinned, but acts on all particles).
+		// To follow a pose: transform = newPose * oldPose.Inverse().
+		void MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, float dt) const;
 
 		int ParticleCount() const;
 

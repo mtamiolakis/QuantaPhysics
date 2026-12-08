@@ -600,8 +600,15 @@ namespace Quanta
 
 		for (int p = 0; p < body.particles.size(); p++)
 		{
+			// Store current position
+			body.prevPos[p] = body.particles[p].pos;
+
+			// Pinned particles are affected only by the velocity they have
 			if (body.particles[p].invMass == 0)
+			{
+				body.particles[p].pos += h * body.vel[p];
 				continue;
+			}
 
 			body.vel[p] += bodyDeltaVelocity;
 			if (hasParticleForces)
@@ -617,9 +624,6 @@ namespace Quanta
 			// Apply velocity damping
 			// exp(-c h), approximated by 1 / (1 + c h), which stays stable for any c and h.
 			body.vel[p] = (1.0f / (1.0f + h * body.particleDamping)) * body.vel[p];
-
-			// Store current position
-			body.prevPos[p] = body.particles[p].pos;
 
 			body.particles[p].pos += h * body.vel[p];
 		}
@@ -1202,16 +1206,14 @@ namespace Quanta
 		const float damping = std::max(0.0f, 1.0f - body.particleDamping * h);
 		const float scale = damping * invH;
 
-		float largestSqr = 0.0f;
 		for (int p = 0; p < body.particles.size(); p++)
 		{
-			const Math::Vector3 v = scale * (body.particles[p].pos - body.prevPos[p]);
-			body.vel[p] = v;
+			// Pinned particles continue with the same velocity they have
+			if (body.particles[p].invMass == 0)
+				continue;
 
-			largestSqr = std::max(largestSqr, v.LengthSqr());
+			body.vel[p] = scale * (body.particles[p].pos - body.prevPos[p]);
 		}
-
-		//body.largestParticleVelocity = std::sqrt(largestSqr);
 	}
 
 	// --- Constraint Position Solve ---

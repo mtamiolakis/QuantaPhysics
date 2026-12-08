@@ -45,6 +45,7 @@ namespace Quanta
 	{
 		const PhysicsWorldOptions& options = physicsWorld->GetWorldOptions();
 		physicsWorld->colliders.UpdateRigidbodyColliders(handle, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 	}
 
 	// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
@@ -96,6 +97,35 @@ namespace Quanta
 			vel.angularVel = Math::Vector3::Zero();
 		}
 
+		WakeUp();
+	}
+
+	void RigidbodyRef::MoveKinematic(const Math::Pose& target, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(target), "The target pose must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+		QT_ASSERT(!IsValid() || IsKinematic(), "MoveKinematic needs a kinematic body");
+
+		if (!IsValid() || !IsKinematic() || dt <= 0.0f)
+			return;
+
+		const Math::Pose targetMass = target * physicsWorld->rigidbodies.GetInternalLocalMassPose(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+
+		// The shortest rotation from now to the target
+		Math::Quaternion dq = targetMass.rotation * state.rotation.Conjugate();
+		if (dq.w < 0.0f)
+			dq = Math::Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
+
+		const Math::Vector3 axis(dq.x, dq.y, dq.z);
+		const float sinHalf = axis.Length();
+		const Math::Vector3 rotation = sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf) : 2.0f * axis;
+
+		RigidbodyVelocity& velocity = physicsWorld->rigidbodies.GetInternalVelocity(handle);
+		velocity.linearVel = (targetMass.position - state.position) / dt;
+		velocity.angularVel = rotation / dt;
+
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -273,6 +303,7 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 	}
 
 	Math::Pose RigidbodyRef::GetPose() const
@@ -389,6 +420,7 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel = vel;
 
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -427,6 +459,7 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel = angVel;
 
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -669,6 +702,7 @@ namespace Quanta
 
 		// v += impulse / mass
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += ConstraintSolvers::ApplyInverseMass(state, impulse);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 
 		if (wake)
 			WakeUp();
@@ -687,6 +721,7 @@ namespace Quanta
 
 		// w += I^-1 * impulse
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += ConstraintSolvers::ApplyInverseInertia(state, impulse);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 
 		if (wake)
 			WakeUp();

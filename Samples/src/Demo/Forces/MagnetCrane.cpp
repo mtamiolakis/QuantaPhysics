@@ -42,12 +42,11 @@ namespace QuantaRenderer::Demos
 			cableLength = std::clamp(cableLength, 0.5f, 3.0f);
 		}
 
-		// Apply crane pos
-		craneRef.SetPosition({ cranePos, 0.0f, 0.0f });
+		craneRef.MoveKinematic(qm::Pose(qm::Vector3(cranePos, 0.0f, 0.0f), qm::Quaternion::Identity()), dt);
 
-		// The magnet hangs cableLength below the beam. Kinematic, moved by velocity so the held crates are carried along.
+		// The magnet hangs cableLength below the beam.
 		const qm::Vector3 magnetTarget = qm::Vector3(cranePos, 0.0f, 0.0f) + kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
-		magnetRef.SetLinearVelocity((magnetTarget - magnetRef.GetPosition()) * (1.0f / dt));
+		magnetRef.MoveKinematic(qm::Pose(magnetTarget, qm::Quaternion::Identity()), dt);
 
 		// Update field position
 		if (magnetEnabled)
