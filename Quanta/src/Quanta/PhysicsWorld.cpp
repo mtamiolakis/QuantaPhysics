@@ -95,6 +95,24 @@ namespace Quanta
 			return radius;
 		}
 
+		const DynamicShapeCore& SoftShapeCore(const ShapeCollection& shapes, const ShapeHandle& shape)
+		{
+			const DynamicShapeCore* core = nullptr;
+			shapes.VisitDynamic(shape, [&](const auto& soft) { core = &soft.core; });
+			QT_ASSERT(core != nullptr, "Not a soft shape");
+			return *core;
+		}
+
+		// Particle contacts store the softbody's particle index: report the shape's own, like segments and triangles.
+		void ToShapeParticle(ContactFeature& feature, const DynamicShapeCore& core)
+		{
+			if (feature.feature != ShapeFeature::SoftParticle)
+				return;
+
+			const uint32_t point = core.PointOfParticle((uint32_t)feature.index);
+			feature.index = point == UINT32_MAX ? -1 : (int)point;
+		}
+
 		int SoftPointCount(const SoftContactConstraint& record)
 		{
 			int count = 0;
@@ -155,7 +173,7 @@ namespace Quanta
 
 		// The record's points of element type T, from the rigid collider to the soft one.
 		template <typename T>
-		int FillRigidSoftPoints(const PhysicsWorld& world, const ColliderHandle mesh, const ContactConstraintSet& set, const SoftContactConstraint& record,
+		int FillRigidSoftPoints(const PhysicsWorld& world, const ColliderHandle mesh, const DynamicShapeCore& softCore, const ContactConstraintSet& set, const SoftContactConstraint& record,
 			const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies, const float invH, ContactPointInfo* outPoints, const int capacity)
 		{
 			const ContactRange range = record.ranges[SoftElementTypeIndex(T::Type)];
@@ -174,6 +192,7 @@ namespace Quanta
 				info.separation = Math::Vector3::Dot(p.onSoft - p.onRigid, p.normal);
 				info.normalImpulse = p.totalCorrectionLambda * invH;
 				info.featureB = p.softFeature;
+				ToShapeParticle(info.featureB, softCore);
 
 				// A mesh side names the triangle the point is on.
 				if (mesh.IsValid())
@@ -245,7 +264,8 @@ namespace Quanta
 		// An element's A side can belong to either collider: its owner says which.
 		template <typename T>
 		int FillSoftSoftPoints(const ContactConstraintSet& set, const SoftContactConstraint& record, const SoftbodyCollection& softbodies,
-			const OwnerHandle firstOwner, const float firstRadius, const float secondRadius, const float invH, ContactPointInfo* outPoints, const int capacity)
+			const OwnerHandle firstOwner, const DynamicShapeCore& firstCore, const DynamicShapeCore& secondCore,
+			const float firstRadius, const float secondRadius, const float invH, ContactPointInfo* outPoints, const int capacity)
 		{
 			const ContactRange range = record.ranges[SoftElementTypeIndex(T::Type)];
 			const std::vector<T>& elements = set.GetTypeSet<T>().constraints;
@@ -275,6 +295,8 @@ namespace Quanta
 				info.normalImpulse = p.totalCorrectionLambda * invH;
 				info.featureA = aIsFirst ? p.featureA : p.featureB;
 				info.featureB = aIsFirst ? p.featureB : p.featureA;
+				ToShapeParticle(info.featureA, firstCore);
+				ToShapeParticle(info.featureB, secondCore);
 			}
 
 			return count;
@@ -615,22 +637,25 @@ namespace Quanta
 		{
 			const float firstRadius = SoftShapeRadius(shapes, first.shape);
 			const float secondRadius = SoftShapeRadius(shapes, second.shape);
+			const DynamicShapeCore& firstCore = SoftShapeCore(shapes, first.shape);
+			const DynamicShapeCore& secondCore = SoftShapeCore(shapes, second.shape);
 
 			int count = 0;
-			count += FillSoftSoftPoints<ParticleParticleContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
-			count += FillSoftSoftPoints<ParticleSegmentContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
-			count += FillSoftSoftPoints<ParticleTriangleContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
-			count += FillSoftSoftPoints<SegmentSegmentContactConstraint>(set, record, softbodies, first.owner, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<ParticleParticleContactConstraint>(set, record, softbodies, first.owner, firstCore, secondCore, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<ParticleSegmentContactConstraint>(set, record, softbodies, first.owner, firstCore, secondCore, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<ParticleTriangleContactConstraint>(set, record, softbodies, first.owner, firstCore, secondCore, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
+			count += FillSoftSoftPoints<SegmentSegmentContactConstraint>(set, record, softbodies, first.owner, firstCore, secondCore, firstRadius, secondRadius, invH, outPoints + count, capacity - count);
 			return count;
 		}
 
 		const ColliderHandle rigid = firstIsSoft ? pair.Second() : pair.First();
 		const ColliderHandle mesh = IsMeshShape(colliders.GetInternalCollider(rigid).shape) ? rigid : ColliderHandle();
+		const DynamicShapeCore& softCore = SoftShapeCore(shapes, firstIsSoft ? first.shape : second.shape);
 
 		int count = 0;
-		count += FillRigidSoftPoints<RigidParticleContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
-		count += FillRigidSoftPoints<RigidSegmentContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
-		count += FillRigidSoftPoints<RigidTriangleContactConstraint>(*this, mesh, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+		count += FillRigidSoftPoints<RigidParticleContactConstraint>(*this, mesh, softCore, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+		count += FillRigidSoftPoints<RigidSegmentContactConstraint>(*this, mesh, softCore, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
+		count += FillRigidSoftPoints<RigidTriangleContactConstraint>(*this, mesh, softCore, set, record, rigidbodies, softbodies, invH, outPoints + count, capacity - count);
 
 		// Filled from the rigid collider to the soft one: flip to go from the first to the second.
 		if (firstIsSoft)

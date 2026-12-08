@@ -60,11 +60,8 @@ namespace Quanta
 		if (core == nullptr || softbodyParticleIndex < 0)
 			return -1;
 
-		for (size_t i = 0; i < core->vertices.size(); i++)
-			if (core->vertices[i] == (uint32_t)softbodyParticleIndex)
-				return (int)i;
-
-		return -1;
+		const uint32_t point = core->PointOfParticle((uint32_t)softbodyParticleIndex);
+		return point == UINT32_MAX ? -1 : (int)point;
 	}
 
 	Math::Vector3 SoftShapeRefBase::GetParticlePosition(int shapeParticleIndex) const
