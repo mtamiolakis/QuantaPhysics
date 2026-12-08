@@ -272,6 +272,14 @@ namespace Quanta
 		
 		void StopMotion() const;
 
+		// Moves every pinned particle by the given rigid transform over the next step of dt (same as ParticleRef::MovePinned, but acts on all particles).
+		// To follow a pose: transform = newPose * oldPose.Inverse().
+		void MovePinnedParticles(const Math::Pose& transform, float dt) const;
+
+		// Moves the given pinned particles by the given rigid transform over the next step of dt (same as ParticleRef::MovePinned, but acts on all particles).
+		// To follow a pose: transform = newPose * oldPose.Inverse().
+		void MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, float dt) const;
+
 		int ParticleCount() const;
 
 		int DistanceConstraintCount() const;

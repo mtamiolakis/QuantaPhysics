@@ -115,6 +115,62 @@ namespace Quanta
 		GetInternalBody().StopMotion();
 	}
 
+	void SoftbodyRef::MovePinnedParticles(const Math::Pose& transform, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(transform), "The transform must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+
+		if (!IsValid() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float invDt = 1.0f / dt;
+		bool any = false;
+
+		for (size_t p = 0; p < body.particles.size(); p++)
+		{
+			if (body.particles[p].invMass != 0.0f)
+				continue;
+
+			const Math::Vector3& pos = body.particles[p].pos;
+			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
+			any = true;
+		}
+
+		if (!any)
+			return;
+
+		body.collidersDirty = true;
+		physicsWorld->MarkToWake(handle);
+	}
+
+	void SoftbodyRef::MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(transform), "The transform must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+
+		if (!IsValid() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float invDt = 1.0f / dt;
+
+		for (const uint32_t p : particles)
+		{
+			QT_ASSERT(p < body.particles.size(), "Moving a particle that doesn't exist");
+			QT_ASSERT(p >= body.particles.size() || body.particles[p].invMass == 0.0f, "MovePinnedParticles needs pinned particles");
+
+			if (p >= body.particles.size() || body.particles[p].invMass != 0.0f)
+				continue;
+
+			const Math::Vector3& pos = body.particles[p].pos;
+			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
+		}
+
+		body.collidersDirty = true;
+		physicsWorld->MarkToWake(handle);
+	}
+
 	int SoftbodyRef::ParticleCount() const
 	{
 		if (!IsValid())
