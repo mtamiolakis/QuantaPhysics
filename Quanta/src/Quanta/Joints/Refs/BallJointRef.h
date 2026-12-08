@@ -42,7 +42,7 @@ namespace Quanta
 		void SetLinearDamping(float damping) const;
 
 		// false: the two bodies don't collide while joined.
-		void EnableCollision(bool enabled) const;
+		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- Swing limits ----
 		BallJointDescription::SwingShape GetSwingShape() const;

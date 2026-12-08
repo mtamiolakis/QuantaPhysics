@@ -252,7 +252,7 @@ namespace Quanta
 		GetSettings().damping = damping;
 	}
 
-	void DistanceJointRef::EnableCollision(bool enabled) const
+	void DistanceJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;

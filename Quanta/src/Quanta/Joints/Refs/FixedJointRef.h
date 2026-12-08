@@ -72,7 +72,7 @@ namespace Quanta
 		void SetAngularDamping(float damping) const;
 
 		// false: the two bodies don't collide while joined.
-		void EnableCollision(bool enabled) const;
+		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- State read-outs ----
 

@@ -68,7 +68,7 @@ namespace Quanta
 		void SetDamping(float damping) const;
 
 		// false: the two ends' bodies don't collide while joined (the whole softbody, for a particle end).
-		void EnableCollision(bool enabled) const;
+		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- State read-outs ----
 

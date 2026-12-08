@@ -150,7 +150,7 @@ namespace Quanta
 		physicsWorld->joints.EditJoint<BallJoint>(handle).linearDamping = damping;
 	}
 
-	void BallJointRef::EnableCollision(bool enabled) const
+	void BallJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;
