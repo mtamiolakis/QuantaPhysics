@@ -70,7 +70,7 @@ namespace QuantaRenderer::UI
 		// What every softbody shape shows: its body, particles and self collision, and an editable radius.
 		void DrawSoftShapeCommon(const Quanta::SoftShapeRefBase& shape)
 		{
-			Row("Body", "%d", (int)shape.GetBody());
+			Row("Body", "%d", (int)shape.GetSoftbody());
 			Row("Particles", "%d", shape.GetParticleCount());
 			Row("Self collision", "%s", shape.HasSelfCollision() ? "yes" : "no");
 
@@ -317,20 +317,20 @@ namespace QuantaRenderer::UI
 				joint.SetSwingShape((Quanta::BallJointDescription::SwingShape)shape);
 
 			ImGui::TextDisabled("Swing (tilting the joint's x axis)");
-			JointLimit limit = joint.GetSwingYMin();
-			if (DrawLimit("Around y, min", limit, true, -180.0f, 0.0f)) joint.SetSwingYMin(limit);
-			limit = joint.GetSwingYMax();
-			if (DrawLimit("Around y, max", limit, true, 0.0f, 180.0f)) joint.SetSwingYMax(limit);
-			limit = joint.GetSwingZMin();
-			if (DrawLimit("Around z, min", limit, true, -180.0f, 0.0f)) joint.SetSwingZMin(limit);
-			limit = joint.GetSwingZMax();
-			if (DrawLimit("Around z, max", limit, true, 0.0f, 180.0f)) joint.SetSwingZMax(limit);
+			JointLimit limit = joint.GetMinSwingY();
+			if (DrawLimit("Around y, min", limit, true, -180.0f, 0.0f)) joint.SetMinSwingY(limit);
+			limit = joint.GetMaxSwingY();
+			if (DrawLimit("Around y, max", limit, true, 0.0f, 180.0f)) joint.SetMaxSwingY(limit);
+			limit = joint.GetMinSwingZ();
+			if (DrawLimit("Around z, min", limit, true, -180.0f, 0.0f)) joint.SetMinSwingZ(limit);
+			limit = joint.GetMaxSwingZ();
+			if (DrawLimit("Around z, max", limit, true, 0.0f, 180.0f)) joint.SetMaxSwingZ(limit);
 
 			ImGui::TextDisabled("Twist (about the joint's x axis)");
-			limit = joint.GetTwistMin();
-			if (DrawLimit("Twist min", limit, true, -180.0f, 0.0f)) joint.SetTwistMin(limit);
-			limit = joint.GetTwistMax();
-			if (DrawLimit("Twist max", limit, true, 0.0f, 180.0f)) joint.SetTwistMax(limit);
+			limit = joint.GetMinTwist();
+			if (DrawLimit("Twist min", limit, true, -180.0f, 0.0f)) joint.SetMinTwist(limit);
+			limit = joint.GetMaxTwist();
+			if (DrawLimit("Twist max", limit, true, 0.0f, 180.0f)) joint.SetMaxTwist(limit);
 		}
 
 		void DrawHingeJoint(const Quanta::HingeJointRef& joint)
@@ -515,7 +515,7 @@ namespace QuantaRenderer::UI
 
 		const auto col = world->GetColliderRef(handle);
 
-		switch (col.GetColliderOwnerType())
+		switch (col.GetOwnerType())
 		{
 		case Quanta::OwnerType::Rigidbody:
 			if (world->GetRigidbodyRef(col.GetRigidbody()).IsValid())
