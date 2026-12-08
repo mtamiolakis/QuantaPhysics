@@ -24,21 +24,6 @@
 
 namespace Quanta
 {
-	namespace
-	{
-		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
-		bool AcceptsForce(PhysicsWorld& world, SoftbodyHandle handle, bool wake)
-		{
-			if (world.softbodies.IsSoftbodySleeping(handle))
-			{
-				if (!wake)
-					return false;
-				world.MarkToWake(handle);
-			}
-			return true;
-		}
-	}
-
 	// ========= Softbody Ref ===========
 
 	SoftbodyRef::SoftbodyRef()
@@ -57,6 +42,17 @@ namespace Quanta
 	BodyActivity& SoftbodyRef::GetInternalActivity() const
 	{
 		return physicsWorld->softbodies.GetInternalActivity(handle);
+	}
+
+	bool SoftbodyRef::AcceptsForce(bool wake) const
+	{
+		if (physicsWorld->softbodies.IsSoftbodySleeping(handle))
+		{
+			if (!wake)
+				return false;
+			physicsWorld->MarkToWake(handle);
+		}
+		return true;
 	}
 
 	const SoftbodyHandle& Quanta::SoftbodyRef::GetHandle() const
@@ -452,7 +448,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
 
-		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || !AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetInternalBody();
@@ -473,7 +469,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
 
-		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || !AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetInternalBody();
@@ -709,7 +705,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
 
-		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !SoftbodyRef(handle, physicsWorld).AcceptsForce(wake))
 			return;
 
 		GetParticleBody().AddParticleForce(index, force);
@@ -719,7 +715,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
 
-		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !SoftbodyRef(handle, physicsWorld).AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetParticleBody();

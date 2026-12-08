@@ -69,21 +69,20 @@ namespace Quanta
 			return 0.5f * area;
 		}
 
-		void ExplodeRigid(PhysicsWorld& world, ColliderHandle handle, const Collider& col, const Explosion& e)
+		void ExplodeRigid(PhysicsWorld& world, const ShapeCollection& shapes, float invMass, const Pose& pose, const Collider& col, const Explosion& e)
 		{
 			const RigidbodyHandle body(col.owner.GetOwnerHandle());
-			if (world.rigidbodies.GetInternalBodyState(body).invMass == 0.0f)
+			if (invMass == 0.0f)
 				return;
 
 			if (ShapeCollection::GetCategory(col.shape.GetShapeType()) != ShapeCategory::Convex)
 				return;
 
-			const Pose& pose = world.colliders.GetInternalColliderWorldPose(handle);
 			const Vector3 origin = Vector3::Zero();
 			const ShapeProxy center = ShapeProxy::FromInline(&origin, 1, 0.0f);
 			const Pose centerPose(e.position, Math::Quaternion::Identity());
 
-			world.shapes.VisitConvex(col.shape, [&](const auto& shape)
+			shapes.VisitConvex(col.shape, [&](const auto& shape)
 				{
 					const DistanceOutput closest = ShapeDistance(MakeProxy(shape), pose, center, centerPose);
 					const float scale = Scale(e, closest.distance);
@@ -195,8 +194,11 @@ namespace Quanta
 		switch (col.owner.GetOwnerType())
 		{
 		case OwnerType::Rigidbody:
-			ExplodeRigid(world, collider, col, explosion);
+		{
+			const float invMass = world.rigidbodies.GetInternalBodyState(RigidbodyHandle(col.owner.GetOwnerHandle())).invMass;
+			ExplodeRigid(world, world.shapes, invMass, world.colliders.GetInternalColliderWorldPose(collider), col, explosion);
 			return;
+		}
 		case OwnerType::Softbody:
 		{
 			const SoftbodyHandle handle(col.owner.GetOwnerHandle());

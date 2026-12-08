@@ -245,6 +245,8 @@ namespace Quanta
 
 	class QUANTA_API SoftbodyRef
 	{
+		friend class ParticleRef;
+
 	private:
 		SoftbodyHandle handle;
 		PhysicsWorld* physicsWorld;
@@ -252,6 +254,9 @@ namespace Quanta
 		Softbody& GetInternalBody() const;
 
 		BodyActivity& GetInternalActivity() const;
+
+		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
+		bool AcceptsForce(bool wake) const;
 
 	public:
 		SoftbodyRef();

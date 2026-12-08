@@ -17,6 +17,7 @@ namespace Quanta
 	struct JointHandle;
 	struct BodyActivity;
 	struct FluidFlow;
+	struct RigidbodyForces;
 
 	class QUANTA_API RigidbodyRef
 	{
@@ -29,6 +30,9 @@ namespace Quanta
 
 		// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
 		void UpdateMassProperties() const;
+
+		// The forces to add to, or nullptr when the call should be ignored: kinematic, or asleep without 'wake'.
+		RigidbodyForces* GetForcesToAdd(bool wake) const;
 
 	public:
 		RigidbodyRef();

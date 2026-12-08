@@ -12,27 +12,6 @@
 
 namespace Quanta
 {
-	namespace
-	{
-		// The forces to add to, or nullptr when the call should be ignored: kinematic, or asleep without 'wake'.
-		RigidbodyForces* Forces(PhysicsWorld& world, RigidbodyHandle handle, bool wake)
-		{
-			RigidbodyCollection& bodies = world.rigidbodies;
-			if (bodies.GetInternalBodyState(handle).invMass == 0.0f)
-				return nullptr;
-
-			if (bodies.IsRigidbodySleeping(handle))
-			{
-				if (!wake)
-					return nullptr;
-				world.MarkToWake(handle);
-			}
-
-			const RigidbodyMemoryLocation& location = bodies.GetMemoryLocation(handle);
-			return &bodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()];
-		}
-	}
-	
 	RigidbodyRef::RigidbodyRef()
 		: handle(), physicsWorld(nullptr)
 	{}
@@ -56,6 +35,23 @@ namespace Quanta
 
 		// The anchors are in the old mass frame.
 		physicsWorld->RemoveContactsOf(handle);
+	}
+
+	RigidbodyForces* RigidbodyRef::GetForcesToAdd(bool wake) const
+	{
+		RigidbodyCollection& bodies = physicsWorld->rigidbodies;
+		if (bodies.GetInternalBodyState(handle).invMass == 0.0f)
+			return nullptr;
+
+		if (bodies.IsRigidbodySleeping(handle))
+		{
+			if (!wake)
+				return nullptr;
+			physicsWorld->MarkToWake(handle);
+		}
+
+		const RigidbodyMemoryLocation& location = bodies.GetMemoryLocation(handle);
+		return &bodies.bodySets[location.GetSetIndex()].forces[location.GetIndex()];
 	}
 
 	bool RigidbodyRef::IsValid() const
@@ -641,7 +637,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+		if (RigidbodyForces* forces = GetForcesToAdd(wake))
 			forces->force += force;
 	}
 
@@ -652,7 +648,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+		if (RigidbodyForces* forces = GetForcesToAdd(wake))
 		{
 			const Math::Vector3& center = physicsWorld->rigidbodies.GetInternalBodyState(handle).position;
 			forces->force += force;
@@ -667,7 +663,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		if (RigidbodyForces* forces = Forces(*physicsWorld, handle, wake))
+		if (RigidbodyForces* forces = GetForcesToAdd(wake))
 			forces->torque += torque;
 	}
 
