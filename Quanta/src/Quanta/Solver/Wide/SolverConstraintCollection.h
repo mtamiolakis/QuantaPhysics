@@ -84,11 +84,11 @@ namespace Quanta
 
 					if constexpr (Set::Traits::kHasReaction)
 					{
-						for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+						for (uint32_t color = 0; color <= SolverColors::kSerial; color++)
 						{
-							const uint32_t bundles = set.BundleCount(colour);
+							const uint32_t bundles = set.BundleCount(color);
 							for (uint32_t b = 0; b < bundles; b++)
-								set.GetBundle(colour, b).ClearReactions();
+								set.GetBundle(color, b).ClearReactions();
 						}
 					}
 				});
@@ -104,32 +104,32 @@ namespace Quanta
 
 					if constexpr (Set::Traits::kHasReaction)
 					{
-						for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+						for (uint32_t color = 0; color <= SolverColors::kSerial; color++)
 						{
-							const uint32_t bundles = set.BundleCount(colour);
+							const uint32_t bundles = set.BundleCount(color);
 							for (uint32_t b = 0; b < bundles; b++)
-								set.GetBundle(colour, b).ForEachBroken(impulseScale, f);
+								set.GetBundle(color, b).ForEachBroken(impulseScale, f);
 						}
 					}
 				});
 		}
 
-		// Gets the number of bundles of every type in a colour
-		uint32_t BundleCount(const uint32_t colour) const
+		// Gets the number of bundles of every type in a color
+		uint32_t BundleCount(const uint32_t color) const
 		{
 			uint32_t count = 0;
-			ForEachTypeSet([&](const auto& set) { count += set.BundleCount(colour); });
+			ForEachTypeSet([&](const auto& set) { count += set.BundleCount(color); });
 			return count;
 		}
 
-		// Gets the number of softbody and joint bundles in a colour
-		uint32_t NonContactBundleCount(const uint32_t colour) const
+		// Gets the number of softbody and joint bundles in a color
+		uint32_t NonContactBundleCount(const uint32_t color) const
 		{
-			return BundleCount(colour) - ContactBundleCount(colour);
+			return BundleCount(color) - ContactBundleCount(color);
 		}
 
-		// Gets the number of contact bundles in a colour
-		uint32_t ContactBundleCount(const uint32_t colour) const
+		// Gets the number of contact bundles in a color
+		uint32_t ContactBundleCount(const uint32_t color) const
 		{
 			uint32_t count = 0;
 			ForEachTypeSet([&](const auto& set)
@@ -137,14 +137,14 @@ namespace Quanta
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
 
 					if constexpr (IsContactTraits<typename Set::Traits>::value)
-						count += set.BundleCount(colour);
+						count += set.BundleCount(color);
 				});
 			return count;
 		}
 
-		// Calls f(bundle) for the contact bundles [begin, end) of a colour, counting through the contact types as one list.
+		// Calls f(bundle) for the contact bundles [begin, end) of a color, counting through the contact types as one list.
 		template <typename F>
-		void ForEachContactBundle(const uint32_t colour, const uint32_t begin, const uint32_t end, F&& f)
+		void ForEachContactBundle(const uint32_t color, const uint32_t begin, const uint32_t end, F&& f)
 		{
 			uint32_t offset = 0;
 			ForEachTypeSet([&](auto& set)
@@ -153,20 +153,20 @@ namespace Quanta
 
 					if constexpr (IsContactTraits<typename Set::Traits>::value)
 					{
-						const uint32_t count = set.BundleCount(colour);
+						const uint32_t count = set.BundleCount(color);
 						const uint32_t first = std::max(begin, offset);
 						const uint32_t last = std::min(end, offset + count);
 
 						for (uint32_t i = first; i < last; i++)
-							f(set.GetBundle(colour, i - offset));
+							f(set.GetBundle(color, i - offset));
 
 						offset += count;
 					}
 				});
 		}
 
-		// Gets the number of softbody and joint bundles in a colour that have a velocity pass
-		uint32_t VelocityBundleCount(const uint32_t colour) const
+		// Gets the number of softbody and joint bundles in a color that have a velocity pass
+		uint32_t VelocityBundleCount(const uint32_t color) const
 		{
 			uint32_t count = 0;
 			ForEachTypeSet([&](const auto& set)
@@ -174,13 +174,13 @@ namespace Quanta
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
 
 					if constexpr (Set::Traits::kSolvesVelocity && !IsContactTraits<typename Set::Traits>::value)
-						count += set.BundleCount(colour);
+						count += set.BundleCount(color);
 				});
 			return count;
 		}
 
-		// Gets the relative cost of solving a colour's softbody and joint constraints
-		uint32_t NonContactWorkCount(const uint32_t colour) const
+		// Gets the relative cost of solving a color's softbody and joint constraints
+		uint32_t NonContactWorkCount(const uint32_t color) const
 		{
 			uint32_t work = 0;
 			ForEachTypeSet([&](const auto& set)
@@ -188,13 +188,13 @@ namespace Quanta
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
 
 					if constexpr (!IsContactTraits<typename Set::Traits>::value)
-						work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
+						work += set.BundleCount(color) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
 				});
 			return work;
 		}
 
-		// Gets the relative cost of solving a colour's contacts
-		uint32_t ContactWorkCount(const uint32_t colour) const
+		// Gets the relative cost of solving a color's contacts
+		uint32_t ContactWorkCount(const uint32_t color) const
 		{
 			uint32_t work = 0;
 			ForEachTypeSet([&](const auto& set)
@@ -202,7 +202,7 @@ namespace Quanta
 					using Set = std::remove_cv_t<std::remove_reference_t<decltype(set)>>;
 
 					if constexpr (IsContactTraits<typename Set::Traits>::value)
-						work += set.BundleCount(colour) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
+						work += set.BundleCount(color) * (uint32_t)W * Set::Traits::kWorkPerConstraint;
 				});
 			return work;
 		}
@@ -215,10 +215,10 @@ namespace Quanta
 			return count;
 		}
 
-		// Solves the softbody and joint bundles [begin, end) of a colour, counting through their types as one list.
+		// Solves the softbody and joint bundles [begin, end) of a color, counting through their types as one list.
 		// Types switched off in the options are skipped.
 		template <typename F>
-		void SolveRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const PhysicsWorldOptions& options, const SolverContext& context)
+		void SolveRange(const uint32_t color, const uint32_t begin, const uint32_t end, const PhysicsWorldOptions& options, const SolverContext& context)
 		{
 			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
 
@@ -229,7 +229,7 @@ namespace Quanta
 
 					if constexpr (!IsContactTraits<typename Set::Traits>::value)
 					{
-						const uint32_t count = set.BundleCount(colour);
+						const uint32_t count = set.BundleCount(color);
 
 						// This type's share of [begin, end).
 						const uint32_t first = std::max(begin, offset);
@@ -238,7 +238,7 @@ namespace Quanta
 						if (first < last && Set::Traits::Enabled(options))
 						{
 							for (uint32_t i = first; i < last; i++)
-								Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
+								Set::Traits::template Solve<F>(set.GetBundle(color, i - offset), context);
 						}
 
 						offset += count;
@@ -246,9 +246,9 @@ namespace Quanta
 				});
 		}
 
-		// Solves the contact bundles [begin, end) of a colour.
+		// Solves the contact bundles [begin, end) of a color.
 		template <typename F>
-		void SolveContactRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		void SolveContactRange(const uint32_t color, const uint32_t begin, const uint32_t end, const SolverContext& context)
 		{
 			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
 
@@ -258,21 +258,21 @@ namespace Quanta
 
 					if constexpr (IsContactTraits<typename Set::Traits>::value)
 					{
-						const uint32_t count = set.BundleCount(colour);
+						const uint32_t count = set.BundleCount(color);
 						const uint32_t first = std::max(begin, offset);
 						const uint32_t last = std::min(end, offset + count);
 
 						for (uint32_t i = first; i < last; i++)
-							Set::Traits::template Solve<F>(set.GetBundle(colour, i - offset), context);
+							Set::Traits::template Solve<F>(set.GetBundle(color, i - offset), context);
 
 						offset += count;
 					}
 				});
 		}
 
-		// Runs the velocity pass on the softbody and joint bundles [begin, end) of a colour, counting through the types that have one as one list.
+		// Runs the velocity pass on the softbody and joint bundles [begin, end) of a color, counting through the types that have one as one list.
 		template <typename F>
-		void SolveVelocityRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		void SolveVelocityRange(const uint32_t color, const uint32_t begin, const uint32_t end, const SolverContext& context)
 		{
 			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
 
@@ -283,25 +283,25 @@ namespace Quanta
 
 					if constexpr (Set::Traits::kSolvesVelocity && !IsContactTraits<typename Set::Traits>::value)
 					{
-						const uint32_t count = set.BundleCount(colour);
+						const uint32_t count = set.BundleCount(color);
 						const uint32_t first = std::max(begin, offset);
 						const uint32_t last = std::min(end, offset + count);
 
 						for (uint32_t i = first; i < last; i++)
-							Set::Traits::template SolveVelocity<F>(set.GetBundle(colour, i - offset), context);
+							Set::Traits::template SolveVelocity<F>(set.GetBundle(color, i - offset), context);
 
 						offset += count;
 					}
 				});
 		}
 
-		// Runs the velocity pass on the contact bundles [begin, end) of a colour.
+		// Runs the velocity pass on the contact bundles [begin, end) of a color.
 		template <typename F>
-		void SolveContactVelocityRange(const uint32_t colour, const uint32_t begin, const uint32_t end, const SolverContext& context)
+		void SolveContactVelocityRange(const uint32_t color, const uint32_t begin, const uint32_t end, const SolverContext& context)
 		{
 			static_assert(Simd::kLanes<F> == W, "The register type must match the bundle width");
 
-			ForEachContactBundle(colour, begin, end, [&](auto& bundle)
+			ForEachContactBundle(color, begin, end, [&](auto& bundle)
 				{
 					using Traits = typename std::remove_reference_t<decltype(bundle)>::ContactTraits;
 					Traits::template SolveVelocity<F>(bundle, context);

@@ -64,9 +64,9 @@ namespace QuantaRenderer
 			// The scene at its last step.
 			int rigidbodies = 0, softbodies = 0, particles = 0, joints = 0;
 
-			// The constraint colouring, averaged over the counted steps.
-			double averageColours = 0.0, averageColouredItems = 0.0, averageSerialItems = 0.0, averageLargestColour = 0.0;
-			int maxColours = 0;
+			// The constraint coloring, averaged over the counted steps.
+			double averageColors = 0.0, averageColoredItems = 0.0, averageSerialItems = 0.0, averageLargestColor = 0.0;
+			int maxColors = 0;
 
 			// Profile builds only: the average time per step of every timer inside the step.
 			std::vector<std::pair<std::string, double>> stages;
@@ -88,8 +88,8 @@ namespace QuantaRenderer
 		std::vector<double> stepTimes;      // ms, counted steps only
 		double contactSum = 0.0;
 		int maxContacts = 0;
-		double colourSum = 0.0, colouredItemSum = 0.0, serialItemSum = 0.0, largestColourSum = 0.0;
-		int maxColours = 0;
+		double colorSum = 0.0, coloredItemSum = 0.0, serialItemSum = 0.0, largestColorSum = 0.0;
+		int maxColors = 0;
 		int rigidbodyCount = 0, softbodyCount = 0, particleCount = 0, jointCount = 0;
 		int substeps = 0;
 		int workers = 0;

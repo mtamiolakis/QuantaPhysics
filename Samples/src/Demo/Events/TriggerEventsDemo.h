@@ -8,7 +8,7 @@
 
 namespace QuantaRenderer::Demos
 {
-	// A rigid ball dropped on a stack of two soft ones: each changes colour while it touches another body, and their contacts are drawn.
+	// A rigid ball dropped on a stack of two soft ones: each changes color while it touches another body, and their contacts are drawn.
 	class TriggerEventsDemo : public PhysicsDemo
 	{
 	public:

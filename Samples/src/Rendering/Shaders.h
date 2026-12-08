@@ -179,7 +179,7 @@ void main()
     vec3 l = -lightDir;
     vec3 v = normalize(viewPos - fragPosition);
 
-    vec3 albedo = pow(colDiffuse.rgb, vec3(2.2));       // sRGB colour -> linear
+    vec3 albedo = pow(colDiffuse.rgb, vec3(2.2));       // sRGB color -> linear
 
     // Facing away from the light: unlit anyway, so skip the shadow lookups.
     float diffuse = max(dot(n, l), 0.0);

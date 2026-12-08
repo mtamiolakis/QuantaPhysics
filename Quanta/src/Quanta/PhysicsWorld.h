@@ -534,7 +534,7 @@ namespace Quanta
 
 		const ContactPairCacheStats& GetContactCacheStats() const;
 
-		const SolverColourStats& GetSolverColourStats() const;
+		const SolverColorStats& GetSolverColorStats() const;
 
 		// Draws the world as 'settings' says. Call between steps not during them.
 		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;

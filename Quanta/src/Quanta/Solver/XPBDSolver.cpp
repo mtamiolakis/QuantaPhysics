@@ -37,7 +37,7 @@ namespace Quanta
 {
 	namespace
 	{
-		constexpr int kMaxColourWorkers = 64;
+		constexpr int kMaxColorWorkers = 64;
 		constexpr uint32_t kMinBlockItems = 16;
 
 		// A counter every worker hits, on its own cache line.
@@ -46,9 +46,9 @@ namespace Quanta
 			std::atomic<uint32_t> value{ 0 };
 		};
 
-		struct ColourStage
+		struct ColorStage
 		{
-			int colour = 0;            // Passed back to solve()
+			int color = 0;            // Passed back to solve()
 			uint32_t itemCount = 0;
 			uint32_t blockSize = 0;
 			uint32_t blockCount = 0;
@@ -61,7 +61,7 @@ namespace Quanta
 			Serial* serial = nullptr;
 			SolveRange* solve = nullptr;
 			int stageCount = 0;
-			ColourStage stages[MaxStages];
+			ColorStage stages[MaxStages];
 			SyncCounter claimed[MaxStages];
 			SyncCounter finished[MaxStages];
 			alignas(64) std::atomic<bool> serialClaimed{ false };
@@ -86,7 +86,7 @@ namespace Quanta
 
 				for (int s = 0; s < run.stageCount; s++)
 				{
-					const ColourStage& stage = run.stages[s];
+					const ColorStage& stage = run.stages[s];
 
 					for (;;)
 					{
@@ -95,7 +95,7 @@ namespace Quanta
 							break;
 
 						const uint32_t start = block * stage.blockSize;
-						(*run.solve)(stage.colour, start, std::min(start + stage.blockSize, stage.itemCount));
+						(*run.solve)(stage.color, start, std::min(start + stage.blockSize, stage.itemCount));
 
 						// Release: the next stage reads what this block moved.
 						run.finished[s].value.fetch_add(1, std::memory_order_release);
@@ -108,9 +108,9 @@ namespace Quanta
 		};
 
 		// Runs the stages in order on up to 'workerCount' threads, the caller included. serial() runs first, on one of them.
-		// solve(colour, start, end) solves the items [start, end) of the stage with that colour.
+		// solve(color, start, end) solves the items [start, end) of the stage with that color.
 		template <int MaxStages, typename Serial, typename SolveRange>
-		void RunStages(Collections::ThreadPool& pool, const ColourStage* stages, const int stageCount, const int workerCount, Serial&& serial, SolveRange&& solve)
+		void RunStages(Collections::ThreadPool& pool, const ColorStage* stages, const int stageCount, const int workerCount, Serial&& serial, SolveRange&& solve)
 		{
 			using Run = StageRun<MaxStages, std::remove_reference_t<Serial>, std::remove_reference_t<SolveRange>>;
 
@@ -120,7 +120,7 @@ namespace Quanta
 			{
 				serial();
 				for (int s = 0; s < stageCount; s++)
-					solve(stages[s].colour, 0u, stages[s].itemCount);
+					solve(stages[s].color, 0u, stages[s].itemCount);
 				return;
 			}
 
@@ -132,7 +132,7 @@ namespace Quanta
 			const uint32_t targetBlocks = (uint32_t)(Utilities::kBlocksPerWorker * workerCount);
 			for (int s = 0; s < stageCount; s++)
 			{
-				ColourStage stage = stages[s];
+				ColorStage stage = stages[s];
 				stage.blockSize = std::max(stage.minBlock, (stage.itemCount + targetBlocks - 1) / targetBlocks);
 				stage.blockCount = (stage.itemCount + stage.blockSize - 1) / stage.blockSize;
 				run.stages[run.stageCount++] = stage;
@@ -143,53 +143,53 @@ namespace Quanta
 			pool.Join();
 		}
 
-		// Runs a pass over the bundles of the solver graph: the serial bucket first, then the colours in order.
-		// bundleCount(colour) is the colour's bundles, workCount(colour) their relative cost, solve(colour, start, end) solves the bundles [start, end).
-		// Colours with less work than minStageWork run right after the serial bucket on one thread: syncing the workers would cost more than they save.
+		// Runs a pass over the bundles of the solver graph: the serial bucket first, then the colors in order.
+		// bundleCount(color) is the color's bundles, workCount(color) their relative cost, solve(color, start, end) solves the bundles [start, end).
+		// Colors with less work than minStageWork run right after the serial bucket on one thread: syncing the workers would cost more than they save.
 		template <typename BundleCount, typename WorkCount, typename SolveRange>
-		void SolveGraphColours(Collections::ThreadPool& pool, const uint32_t minWorkPerWorker, const uint32_t minWorkPerBlock, BundleCount&& bundleCount, WorkCount&& workCount, SolveRange&& solve, const uint32_t minStageWork = 0)
+		void SolveGraphColors(Collections::ThreadPool& pool, const uint32_t minWorkPerWorker, const uint32_t minWorkPerBlock, BundleCount&& bundleCount, WorkCount&& workCount, SolveRange&& solve, const uint32_t minStageWork = 0)
 		{
-			ColourStage stages[SolverColours::kCount];
+			ColorStage stages[SolverColors::kCount];
 			int stageCount = 0;
 			uint32_t largestWork = 0;
 
-			uint32_t smallColours[SolverColours::kCount];
-			uint32_t smallBundles[SolverColours::kCount];
+			uint32_t smallColors[SolverColors::kCount];
+			uint32_t smallBundles[SolverColors::kCount];
 			int smallCount = 0;
 
-			for (uint32_t colour = 0; colour < SolverColours::kCount; colour++)
+			for (uint32_t color = 0; color < SolverColors::kCount; color++)
 			{
-				const uint32_t bundles = bundleCount(colour);
+				const uint32_t bundles = bundleCount(color);
 				if (bundles == 0)
 					continue;
 
-				const uint32_t work = workCount(colour);
+				const uint32_t work = workCount(color);
 				if (work < minStageWork)
 				{
-					smallColours[smallCount] = colour;
+					smallColors[smallCount] = color;
 					smallBundles[smallCount++] = bundles;
 					continue;
 				}
 
 				const uint32_t minBundlesPerBlock = std::max(1u, (uint32_t)((uint64_t)minWorkPerBlock * bundles / work));
 
-				stages[stageCount++] = { (int)colour, bundles, 0, 0, minBundlesPerBlock };
+				stages[stageCount++] = { (int)color, bundles, 0, 0, minBundlesPerBlock };
 				largestWork = std::max(largestWork, work);
 			}
 
-			const uint32_t serialBundles = bundleCount(SolverColours::kSerial);
+			const uint32_t serialBundles = bundleCount(SolverColors::kSerial);
 
-			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColourWorkers);
+			const int maxWorkers = std::min(pool.GetWorkerCount(), kMaxColorWorkers);
 			const int workerCount = std::clamp((int)(largestWork / minWorkPerWorker), 1, maxWorkers);
 
-			RunStages<SolverColours::kCount>(pool, stages, stageCount, workerCount,
+			RunStages<SolverColors::kCount>(pool, stages, stageCount, workerCount,
 				[&]
 				{
 					if (serialBundles > 0)
-						solve((int)SolverColours::kSerial, 0u, serialBundles);
+						solve((int)SolverColors::kSerial, 0u, serialBundles);
 
 					for (int i = 0; i < smallCount; i++)
-						solve((int)smallColours[i], 0u, smallBundles[i]);
+						solve((int)smallColors[i], 0u, smallBundles[i]);
 				}, solve);
 		}
 
@@ -449,30 +449,30 @@ namespace Quanta
 				solverConstraints->SetContactNodes(handle, ContactNodes(contactConstraintCollection.GetOwners(handle)));
 		}
 
-		SolverColourStats stats;
-		for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+		SolverColorStats stats;
+		for (uint32_t color = 0; color <= SolverColors::kSerial; color++)
 		{
-			const uint32_t bundles = constraints.ContactBundleCount(colour);
+			const uint32_t bundles = constraints.ContactBundleCount(color);
 			if (bundles == 0)
 				continue;
 
 			size_t items = 0;
-			constraints.ForEachContactBundle(colour, 0u, bundles, [&](const auto& bundle) { items += (size_t)bundle.count; });
+			constraints.ForEachContactBundle(color, 0u, bundles, [&](const auto& bundle) { items += (size_t)bundle.count; });
 
 			stats.items += items;
-			if (colour == SolverColours::kSerial)
+			if (color == SolverColors::kSerial)
 			{
 				stats.serialItems = items;
 			}
 			else
 			{
-				stats.colours++;
-				stats.largestColour = std::max(stats.largestColour, items);
+				stats.colors++;
+				stats.largestColor = std::max(stats.largestColor, items);
 			}
 
 			Utilities::ParallelFor(threadPool, (int)bundles, 32, [&](int start, int end, int, int)
 				{
-					constraints.ForEachContactBundle(colour, (uint32_t)start, (uint32_t)end, [&](auto& bundle)
+					constraints.ForEachContactBundle(color, (uint32_t)start, (uint32_t)end, [&](auto& bundle)
 						{
 							for (int lane = 0; lane < bundle.count; lane++)
 							{
@@ -483,7 +483,7 @@ namespace Quanta
 				});
 		}
 
-		colourStats = stats;
+		colorStats = stats;
 	}
 
 	// Rigidbodies per block in the body passes: enough work per claim to cover the cost of claiming it.
@@ -632,7 +632,7 @@ namespace Quanta
 	// false: the old solve, one body per worker. For comparing performance.
 	constexpr bool kUseWideSoftSolve = true;
 
-	constexpr uint32_t kMinSoftConstraintsPerWorker = 256;   // In the largest colour
+	constexpr uint32_t kMinSoftConstraintsPerWorker = 256;   // In the largest color
 	constexpr uint32_t kMinSoftConstraintsPerBlock = 64;
 
 	void XPBDSolver::SolveSoftbodyConstraints(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
@@ -640,12 +640,12 @@ namespace Quanta
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
 		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection };
 
-		SolveGraphColours(threadPool, kMinSoftConstraintsPerWorker, kMinSoftConstraintsPerBlock,
-			[&](const uint32_t colour) { return constraints.NonContactBundleCount(colour); },
-			[&](const uint32_t colour) { return constraints.NonContactWorkCount(colour); },
-			[&](const int colour, const uint32_t begin, const uint32_t end)
+		SolveGraphColors(threadPool, kMinSoftConstraintsPerWorker, kMinSoftConstraintsPerBlock,
+			[&](const uint32_t color) { return constraints.NonContactBundleCount(color); },
+			[&](const uint32_t color) { return constraints.NonContactWorkCount(color); },
+			[&](const int color, const uint32_t begin, const uint32_t end)
 			{
-				constraints.SolveRange<Simd::FloatW>((uint32_t)colour, begin, end, worldOptions, context);
+				constraints.SolveRange<Simd::FloatW>((uint32_t)color, begin, end, worldOptions, context);
 			});
 	}
 
@@ -656,7 +656,7 @@ namespace Quanta
 		// Set before the workers start, read-only while they solve.
 		reversePoints = !reversePoints;
 
-		// Rigid contacts, by colour.
+		// Rigid contacts, by color.
 		SolveContactPositions(h, firstSubstep, worldOptions.maxDepenetrationVelocity, threadPool);
 
 		// TODO: Add softbodies to the graph
@@ -1218,30 +1218,30 @@ namespace Quanta
 
 	// --- Constraint Position Solve ---
 
-	constexpr uint32_t kMinContactWorkPerWorker = 32;   // In the largest colour
-	constexpr uint32_t kMinContactStageWork = 160;       // Smaller colours run on one thread
+	constexpr uint32_t kMinContactWorkPerWorker = 32;   // In the largest color
+	constexpr uint32_t kMinContactStageWork = 160;       // Smaller colors run on one thread
 	constexpr uint32_t kMinContactWorkPerBlock = 32;
 
 	void XPBDSolver::SolveContactPositions(float h, bool firstSubstep, float maxDepenetrationVelocity, Collections::ThreadPool& threadPool)
 	{
-		QT_PROFILE_SCOPE("Coloured Positions");
+		QT_PROFILE_SCOPE("Colored Positions");
 
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
 		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, 0.0f, firstSubstep, maxDepenetrationVelocity * h };
 
-		SolveGraphColours(threadPool, kMinContactWorkPerWorker, kMinContactWorkPerBlock,
-			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
-			[&](const uint32_t colour) { return constraints.ContactWorkCount(colour); },
-			[&](const int colour, const uint32_t begin, const uint32_t end)
+		SolveGraphColors(threadPool, kMinContactWorkPerWorker, kMinContactWorkPerBlock,
+			[&](const uint32_t color) { return constraints.ContactBundleCount(color); },
+			[&](const uint32_t color) { return constraints.ContactWorkCount(color); },
+			[&](const int color, const uint32_t begin, const uint32_t end)
 			{
-				constraints.SolveContactRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
+				constraints.SolveContactRange<Simd::FloatW>((uint32_t)color, begin, end, context);
 			}, kMinContactStageWork);
 	}
 
 	// --- Constraint Velocity Solve ---
 
 	constexpr uint32_t kMinVelocityWorkerItems = 128;   // Velocity items are cheap: barriers cost more than the work at low counts
-	constexpr uint32_t kMinVelocityStageWork = 32;      // Smaller colours run on one thread
+	constexpr uint32_t kMinVelocityStageWork = 32;      // Smaller colors run on one thread
 
 	// Solve all velocities
 	void XPBDSolver::SolveVelocities(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool)
@@ -1253,17 +1253,17 @@ namespace Quanta
 
 	void XPBDSolver::SolveContactVelocities(float h, float restitutionThreshold, Collections::ThreadPool& threadPool)
 	{
-		QT_PROFILE_SCOPE("Coloured Velocities");
+		QT_PROFILE_SCOPE("Colored Velocities");
 
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
 		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection, reversePoints, restitutionThreshold };
 
-		SolveGraphColours(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
-			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour); },
-			[&](const uint32_t colour) { return constraints.ContactBundleCount(colour) * (uint32_t)Simd::kWidth; },
-			[&](const int colour, const uint32_t begin, const uint32_t end)
+		SolveGraphColors(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
+			[&](const uint32_t color) { return constraints.ContactBundleCount(color); },
+			[&](const uint32_t color) { return constraints.ContactBundleCount(color) * (uint32_t)Simd::kWidth; },
+			[&](const int color, const uint32_t begin, const uint32_t end)
 			{
-				constraints.SolveContactVelocityRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
+				constraints.SolveContactVelocityRange<Simd::FloatW>((uint32_t)color, begin, end, context);
 			}, kMinVelocityStageWork);
 	}
 
@@ -1272,12 +1272,12 @@ namespace Quanta
 		SolverConstraintCollection& constraints = solverConstraints->GetConstraints();
 		const SolverContext context{ 1.0f / (h * h), h, &rigidbodyCollection, &softbodyCollection };
 
-		SolveGraphColours(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
-			[&](const uint32_t colour) { return constraints.VelocityBundleCount(colour); },
-			[&](const uint32_t colour) { return constraints.VelocityBundleCount(colour) * (uint32_t)Simd::kWidth; },
-			[&](const int colour, const uint32_t begin, const uint32_t end)
+		SolveGraphColors(threadPool, kMinVelocityWorkerItems, kMinBlockItems,
+			[&](const uint32_t color) { return constraints.VelocityBundleCount(color); },
+			[&](const uint32_t color) { return constraints.VelocityBundleCount(color) * (uint32_t)Simd::kWidth; },
+			[&](const int color, const uint32_t begin, const uint32_t end)
 			{
-				constraints.SolveVelocityRange<Simd::FloatW>((uint32_t)colour, begin, end, context);
+				constraints.SolveVelocityRange<Simd::FloatW>((uint32_t)color, begin, end, context);
 			});
 	}
 

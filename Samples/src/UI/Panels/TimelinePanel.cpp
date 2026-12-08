@@ -27,7 +27,7 @@ namespace QuantaRenderer::UI
 		const ImU32 kBarTextColor = IM_COL32(20, 20, 20, 255);
 		const ImU32 kBudgetColor = IM_COL32(220, 70, 60, 200);
 
-		// A steady colour per zone name, so the same zone looks the same in every step.
+		// A steady color per zone name, so the same zone looks the same in every step.
 		ImU32 ColorOf(const char* name)
 		{
 			if (std::strcmp(name, "Work") == 0)
