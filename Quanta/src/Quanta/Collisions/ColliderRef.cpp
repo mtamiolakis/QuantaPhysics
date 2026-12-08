@@ -182,6 +182,7 @@ namespace Quanta
 			// Apply new bounds
 			const PhysicsWorldOptions& options = physicsWorld->GetWorldOptions();
 			physicsWorld->colliders.UpdateRigidbodyColliders(body, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+			physicsWorld->rigidbodies.MarkCollidersDirty(body);
 
 			// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the collider's pairs just detect again.
 			const Math::Pose& newMassPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);

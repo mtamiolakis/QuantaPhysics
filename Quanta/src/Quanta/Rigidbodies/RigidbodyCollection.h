@@ -32,6 +32,9 @@ namespace Quanta {
 		
 		std::vector<RigidbodySet> bodySets;
 
+		// Colliders who changed since the last step and need updating of their bounds so that they don't miss the collision detection this step.
+		std::vector<RigidbodyHandle> dirtyColliders;
+
 		RigidbodyCollection(int expectedBodyCount);
 
 		RigidbodySet& GetActiveSet();
@@ -90,6 +93,12 @@ namespace Quanta {
 		bool IsRigidbodySleeping(const RigidbodyHandle handle) const;
 
 		bool IsRigidbodySleepCandidate(const RigidbodyHandle handle) const;
+
+		// Marks the body's colliders dirty so that their bounds are recomputed before the next step starts.
+		void MarkCollidersDirty(const RigidbodyHandle handle)
+		{
+			dirtyColliders.push_back(handle);
+		}
 
 		int Size() const
 		{

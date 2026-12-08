@@ -902,6 +902,7 @@ namespace Quanta
 				// Mass first: collider poses are kept in the mass frame.
 				rigidbodies.UpdateAutomaticMassProperties(body, colliders, joints, shapes);
 				colliders.UpdateRigidbodyColliders(body, rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+				rigidbodies.MarkCollidersDirty(body);
 
 				// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the pairs just detect again.
 				const Math::Pose& newMassPose = rigidbodies.GetInternalLocalMassPose(body);

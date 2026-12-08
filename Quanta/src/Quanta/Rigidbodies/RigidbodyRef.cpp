@@ -45,6 +45,7 @@ namespace Quanta
 	{
 		const PhysicsWorldOptions& options = physicsWorld->GetWorldOptions();
 		physicsWorld->colliders.UpdateRigidbodyColliders(handle, physicsWorld->rigidbodies, physicsWorld->shapes, physicsWorld->broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 	}
 
 	// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
@@ -124,6 +125,7 @@ namespace Quanta
 		velocity.linearVel = (targetMass.position - state.position) / dt;
 		velocity.angularVel = rotation / dt;
 
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -301,6 +303,7 @@ namespace Quanta
 			return;
 
 		physicsWorld->rigidbodies.GetInternalCollisionDetectionMode(handle) = mode;
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 	}
 
 	Math::Pose RigidbodyRef::GetPose() const
@@ -417,6 +420,7 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel = vel;
 
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -455,6 +459,7 @@ namespace Quanta
 
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel = angVel;
 
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 		WakeUp();
 	}
 
@@ -697,6 +702,7 @@ namespace Quanta
 
 		// v += impulse / mass
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += ConstraintSolvers::ApplyInverseMass(state, impulse);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 
 		if (wake)
 			WakeUp();
@@ -715,6 +721,7 @@ namespace Quanta
 
 		// w += I^-1 * impulse
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += ConstraintSolvers::ApplyInverseInertia(state, impulse);
+		physicsWorld->rigidbodies.MarkCollidersDirty(handle);
 
 		if (wake)
 			WakeUp();

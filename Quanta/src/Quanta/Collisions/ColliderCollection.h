@@ -24,6 +24,7 @@
 
 #include <Quanta/Utilities/ParallelFor.h>
 
+#include <algorithm>
 #include <vector>
 
 namespace Quanta
@@ -391,7 +392,34 @@ namespace Quanta
 			}
 		}
 
-		
+		void RefreshDirtyRigidbodyColliders(RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
+		{
+			std::vector<RigidbodyHandle>& dirty = rigidbodies.dirtyColliders;
+			std::sort(dirty.begin(), dirty.end());
+			dirty.erase(std::unique(dirty.begin(), dirty.end()), dirty.end());
+
+			for (const RigidbodyHandle body : dirty)
+			{
+				// Removed, or still asleep, skip
+				if (!rigidbodies.RigidbodyExists(body) || rigidbodies.IsRigidbodySleeping(body))
+					continue;
+
+				const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+				const BodySweep sweep = ComputeSweep(rigidbodies.GetInternalVelocity(body), rigidbodies.GetInternalCollisionDetectionMode(body), dt);
+
+				for (const ColliderHandle handle : rigidbodies.GetAttachedColliders(body))
+				{
+					const Collider& collider = colliders[handle];
+					const Math::Pose world = ColliderWorldPose(state, collider);
+					worldPose[handle] = world;
+
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, SweptBounds(shapes, collider, world, sweep, speculativeDistance), broadPhaseMargin);
+				}
+			}
+
+			dirty.clear();
+		}
+
 		// Moves a body's colliders' proxies between the broad phase trees: to the static tree when it sleeps, back when it wakes.
 		void MoveColliders(const std::vector<ColliderHandle>& colliders, BroadPhase& broadPhase, const bool toStatic)
 		{
