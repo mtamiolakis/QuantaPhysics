@@ -48,7 +48,7 @@ namespace Quanta
 				: collider(col), owner(owner), flags(0)
 			{
 				SetLayer(layer);
-				SetIsTrigger(isTrigger);
+				SetTrigger(isTrigger);
 				SetIgnoreCachedPairs(true);
 			}
 
@@ -63,12 +63,12 @@ namespace Quanta
 				flags = (uint8_t)((flags & ~0b00011111) | (layer & 0b00011111));
 			}
 
-			bool GetIsTrigger() const
+			bool IsTrigger() const
 			{
 				return (bool)(flags & 0b00100000);
 			}
 
-			void SetIsTrigger(bool isTrigger)
+			void SetTrigger(bool isTrigger)
 			{
 				if (isTrigger)
 					flags |= 0b00100000;
@@ -177,7 +177,7 @@ namespace Quanta
 				return false;
 
 			// Triggers follow other path for checks
-			if (colA.GetIsTrigger() || colB.GetIsTrigger())
+			if (colA.IsTrigger() || colB.IsTrigger())
 				return false;
 
 			// Check collision matrix
@@ -346,7 +346,7 @@ namespace Quanta
 			outMovedProxy = RemoveLeaf(index);
 
 			// Its pairs with static proxies end. Its pairs with active ones exist already, unless its bounds changed since the last GeneratePairs.
-			return AddProxy(kStaticIndex, bounds, collInfo.collider, collInfo.owner, collInfo.GetLayer(), collInfo.GetIsTrigger(), refinement, collInfo.GetShouldIgnoreCachedPairs());
+			return AddProxy(kStaticIndex, bounds, collInfo.collider, collInfo.owner, collInfo.GetLayer(), collInfo.IsTrigger(), refinement, collInfo.GetShouldIgnoreCachedPairs());
 		}
 
 		// Moves a proxy from static tree to active. Returns the new proxy index. 'outMovedProxy' is the proxy that took the moved proxy's initial slot.
@@ -363,7 +363,7 @@ namespace Quanta
 			outMovedProxy = RemoveLeaf(index);
 
 			// Its pairs with static proxies ended while it slept, so they're found again.
-			return AddProxy(kActiveIndex, bounds, colInfo.collider, colInfo.owner, colInfo.GetLayer(), colInfo.GetIsTrigger(), refinement, true);
+			return AddProxy(kActiveIndex, bounds, colInfo.collider, colInfo.owner, colInfo.GetLayer(), colInfo.IsTrigger(), refinement, true);
 		}
 
 		// Removes a proxy (ends persisting pairs of this proxy too). The last proxy of its tree takes its index.
@@ -425,7 +425,7 @@ namespace Quanta
 			ColliderInfo& colInfo = trees[index.GetTreeIndex()].colliders[index.GetLeafIndex()];
 			colInfo.owner = owner;
 			colInfo.SetLayer(layer);
-			colInfo.SetIsTrigger(isTrigger);
+			colInfo.SetTrigger(isTrigger);
 			colInfo.SetIgnoreCachedPairs(true);
 		}
 

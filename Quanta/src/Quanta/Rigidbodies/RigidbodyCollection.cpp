@@ -194,7 +194,7 @@ namespace Quanta
 		for (const ColliderHandle c : set.attachedColliders[index])
 		{
 			Collider& col = colliders.colliders[c];
-			if (col.GetIsTrigger())
+			if (col.IsTrigger())
 				continue;
 
 			totalVolume += shapes.ComputeVolume(col.shape);
@@ -259,7 +259,7 @@ namespace Quanta
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
 			const Collider& col = colliders.colliders[attachedColliders[i]];
-			if (col.GetIsTrigger())
+			if (col.IsTrigger())
 				continue;
 
 			const ShapeHandle& shape = col.shape;
@@ -270,7 +270,7 @@ namespace Quanta
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
 			const Collider& col = colliders.colliders[attachedColliders[i]];
-			if (col.GetIsTrigger())
+			if (col.IsTrigger())
 				continue;
 
 			const ShapeHandle& shape = col.shape;
@@ -299,7 +299,7 @@ namespace Quanta
 		for (int i = 0; i < attachedColliders.size(); i++)
 		{
 			const Collider& col = colliders.colliders[attachedColliders[i]];
-			if (col.GetIsTrigger())
+			if (col.IsTrigger())
 				continue;
 
 			const ShapeHandle& shape = col.shape;
@@ -317,7 +317,7 @@ namespace Quanta
 		{
 			const ColliderHandle col = attachedColliders[i];
 
-			if (colliders.colliders[col].GetIsTrigger())
+			if (colliders.colliders[col].IsTrigger())
 				continue;
 
 			const ShapeHandle& shape = colliders.colliders[col].shape;

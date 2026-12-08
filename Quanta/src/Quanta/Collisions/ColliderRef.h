@@ -63,11 +63,11 @@ namespace Quanta
 		int GetLayer() const;
 		void SetLayer(int layer) const;
 		
-		bool GetIsTrigger() const;
-		void SetIsTrigger(bool trigger) const;
+		bool IsTrigger() const;
+		void SetTrigger(bool trigger) const;
 
-		bool GetEnableContactEvents() const;
-		void SetEnableContactEvents(bool enable) const;
+		bool AreContactEventsEnabled() const;
+		void SetContactEventsEnabled(bool enable) const;
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;

@@ -108,19 +108,19 @@ namespace Quanta
 			return (int)this->layer;
 		}
 
-		void SetIsTrigger(bool isTrigger)
+		void SetTrigger(bool isTrigger)
 		{
 			this->isTrigger = isTrigger;
 		}
 
-		bool GetIsTrigger()
+		bool IsTrigger() const
 		{
 			return this->isTrigger;
 		}
 
 		// Should this collider generate begin/end contact events?
 		// A contact is reported if either collider has enabled contact events.
-		void SetEnableContactEvents(bool enable)
+		void SetContactEventsEnabled(bool enable)
 		{
 			enableContactEvents = enable;
 		}

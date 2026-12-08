@@ -11,6 +11,20 @@
 #include <Quanta/Simd/SimdConfig.h>
 #include <Quanta/Forces/ForceFieldEvaluation.h>
 #include <Quanta/Collisions/ColliderElements.h>
+#include <Quanta/Joints/Refs/DistanceJointRef.h>
+#include <Quanta/Joints/Refs/FixedJointRef.h>
+#include <Quanta/Joints/Refs/BallJointRef.h>
+#include <Quanta/Joints/Refs/HingeJointRef.h>
+#include <Quanta/Joints/Refs/SliderJointRef.h>
+#include <Quanta/Shapes/Refs/BoxShapeRef.h>
+#include <Quanta/Shapes/Refs/SphereShapeRef.h>
+#include <Quanta/Shapes/Refs/CapsuleShapeRef.h>
+#include <Quanta/Shapes/Refs/ConvexHullShapeRef.h>
+#include <Quanta/Shapes/Refs/TriangleMeshShapeRef.h>
+#include <Quanta/Shapes/Refs/HeightFieldShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyParticlesShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodySegmentsShapeRef.h>
+#include <Quanta/Shapes/Refs/SoftbodyTrianglesShapeRef.h>
 
 #include <thread>
 
@@ -477,7 +491,7 @@ namespace Quanta
 	}
 
 	// --- Softbodies ---
-	SoftbodyHandle PhysicsWorld::Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
+	SoftbodyHandle PhysicsWorld::AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
 	{
 		Validate(desc, spawnPose);
 
@@ -486,7 +500,7 @@ namespace Quanta
 		return handle;
 	}
 
-	void PhysicsWorld::Remove(const SoftbodyHandle handle)
+	void PhysicsWorld::RemoveSoftbody(const SoftbodyHandle handle)
 	{
 		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
 
@@ -676,10 +690,10 @@ namespace Quanta
 
 		const Collider& t = colliders.colliders[trigger];
 		const Collider& v = colliders.colliders[visitor];
-		QT_ASSERT(t.GetIsTrigger(), "GetTriggerElements needs a trigger collider");
+		QT_ASSERT(t.IsTrigger(), "GetTriggerElements needs a trigger collider");
 
 		// TODO: Add mesh and heightfields with the feature element Triangle
-		if (!t.GetIsTrigger() || v.owner.GetOwnerType() != OwnerType::Softbody)
+		if (!t.IsTrigger() || v.owner.GetOwnerType() != OwnerType::Softbody)
 			return;
 
 		const Math::Pose& pose = colliders.worldPose[trigger];
@@ -808,7 +822,7 @@ namespace Quanta
 
 	// ------ Softbodies -------
 
-	SoftbodyRef PhysicsWorld::GetReference(const SoftbodyHandle handle)
+	SoftbodyRef PhysicsWorld::GetSoftbodyRef(const SoftbodyHandle handle)
 	{
 		return SoftbodyRef(handle, this);
 	}
@@ -826,13 +840,13 @@ namespace Quanta
 
 	// ------ Rigidbodies -------
 
-	RigidbodyHandle PhysicsWorld::Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
+	RigidbodyHandle PhysicsWorld::AddRigidbody(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
 	{
 		Validate(desc, spawnPose);
 		return rigidbodies.Add(desc, spawnPose);
 	}
 
-	void PhysicsWorld::Remove(const RigidbodyHandle& handle)
+	void PhysicsWorld::RemoveRigidbody(const RigidbodyHandle handle)
 	{
 		QT_ASSERT(rigidbodies.RigidbodyExists(handle), "Removing a rigidbody that doesn't exist");
 
@@ -867,7 +881,7 @@ namespace Quanta
 		rigidbodies.Remove(handle);
 	}
 
-	RigidbodyRef PhysicsWorld::GetReference(const RigidbodyHandle handle)
+	RigidbodyRef PhysicsWorld::GetRigidbodyRef(const RigidbodyHandle handle)
 	{
 		return RigidbodyRef(handle, this);
 	}
@@ -885,7 +899,7 @@ namespace Quanta
 
 	// ------ Joints -------
 
-	JointHandle PhysicsWorld::Add(const DistanceJointDescription& desc)
+	JointHandle PhysicsWorld::AddDistanceJoint(const DistanceJointDescription& desc)
 	{
 		Validate(desc);
 		WarnIfJointCantMove(desc);
@@ -902,7 +916,7 @@ namespace Quanta
 		return joints.Add(desc, softbodies, rigidbodies, collisionFilter);
 	}
 
-	JointHandle PhysicsWorld::Add(const FixedJointDescription& desc)
+	JointHandle PhysicsWorld::AddFixedJoint(const FixedJointDescription& desc)
 	{
 		Validate(desc);
 		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Fixed");
@@ -912,7 +926,7 @@ namespace Quanta
 		return joints.Add(desc, rigidbodies, collisionFilter);
 	}
 
-	JointHandle PhysicsWorld::Add(const BallJointDescription& desc)
+	JointHandle PhysicsWorld::AddBallJoint(const BallJointDescription& desc)
 	{
 		Validate(desc);
 		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Ball");
@@ -922,7 +936,7 @@ namespace Quanta
 		return joints.Add(desc, rigidbodies, collisionFilter);
 	}
 
-	JointHandle PhysicsWorld::Add(const HingeJointDescription& desc)
+	JointHandle PhysicsWorld::AddHingeJoint(const HingeJointDescription& desc)
 	{
 		Validate(desc);
 		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Hinge");
@@ -932,7 +946,7 @@ namespace Quanta
 		return joints.Add(desc, rigidbodies, collisionFilter);
 	}
 
-	JointHandle PhysicsWorld::Add(const SliderJointDescription& desc)
+	JointHandle PhysicsWorld::AddSliderJoint(const SliderJointDescription& desc)
 	{
 		Validate(desc);
 		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Slider");
@@ -942,7 +956,42 @@ namespace Quanta
 		return joints.Add(desc, rigidbodies, collisionFilter);
 	}
 
-	void PhysicsWorld::Remove(const JointHandle handle)
+	DistanceJointRef PhysicsWorld::GetDistanceJointRef(const JointHandle handle)
+	{
+		const DistanceJointRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The joint doesn't exist or isn't a distance joint");
+		return ref;
+	}
+
+	FixedJointRef PhysicsWorld::GetFixedJointRef(const JointHandle handle)
+	{
+		const FixedJointRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The joint doesn't exist or isn't a fixed joint");
+		return ref;
+	}
+
+	BallJointRef PhysicsWorld::GetBallJointRef(const JointHandle handle)
+	{
+		const BallJointRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The joint doesn't exist or isn't a ball joint");
+		return ref;
+	}
+
+	HingeJointRef PhysicsWorld::GetHingeJointRef(const JointHandle handle)
+	{
+		const HingeJointRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The joint doesn't exist or isn't a hinge joint");
+		return ref;
+	}
+
+	SliderJointRef PhysicsWorld::GetSliderJointRef(const JointHandle handle)
+	{
+		const SliderJointRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The joint doesn't exist or isn't a slider joint");
+		return ref;
+	}
+
+	void PhysicsWorld::RemoveJoint(const JointHandle handle)
 	{
 		QT_ASSERT(joints.JointExists(handle), "Removing a joint that doesn't exist");
 
@@ -973,7 +1022,124 @@ namespace Quanta
 
 	// ------ Shapes -------
 
-	void PhysicsWorld::Remove(const ShapeHandle handle)
+	ShapeHandle PhysicsWorld::AddBoxShape(const BoxDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddSphereShape(const SphereDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddCapsuleShape(const CapsuleDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddConvexHullShape(const ConvexHullDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddTriangleMeshShape(const TriangleMeshDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddHeightFieldShape(const HeightFieldDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddSoftbodyParticlesShape(const SoftbodyParticlesShapeDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddSoftbodySegmentsShape(const SoftbodySegmentsShapeDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	ShapeHandle PhysicsWorld::AddSoftbodyTrianglesShape(const SoftbodyTrianglesShapeDescription& desc)
+	{
+		Validate(desc);
+		return shapes.Add(desc);
+	}
+
+	BoxShapeRef PhysicsWorld::GetBoxShapeRef(const ShapeHandle handle)
+	{
+		const BoxShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a box shape");
+		return ref;
+	}
+
+	SphereShapeRef PhysicsWorld::GetSphereShapeRef(const ShapeHandle handle)
+	{
+		const SphereShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a sphere shape");
+		return ref;
+	}
+
+	CapsuleShapeRef PhysicsWorld::GetCapsuleShapeRef(const ShapeHandle handle)
+	{
+		const CapsuleShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a capsule shape");
+		return ref;
+	}
+
+	ConvexHullShapeRef PhysicsWorld::GetConvexHullShapeRef(const ShapeHandle handle)
+	{
+		const ConvexHullShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a convex hull shape");
+		return ref;
+	}
+
+	TriangleMeshShapeRef PhysicsWorld::GetTriangleMeshShapeRef(const ShapeHandle handle)
+	{
+		const TriangleMeshShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a triangle mesh shape");
+		return ref;
+	}
+
+	HeightFieldShapeRef PhysicsWorld::GetHeightFieldShapeRef(const ShapeHandle handle)
+	{
+		const HeightFieldShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a height field shape");
+		return ref;
+	}
+
+	SoftbodyParticlesShapeRef PhysicsWorld::GetSoftbodyParticlesShapeRef(const ShapeHandle handle)
+	{
+		const SoftbodyParticlesShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a softbody particles shape");
+		return ref;
+	}
+
+	SoftbodySegmentsShapeRef PhysicsWorld::GetSoftbodySegmentsShapeRef(const ShapeHandle handle)
+	{
+		const SoftbodySegmentsShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a softbody segments shape");
+		return ref;
+	}
+
+	SoftbodyTrianglesShapeRef PhysicsWorld::GetSoftbodyTrianglesShapeRef(const ShapeHandle handle)
+	{
+		const SoftbodyTrianglesShapeRef ref(handle, this);
+		QT_ASSERT(ref.IsValid(), "The shape doesn't exist or isn't a softbody triangles shape");
+		return ref;
+	}
+
+	void PhysicsWorld::RemoveShape(const ShapeHandle handle)
 	{
 		QT_ASSERT(shapes.ShapeExists(handle), "Removing a shape that doesn't exist");
 
@@ -988,13 +1154,13 @@ namespace Quanta
 
 	// ------ Surface Materials -------
 
-	SurfaceMaterialHandle PhysicsWorld::Add(const SurfaceMaterialDescription& desc)
+	SurfaceMaterialHandle PhysicsWorld::AddSurfaceMaterial(const SurfaceMaterialDescription& desc)
 	{
 		Validate(desc);
 		return surfaceMaterials.Add(desc);
 	}
 
-	void PhysicsWorld::Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
+	void PhysicsWorld::UpdateSurfaceMaterial(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 	{
 		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
 		Validate(desc);
@@ -1004,14 +1170,14 @@ namespace Quanta
 		contactCache.ForceClearDetectionPoses();
 	}
 
-	void PhysicsWorld::Remove(const SurfaceMaterialHandle handle)
+	void PhysicsWorld::RemoveSurfaceMaterial(const SurfaceMaterialHandle handle)
 	{
 		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Removing a surface material that doesn't exist");
 		ErrorIfInUse(handle);
 		surfaceMaterials.Remove(handle);
 	}
 
-	SurfaceMaterialDescription PhysicsWorld::GetDescription(const SurfaceMaterialHandle handle)
+	SurfaceMaterialDescription PhysicsWorld::GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle)
 	{
 		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "The surface material doesn't exist");
 		return surfaceMaterials.GetDescription(handle);
@@ -1019,7 +1185,7 @@ namespace Quanta
 
 	// ------ Colliders -------
 
-	ColliderHandle PhysicsWorld::Add(const ColliderDescription& desc)
+	ColliderHandle PhysicsWorld::AddCollider(const ColliderDescription& desc)
 	{
 		Validate(desc);
 		WarnIfStaticShapeOnDynamicBody(desc.owner, desc.shape, desc.isTrigger);
@@ -1055,7 +1221,7 @@ namespace Quanta
 		return handle;
 	}
 
-	ColliderRef PhysicsWorld::GetReference(ColliderHandle handle)
+	ColliderRef PhysicsWorld::GetColliderRef(ColliderHandle handle)
 	{
 		return ColliderRef(handle, this);
 	}
@@ -1079,13 +1245,13 @@ namespace Quanta
 		MarkToWake(colB.owner);
 	}
 
-	void PhysicsWorld::Remove(const ColliderHandle handle)
+	void PhysicsWorld::RemoveCollider(const ColliderHandle handle)
 	{
 		QT_ASSERT(colliders.ColliderExists(handle), "Removing a collider that doesn't exist");
 
 		const Collider& col = colliders.colliders[handle];
 		const OwnerHandle owner = col.owner;
-		const bool isTrigger = col.GetIsTrigger();
+		const bool isTrigger = col.IsTrigger();
 
 		// Remove first from trigger system
 		triggers.OnColliderRemoved(handle);
@@ -1127,7 +1293,7 @@ namespace Quanta
 
 	Collections::Span<ColliderHandle> PhysicsWorld::GetTriggerOverlaps(ColliderHandle trigger) const
 	{
-		QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].GetIsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
+		QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].IsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
 		return triggers.GetOverlaps(trigger);
 	}
 
@@ -1193,7 +1359,7 @@ namespace Quanta
 	{
 		const Collider& col = colliders.GetInternalCollider(handle);
 		const PhysicsWorldOptions& options = GetWorldOptions();
-		const bool wakes = !col.GetIsTrigger();
+		const bool wakes = !col.IsTrigger();
 
 		switch (col.owner.GetOwnerType())
 		{
@@ -1350,7 +1516,7 @@ namespace Quanta
 		broadPhase.QueryStatic(desc.region.ComputeBounds(), [&](const ColliderHandle handle)
 			{
 				const Collider& col = colliders.GetInternalCollider(handle);
-				if (!col.GetIsTrigger() && desc.layerMask.CheckLayer(col.GetLayer()))
+				if (!col.IsTrigger() && desc.layerMask.CheckLayer(col.GetLayer()))
 					MarkToWake(col.owner);
 
 				return true;
@@ -1359,30 +1525,30 @@ namespace Quanta
 
 	// ------ Forces -------
 
-	ForceFieldHandle PhysicsWorld::Add(const ForceFieldDescription& desc)
+	ForceFieldHandle PhysicsWorld::AddForceField(const ForceFieldDescription& desc)
 	{
 		Validate(desc);
 		MarkToWakeInRegion(desc);
 		return forceFields.Add(desc);
 	}
 
-	ForceFieldRef PhysicsWorld::GetReference(ForceFieldHandle handle)
+	ForceFieldRef PhysicsWorld::GetForceFieldRef(ForceFieldHandle handle)
 	{
 		return ForceFieldRef(handle, this);
 	}
 
-	ForceFieldDescription PhysicsWorld::GetDescription(ForceFieldHandle handle) const
+	ForceFieldDescription PhysicsWorld::GetForceFieldDescription(ForceFieldHandle handle) const
 	{
 		QT_ASSERT(forceFields.FieldExists(handle), "The force field doesn't exist");
 		return forceFields.GetDescription(handle);
 	}
 
-	bool PhysicsWorld::FieldExists(ForceFieldHandle handle) const
+	bool PhysicsWorld::ForceFieldExists(ForceFieldHandle handle) const
 	{
 		return forceFields.FieldExists(handle);
 	}
 
-	void PhysicsWorld::Remove(ForceFieldHandle handle)
+	void PhysicsWorld::RemoveForceField(ForceFieldHandle handle)
 	{
 		QT_ASSERT(forceFields.FieldExists(handle), "Removing a force field that doesn't exist");
 		MarkToWakeInRegion(forceFields.GetDescription(handle));

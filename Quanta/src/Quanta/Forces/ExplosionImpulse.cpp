@@ -188,7 +188,7 @@ namespace Quanta
 	void ApplyExplosion(PhysicsWorld& world, ColliderHandle collider, const Explosion& explosion)
 	{
 		const Collider& col = world.colliders.GetInternalCollider(collider);
-		if (col.GetIsTrigger())
+		if (col.IsTrigger())
 			return;
 
 		switch (col.owner.GetOwnerType())

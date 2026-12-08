@@ -275,7 +275,7 @@ namespace Quanta
 
 		Color TypeColor(const PhysicsWorld& world, const Collider& col, const DebugColors& colors)
 		{
-			if (col.GetIsTrigger())
+			if (col.IsTrigger())
 				return colors.trigger;
 
 			switch (col.owner.GetOwnerType())

@@ -38,7 +38,7 @@ namespace Quanta
 					return true;
 
 				// Ignore trigger colliders
-				if (!hitTriggers && col.GetIsTrigger())
+				if (!hitTriggers && col.IsTrigger())
 					return true;
 
 				Math::Ray shortened = ray;
@@ -67,7 +67,7 @@ namespace Quanta
 					return true;
 
 				// Ignore trigger colliders
-				if (!hitTriggers && col.GetIsTrigger())
+				if (!hitTriggers && col.IsTrigger())
 					return true;
 
 				const ShapeCategory category = ShapeCollection::GetCategory(col.shape.GetShapeType());
@@ -117,7 +117,7 @@ namespace Quanta
 				if (!layerMask.CheckLayer(col.GetLayer()))
 					return true;
 
-				if (!hitTriggers && col.GetIsTrigger())
+				if (!hitTriggers && col.IsTrigger())
 					return true;
 
 				if (!OverlapCollider(shape, worldPose, c, col))

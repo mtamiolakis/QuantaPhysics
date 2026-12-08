@@ -125,8 +125,8 @@ namespace Quanta
 				worldPose[index] = desc.pose;
 				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial};
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 			}
 				break;
 			case OwnerType::Rigidbody:
@@ -154,8 +154,8 @@ namespace Quanta
 				worldPose[index] = world;
 				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 
 				// Attach the collider to the rigidbody
 				rigidbodies.AddAttachedCollider(desc.owner.GetOwnerHandle(), handle);
@@ -183,8 +183,8 @@ namespace Quanta
 				worldPose[index] = Math::Pose::Identity();
 				colliders[index] = { desc.owner, desc.shape, Math::Pose::Identity(), broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 
 				softbodies.AddAttachedCollider(body, handle);
 				break;
