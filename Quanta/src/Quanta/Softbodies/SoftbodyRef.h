@@ -50,11 +50,21 @@ namespace Quanta
 
 		bool IsValid() const;
 
+		bool IsPinned() const;
+
+		// Use 0 for pinning the particle in place.
 		void SetInvMass(float invMass) const;
 
 		float GetInvMass() const;
 
 		Math::Vector3 GetPosition() const;
+
+		// Moves the particle at the given 'position'. Queries see the new position after the next step.
+		void SetPosition(const Math::Vector3& position) const;
+
+		Math::Vector3 GetVelocity() const;
+
+		void SetVelocity(const Math::Vector3& velocity) const;
 
 		// Applies 'force' (N, world space) to this particle for the next step. Ignored if the particle is pinned.
 		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
