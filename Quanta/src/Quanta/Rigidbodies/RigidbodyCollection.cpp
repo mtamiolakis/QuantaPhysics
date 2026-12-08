@@ -438,6 +438,7 @@ namespace Quanta
 		bodySets.push_back(Quanta::RigidbodySet(1)); // TODO: Check later if correct.
 
 		idPool.Clear();
+		dirtyColliders.clear();
 	}
 
 	// ----- Getters for internal data -----

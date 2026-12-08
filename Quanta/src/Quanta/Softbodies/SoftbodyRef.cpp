@@ -115,6 +115,62 @@ namespace Quanta
 		GetInternalBody().StopMotion();
 	}
 
+	void SoftbodyRef::MovePinnedParticles(const Math::Pose& transform, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(transform), "The transform must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+
+		if (!IsValid() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float invDt = 1.0f / dt;
+		bool any = false;
+
+		for (size_t p = 0; p < body.particles.size(); p++)
+		{
+			if (body.particles[p].invMass != 0.0f)
+				continue;
+
+			const Math::Vector3& pos = body.particles[p].pos;
+			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
+			any = true;
+		}
+
+		if (!any)
+			return;
+
+		body.collidersDirty = true;
+		physicsWorld->MarkToWake(handle);
+	}
+
+	void SoftbodyRef::MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, const float dt) const
+	{
+		QT_ASSERT(Validation::IsValidPose(transform), "The transform must be finite, with a non-zero rotation");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+
+		if (!IsValid() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetInternalBody();
+		const float invDt = 1.0f / dt;
+
+		for (const uint32_t p : particles)
+		{
+			QT_ASSERT(p < body.particles.size(), "Moving a particle that doesn't exist");
+			QT_ASSERT(p >= body.particles.size() || body.particles[p].invMass == 0.0f, "MovePinnedParticles needs pinned particles");
+
+			if (p >= body.particles.size() || body.particles[p].invMass != 0.0f)
+				continue;
+
+			const Math::Vector3& pos = body.particles[p].pos;
+			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
+		}
+
+		body.collidersDirty = true;
+		physicsWorld->MarkToWake(handle);
+	}
+
 	int SoftbodyRef::ParticleCount() const
 	{
 		if (!IsValid())
@@ -228,7 +284,6 @@ namespace Quanta
 
 		WakeUp();
 	}
-
 
 	const Particle* SoftbodyRef::GetInternalParticles() const
 	{
@@ -430,6 +485,8 @@ namespace Quanta
 		for (size_t p = 0; p < body.particles.size(); p++)
 			if (body.particles[p].invMass > 0.0f)
 				body.vel[p] += deltaVelocity;
+
+		body.collidersDirty = true;
 	}
 
 	void SoftbodyRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
@@ -565,6 +622,11 @@ namespace Quanta
 		return index >= 0 && index < GetParticleBody().ParticleCount();
 	}
 
+	bool ParticleRef::IsPinned() const
+	{
+		return IsValid() && GetInternalParticle().invMass == 0.0f;
+	}
+
 	void ParticleRef::SetInvMass(float invMass) const
 	{
 		QT_ASSERT(Validation::IsNonNegative(invMass), "The inverse mass can't be negative (0 pins the particle)");
@@ -572,7 +634,12 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalParticle().invMass = invMass;
+		// A newly pinned particle stops where it is.
+		Softbody& body = GetParticleBody();
+		if (invMass == 0.0f)
+			body.vel[index] = Math::Vector3::Zero();
+
+		body.particles[index].invMass = invMass;
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -585,6 +652,57 @@ namespace Quanta
 	Math::Vector3 ParticleRef::GetPosition() const
 	{
 		return IsValid() ? GetInternalParticle().pos : Math::Vector3::Zero();
+	}
+
+	void ParticleRef::SetPosition(const Math::Vector3& position) const
+	{
+		QT_ASSERT(Validation::IsFinite(position), "The position must be finite");
+
+		if (!IsValid())
+			return;
+
+		// The previous position moves too, so no velocity is derived from the pos delta
+		Softbody& body = GetParticleBody();
+		body.particles[index].pos = position;
+		body.prevPos[index] = position;
+		body.collidersDirty = true;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	Math::Vector3 ParticleRef::GetVelocity() const
+	{
+		return IsValid() ? GetParticleBody().vel[index] : Math::Vector3::Zero();
+	}
+
+	void ParticleRef::SetVelocity(const Math::Vector3& velocity) const
+	{
+		QT_ASSERT(Validation::IsFinite(velocity), "The velocity must be finite");
+
+		if (!IsValid())
+			return;
+
+		Softbody& body = GetParticleBody();
+		body.vel[index] = velocity;
+		body.collidersDirty = true;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
+	void ParticleRef::MovePinned(const Math::Vector3& target, const float dt) const
+	{
+		QT_ASSERT(Validation::IsFinite(target), "The target must be finite");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+		QT_ASSERT(!IsValid() || IsPinned(), "MovePinned needs a pinned particle");
+
+		if (!IsValid() || !IsPinned() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetParticleBody();
+		body.vel[index] = (target - body.particles[index].pos) * (1.0f / dt);
+		body.collidersDirty = true;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	void ParticleRef::ApplyForce(const Math::Vector3& force, bool wake) const
@@ -604,7 +722,9 @@ namespace Quanta
 		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
 			return;
 
-		GetParticleBody().vel[index] += GetInternalParticle().invMass * impulse;
+		Softbody& body = GetParticleBody();
+		body.vel[index] += GetInternalParticle().invMass * impulse;
+		body.collidersDirty = true;
 	}
 
 	// ========= Distance Constraint Ref ===========
