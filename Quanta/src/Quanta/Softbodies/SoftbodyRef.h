@@ -66,6 +66,11 @@ namespace Quanta
 
 		void SetVelocity(const Math::Vector3& velocity) const;
 
+		// Only for pinned particles.
+		// Sets the velocity that moves the particle to the target over the next step of dt.
+		// The velocity is kept afterwards, so call it every step while the particle should follow a path.
+		void MovePinned(const Math::Vector3& target, float dt) const;
+
 		// Applies 'force' (N, world space) to this particle for the next step. Ignored if the particle is pinned.
 		void ApplyForce(const Math::Vector3& force, bool wake = true) const;
 
