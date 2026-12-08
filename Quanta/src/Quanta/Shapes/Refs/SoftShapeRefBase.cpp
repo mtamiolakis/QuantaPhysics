@@ -7,7 +7,7 @@
 
 namespace Quanta
 {
-	SoftbodyHandle SoftShapeRefBase::GetBody() const
+	SoftbodyHandle SoftShapeRefBase::GetSoftbody() const
 	{
 		const DynamicShapeCore* core = GetCore();
 		return core ? core->body : SoftbodyHandle();

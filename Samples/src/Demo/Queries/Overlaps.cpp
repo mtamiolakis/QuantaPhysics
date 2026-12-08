@@ -446,7 +446,7 @@ namespace QuantaRenderer::Demos
 		for (Quanta::ColliderHandle c : hits)
 		{
 			const Quanta::ColliderRef col = physicsWorld.GetColliderRef(c);
-			if (col.GetColliderOwnerType() == Quanta::OwnerType::Softbody)
+			if (col.GetOwnerType() == Quanta::OwnerType::Softbody)
 				ImGui::BulletText("%d  Softbody", (int)c);
 			else
 				ImGui::BulletText("%d  %s%s", (int)c, ShapeName(col.GetShape().GetShapeType()), col.IsTrigger() ? " (trigger)" : "");

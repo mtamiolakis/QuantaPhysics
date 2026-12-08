@@ -113,7 +113,7 @@ namespace Quanta
 		physicsWorld->OnColliderShapeChanged(handle);
 	}
 
-	OwnerType ColliderRef::GetColliderOwnerType() const
+	OwnerType ColliderRef::GetOwnerType() const
 	{
 		if (!IsValid())
 			return OwnerType::None;

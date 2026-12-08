@@ -41,7 +41,7 @@ namespace Quanta
 		// Gives the collider a new shape, updating the properties needed.
 		void SetShape(ShapeHandle shape) const;
 
-		OwnerType GetColliderOwnerType() const;
+		OwnerType GetOwnerType() const;
 
 		// The rigidbody this collider belongs to.
 		// Invalid handle if the owner is not a rigidbody.

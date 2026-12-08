@@ -20,7 +20,7 @@ namespace Quanta
 	class QUANTA_API SoftShapeRefBase : public ShapeRefBase
 	{
 	public:
-		SoftbodyHandle GetBody() const;
+		SoftbodyHandle GetSoftbody() const;
 
 		// Particles: their radius. Segments: the tube's. Triangles: the skin's. Positive, in metres.
 		float GetRadius() const;
