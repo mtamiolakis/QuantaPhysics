@@ -32,7 +32,8 @@ namespace Quanta
 
 		// Local space, counter-clockwise seen from the front face.
 		bool GetTriangle(int triangle, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const;
-		bool GetTriangleIndices(int triangle, int& i0, int& i1, int& i2) const;
+		// Indices for GetVertex, in the same order as GetTriangle.
+		bool GetTriangleVertices(int triangle, int& vertexIndex0, int& vertexIndex1, int& vertexIndex2) const;
 
 		// Unit, out of the front face, in local space.
 		Math::Vector3 GetTriangleNormal(int triangle) const;
