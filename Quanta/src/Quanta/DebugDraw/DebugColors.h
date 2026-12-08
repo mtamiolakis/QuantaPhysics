@@ -26,6 +26,12 @@ namespace Quanta
 
 		Color neutral = Color(110, 110, 110);
 
+		Color jointLink = Color(255, 255, 255);
+		Color jointAxis = Color(60, 200, 255);
+		Color jointLimit = Color(255, 140, 40);
+		Color jointCurrent = Color(80, 230, 120);
+		Color jointMotor = Color(230, 60, 230);
+
 		// Per index colors. categoryCount 0: generated hues.
 		Color categories[kMaxCategories] = {};
 		int categoryCount = 0;

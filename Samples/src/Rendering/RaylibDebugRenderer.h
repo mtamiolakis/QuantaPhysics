@@ -3,8 +3,10 @@
 #include <Quanta.h>
 
 #include <raylib.h>
+#include <rlgl.h>
 
 #include <algorithm>
+#include <vector>
 
 namespace QuantaRenderer
 {
@@ -14,7 +16,30 @@ namespace QuantaRenderer
 	public:
 		void DrawLine(const Quanta::Math::Vector3& a, const Quanta::Math::Vector3& b, Quanta::Color color) override
 		{
-			DrawLine3D(ToRaylib(a), ToRaylib(b), ToRaylib(color));
+			if (linesOnTop)
+				queuedLines.push_back({ a, b, color });
+			else
+				DrawLine3D(ToRaylib(a), ToRaylib(b), ToRaylib(color));
+		}
+
+		// Lines are queued and drawn by FlushLinesOnTop without the depth test, so they show through the colliders.
+		void SetLinesOnTop(bool onTop) { linesOnTop = onTop; }
+
+		// Draws the queued lines over everything drawn so far. Call inside BeginMode3D, after the world's DebugDraw.
+		void FlushLinesOnTop()
+		{
+			if (queuedLines.empty())
+				return;
+
+			rlDrawRenderBatchActive();   // The triangles drawn so far keep the depth test
+			rlDisableDepthTest();
+
+			for (const QueuedLine& line : queuedLines)
+				DrawLine3D(ToRaylib(line.a), ToRaylib(line.b), ToRaylib(line.color));
+
+			rlDrawRenderBatchActive();
+			rlEnableDepthTest();
+			queuedLines.clear();
 		}
 
 		void DrawTriangle(const Quanta::Math::Vector3& a, const Quanta::Math::Vector3& b, const Quanta::Math::Vector3& c, Quanta::Color color) override
@@ -29,6 +54,15 @@ namespace QuantaRenderer
 		}
 
 	private:
+		struct QueuedLine
+		{
+			Quanta::Math::Vector3 a, b;
+			Quanta::Color color;
+		};
+
+		std::vector<QueuedLine> queuedLines;
+		bool linesOnTop = false;
+
 		static inline const Quanta::Math::Vector3 kToLight = Quanta::Math::Vector3(0.4f, 1.0f, 0.6f).Normalized();
 
 		static float Shade(float light) { return 0.4f + 0.6f * std::max(light, 0.0f); }

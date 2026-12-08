@@ -16,7 +16,8 @@ namespace Quanta
 		Material,           // A color per surface material
 		SoftbodyMaterial,   // Softbody constraints, a color per soft material
 		Layer,              // A color per collision layer
-		Body                // A color per body
+		Body,				// A color per body
+		Joints				// Joints
 	};
 
 	struct DebugDrawSettings
@@ -26,5 +27,6 @@ namespace Quanta
 
 		float maxSpeed = 10.0f;     // m/s, the hottest color in the Velocity view
 		float maxMass = 10.0f;      // kg, the hottest color in the Mass view
+		float jointSize = 0.3f;     // m, the radius of joint limit arcs and the length of joint axes
 	};
 }
