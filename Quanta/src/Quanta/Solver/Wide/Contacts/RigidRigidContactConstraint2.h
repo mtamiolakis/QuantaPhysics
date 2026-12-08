@@ -20,7 +20,7 @@ namespace Quanta
 		static constexpr bool kIsContact = true;
 		static constexpr bool kSolvesVelocity = true;
 		static constexpr bool kHasReaction = false;
-		static constexpr uint32_t kWorkPerConstraint = 6;   // Relative solve cost, for splitting a colour across workers
+		static constexpr uint32_t kWorkPerConstraint = 6;   // Relative solve cost, for splitting a color across workers
 
 		template <int W>
 		using Bundle = ContactConstraintBundle<SolverConstraintTraits, W>;

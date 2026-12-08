@@ -30,7 +30,7 @@ namespace Quanta
 
 			config.initialSoftbodyAllocationSize = 16;
 
-			// More than one CCD's cores slows the colour solve. Set workerCount, or use a custom job system, to tune this.
+			// More than one CCD's cores slows the color solve. Set workerCount, or use a custom job system, to tune this.
 			config.workerCount = (int)std::thread::hardware_concurrency() - 1;
 
 			return config;

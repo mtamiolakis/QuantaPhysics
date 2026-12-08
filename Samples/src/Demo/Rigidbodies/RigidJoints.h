@@ -21,7 +21,7 @@ namespace QuantaRenderer::Demos
 		void DrawDemoGUI() override;
 
 	private:
-		// A body and the colour it's drawn with.
+		// A body and the color it's drawn with.
 		struct Body
 		{
 			Quanta::RigidbodyHandle handle;

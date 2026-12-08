@@ -398,7 +398,7 @@ namespace Quanta
 		}
 
 		{
-			QT_PROFILE_SCOPE("Build Colours");
+			QT_PROFILE_SCOPE("Build Colors");
 			solver.PrepareContacts(threadPool);
 		}
 
@@ -1562,8 +1562,8 @@ namespace Quanta
 		return contactCache.GetStats();
 	}
 
-	const SolverColourStats& PhysicsWorld::GetSolverColourStats() const
+	const SolverColorStats& PhysicsWorld::GetSolverColorStats() const
 	{
-		return solver.GetColourStats();
+		return solver.GetColorStats();
 	}
 }

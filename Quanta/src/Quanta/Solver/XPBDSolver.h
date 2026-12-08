@@ -3,7 +3,7 @@
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Collisions/Contacts/ContactSolverStorage.h>
-#include <Quanta/Solver/SolverColourStats.h>
+#include <Quanta/Solver/SolverColorStats.h>
 
 #include <memory>
 
@@ -55,8 +55,8 @@ namespace Quanta
 		// Behind a pointer: its size depends on the SIMD width the engine was built with, which this public header must not expose.
 		std::unique_ptr<SolverConstraintGraph> solverConstraints;
 
-		SolverColourStats colourStats;
-		bool contactNodesDirty = false;   // A body became kinematic or dynamic: contacts may need new colours
+		SolverColorStats colorStats;
+		bool contactNodesDirty = false;   // A body became kinematic or dynamic: contacts may need new colors
 		float reactionScale = 0.0f;   // Turns a joint's summed lambdas into an average force over the step: 1 / (substeps * h^2)
 		bool reversePoints = false;   // Flips every substep: manifold points are solved 0..n-1, then n-1..0, so no point always has the last word
 
@@ -77,11 +77,11 @@ namespace Quanta
 		// Collisions
 		void SolveSoftContactVelocities();
 
-		// The rigid contacts, colour by colour: the serial bucket first, then the colours in order.
+		// The rigid contacts, color by color: the serial bucket first, then the colors in order.
 		void SolveContactPositions(float h, bool firstSubstep, float maxDepenetrationVelocity, Collections::ThreadPool& threadPool);
 		void SolveContactVelocities(float h, float restitutionThreshold, Collections::ThreadPool& threadPool);
 
-		// What a contact's colour is reserved on: its moving rigidbodies.
+		// What a contact's color is reserved on: its moving rigidbodies.
 		SolverConstraintNodes ContactNodes(const ContactOwners& owners) const;
 
 		// The velocity pass of the constraints in the solver graph.
@@ -150,13 +150,13 @@ namespace Quanta
 		void MoveContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) override;
 		bool WasContactSolved(ContactConstraintHandle handle) override;
 
-		// A body became kinematic or dynamic: its contacts get new colours before the next solve.
+		// A body became kinematic or dynamic: its contacts get new colors before the next solve.
 		void MarkContactNodesDirty() { contactNodesDirty = true; }
 
 		// Before the substeps: points every contact lane at its bodies, whose addresses change as bodies are added, removed, slept and woken.
 		void PrepareContacts(Collections::ThreadPool& threadPool);
 
-		const SolverColourStats& GetColourStats() const { return colourStats; }
+		const SolverColorStats& GetColorStats() const { return colorStats; }
 
 		void Integrate(const PhysicsWorldOptions& worldOptions, float h, Collections::ThreadPool& threadPool);
 

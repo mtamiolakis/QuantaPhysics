@@ -338,7 +338,7 @@ namespace QuantaRenderer::Demos
 
 	void Overlaps::Submit(RenderList& list)
 	{
-		// Query here, so the colours match the bodies as they're drawn this frame.
+		// Query here, so the colors match the bodies as they're drawn this frame.
 		RunQueries();
 
 		for (const SceneCollider& collider : sceneColliders)

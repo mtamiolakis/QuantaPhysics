@@ -82,7 +82,7 @@ namespace Quanta
 				(uint8_t)(from.a + (to.a - from.a) * t + 0.5f));
 		}
 
-		// A distinct color for each index (islands, constraint colours, ...): hues spaced by the golden ratio.
+		// A distinct color for each index (islands, constraint colors, ...): hues spaced by the golden ratio.
 		static Color FromIndex(uint32_t index, uint8_t alpha = 255)
 		{
 			const float hue = std::fmod((float)index * 0.618033988f, 1.0f);

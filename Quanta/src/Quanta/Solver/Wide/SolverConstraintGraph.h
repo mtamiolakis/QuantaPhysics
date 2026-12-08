@@ -12,7 +12,7 @@
 
 namespace Quanta
 {
-	// What a joint's colour is reserved on: the rigidbodies and particles it moves.
+	// What a joint's color is reserved on: the rigidbodies and particles it moves.
 	// An invalid handle is a side that doesn't take part: the world, a static collider or a kinematic body.
 	struct SolverConstraintNodes
 	{
@@ -30,8 +30,8 @@ namespace Quanta
 		}
 	};
 
-	// Keeps the solver's constraints up to date and assigns their colours.
-	// No two constraints of a colour share a particle or a moving rigidbody, so a colour can be solved in parallel.
+	// Keeps the solver's constraints up to date and assigns their colors.
+	// No two constraints of a color share a particle or a moving rigidbody, so a color can be solved in parallel.
 	// Only awake bodies are in the graph: sleeping removes a body, waking adds it back.
 	class SolverConstraintGraph
 	{
@@ -58,7 +58,7 @@ namespace Quanta
 		// Copies all of a body's constraint values into the solver
 		void UpdateSoftbodyConstraints(const SoftbodyHandle handle, Softbody& body);
 
-		// Adds a joint, with what its colour is reserved on.
+		// Adds a joint, with what its color is reserved on.
 		template <typename T>
 		void AddJoint(const JointHandle handle, const T& joint, const SolverConstraintNodes& nodes)
 		{
@@ -68,8 +68,8 @@ namespace Quanta
 			if (index >= jointRecords.size())
 				jointRecords.resize(index + 1);
 
-			const uint32_t colour = AcquireColour(nodes);
-			jointRecords[index] = { constraints.GetTypeSet<T>().Add(colour, joint, handle), nodes, true };
+			const uint32_t color = AcquireColor(nodes);
+			jointRecords[index] = { constraints.GetTypeSet<T>().Add(color, joint, handle), nodes, true };
 		}
 
 		// Removes a joint. Does nothing if it isn't in the graph.
@@ -82,13 +82,13 @@ namespace Quanta
 			JointRecord& record = jointRecords[(size_t)(int)handle];
 			auto& set = constraints.GetTypeSet<T>();
 
-			const uint32_t colour = set.GetLocation(record.id).colour;
+			const uint32_t color = set.GetLocation(record.id).color;
 			set.Remove(record.id);
-			ReleaseColour(colour, record.nodes);
+			ReleaseColor(color, record.nodes);
 			record.inGraph = false;
 		}
 
-		// Copies a joint's current values into the solver. It changes colour only if what it moves changed.
+		// Copies a joint's current values into the solver. It changes color only if what it moves changed.
 		template <typename T>
 		void UpdateJoint(const JointHandle handle, const T& joint, const SolverConstraintNodes& nodes)
 		{
@@ -115,7 +115,7 @@ namespace Quanta
 
 			const auto& set = constraints.GetTypeSet<T>();
 			const SolverConstraintLocation& location = set.GetLocation(jointRecords[(size_t)(int)handle].id);
-			const auto& reactions = set.GetBundle(location.colour, location.bundle).reactions;
+			const auto& reactions = set.GetBundle(location.color, location.bundle).reactions;
 
 			outLinear = reactions.linear.Get((int)location.lane);
 			outAngular = reactions.angular.Get((int)location.lane);
@@ -130,7 +130,7 @@ namespace Quanta
 
 		// ---- Rigid contacts ----
 
-		// Adds a rigid contact, in the type for its point count. 'nodes' is what its colour is reserved on.
+		// Adds a rigid contact, in the type for its point count. 'nodes' is what its color is reserved on.
 		template <typename T>
 		void AddContact(const ContactConstraintHandle handle, const T& contact, const SolverConstraintNodes& nodes)
 		{
@@ -140,7 +140,7 @@ namespace Quanta
 			if (index >= contactRecords.size())
 				contactRecords.resize(index + 1);
 
-			const uint32_t colour = AcquireColour(nodes);
+			const uint32_t color = AcquireColor(nodes);
 
 			ContactRecord& record = contactRecords[index];
 			record.nodes = nodes;
@@ -152,7 +152,7 @@ namespace Quanta
 					using Set = std::remove_reference_t<decltype(set)>;
 
 					if constexpr (std::is_same_v<typename Set::Traits::Source, T>)
-						record.id = set.Add(colour, contact, handle);
+						record.id = set.Add(color, contact, handle);
 				});
 		}
 
@@ -164,14 +164,14 @@ namespace Quanta
 
 			ContactRecord& record = contactRecords[(size_t)(int)handle];
 
-			uint32_t colour = 0;
+			uint32_t color = 0;
 			VisitContactSet(record.type, [&](auto& set)
 				{
-					colour = set.GetLocation(record.id).colour;
+					color = set.GetLocation(record.id).color;
 					set.Remove(record.id);
 				});
 
-			ReleaseColour(colour, record.nodes);
+			ReleaseColor(color, record.nodes);
 			record.inGraph = false;
 		}
 
@@ -195,7 +195,7 @@ namespace Quanta
 			return true;
 		}
 
-		// Moves a contact whose point count changed to the type for its new count. It keeps its colour and its bodies.
+		// Moves a contact whose point count changed to the type for its new count. It keeps its color and its bodies.
 		template <typename T>
 		void MoveContact(const ContactConstraintHandle handle, const T& contact)
 		{
@@ -203,16 +203,16 @@ namespace Quanta
 
 			ContactRecord& record = contactRecords[(size_t)(int)handle];
 
-			uint32_t colour = 0;
+			uint32_t color = 0;
 			RigidbodyState* bodyA = nullptr;
 			RigidbodyState* bodyB = nullptr;
 
 			VisitContactSet(record.type, [&](auto& set)
 				{
 					const SolverConstraintLocation location = set.GetLocation(record.id);
-					const auto& bundle = set.GetBundle(location.colour, location.bundle);
+					const auto& bundle = set.GetBundle(location.color, location.bundle);
 
-					colour = location.colour;
+					color = location.color;
 					bodyA = bundle.bodiesA[location.lane];
 					bodyB = bundle.bodiesB[location.lane];
 					set.Remove(record.id);
@@ -226,10 +226,10 @@ namespace Quanta
 
 					if constexpr (std::is_same_v<typename Set::Traits::Source, T>)
 					{
-						record.id = set.Add(colour, contact, handle);
+						record.id = set.Add(color, contact, handle);
 
 						const SolverConstraintLocation location = set.GetLocation(record.id);
-						auto& bundle = set.GetBundle(location.colour, location.bundle);
+						auto& bundle = set.GetBundle(location.color, location.bundle);
 						bundle.bodiesA[location.lane] = bodyA;
 						bundle.bodiesB[location.lane] = bodyB;
 					}
@@ -244,13 +244,13 @@ namespace Quanta
 			VisitContactSet(record.type, [&](auto& set)
 				{
 					const SolverConstraintLocation location = set.GetLocation(record.id);
-					auto& bundle = set.GetBundle(location.colour, location.bundle);
+					auto& bundle = set.GetBundle(location.color, location.bundle);
 					bundle.bodiesA[location.lane] = bodyA;
 					bundle.bodiesB[location.lane] = bodyB;
 				});
 		}
 
-		// A contact's moving bodies changed (a body became kinematic or dynamic): it takes a colour for the new ones.
+		// A contact's moving bodies changed (a body became kinematic or dynamic): it takes a color for the new ones.
 		void SetContactNodes(const ContactConstraintHandle handle, const SolverConstraintNodes& nodes)
 		{
 			ContactRecord& record = contactRecords[(size_t)(int)handle];
@@ -260,13 +260,13 @@ namespace Quanta
 			VisitContactSet(record.type, [&](auto& set)
 				{
 					const SolverConstraintLocation location = set.GetLocation(record.id);
-					const auto contact = set.GetBundle(location.colour, location.bundle).GetLane((int)location.lane);
+					const auto contact = set.GetBundle(location.color, location.bundle).GetLane((int)location.lane);
 
 					set.Remove(record.id);
-					ReleaseColour(location.colour, record.nodes);
+					ReleaseColor(location.color, record.nodes);
 
 					record.nodes = nodes;
-					record.id = set.Add(AcquireColour(nodes), contact, handle);
+					record.id = set.Add(AcquireColor(nodes), contact, handle);
 				});
 		}
 
@@ -281,7 +281,7 @@ namespace Quanta
 					using Set = std::remove_reference_t<decltype(set)>;
 
 					const SolverConstraintLocation& location = set.GetLocation(record.id);
-					solved = Set::Traits::Solved(set.GetBundle(location.colour, location.bundle).data, (int)location.lane);
+					solved = Set::Traits::Solved(set.GetBundle(location.color, location.bundle).data, (int)location.lane);
 				});
 
 			return solved;
@@ -303,7 +303,7 @@ namespace Quanta
 					if constexpr (std::is_same_v<typename Set::Traits::Source, T>)
 					{
 						const SolverConstraintLocation& location = set.GetLocation(record.id);
-						contact = set.GetBundle(location.colour, location.bundle).GetLane((int)location.lane);
+						contact = set.GetBundle(location.color, location.bundle).GetLane((int)location.lane);
 					}
 				});
 
@@ -331,33 +331,33 @@ namespace Quanta
 			std::vector<uint32_t> dihedralBendIds;    // Solver id, by dihedral bend constraint handle
 			std::vector<uint32_t> segmentBendIds;     // Solver id, by segment bend constraint handle
 			std::vector<uint32_t> tetrahedronElasticityIds;   // Solver id, by tetrahedron elasticity constraint handle
-			std::vector<uint64_t> particleColours;    // Per particle: one bit for each colour its constraints use
-			std::vector<uint64_t> jointColours;       // Per particle: one bit for each colour its joints use. Kept while the body sleeps.
+			std::vector<uint64_t> particleColors;    // Per particle: one bit for each color its constraints use
+			std::vector<uint64_t> jointColors;       // Per particle: one bit for each color its joints use. Kept while the body sleeps.
 		};
 
 		// A joint's place in the graph, by joint handle.
 		struct JointRecord
 		{
 			uint32_t id = 0;              // Solver id
-			SolverConstraintNodes nodes;       // What its colour is reserved on
+			SolverConstraintNodes nodes;       // What its color is reserved on
 			bool inGraph = false;
 		};
 
-		// The first colour free on all the nodes, marked as taken. Pairs use the low colours.
+		// The first color free on all the nodes, marked as taken. Pairs use the low colors.
 		// Joints with one node fill from the top, so they're solved last.
-		uint32_t AcquireColour(const SolverConstraintNodes& nodes);
+		uint32_t AcquireColor(const SolverConstraintNodes& nodes);
 
-		// Frees a colour taken with AcquireColour.
-		void ReleaseColour(const uint32_t colour, const SolverConstraintNodes& nodes);
+		// Frees a color taken with AcquireColor.
+		void ReleaseColor(const uint32_t color, const SolverConstraintNodes& nodes);
 
-		// Gets the joint colour masks of the nodes, each once. 'outUsed' also includes the particles' constraint colours.
+		// Gets the joint color masks of the nodes, each once. 'outUsed' also includes the particles' constraint colors.
 		int GatherJointMasks(const SolverConstraintNodes& nodes, uint64_t** outMasks, uint64_t& outUsed);
 
 		// A rigid contact's place in the graph, by contact handle.
 		struct ContactRecord
 		{
 			uint32_t id = 0;              // Solver id, in the type set of 'type'
-			SolverConstraintNodes nodes;  // What its colour is reserved on
+			SolverConstraintNodes nodes;  // What its color is reserved on
 			uint8_t type = 0;             // 0-3: convex with 1-4 points. 4-7: non-convex with 1-4 points
 			bool inGraph = false;
 		};
@@ -387,7 +387,7 @@ namespace Quanta
 
 		SolverConstraintCollection constraints;
 		std::vector<SoftbodyRecord> softbodies;       // By softbody handle
-		std::vector<uint64_t> rigidColours;           // By rigidbody handle: one bit for each colour already using it
+		std::vector<uint64_t> rigidColors;           // By rigidbody handle: one bit for each color already using it
 		std::vector<JointRecord> jointRecords;        // By joint handle
 		std::vector<ContactRecord> contactRecords;    // By contact handle
 	};

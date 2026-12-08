@@ -28,7 +28,7 @@ namespace QuantaRenderer::Demos
 	private:
 		static constexpr int kTypeCount = 3;
 
-		// A collider and the colour it's drawn with.
+		// A collider and the color it's drawn with.
 		struct DrumPart
 		{
 			Quanta::ColliderHandle collider;

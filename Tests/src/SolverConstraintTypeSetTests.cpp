@@ -23,7 +23,7 @@ namespace
 	// What a constraint should look like in the type set.
 	struct ExpectedConstraint
 	{
-		uint32_t colour;
+		uint32_t color;
 		float restDistance;
 		float compliance;
 		Particle* a;
@@ -40,12 +40,12 @@ namespace
 	// Adds a constraint to both the type set and the expected list.
 	template <int W>
 	uint32_t AddConstraint(SolverConstraintTypeSet<DistanceConstraint, W>& set, ExpectedConstraints& expected,
-		const uint32_t colour, Particle* a, Particle* b, const float restDistance)
+		const uint32_t color, Particle* a, Particle* b, const float restDistance)
 	{
 		Particle* particles[2] = { a, b };
 		const float compliance = restDistance + 0.5f;
-		const uint32_t id = set.Add(colour, particles, MakeConstraint(restDistance, compliance));
-		expected[id] = { colour, restDistance, compliance, a, b };
+		const uint32_t id = set.Add(color, particles, MakeConstraint(restDistance, compliance));
+		expected[id] = { color, restDistance, compliance, a, b };
 		return id;
 	}
 
@@ -64,12 +64,12 @@ namespace
 				return "a live id isn't used: " + std::to_string(id);
 
 			const SolverConstraintLocation& location = set.GetLocation(id);
-			if (location.colour != constraint.colour)
-				return "wrong colour for id " + std::to_string(id);
-			if (location.bundle >= set.BundleCount(location.colour))
+			if (location.color != constraint.color)
+				return "wrong color for id " + std::to_string(id);
+			if (location.bundle >= set.BundleCount(location.color))
 				return "bundle out of range for id " + std::to_string(id);
 
-			const auto& bundle = set.GetBundle(location.colour, location.bundle);
+			const auto& bundle = set.GetBundle(location.color, location.bundle);
 			if ((int)location.lane >= bundle.count)
 				return "lane out of range for id " + std::to_string(id);
 			if (bundle.data.restDistance[location.lane] != constraint.restDistance
@@ -78,19 +78,19 @@ namespace
 			if (bundle.particles[0][location.lane] != constraint.a || bundle.particles[1][location.lane] != constraint.b)
 				return "wrong particles for id " + std::to_string(id);
 
-			const uint64_t key = ((uint64_t)location.colour << 48) | ((uint64_t)location.bundle << 8) | location.lane;
+			const uint64_t key = ((uint64_t)location.color << 48) | ((uint64_t)location.bundle << 8) | location.lane;
 			if (!usedLanes.insert(key).second)
 				return "two ids share a lane";
 		}
 
-		// Every colour is dense, and unused lanes are padding.
+		// Every color is dense, and unused lanes are padding.
 		size_t lanes = 0;
-		for (uint32_t colour = 0; colour <= SolverColours::kSerial; colour++)
+		for (uint32_t color = 0; color <= SolverColors::kSerial; color++)
 		{
-			const uint32_t bundles = set.BundleCount(colour);
+			const uint32_t bundles = set.BundleCount(color);
 			for (uint32_t b = 0; b < bundles; b++)
 			{
-				const auto& bundle = set.GetBundle(colour, b);
+				const auto& bundle = set.GetBundle(color, b);
 				lanes += bundle.count;
 
 				if (b + 1 < bundles && !bundle.IsFull())
@@ -137,7 +137,7 @@ namespace
 	}
 
 	template <int W>
-	void CheckRemoveKeepsColourDense()
+	void CheckRemoveKeepsColorDense()
 	{
 		SolverConstraintTypeSet<DistanceConstraint, W> set;
 		ExpectedConstraints expected;
@@ -148,7 +148,7 @@ namespace
 		for (int i = 0; i < 2 * W + 1; i++)
 			ids.push_back(AddConstraint<W>(set, expected, 0, &particles[2 * i], &particles[2 * i + 1], 1.0f + i));
 
-		// From the first bundle: the colour's last constraint must fill it, and the third bundle disappears.
+		// From the first bundle: the color's last constraint must fill it, and the third bundle disappears.
 		set.Remove(ids[1]);
 		expected.erase(ids[1]);
 
@@ -193,7 +193,7 @@ namespace
 		CheckConsistent<W>(set, expected);
 	}
 
-	// A fixed-seed sequence of adds, removes and updates across colours and the serial bucket.
+	// A fixed-seed sequence of adds, removes and updates across colors and the serial bucket.
 	template <int W>
 	void CheckRandomOperations()
 	{
@@ -213,8 +213,8 @@ namespace
 
 			if (live.empty() || operation < 55)
 			{
-				const uint32_t colour = pick(5) == 0 ? SolverColours::kSerial : pick(6);
-				live.push_back(AddConstraint<W>(set, expected, colour, anyParticle(), anyParticle(), nextValue));
+				const uint32_t color = pick(5) == 0 ? SolverColors::kSerial : pick(6);
+				live.push_back(AddConstraint<W>(set, expected, color, anyParticle(), anyParticle(), nextValue));
 				nextValue += 1.0f;
 			}
 			else if (operation < 90)
@@ -234,7 +234,7 @@ namespace
 				Particle* updated[2] = { anyParticle(), anyParticle() };
 				const float compliance = nextValue + 0.5f;
 				set.Update(id, updated, MakeConstraint(nextValue, compliance));
-				expected[id] = { expected[id].colour, nextValue, compliance, updated[0], updated[1] };
+				expected[id] = { expected[id].color, nextValue, compliance, updated[0], updated[1] };
 				nextValue += 1.0f;
 			}
 
@@ -253,12 +253,12 @@ namespace
 	void CheckTypeSet()
 	{
 		CheckAddOpensBundles<W>();
-		CheckRemoveKeepsColourDense<W>();
+		CheckRemoveKeepsColorDense<W>();
 		CheckUpdateOnlyChangesItsLane<W>();
 		CheckRandomOperations<W>();
 	}
 
-	// One colour holding both types, each constraint on its own particles.
+	// One color holding both types, each constraint on its own particles.
 	struct CollectionScene
 	{
 		std::vector<Particle> particles;
@@ -312,7 +312,7 @@ TEST_SUITE("Solver constraint storage")
 	TEST_CASE("Type set with 8 lanes keeps every location correct") { CheckTypeSet<8>(); }
 	TEST_CASE("Type set with 16 lanes keeps every location correct") { CheckTypeSet<16>(); }
 
-	TEST_CASE("The collection solves a colour split into ranges like the scalar solve")
+	TEST_CASE("The collection solves a color split into ranges like the scalar solve")
 	{
 		const int distanceCount = 3 * Simd::kWidth + 1;
 		const int volumeCount = 2 * Simd::kWidth + 1;
