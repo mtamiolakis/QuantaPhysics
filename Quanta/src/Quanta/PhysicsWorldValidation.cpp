@@ -501,7 +501,7 @@ namespace Quanta
 	void PhysicsWorld::WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		auto immovable = [&](RigidbodyHandle b) { return !b.IsValid() || (BodyExists(b) && rigidbodies.GetInternalBodyState(b).invMass == 0.0f); };
+		auto immovable = [&](RigidbodyHandle b) { return !b.IsValid() || (BodyExists(b) && rigidbodies.GetInternalState(b).invMass == 0.0f); };
 		if (!BodyExists(body) || !immovable(body) || !immovable(connectedBody))
 			return;
 
@@ -520,7 +520,7 @@ namespace Quanta
 				switch (end.kind)
 				{
 				case DistanceJointEnd::Kind::Rigidbody:
-					return BodyExists(end.rigidbody) && rigidbodies.GetInternalBodyState(end.rigidbody).invMass == 0.0f;
+					return BodyExists(end.rigidbody) && rigidbodies.GetInternalState(end.rigidbody).invMass == 0.0f;
 				case DistanceJointEnd::Kind::Particle:
 				{
 					if (!BodyExists(end.softbody))
@@ -549,7 +549,7 @@ namespace Quanta
 			return;
 
 		const RigidbodyHandle body(owner.GetOwnerHandle());
-		if (BodyExists(body) && rigidbodies.GetInternalBodyState(body).invMass != 0.0f)
+		if (BodyExists(body) && rigidbodies.GetInternalState(body).invMass != 0.0f)
 			QT_LOG_WARNING("Collider on dynamic rigidbody %d: %s shapes have no volume, so they add no mass or inertia to the body. They're meant for static and kinematic bodies",
 				(int)body, type == ShapeType::TriangleMesh ? "Triangle mesh" : "Height field");
 #endif

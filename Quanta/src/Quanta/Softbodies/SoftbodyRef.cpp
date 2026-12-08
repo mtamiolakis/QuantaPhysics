@@ -136,7 +136,7 @@ namespace Quanta
 		if (!any)
 			return;
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 		physicsWorld->MarkToWake(handle);
 	}
 
@@ -163,7 +163,7 @@ namespace Quanta
 			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
 		}
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 		physicsWorld->MarkToWake(handle);
 	}
 
@@ -458,7 +458,7 @@ namespace Quanta
 			if (body.particles[p].invMass > 0.0f)
 				body.vel[p] += deltaVelocity;
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 	}
 
 	void SoftbodyRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
@@ -649,7 +649,7 @@ namespace Quanta
 		Softbody& body = GetParticleBody();
 		body.particles[index].pos = position;
 		body.prevPos[index] = position;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -668,7 +668,7 @@ namespace Quanta
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] = velocity;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -684,7 +684,7 @@ namespace Quanta
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] = (target - body.particles[index].pos) * (1.0f / dt);
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -708,7 +708,7 @@ namespace Quanta
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] += GetInternalParticle().invMass * impulse;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 	}
 
 	// ========= Distance Constraint Ref ===========

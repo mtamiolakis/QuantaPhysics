@@ -13,7 +13,7 @@
 namespace Quanta
 {
 
-	void Quanta::SoftbodyCollection::SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc)
+	void SoftbodyCollection::SaveHandleToMemoryLocationMapping(SoftbodyHandle handle, SoftbodyMemoryLocation memLoc)
 	{
 		const size_t index = (size_t)(int)handle;
 
@@ -26,7 +26,7 @@ namespace Quanta
 		handleToMemoryLocation[index] = memLoc;
 	}
 
-	Quanta::SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
+	SoftbodyCollection::SoftbodyCollection(int expectedBodyCount)
 	{
 		idPool = {};
 		handleToMemoryLocation = {};
@@ -34,11 +34,11 @@ namespace Quanta
 
 		// For now use 1 set. In the future we will create another one for sleeping bodies.
 		bodySets = {};
-		bodySets.push_back(Quanta::SoftbodySet(expectedBodyCount));
+		bodySets.push_back(SoftbodySet(expectedBodyCount));
 		
 	}
 
-	Quanta::SoftbodySet& Quanta::SoftbodyCollection::GetActiveSet()
+	SoftbodySet& SoftbodyCollection::GetActiveSet()
 	{
 		return bodySets[0];
 	}
@@ -126,6 +126,26 @@ namespace Quanta
 		return handle;
 	}
 
+	void SoftbodyCollection::Remove(const SoftbodyHandle handle)
+	{
+		// Remove Swap Back
+		SoftbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+		SoftbodySet& set = bodySets[memLoc.GetSetIndex()];
+
+		SoftbodyHandle swappedBodyHandle;
+		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
+		{
+			// Fix the swapped body handle (index -> removed body index)
+			if (swappedBodyHandle.IsValid())
+				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
+
+			// Invalidate the removed body's memory location.
+			handleToMemoryLocation[handle].Invalidate();
+
+			idPool.Release(handle);
+		}
+	}
+
 	void SoftbodyCollection::MoveToSet(const SoftbodyHandle handle, const int toSetIndex)
 	{
 		SoftbodyMemoryLocation& location = handleToMemoryLocation[handle];
@@ -152,32 +172,20 @@ namespace Quanta
 	}
 
 	// Adds the joint to the internal bookeeping arrays for the specified body.
-	void Quanta::SoftbodyCollection::AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+	void SoftbodyCollection::AddAttachedJoint(const SoftbodyHandle handle, const JointHandle joint)
 	{
-		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints.push_back(jointHandle);
+		GetInternalSoftbody(handle).attachedJoints.push_back(joint);
 	}
-
-	void SoftbodyCollection::AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle)
-	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders.push_back(colHandle);
-	}
-
 
 	// Removes the joint from the internal bookeeping arrays for the specified body.
-	void Quanta::SoftbodyCollection::RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle)
+	void SoftbodyCollection::RemoveAttachedJoint(const SoftbodyHandle handle, const JointHandle joint)
 	{
-		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		std::vector<Quanta::JointHandle>& attachedJoints = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints;
+		std::vector<JointHandle>& attachedJoints = GetInternalSoftbody(handle).attachedJoints;
 
 		// Remove swap back from attached joints vector.
 		for (size_t i = 0; i < attachedJoints.size(); i++)
 		{
-			if (attachedJoints[i] == jointHandle)
+			if (attachedJoints[i] == joint)
 			{
 				attachedJoints[i] = std::move(attachedJoints.back());
 				attachedJoints.pop_back();
@@ -186,16 +194,19 @@ namespace Quanta
 		}
 	}
 
-	void SoftbodyCollection::RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle)
+	void SoftbodyCollection::AddAttachedCollider(const SoftbodyHandle handle, const ColliderHandle collider)
 	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
+		GetInternalSoftbody(handle).attachedColliders.push_back(collider);
+	}
 
-		std::vector<ColliderHandle>& attachedColliders = bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
+	void SoftbodyCollection::RemoveAttachedCollider(const SoftbodyHandle handle, const ColliderHandle collider)
+	{
+		std::vector<ColliderHandle>& attachedColliders = GetInternalSoftbody(handle).attachedColliders;
 
-		// Remove swap back from attached joints vector.
+		// Remove swap back from attached colliders vector.
 		for (size_t i = 0; i < attachedColliders.size(); i++)
 		{
-			if (attachedColliders[i] == colHandle)
+			if (attachedColliders[i] == collider)
 			{
 				attachedColliders[i] = std::move(attachedColliders.back());
 				attachedColliders.pop_back();
@@ -204,69 +215,42 @@ namespace Quanta
 		}
 	}
 
-	const std::vector<Quanta::ColliderHandle>& SoftbodyCollection::GetAttachedColliders(const SoftbodyHandle sbHandle) const
-	{
-		const SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedColliders;
-	}
-
-
 	// Gets a readonly list of the attached joints of this body.
-	const std::vector<Quanta::JointHandle>& Quanta::SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle sbHandle) const
+	const std::vector<JointHandle>& SoftbodyCollection::GetAttachedJoints(const SoftbodyHandle handle) const
 	{
-		const Quanta::SoftbodyMemoryLocation memLoc = handleToMemoryLocation[sbHandle];
-
-		return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()].attachedJoints;
+		return GetInternalSoftbody(handle).attachedJoints;
 	}
 
-	// Removes the body. (Does not remove any attached joints)
-	void Quanta::SoftbodyCollection::Remove(const SoftbodyHandle handle)
+	const std::vector<ColliderHandle>& SoftbodyCollection::GetAttachedColliders(const SoftbodyHandle handle) const
 	{
-		// Remove Swap Back
-		SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-
-		SoftbodySet& set = bodySets[memLoc.GetSetIndex()];
-
-		SoftbodyHandle swappedBodyHandle;
-		if (set.RemoveAtSwapBack(memLoc.GetIndex(), swappedBodyHandle))
-		{
-			// Fix the swapped body handle (index -> removed body index)
-			if (swappedBodyHandle.IsValid())
-				handleToMemoryLocation[swappedBodyHandle].SetIndex(memLoc.GetIndex());
-
-			// Invalidate the removed body's memory location.
-			handleToMemoryLocation[handle].Invalidate();
-			idPool.Release(handle);
-		}
+		return GetInternalSoftbody(handle).attachedColliders;
 	}
 
-	bool Quanta::SoftbodyCollection::SoftbodyExists(const SoftbodyHandle handle) const {
-		return handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
+	bool SoftbodyCollection::SoftbodyExists(const SoftbodyHandle handle) const
+	{
+		return handle >= 0 && handle < handleToMemoryLocation.size() && handleToMemoryLocation[handle].IsValid();
 	}
 
 	bool SoftbodyCollection::IsSoftbodySleeping(const SoftbodyHandle handle) const
 	{
-		return handleToMemoryLocation[handle].GetSetIndex() != 0;
+		return GetMemoryLocation(handle).GetSetIndex() != 0;
 	}
 
 	bool SoftbodyCollection::IsSoftbodySleepCandidate(const SoftbodyHandle handle) const
 	{
-		const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-
-		return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()].sleepCandidate;
+		return GetInternalActivity(handle).sleepCandidate;
 	}
 
-	void Quanta::SoftbodyCollection::Clear()
+	void SoftbodyCollection::Clear()
 	{
 		for (int i = 0; i < bodySets.size(); i++)
 		{
 			SoftbodySet& set = bodySets[i];
 			set.Clear();
 		}
-	
+
 		bodySets.clear();
-		bodySets.push_back(Quanta::SoftbodySet(1)); // TODO: Check later if correct.
+		bodySets.push_back(SoftbodySet(1)); // TODO: Check later if correct.
 
 		idPool.Clear();
 	}

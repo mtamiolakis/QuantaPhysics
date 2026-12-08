@@ -40,7 +40,7 @@ namespace Quanta
 		{
 			const RigidbodyHandle body(owner.GetOwnerHandle());
 			const RigidbodyVelocity& velocity = world->rigidbodies.GetInternalVelocity(body);
-			const Math::Vector3& centerOfMass = world->rigidbodies.GetInternalBodyState(body).position;
+			const Math::Vector3& centerOfMass = world->rigidbodies.GetInternalState(body).position;
 			return velocity.linearVel + Math::Vector3::Cross(velocity.angularVel, worldPosition - centerOfMass);
 		}
 

@@ -9,14 +9,13 @@
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 
 #include <Quanta/Handles/SoftbodyHandle.h>
-
-#include <cassert>
+#include <Quanta/Handles/ColliderHandle.h>
 
 namespace Quanta {
 
-	struct SoftbodyHandle;
 	struct JointHandle;
 
+	// A collection for holding all the softbodies in the scene.
 	class QUANTA_API SoftbodyCollection
 	{
 	private:
@@ -41,7 +40,7 @@ namespace Quanta {
 		void ReleaseSet(int setIndex);
 
 		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
-	
+
 		void Remove(const SoftbodyHandle handle);
 
 		// Moves a body to another set, keeping its handle. The body that takes its old index (swap-back) gets its location fixed.
@@ -49,24 +48,31 @@ namespace Quanta {
 		void MoveToSet(const SoftbodyHandle handle, const int toSetIndex);
 
 		// Adds the joint to the internal bookeeping arrays for the specified body.
-		void AddAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
-		
-		void AddAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle);
+		void AddAttachedJoint(const SoftbodyHandle handle, const JointHandle joint);
 
 		// Removes the joint from the internal bookeeping arrays for the specified body.
-		void RemoveAttachedJoint(const SoftbodyHandle sbHandle, const JointHandle jointHandle);
+		void RemoveAttachedJoint(const SoftbodyHandle handle, const JointHandle joint);
 
-		void RemoveAttachedCollider(const SoftbodyHandle sbHandle, const ColliderHandle colHandle);
+		void AddAttachedCollider(const SoftbodyHandle handle, const ColliderHandle collider);
 
-		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const SoftbodyHandle sbHandle) const;
+		void RemoveAttachedCollider(const SoftbodyHandle handle, const ColliderHandle collider);
 
-		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const SoftbodyHandle sbHandle) const;
+		// Gets a readonly list of the attached joints of this body.
+		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const SoftbodyHandle handle) const;
+
+		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const SoftbodyHandle handle) const;
 
 		bool SoftbodyExists(const SoftbodyHandle handle) const;
 
 		bool IsSoftbodySleeping(const SoftbodyHandle handle) const;
 
 		bool IsSoftbodySleepCandidate(const SoftbodyHandle handle) const;
+
+		// Marks the body's colliders dirty so that their bounds are recomputed before the next step starts.
+		void MarkCollidersDirty(const SoftbodyHandle handle)
+		{
+			GetInternalSoftbody(handle).collidersDirty = true;
+		}
 
 		// Applies pending material changes to the awake bodies, and calls onChanged(handle) for each body changed.
 		// Sleeping bodies get theirs when they wake.
@@ -107,36 +113,45 @@ namespace Quanta {
 		{
 			for (const SoftbodySet& set : bodySets)
 			{
-				for(const SoftbodyHandle handle : set.indexToHandle)
+				for (const SoftbodyHandle handle : set.indexToHandle)
 					f(handle);
 			}
 		}
 
 		void Clear();
 
+		// ----- Getters for internal data -----
+		SoftbodyMemoryLocation& GetMemoryLocation(const SoftbodyHandle handle)
+		{
+			return handleToMemoryLocation[handle];
+		}
+
+		const SoftbodyMemoryLocation& GetMemoryLocation(const SoftbodyHandle handle) const
+		{
+			return handleToMemoryLocation[handle];
+		}
+
 		Softbody& GetInternalSoftbody(const SoftbodyHandle handle)
 		{
-			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-
+			const SoftbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
 			return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
 		}
 
 		BodyActivity& GetInternalActivity(const SoftbodyHandle handle)
 		{
-			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+			const SoftbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
 			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
 		}
 
 		const Softbody& GetInternalSoftbody(const SoftbodyHandle handle) const
 		{
-			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
-
+			const SoftbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
 			return bodySets[memLoc.GetSetIndex()].bodies[memLoc.GetIndex()];
 		}
 
 		const BodyActivity& GetInternalActivity(const SoftbodyHandle handle) const
 		{
-			const SoftbodyMemoryLocation& memLoc = handleToMemoryLocation[handle];
+			const SoftbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
 			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
 		}
 	};

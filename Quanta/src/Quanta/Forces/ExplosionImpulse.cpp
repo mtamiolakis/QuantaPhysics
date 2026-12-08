@@ -195,7 +195,7 @@ namespace Quanta
 		{
 		case OwnerType::Rigidbody:
 		{
-			const float invMass = world.rigidbodies.GetInternalBodyState(RigidbodyHandle(col.owner.GetOwnerHandle())).invMass;
+			const float invMass = world.rigidbodies.GetInternalState(RigidbodyHandle(col.owner.GetOwnerHandle())).invMass;
 			ExplodeRigid(world, world.shapes, invMass, world.colliders.GetInternalColliderWorldPose(collider), col, explosion);
 			return;
 		}

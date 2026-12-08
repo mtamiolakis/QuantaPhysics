@@ -19,11 +19,8 @@ namespace Quanta {
 		std::vector<BodyActivity> activity;
 
 		SoftbodySet(int expectedBodyCount)
-			:bodies(), indexToHandle()
 		{
-			bodies.reserve(expectedBodyCount);
-			indexToHandle.reserve(expectedBodyCount);
-			activity.reserve(expectedBodyCount);
+			ReserveCapacity(expectedBodyCount);
 		}
 
 		uint32_t Size() const
@@ -42,11 +39,11 @@ namespace Quanta {
 			activity.reserve(expectedBodyCount);
 		}
 
-		uint32_t Add(const SoftbodyDescription& desc, Quanta::Math::Pose pose, SoftbodyHandle handle)
+		uint32_t Add(const SoftbodyDescription& desc, Math::Pose spawnPose, SoftbodyHandle handle)
 		{
 			uint32_t index = indexToHandle.size();
 
-			bodies.push_back(Softbody(desc, pose));
+			bodies.push_back(Softbody(desc, spawnPose));
 			indexToHandle.push_back(handle);
 			activity.push_back(BodyActivity(desc.sleepVelocityThreshold, desc.sleepTime));
 
@@ -65,13 +62,7 @@ namespace Quanta {
 			return index;
 		}
 
-		/// <summary>
-		/// Removes the body at the given 'index'
-		/// </summary>
-		/// <param name="index"></param>
-		/// <param name="handle"></param>
-		/// <param name="movedBodyIndex"></param>
-		/// <param name="movedBodyHandle"></param>
+		// Removes the body at 'index' by moving the last body into its place. 'swappedBody' gets the moved body's handle, if any.
 		bool RemoveAtSwapBack(int index, SoftbodyHandle& swappedBody)
 		{
 			if (index >= Size())
