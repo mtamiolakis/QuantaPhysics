@@ -243,7 +243,7 @@ namespace Quanta
 		case OwnerType::Rigidbody:
 		{
 			const RigidbodyHandle handle(col.owner.GetOwnerHandle());
-			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
+			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
 			if (state.invMass == 0.0f || (!wake && world.rigidbodies.IsRigidbodySleeping(handle)))
 				return;
 

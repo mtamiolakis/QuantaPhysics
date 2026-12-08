@@ -131,7 +131,7 @@ namespace Quanta
 				break;
 			case OwnerType::Rigidbody:
 			{
-				const RigidbodyState& state = rigidbodies.GetInternalBodyState(desc.owner.GetOwnerHandle());
+				const RigidbodyState& state = rigidbodies.GetInternalState(desc.owner.GetOwnerHandle());
 				const Math::Pose& localMassPose = rigidbodies.GetInternalLocalMassPose(desc.owner.GetOwnerHandle());
 
 				// The collider is given as a local pose relative to the rb origin.
@@ -363,7 +363,7 @@ namespace Quanta
 		// Updates the position and bounds of all colliders belonging to the given rigidbody.
 		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
 		{
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const RigidbodyState& state = rigidbodies.GetInternalState(body);
 			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
 
 			// Iterate over colliders
@@ -404,7 +404,7 @@ namespace Quanta
 				if (!rigidbodies.RigidbodyExists(body) || rigidbodies.IsRigidbodySleeping(body))
 					continue;
 
-				const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+				const RigidbodyState& state = rigidbodies.GetInternalState(body);
 				const BodySweep sweep = ComputeSweep(rigidbodies.GetInternalVelocity(body), rigidbodies.GetInternalCollisionDetectionMode(body), dt);
 
 				for (const ColliderHandle handle : rigidbodies.GetAttachedColliders(body))

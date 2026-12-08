@@ -54,7 +54,7 @@ namespace Quanta
 			if (owner.GetOwnerType() != OwnerType::Rigidbody)
 				return anchor;
 
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(RigidbodyHandle(owner.GetOwnerHandle()));
+			const RigidbodyState& state = rigidbodies.GetInternalState(RigidbodyHandle(owner.GetOwnerHandle()));
 			return state.position + state.rotation.Rotate(anchor);
 		}
 

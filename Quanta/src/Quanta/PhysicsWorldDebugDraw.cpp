@@ -341,7 +341,7 @@ namespace Quanta
 			if (!body.IsValid())
 				return frame;
 
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const RigidbodyState& state = rigidbodies.GetInternalState(body);
 			return Math::Pose(state.position + state.rotation.Rotate(frame.position), state.rotation * frame.rotation);
 		}
 
@@ -350,7 +350,7 @@ namespace Quanta
 			if (!body.IsValid())
 				return anchor;
 
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const RigidbodyState& state = rigidbodies.GetInternalState(body);
 			return state.position + state.rotation.Rotate(anchor);
 		}
 
@@ -637,7 +637,7 @@ namespace Quanta
 					case OwnerType::Rigidbody:
 					{
 						RigidbodyHandle body = col.owner.GetOwnerHandle();
-						return rigidbodies.GetInternalBodyState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
+						return rigidbodies.GetInternalState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
 					}
 					case OwnerType::Softbody:
 						return colors.softbody;
@@ -703,7 +703,7 @@ namespace Quanta
 					switch (col.owner.GetOwnerType())
 					{
 					case OwnerType::Rigidbody:
-						invMass = rigidbodies.GetInternalBodyState(body).invMass;
+						invMass = rigidbodies.GetInternalState(body).invMass;
 						break;
 					case OwnerType::Softbody:
 						if (particle != kNoParticle)
@@ -730,7 +730,7 @@ namespace Quanta
 					case OwnerType::Rigidbody:
 					{
 						RigidbodyHandle body = col.owner.GetOwnerHandle();
-						return rigidbodies.GetInternalBodyState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
+						return rigidbodies.GetInternalState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
 					}
 					case OwnerType::Softbody:
 						return colors.softbody;

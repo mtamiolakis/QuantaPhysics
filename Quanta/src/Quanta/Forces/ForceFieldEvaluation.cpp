@@ -86,7 +86,7 @@ namespace Quanta
 		// Rigid bodies are inside by their centre of mass.
 		static void ApplyToRigidbody(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle)
 		{
-			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
+			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
 			if (state.invMass == 0.0f)
 				return;
 
@@ -156,7 +156,7 @@ namespace Quanta
 
 		static void GatherRigidbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle, RigidGravity& sums)
 		{
-			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
+			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
 			if (state.invMass == 0.0f)
 				return;
 
@@ -191,7 +191,7 @@ namespace Quanta
 
 			for (const auto& [handle, sum] : rigid)
 			{
-				const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(RigidbodyHandle(handle));
+				const RigidbodyState& state = world.rigidbodies.GetInternalState(RigidbodyHandle(handle));
 				const Vector3 force = (state.gravityScale / state.invMass) * (sum.gravity - worldGravity);
 				RigidbodyRef(RigidbodyHandle(handle), &world).ApplyForce(force, false);
 			}
@@ -354,7 +354,7 @@ namespace Quanta
 			if (field.effect.buoyancy && col.owner.GetOwnerType() == OwnerType::Rigidbody && ShapeCollection::GetCategory(col.shape.GetShapeType()) == ShapeCategory::Convex)
 			{
 				const RigidbodyHandle body(col.owner.GetOwnerHandle());
-				const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(body);
+				const RigidbodyState& state = world.rigidbodies.GetInternalState(body);
 				if (state.invMass == 0.0f)
 					return;
 

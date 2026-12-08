@@ -28,8 +28,9 @@ namespace Quanta {
 		void SaveHandleToMemoryLocationMapping(RigidbodyHandle handle, RigidbodyMemoryLocation memLoc);
 
 	public:
+		// Rigidbody Handle (id) to memory location (set & index in the set)
 		std::vector<RigidbodyMemoryLocation> handleToMemoryLocation;
-		
+
 		std::vector<RigidbodySet> bodySets;
 
 		// Colliders who changed since the last step and need updating of their bounds so that they don't miss the collision detection this step.
@@ -74,19 +75,19 @@ namespace Quanta {
 		InertiaTensor ComputeUnitAutomaticInertiaTensor(const RigidbodyHandle handle, ColliderCollection& colliders, const ShapeCollection& shapes) const;
 
 		// Adds the joint to the internal bookeeping arrays for the specified body.
-		void AddAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle);
+		void AddAttachedJoint(const RigidbodyHandle handle, const JointHandle joint);
 
 		// Removes the joint from the internal bookeeping arrays for the specified body.
-		void RemoveAttachedJoint(const RigidbodyHandle rbHandle, const JointHandle jointHandle);
+		void RemoveAttachedJoint(const RigidbodyHandle handle, const JointHandle joint);
 
-		void AddAttachedCollider(const RigidbodyHandle rbHandle, const ColliderHandle collider);
+		void AddAttachedCollider(const RigidbodyHandle handle, const ColliderHandle collider);
 
-		void RemoveAttachedCollider(const RigidbodyHandle rbHandle, const ColliderHandle collider);
+		void RemoveAttachedCollider(const RigidbodyHandle handle, const ColliderHandle collider);
 
 		// Gets a readonly list of the attached joints of this body.
-		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const RigidbodyHandle rbHandle) const;
+		const std::vector<Quanta::JointHandle>& GetAttachedJoints(const RigidbodyHandle handle) const;
 
-		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle rbHandle) const;
+		const std::vector<Quanta::ColliderHandle>& GetAttachedColliders(const RigidbodyHandle handle) const;
 
 		bool RigidbodyExists(const RigidbodyHandle handle) const;
 
@@ -129,40 +130,110 @@ namespace Quanta {
 		void Clear();
 
 		// ----- Getters for internal data -----
-		RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle);
-		
-		RigidbodyState& GetInternalBodyState(const RigidbodyHandle handle);
+		RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle)
+		{
+			return handleToMemoryLocation[handle];
+		}
 
-		RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle);
+		const RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle) const
+		{
+			return handleToMemoryLocation[handle];
+		}
 
-		Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle);
+		RigidbodyState& GetInternalState(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
 
-		Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle);
+		RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+		}
 
-		RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle);
+		Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+		}
 
-		CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle);
+		Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
+		}
 
-		BodyActivity& GetInternalActivity(const RigidbodyHandle handle);
+		RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+		}
 
-		RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle);
+		CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
+		}
 
-		const RigidbodyMemoryLocation& GetMemoryLocation(const RigidbodyHandle handle) const;
+		BodyActivity& GetInternalActivity(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+		}
 
-		const RigidbodyState& GetInternalBodyState(const RigidbodyHandle handle) const;
+		RigidbodyDescriptionProperties& GetInternalDescriptionProperties(const RigidbodyHandle handle)
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
+		}
 
-		const RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle) const;
+		const RigidbodyState& GetInternalState(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].currState[memLoc.GetIndex()];
+		}
 
-		const Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle) const;
+		const RigidbodyVelocity& GetInternalVelocity(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].vel[memLoc.GetIndex()];
+		}
 
-		const Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle) const;
+		const Math::Pose& GetInternalLocalMassPose(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].localMassPose[memLoc.GetIndex()];
+		}
 
-		const RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle) const;
+		const Math::Pose& GetInternalPrevPose(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].prevPose[memLoc.GetIndex()];
+		}
 
-		const CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle) const;
+		const RigidbodyVelocity& GetInternalPrevVelocity(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].prevVel[memLoc.GetIndex()];
+		}
 
-		const BodyActivity& GetInternalActivity(const RigidbodyHandle handle) const;
+		const CollisionDetectionMode& GetInternalCollisionDetectionMode(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].collisionDetectionMode[memLoc.GetIndex()];
+		}
 
-		const RigidbodyDescriptionProperties& GetRigidbodyDescriptionProperties(const RigidbodyHandle handle) const;
+		const BodyActivity& GetInternalActivity(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].activity[memLoc.GetIndex()];
+		}
+
+		const RigidbodyDescriptionProperties& GetInternalDescriptionProperties(const RigidbodyHandle handle) const
+		{
+			const RigidbodyMemoryLocation& memLoc = GetMemoryLocation(handle);
+			return bodySets[memLoc.GetSetIndex()].descriptionProperties[memLoc.GetIndex()];
+		}
 	};
 }

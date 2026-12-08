@@ -40,7 +40,7 @@ namespace Quanta
 	RigidbodyForces* RigidbodyRef::GetForcesToAdd(bool wake) const
 	{
 		RigidbodyCollection& bodies = physicsWorld->rigidbodies;
-		if (bodies.GetInternalBodyState(handle).invMass == 0.0f)
+		if (bodies.GetInternalState(handle).invMass == 0.0f)
 			return nullptr;
 
 		if (bodies.IsRigidbodySleeping(handle))
@@ -69,7 +69,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->rigidbodies.GetInternalBodyState(handle).invMass == 0;
+		return physicsWorld->rigidbodies.GetInternalState(handle).invMass == 0;
 	}
 
 	void RigidbodyRef::SetKinematic(bool enabled) const
@@ -106,7 +106,7 @@ namespace Quanta
 			return;
 
 		const Math::Pose targetMass = target * physicsWorld->rigidbodies.GetInternalLocalMassPose(handle);
-		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 
 		// The shortest rotation from now to the target
 		Math::Quaternion dq = targetMass.rotation * state.rotation.Conjugate();
@@ -130,7 +130,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0;
 
-		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).mass;
+		return physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle).mass;
 	}
 
 	void RigidbodyRef::SetMass(float mass) const
@@ -145,7 +145,7 @@ namespace Quanta
 
 		const bool kinematic = IsKinematic();   // read before the state changes
 
-		physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).mass = mass;
+		physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle).mass = mass;
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
 
 		WakeUp();
@@ -166,7 +166,7 @@ namespace Quanta
 		if (!IsValid())
 			return Math::Vector3::Zero();
 
-		return physicsWorld->rigidbodies.GetInternalBodyState(handle).position;
+		return physicsWorld->rigidbodies.GetInternalState(handle).position;
 	}
 
 	bool RigidbodyRef::IsAutomaticCenterOfMass() const
@@ -174,7 +174,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).automaticCenterOfMassEnabled;
+		return physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle).automaticCenterOfMassEnabled;
 	}
 
 	void RigidbodyRef::SetAutomaticCenterOfMass(bool enabled) const
@@ -182,7 +182,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle);
 		if (properties.automaticCenterOfMassEnabled == enabled)
 			return;
 
@@ -203,7 +203,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle);
 		properties.automaticCenterOfMassEnabled = false;
 		properties.centerOfMass = pos;
 
@@ -226,7 +226,7 @@ namespace Quanta
 			return { Math::Vector3::Zero(), Math::Quaternion::Identity() };
 
 		// The automatic tensor is stored for a mass of 1; a custom one includes the mass.
-		const RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		const RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle);
 		const Math::Vector3 moments = properties.automaticInertiaTensorEnabled
 			? properties.mass * properties.automaticUnitInertiaTensor.inertiaTensor
 			: properties.inertia.inertiaTensor;
@@ -239,7 +239,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle).automaticInertiaTensorEnabled;
+		return physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle).automaticInertiaTensorEnabled;
 	}
 
 	void RigidbodyRef::SetAutomaticInertiaTensor(bool enabled) const
@@ -247,7 +247,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle);
 		if (properties.automaticInertiaTensorEnabled == enabled)
 			return;
 
@@ -274,7 +274,7 @@ namespace Quanta
 
 		const bool kinematic = IsKinematic();   // read before the state changes
 
-		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetRigidbodyDescriptionProperties(handle);
+		RigidbodyDescriptionProperties& properties = physicsWorld->rigidbodies.GetInternalDescriptionProperties(handle);
 		properties.automaticInertiaTensorEnabled = false;
 		properties.inertia = { moments, rotation.Normalized() };
 
@@ -352,7 +352,7 @@ namespace Quanta
 		if (!IsValid())
 			return Math::Pose::Identity();
 
-		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 		return Math::Pose(state.position, state.rotation);
 	}
 
@@ -363,7 +363,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 		state.position = pose.position;
 		state.rotation = pose.rotation.Normalized();
 
@@ -425,7 +425,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return physicsWorld->rigidbodies.GetInternalBodyState(handle).linearDamping;
+		return physicsWorld->rigidbodies.GetInternalState(handle).linearDamping;
 	}
 
 	void RigidbodyRef::SetLinearDamping(float damping) const
@@ -435,7 +435,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		physicsWorld->rigidbodies.GetInternalBodyState(handle).linearDamping = damping;
+		physicsWorld->rigidbodies.GetInternalState(handle).linearDamping = damping;
 	}
 
 	Math::Vector3 RigidbodyRef::GetAngularVelocity() const
@@ -464,7 +464,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return physicsWorld->rigidbodies.GetInternalBodyState(handle).angularDamping;
+		return physicsWorld->rigidbodies.GetInternalState(handle).angularDamping;
 	}
 
 	void RigidbodyRef::SetAngularDamping(float damping) const
@@ -474,7 +474,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 		
-		physicsWorld->rigidbodies.GetInternalBodyState(handle).angularDamping = damping;
+		physicsWorld->rigidbodies.GetInternalState(handle).angularDamping = damping;
 	}
 
 	float RigidbodyRef::GetGravityScale() const
@@ -482,7 +482,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale;
+		return physicsWorld->rigidbodies.GetInternalState(handle).gravityScale;
 	}
 
 	void RigidbodyRef::SetGravityScale(float gravityScale) const
@@ -492,7 +492,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		physicsWorld->rigidbodies.GetInternalBodyState(handle).gravityScale = gravityScale;
+		physicsWorld->rigidbodies.GetInternalState(handle).gravityScale = gravityScale;
 
 		WakeUp();
 	}
@@ -502,7 +502,7 @@ namespace Quanta
 		if (!IsValid())
 			return MotionLocks();
 
-		return MotionLocks::FromBits(physicsWorld->rigidbodies.GetInternalBodyState(handle).motionLocks);
+		return MotionLocks::FromBits(physicsWorld->rigidbodies.GetInternalState(handle).motionLocks);
 	}
 
 	void RigidbodyRef::SetMotionLocks(const MotionLocks& locks) const
@@ -510,7 +510,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		physicsWorld->rigidbodies.GetInternalBodyState(handle).motionLocks = locks.ToBits();
+		physicsWorld->rigidbodies.GetInternalState(handle).motionLocks = locks.ToBits();
 
 		// Locked axes stop the movement on them.
 		RigidbodyVelocity& velocity = physicsWorld->rigidbodies.GetInternalVelocity(handle);
@@ -650,7 +650,7 @@ namespace Quanta
 
 		if (RigidbodyForces* forces = GetForcesToAdd(wake))
 		{
-			const Math::Vector3& center = physicsWorld->rigidbodies.GetInternalBodyState(handle).position;
+			const Math::Vector3& center = physicsWorld->rigidbodies.GetInternalState(handle).position;
 			forces->force += force;
 			forces->torque += Math::Vector3::Cross(worldPoint - center, force);
 		}
@@ -694,7 +694,7 @@ namespace Quanta
 		if (!wake && physicsWorld->rigidbodies.IsRigidbodySleeping(handle))
 			return;
 
-		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 
 		// v += impulse / mass
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).linearVel += ConstraintSolvers::ApplyInverseMass(state, impulse);
@@ -713,7 +713,7 @@ namespace Quanta
 		if (!wake && physicsWorld->rigidbodies.IsRigidbodySleeping(handle))
 			return;
 
-		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 
 		// w += I^-1 * impulse
 		physicsWorld->rigidbodies.GetInternalVelocity(handle).angularVel += ConstraintSolvers::ApplyInverseInertia(state, impulse);
@@ -729,7 +729,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalBodyState(handle);
+		const RigidbodyState& state = physicsWorld->rigidbodies.GetInternalState(handle);
 
 		ApplyLinearImpulse(impulse, wake);
 
