@@ -10,6 +10,7 @@
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Collisions/OwnerType.h>
 
 // Math types
 #include <Quanta/Math/Math.h>
@@ -80,7 +81,6 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/ShapeHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
-#include <Quanta/Handles/OwnerHandle.h>
 #include <Quanta/Handles/ForceFieldHandle.h>
 
 // Forces
