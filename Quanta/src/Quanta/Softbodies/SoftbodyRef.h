@@ -4,6 +4,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collections/Span.h>
+#include <Quanta/Collections/StridedSpan.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/ActivityManager/BodyActivity.h>
@@ -317,29 +318,9 @@ namespace Quanta
 		// Sets the time this body's particles must be under the threshold in order to become a sleep candidate.
 		void SetSleepTime(float sleepTime) const;
 
-		// Used to get the internal particle array (current positions and inverse masses).
-		// Particles here may be reordered to increase performance.
-		// Use the GetParticleRef(int) function to get a particle
-		// based on the initial index of it.
-		const Particle* GetInternalParticles() const;
-
-		// Used to get the internal particle positions array.
-		// Particles here may be reordered to increase performance.
-		// Use the GetParticleRef(int) function to get a particle
-		// based on the initial index of it.
-		const Math::Vector3* GetInternalPrevParticlePositions() const;
-
-		// Used to get the internal distance constraint array.
-		// Distance Constraints here may be reordered to increase performance.
-		// Use the GetDistanceConstraintRef(int) function to get a distance constraint
-		// based on the initial index of it.
-		const DistanceConstraint* GetInternalDistanceConstraints() const;
-
-		// Used to get the internal volume constraint array.
-		// Volume Constraints here may be reordered to increase performance.
-		// Use the GetTetrahedronVolumeConstraintRef(int) function to get a volume constraint
-		// based on the initial index of it.
-		const TetrahedronVolumeConstraint* GetInternalTetrahedronVolumeConstraints() const;
+		// The particle positions (world space), in the description's order.
+		// Valid until the next step, or until the body is removed, put to sleep or woken.
+		Collections::StridedSpan<Math::Vector3> GetParticlePositions() const;
 
 		/// <summary>
 		/// Gets a reference to a particle.

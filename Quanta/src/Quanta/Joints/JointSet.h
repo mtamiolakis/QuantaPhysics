@@ -101,6 +101,21 @@ namespace Quanta
 			}
 		}
 
+		// Calls f(JointHandle) for every joint in the set.
+		// Don't modify the joint set inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			std::apply([&](const auto&... sets)
+				{
+					(([&]
+						{
+							for (const JointHandle handle : sets.indexToHandle)
+								f(handle);
+						}()), ...);
+				}, typeSets);
+		}
+
 		void Clear()
 		{
 			std::apply([](auto&... sets) { ((sets.Clear()), ...); }, typeSets);

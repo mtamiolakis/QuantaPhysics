@@ -156,13 +156,12 @@ namespace QuantaRenderer
 
 	void Application::DrawSelection() const
 	{
-		const Quanta::PhysicsWorld* world = context.physicsWorld;
-		if (world == nullptr || !context.hasSelection || !world->colliders.ColliderExists(context.selectedCollider))
+		Quanta::PhysicsWorld* world = context.physicsWorld;
+		if (world == nullptr || !context.hasSelection || !world->ColliderExists(context.selectedCollider))
 			return;
 
 		// The selected collider's broad phase bounds.
-		const Quanta::Collider& collider = world->colliders.colliders[context.selectedCollider];
-		DrawBounds(world->broadPhase.GetBounds(collider.broadPhaseProxy), YELLOW);
+		DrawBounds(world->GetColliderRef(context.selectedCollider).GetBounds(), YELLOW);
 	}
 
 	void Application::LoadDemo(int index)

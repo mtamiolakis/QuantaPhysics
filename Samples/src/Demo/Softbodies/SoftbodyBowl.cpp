@@ -100,7 +100,7 @@ namespace QuantaRenderer::Demos
 
 		// Wide enough to close the corners at the top; past the corners, each wall is hidden behind its neighbours.
 		const float wallWidth = kBowlBottom + 2.0f * kWallLength * c + 2.0f * kWallThickness;
-		const ShapeHandle wallShape = physicsWorld.Add(BoxDescription(qm::Vector3(kWallLength, kWallThickness, wallWidth)));
+		const ShapeHandle wallShape = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(kWallLength, kWallThickness, wallWidth)));
 
 		// The wall on the +x side: its local x up the slope, its local y the inner surface's normal.
 		// Its inner lower edge is on the floor, at the edge of the bottom square.
@@ -114,7 +114,7 @@ namespace QuantaRenderer::Demos
 			const qm::Quaternion yaw = qm::Quaternion::Euler(0.0f, 90.0f * i, 0.0f);
 			const qm::Pose pose(yaw.Rotate(center), yaw * tilt);
 
-			bowlWalls.push_back(physicsWorld.Add(ColliderDescription(wallShape, pose, 0, 0, false)));
+			bowlWalls.push_back(physicsWorld.AddCollider(ColliderDescription(wallShape, pose, 0, 0, false)));
 		}
 	}
 
@@ -219,32 +219,32 @@ namespace QuantaRenderer::Demos
 
 		Instance instance = {};
 		instance.type = typeIndex;
-		instance.body = physicsWorld.Add(type.desc, qm::Pose(origin, rotation));
+		instance.body = physicsWorld.AddSoftbody(type.desc, qm::Pose(origin, rotation));
 
 		const ShapeType shapeType = collisionType == 2 ? ShapeType::SoftbodyTriangles : ShapeType::SoftbodyParticles;
 		const float radius = contactRadius;
 
 		if (collisionType == 0)
 		{
-			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, radius));
 		}
 		else if (collisionType == 1)
 		{
-			auto bodyRef = physicsWorld.GetReference(instance.body);
+			auto bodyRef = physicsWorld.GetSoftbodyRef(instance.body);
 			std::vector<uint32_t> shapeTris;
 			bodyRef.ComputeSurfaceTriangles(shapeTris);
 
 			std::vector<uint32_t> shapePart;
 			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
 
-			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
 		}
 		else if (collisionType == 2)
 		{
-			instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, radius));
 		}
 
-		physicsWorld.Add(ColliderDescription(instance.body, instance.shape));
+		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
 		// The vertices are overwritten from the particles every frame, so they aren't scaled here.
@@ -260,8 +260,8 @@ namespace QuantaRenderer::Demos
 		// Removing a softbody also removes its collider.
 		for (Instance& instance : instances)
 		{
-			physicsWorld.Remove(instance.body);
-			physicsWorld.Remove(instance.shape);
+			physicsWorld.RemoveSoftbody(instance.body);
+			physicsWorld.RemoveShape(instance.shape);
 			UnloadModel(instance.model);
 		}
 
@@ -289,7 +289,7 @@ namespace QuantaRenderer::Demos
 			{
 				Mesh& mesh = instance.model.meshes[m];
 
-				type.embeddings[m].Deform(reinterpret_cast<qm::Vector3*>(mesh.vertices), instance.body, physicsWorld.softbodies);
+				type.embeddings[m].Deform(reinterpret_cast<qm::Vector3*>(mesh.vertices), physicsWorld.GetSoftbodyRef(instance.body));
 				SmoothShade(mesh);
 
 				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -297,24 +297,6 @@ namespace QuantaRenderer::Demos
 
 				list.meshes.push_back({ &mesh, MatrixIdentity(), kTypes[instance.type].color });
 			}
-		}
-	}
-
-	void SoftbodyBowl::DrawDemoDebug()
-	{
-		if (!showSimulationMesh)
-			return;
-
-		for (const Instance& instance : instances)
-		{
-			const Quanta::SoftbodyRef ref = physicsWorld.GetReference(instance.body);
-
-			const Quanta::Particle* particles = ref.GetInternalParticles();
-			const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
-			const int edgeCount = ref.DistanceConstraintCount();
-
-			for (int i = 0; i < edgeCount; i++)
-				DrawLine3D(ToRaylibVector(particles[edges[i].a].pos), ToRaylibVector(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
 		}
 	}
 
@@ -371,13 +353,12 @@ namespace QuantaRenderer::Demos
 		ImGui::SeparatorText("Benchmark");
 		int particles = 0;
 		for (const Instance& instance : instances)
-			particles += physicsWorld.GetReference(instance.body).ParticleCount();
+			particles += physicsWorld.GetSoftbodyRef(instance.body).ParticleCount();
 		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.GetWorldOptions().solverSubsteps);
 		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Visualization Options");
 		ImGui::Checkbox("Show Render Mesh", &showRenderMesh);
-		ImGui::Checkbox("Show Simulation Mesh", &showSimulationMesh);
 	}
 }

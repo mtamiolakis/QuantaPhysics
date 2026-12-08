@@ -70,20 +70,20 @@ namespace QuantaTests
 
 		Quanta::ColliderHandle AddStaticBox(const Pose& pose, const Vector3& size, Quanta::SurfaceMaterialHandle material = 0, int layer = 0, bool isTrigger = false)
 		{
-			const Quanta::ShapeHandle shape = world.Add(Quanta::BoxDescription(size));
-			return world.Add(Quanta::ColliderDescription(shape, pose, material, layer, isTrigger));
+			const Quanta::ShapeHandle shape = world.AddBoxShape(Quanta::BoxDescription(size));
+			return world.AddCollider(Quanta::ColliderDescription(shape, pose, material, layer, isTrigger));
 		}
 
 		Quanta::ColliderHandle AddStaticSphere(const Vector3& position, float radius, int layer = 0, bool isTrigger = false)
 		{
-			const Quanta::ShapeHandle shape = world.Add(Quanta::SphereDescription(radius));
-			return world.Add(Quanta::ColliderDescription(shape, At(position), Quanta::SurfaceMaterialHandle(0), layer, isTrigger));
+			const Quanta::ShapeHandle shape = world.AddSphereShape(Quanta::SphereDescription(radius));
+			return world.AddCollider(Quanta::ColliderDescription(shape, At(position), Quanta::SurfaceMaterialHandle(0), layer, isTrigger));
 		}
 
 		Quanta::ColliderHandle AddStaticCapsule(const Vector3& position, float radius, float height, int layer = 0, bool isTrigger = false)
 		{
-			const Quanta::ShapeHandle shape = world.Add(Quanta::CapsuleDescription(radius, height));
-			return world.Add(Quanta::ColliderDescription(shape, At(position), Quanta::SurfaceMaterialHandle(0), layer, isTrigger));
+			const Quanta::ShapeHandle shape = world.AddCapsuleShape(Quanta::CapsuleDescription(radius, height));
+			return world.AddCollider(Quanta::ColliderDescription(shape, At(position), Quanta::SurfaceMaterialHandle(0), layer, isTrigger));
 		}
 
 		// ---- Rigidbodies (one collider each, at the body's origin) ----
@@ -91,31 +91,31 @@ namespace QuantaTests
 		Quanta::RigidbodyHandle AddBox(const Vector3& position, const Vector3& size, float mass = 1.0f, Quanta::SurfaceMaterialHandle material = 0, int layer = 0)
 		{
 			const Quanta::RigidbodyHandle body = AddBody(position, mass);
-			world.Add(Quanta::ColliderDescription(body, world.Add(Quanta::BoxDescription(size)), Pose::Identity(), material, layer, false));
+			world.AddCollider(Quanta::ColliderDescription(body, world.AddBoxShape(Quanta::BoxDescription(size)), Pose::Identity(), material, layer, false));
 			return body;
 		}
 
 		Quanta::RigidbodyHandle AddSphere(const Vector3& position, float radius, float mass = 1.0f, Quanta::SurfaceMaterialHandle material = 0, int layer = 0)
 		{
 			const Quanta::RigidbodyHandle body = AddBody(position, mass);
-			world.Add(Quanta::ColliderDescription(body, world.Add(Quanta::SphereDescription(radius)), Pose::Identity(), material, layer, false));
+			world.AddCollider(Quanta::ColliderDescription(body, world.AddSphereShape(Quanta::SphereDescription(radius)), Pose::Identity(), material, layer, false));
 			return body;
 		}
 
 		Quanta::RigidbodyHandle AddCapsule(const Vector3& position, float radius, float height, float mass = 1.0f, Quanta::SurfaceMaterialHandle material = 0, int layer = 0)
 		{
 			const Quanta::RigidbodyHandle body = AddBody(position, mass);
-			world.Add(Quanta::ColliderDescription(body, world.Add(Quanta::CapsuleDescription(radius, height)), Pose::Identity(), material, layer, false));
+			world.AddCollider(Quanta::ColliderDescription(body, world.AddCapsuleShape(Quanta::CapsuleDescription(radius, height)), Pose::Identity(), material, layer, false));
 			return body;
 		}
 
-		Quanta::RigidbodyRef Body(Quanta::RigidbodyHandle body) { return world.GetReference(body); }
+		Quanta::RigidbodyRef Body(Quanta::RigidbodyHandle body) { return world.GetRigidbodyRef(body); }
 
 		// Returns the first collider of the given body
-		Quanta::ColliderHandle ColliderOf(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetAttachedColliders()[0]; }
+		Quanta::ColliderHandle ColliderOf(Quanta::RigidbodyHandle body) { return world.GetRigidbodyRef(body).GetAttachedColliders()[0]; }
 
-		Vector3 Position(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetPosition(); }
-		Vector3 Velocity(Quanta::RigidbodyHandle body) { return world.GetReference(body).GetLinearVelocity(); }
+		Vector3 Position(Quanta::RigidbodyHandle body) { return world.GetRigidbodyRef(body).GetPosition(); }
+		Vector3 Velocity(Quanta::RigidbodyHandle body) { return world.GetRigidbodyRef(body).GetLinearVelocity(); }
 
 		// ---- Stepping ----
 
@@ -161,7 +161,7 @@ namespace QuantaTests
 		{
 			Quanta::RigidbodyDescription desc;
 			desc.SetMass(mass);
-			return world.Add(desc, At(position));
+			return world.AddRigidbody(desc, At(position));
 		}
 	};
 }

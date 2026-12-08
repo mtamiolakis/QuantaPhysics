@@ -281,36 +281,12 @@ namespace Quanta
 		WakeUp();
 	}
 
-	const Particle* SoftbodyRef::GetInternalParticles() const
+	Collections::StridedSpan<Math::Vector3> SoftbodyRef::GetParticlePositions() const
 	{
 		if (!IsValid())
-			return nullptr;
+			return {};
 
-		return GetInternalBody().particles.data();
-	}
-
-	const Math::Vector3* SoftbodyRef::GetInternalPrevParticlePositions() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().prevPos.data();
-	}
-
-	const DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().distanceConstraints.data();
-	}
-
-	const TetrahedronVolumeConstraint* SoftbodyRef::GetInternalTetrahedronVolumeConstraints() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().tetrahedronVolumeConstraints.data();
+		return GetInternalBody().GetView().positions;
 	}
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const

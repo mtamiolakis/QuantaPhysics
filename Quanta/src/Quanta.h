@@ -11,6 +11,8 @@
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Collisions/OwnerType.h>
+#include <Quanta/Collections/Span.h>
+#include <Quanta/Collections/StridedSpan.h>
 
 // Math types
 #include <Quanta/Math/Math.h>
@@ -62,6 +64,7 @@
 #include <Quanta/Shapes/Refs/SphereShapeRef.h>
 #include <Quanta/Shapes/Refs/CapsuleShapeRef.h>
 #include <Quanta/Shapes/Refs/BoxShapeRef.h>
+#include <Quanta/Shapes/Refs/ConvexHullShapeRef.h>
 #include <Quanta/Shapes/Refs/TriangleMeshShapeRef.h>
 #include <Quanta/Shapes/Refs/HeightFieldShapeRef.h>
 #include <Quanta/Shapes/Refs/SoftbodyParticlesShapeRef.h>

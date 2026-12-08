@@ -170,42 +170,42 @@ namespace Quanta
 		}
 
 		template <typename ColorOf>
-		void DrawSoftCollider(const PhysicsWorld& world, DebugRenderer& r, const Collider& col, ColorOf& colorOf)
+		void DrawSoftCollider(const SoftbodyCollection& softbodies, const ShapeCollection& shapes, DebugRenderer& r, const Collider& col, ColorOf& colorOf)
 		{
-			const std::vector<Particle>& particles = world.softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle()).particles;
+			const std::vector<Particle>& particles = softbodies.GetInternalSoftbody(col.owner.GetOwnerHandle()).particles;
 
 			switch (col.shape.GetShapeType())
 			{
 			case ShapeType::SoftbodyParticles:
 			{
-				const SoftbodyParticlesShape& shape = world.shapes.Get<SoftbodyParticlesShape>(col.shape);
+				const SoftbodyParticlesShape& shape = shapes.Get<SoftbodyParticlesShape>(col.shape);
 				for (uint32_t p = 0; p < shape.PointCount(); p++)
 				{
-					const uint32_t particle = shape.PointParticle(p);
+					const uint32_t particle = shape.PointSoftbodyParticle(p);
 					DrawSphere(r, ParticleSphere(), particles[particle].pos, shape.GetRadius(), colorOf(col, particle));
 				}
 				break;
 			}
 			case ShapeType::SoftbodySegments:
 			{
-				const SoftbodySegmentsShape& shape = world.shapes.Get<SoftbodySegmentsShape>(col.shape);
+				const SoftbodySegmentsShape& shape = shapes.Get<SoftbodySegmentsShape>(col.shape);
 				for (uint32_t s = 0; s < shape.SegmentCount(); s++)
 				{
 					uint32_t v0, v1;
 					shape.SegmentEnds(s, v0, v1);
-					const uint32_t p0 = shape.PointParticle(v0), p1 = shape.PointParticle(v1);
+					const uint32_t p0 = shape.PointSoftbodyParticle(v0), p1 = shape.PointSoftbodyParticle(v1);
 					DrawCapsule(r, ParticleSphere(), particles[p0].pos, particles[p1].pos, shape.GetRadius(), Color::Lerp(colorOf(col, p0), colorOf(col, p1), 0.5f));
 				}
 				break;
 			}
 			case ShapeType::SoftbodyTriangles:
 			{
-				const SoftbodyTrianglesShape& shape = world.shapes.Get<SoftbodyTrianglesShape>(col.shape);
+				const SoftbodyTrianglesShape& shape = shapes.Get<SoftbodyTrianglesShape>(col.shape);
 				for (uint32_t t = 0; t < shape.TriangleCount(); t++)
 				{
 					uint32_t v0, v1, v2;
 					shape.TriangleCorners(t, v0, v1, v2);
-					const uint32_t p0 = shape.PointParticle(v0), p1 = shape.PointParticle(v1), p2 = shape.PointParticle(v2);
+					const uint32_t p0 = shape.PointSoftbodyParticle(v0), p1 = shape.PointSoftbodyParticle(v1), p2 = shape.PointSoftbodyParticle(v2);
 					r.DrawTriangle(particles[p0].pos, particles[p1].pos, particles[p2].pos, Average(colorOf(col, p0), colorOf(col, p1), colorOf(col, p2)));
 				}
 				break;
@@ -217,17 +217,16 @@ namespace Quanta
 
 		// Draws every collider in colorOf(collider, particle). particle is kNoParticle for rigid shapes.
 		template <typename ColorOf>
-		void DrawColliders(const PhysicsWorld& world, DebugRenderer& r, ColorOf colorOf, bool softColliders = true)
+		void DrawColliders(const ColliderCollection& colliders, const ShapeCollection& shapes, const SoftbodyCollection& softbodies,
+			DebugRenderer& r, ColorOf colorOf, bool softColliders = true)
 		{
-			const ShapeCollection& shapes = world.shapes;
-
-			for (size_t i = 0; i < world.colliders.colliders.size(); i++)
+			for (size_t i = 0; i < colliders.colliders.size(); i++)
 			{
-				if (!world.colliders.ColliderExists(ColliderHandle((int)i)))
+				if (!colliders.ColliderExists(ColliderHandle((int)i)))
 					continue;
 
-				const Collider& col = world.colliders.colliders[i];
-				const Math::Pose& pose = world.colliders.worldPose[i];
+				const Collider& col = colliders.colliders[i];
+				const Math::Pose& pose = colliders.worldPose[i];
 
 				switch (col.shape.GetShapeType())
 				{
@@ -267,104 +266,9 @@ namespace Quanta
 					break;
 				default:
 					if (softColliders)
-						DrawSoftCollider(world, r, col, colorOf);
+						DrawSoftCollider(softbodies, shapes, r, col, colorOf);
 					break;
 				}
-			}
-		}
-
-		Color TypeColor(const PhysicsWorld& world, const Collider& col, const DebugColors& colors)
-		{
-			if (col.IsTrigger())
-				return colors.trigger;
-
-			switch (col.owner.GetOwnerType())
-			{
-			case OwnerType::Rigidbody:
-				return world.rigidbodies.GetInternalBodyState(col.owner.GetOwnerHandle()).invMass == 0.0f ? colors.kinematicBody : colors.dynamicBody;
-			case OwnerType::Softbody:
-				return colors.softbody;
-			default:
-				return colors.staticBody;
-			}
-		}
-
-		Color ActivityColor(const PhysicsWorld& world, const Collider& col, const DebugColors& colors)
-		{
-			const int body = col.owner.GetOwnerHandle();
-
-			switch (col.owner.GetOwnerType())
-			{
-			case OwnerType::Rigidbody:
-				if (world.rigidbodies.IsRigidbodySleeping(body))
-					return colors.sleeping;
-				return world.rigidbodies.IsRigidbodySleepCandidate(body) ? colors.sleepCandidate : colors.awake;
-			case OwnerType::Softbody:
-				if (world.softbodies.IsSoftbodySleeping(body))
-					return colors.sleeping;
-				return world.softbodies.IsSoftbodySleepCandidate(body) ? colors.sleepCandidate : colors.awake;
-			default:
-				return colors.staticBody;
-			}
-		}
-
-		Color SpeedColor(const PhysicsWorld& world, const Collider& col, uint32_t particle, const DebugDrawSettings& settings)
-		{
-			const int body = col.owner.GetOwnerHandle();
-			float speed = 0.0f;
-
-			switch (col.owner.GetOwnerType())
-			{
-			case OwnerType::Rigidbody:
-				speed = world.rigidbodies.GetInternalVelocity(body).linearVel.Length();
-				break;
-			case OwnerType::Softbody:
-				if (particle != kNoParticle)
-					speed = world.softbodies.GetInternalSoftbody(body).vel[particle].Length();
-				break;
-			default:
-				return settings.colors.staticBody;
-			}
-
-			return settings.colors.Heat(speed / std::max(settings.maxSpeed, 1e-6f));
-		}
-
-		Color MassColor(const PhysicsWorld& world, const Collider& col, uint32_t particle, const DebugDrawSettings& settings)
-		{
-			const int body = col.owner.GetOwnerHandle();
-			float invMass = 0.0f;
-
-			switch (col.owner.GetOwnerType())
-			{
-			case OwnerType::Rigidbody:
-				invMass = world.rigidbodies.GetInternalBodyState(body).invMass;
-				break;
-			case OwnerType::Softbody:
-				if (particle != kNoParticle)
-					invMass = world.softbodies.GetInternalSoftbody(body).particles[particle].invMass;
-				break;
-			default:
-				break;
-			}
-
-			if (invMass == 0.0f)
-				return settings.colors.staticBody;
-
-			return settings.colors.Heat(1.0f / (invMass * std::max(settings.maxMass, 1e-6f)));
-		}
-
-		Color BodyColor(const Collider& col, const DebugColors& colors)
-		{
-			const uint32_t body = (uint32_t)col.owner.GetOwnerHandle();
-
-			switch (col.owner.GetOwnerType())
-			{
-			case OwnerType::Rigidbody:
-				return colors.Category(2 * body);
-			case OwnerType::Softbody:
-				return colors.Category(2 * body + 1);
-			default:
-				return colors.staticBody;
 			}
 		}
 
@@ -439,35 +343,159 @@ namespace Quanta
 		switch (settings.view)
 		{
 		case DebugView::Colliders:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return TypeColor(*this, col, colors); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{
+					if (col.IsTrigger())
+						return colors.trigger;
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+					{
+						RigidbodyHandle body = col.owner.GetOwnerHandle();
+						return rigidbodies.GetInternalBodyState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
+					}
+					case OwnerType::Softbody:
+						return colors.softbody;
+					default:
+						return colors.staticBody;
+					}
+				});
 			break;
 		case DebugView::Activity:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return ActivityColor(*this, col, colors); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{ 
+					const int body = col.owner.GetOwnerHandle();
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+					{
+						if (rigidbodies.IsRigidbodySleeping(body))
+							return colors.sleeping;
+
+						return rigidbodies.IsRigidbodySleepCandidate(body) ? colors.sleepCandidate : colors.awake;
+					}
+					case OwnerType::Softbody:
+					{
+						if (softbodies.IsSoftbodySleeping(body))
+							return colors.sleeping;
+
+						return softbodies.IsSoftbodySleepCandidate(body) ? colors.sleepCandidate : colors.awake;
+					}
+					default:
+						return colors.staticBody;
+					}
+				});
 			break;
 		case DebugView::Velocity:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t particle) { return SpeedColor(*this, col, particle, settings); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t particle)
+				{
+					const int body = col.owner.GetOwnerHandle();
+					float speed = 0.0f;
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+						speed = rigidbodies.GetInternalVelocity(body).linearVel.Length();
+						break;
+					case OwnerType::Softbody:
+						if (particle != kNoParticle)
+							speed = softbodies.GetInternalSoftbody(body).vel[particle].Length();
+						break;
+					default:
+						return settings.colors.staticBody;
+					}
+
+					return settings.colors.Heat(speed / std::max(settings.maxSpeed, 1e-6f));
+				});
 			break;
 		case DebugView::Mass:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t particle) { return MassColor(*this, col, particle, settings); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t particle) {
+
+					const int body = col.owner.GetOwnerHandle();
+					float invMass = 0.0f;
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+						invMass = rigidbodies.GetInternalBodyState(body).invMass;
+						break;
+					case OwnerType::Softbody:
+						if (particle != kNoParticle)
+							invMass = softbodies.GetInternalSoftbody(body).particles[particle].invMass;
+						break;
+					default:
+						break;
+					}
+
+					if (invMass == 0.0f)
+						return settings.colors.staticBody;
+
+					return settings.colors.Heat(1.0f / (invMass * std::max(settings.maxMass, 1e-6f)));
+				});
 			break;
 		case DebugView::Bounds:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return TypeColor(*this, col, colors); });
-			broadPhase.ForEachProxyBounds([&](const Math::Bounds& bounds, bool) { DrawBounds(renderer, bounds, colors.bounds); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{
+					if (col.IsTrigger())
+						return colors.trigger;
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+					{
+						RigidbodyHandle body = col.owner.GetOwnerHandle();
+						return rigidbodies.GetInternalBodyState(body).invMass == 0 ? colors.kinematicBody : colors.dynamicBody;
+					}
+					case OwnerType::Softbody:
+						return colors.softbody;
+					default:
+						return colors.staticBody;
+					}
+				});
+			broadPhase.ForEachProxyBounds([&](const Math::Bounds& bounds, bool) 
+				{ 
+					DrawBounds(renderer, bounds, colors.bounds);
+				});
 			break;
 		case DebugView::Material:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return colors.Category((uint32_t)(int)col.surfaceMaterial); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{ 
+					return colors.Category((uint32_t)(int)col.surfaceMaterial);
+				});
 			break;
 		case DebugView::SoftbodyMaterial:
-			DrawColliders(*this, renderer, [&](const Collider&, uint32_t) { return colors.neutral; }, false);
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider&, uint32_t)
+				{ 
+					return colors.neutral;
+				}, false);
+
 			for (const SoftbodySet& set : softbodies.bodySets)
 				for (const Softbody& body : set.bodies)
 					DrawSoftbodyConstraints(renderer, body, colors);
 			break;
 		case DebugView::Layer:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return colors.Category(col.GetLayer()); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{ 
+					return colors.Category(col.GetLayer());
+				});
 			break;
 		case DebugView::Body:
-			DrawColliders(*this, renderer, [&](const Collider& col, uint32_t) { return BodyColor(col, colors); });
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider& col, uint32_t)
+				{ 
+					const uint32_t body = (uint32_t)col.owner.GetOwnerHandle();
+
+					switch (col.owner.GetOwnerType())
+					{
+					case OwnerType::Rigidbody:
+						return colors.Category(2 * body);
+					case OwnerType::Softbody:
+						return colors.Category(2 * body + 1);
+					default:
+						return colors.staticBody;
+					}
+				});
 			break;
 		}
 	}

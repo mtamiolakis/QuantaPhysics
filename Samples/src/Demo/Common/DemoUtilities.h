@@ -10,13 +10,19 @@ namespace QuantaRenderer::Demos::Utilities
 {
 	constexpr const float kFloorHeight = 0.5f;
 
+	// Adds any convex shape description, for sample code that is generic over the shape type.
+	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::BoxDescription& desc) { return physicsWorld->AddBoxShape(desc); }
+	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::SphereDescription& desc) { return physicsWorld->AddSphereShape(desc); }
+	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::CapsuleDescription& desc) { return physicsWorld->AddCapsuleShape(desc); }
+	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::ConvexHullDescription& desc) { return physicsWorld->AddConvexHullShape(desc); }
+
 	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		// Static floor: a collider without a body.
-		const Quanta::ShapeHandle floorShape = physicsWorld->Add(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
+		const Quanta::ShapeHandle floorShape = physicsWorld->AddBoxShape(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
 
-		return physicsWorld->Add(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight * 0.5f, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
+		return physicsWorld->AddCollider(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight * 0.5f, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
 	}
 
 	// Adds a box as floor 
@@ -41,8 +47,8 @@ namespace QuantaRenderer::Demos::Utilities
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		const RigidbodyHandle body = physicsWorld->AddRigidbody(desc, pose);
+		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddBoxShape(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -71,8 +77,8 @@ namespace QuantaRenderer::Demos::Utilities
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		const RigidbodyHandle body = physicsWorld->AddRigidbody(desc, pose);
+		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddSphereShape(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -102,8 +108,8 @@ namespace QuantaRenderer::Demos::Utilities
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		const RigidbodyHandle body = physicsWorld->AddRigidbody(desc, pose);
+		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddCapsuleShape(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -154,8 +160,8 @@ namespace QuantaRenderer::Demos::Utilities
 		RigidbodyDescription rb = {};
 		rb.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld->Add(rb, pose);
-		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(desc), Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+		const RigidbodyHandle body = physicsWorld->AddRigidbody(rb, pose);
+		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddConvexHullShape(desc), Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
 		return body;
 	}
 
@@ -192,8 +198,8 @@ namespace QuantaRenderer::Demos::Utilities
 
 		desc.Weld();
 
-		const ShapeHandle shape = physicsWorld->Add(desc);
-		return physicsWorld->Add(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
+		const ShapeHandle shape = physicsWorld->AddTriangleMeshShape(desc);
+		return physicsWorld->AddCollider(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
 	}
 
 	// Spawns a heightfield from an image. 'holesPath' is an optional, additional mask image for specifying holes.
@@ -254,8 +260,8 @@ namespace QuantaRenderer::Demos::Utilities
 			UnloadImage(mask);
 		}
 
-		const ShapeHandle shape = physicsWorld->Add(desc);
-		return physicsWorld->Add(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
+		const ShapeHandle shape = physicsWorld->AddHeightFieldShape(desc);
+		return physicsWorld->AddCollider(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
 	}
 
 	// A dynamic body with one collider of 'shape', its inertia from the shape and mass.
@@ -267,8 +273,8 @@ namespace QuantaRenderer::Demos::Utilities
 		RigidbodyDescription desc = {};
 		desc.SetMass(mass);
 
-		const RigidbodyHandle body = physicsWorld->Add(desc, pose);
-		physicsWorld->Add(ColliderDescription(body, physicsWorld->Add(shape), Math::Pose::Identity(), material, layer, false));
+		const RigidbodyHandle body = physicsWorld->AddRigidbody(desc, pose);
+		physicsWorld->AddCollider(ColliderDescription(body, AddShape(physicsWorld, shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
 
@@ -298,8 +304,8 @@ namespace QuantaRenderer::Demos::Utilities
 					RigidbodyDescription desc = {};
 					desc.SetMass(mass);
 
-					const RigidbodyHandle body = physicsWorld->Add(desc, Math::Pose(position, Math::Quaternion::Identity()));
-					physicsWorld->Add(ColliderDescription(body, shape, Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
+					const RigidbodyHandle body = physicsWorld->AddRigidbody(desc, Math::Pose(position, Math::Quaternion::Identity()));
+					physicsWorld->AddCollider(ColliderDescription(body, shape, Math::Pose(center, Math::Quaternion::Identity()), material, layer, false));
 					bodies.push_back(body);
 				}
 			}
@@ -366,7 +372,7 @@ namespace QuantaRenderer::Demos::Utilities
 		auto frame = [&](const Vector3& point, const Quaternion& rotation) { return root.LocalToWorld(Math::Pose(scale * point, rotation)); };
 
 		// Both bodies get the same world frame, so each joint starts satisfied at its neutral pose.
-		auto anchorOf = [&](RigidbodyHandle body, const Math::Pose& worldFrame) { return physicsWorld->GetReference(body).GetPose().WorldToLocal(worldFrame); };
+		auto anchorOf = [&](RigidbodyHandle body, const Math::Pose& worldFrame) { return physicsWorld->GetRigidbodyRef(body).GetPose().WorldToLocal(worldFrame); };
 
 		// The frame's x axis is the twist axis: swing tilts it, twist turns about it.
 		auto ball = [&](Ragdoll::Joint id, Ragdoll::Part a, Ragdoll::Part b, const Math::Pose& worldFrame, float swing, float twist)
@@ -374,7 +380,7 @@ namespace QuantaRenderer::Demos::Utilities
 				BallJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetSwingLimit(swing);
 				desc.SetTwistLimit(-twist, twist);
-				ragdoll.joints[id] = physicsWorld->Add(desc);
+				ragdoll.joints[id] = physicsWorld->AddBallJoint(desc);
 			};
 
 		// The frame's x axis is the hinge axis; the angle is b's turn relative to a, 0 as placed.
@@ -382,7 +388,7 @@ namespace QuantaRenderer::Demos::Utilities
 			{
 				HingeJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetLimits(minAngle, maxAngle);
-				ragdoll.joints[id] = physicsWorld->Add(desc);
+				ragdoll.joints[id] = physicsWorld->AddHingeJoint(desc);
 			};
 
 		// ---- Torso and head ----
@@ -512,24 +518,24 @@ namespace QuantaRenderer::Demos::Utilities
 		if (!ImportSoftbody(path, scale, mass, desc, &surface))
 			return {};
 
-		const SoftbodyHandle body = physicsWorld->Add(desc, pose);
+		const SoftbodyHandle body = physicsWorld->AddSoftbody(desc, pose);
 
 		ShapeHandle shape;
 		switch (shapeType)
 		{
 		case ShapeType::SoftbodyParticles:
-			shape = physicsWorld->Add(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
+			shape = physicsWorld->AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
 			break;
 		case ShapeType::SoftbodyTriangles:
-			shape = physicsWorld->Add(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
+			shape = physicsWorld->AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
 			break;
 		default:
 			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);
-			physicsWorld->Remove(body);
+			physicsWorld->RemoveSoftbody(body);
 			return {};
 		}
 
-		physicsWorld->Add(ColliderDescription(body, shape));
+		physicsWorld->AddCollider(ColliderDescription(body, shape));
 		return body;
 	}
 }

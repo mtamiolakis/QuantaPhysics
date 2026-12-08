@@ -708,7 +708,7 @@ namespace Quanta
 						else if constexpr (Dynamic::kHasSegments)
 							OverlapSegments(shape, pose, dynamic, [&](uint32_t i) { return f(TriggerElement{ ShapeFeature::SoftSegment, (int)i }); });
 						else
-							OverlapPoints(shape, pose, dynamic, [&](uint32_t p) { return f(TriggerElement{ ShapeFeature::SoftParticle, (int)dynamic.PointParticle(p) }); });
+							OverlapPoints(shape, pose, dynamic, [&](uint32_t p) { return f(TriggerElement{ ShapeFeature::SoftParticle, (int)p }); });
 					});
 			};
 

@@ -14,8 +14,8 @@ TEST_SUITE("Joints")
 	{
 		TestContext ctx;
 		const RigidbodyHandle bob = ctx.AddSphere(Vector3(2.0f, 5.0f, 0.0f), 0.25f);
-		const JointHandle joint = ctx.world.Add(DistanceJointDescription(bob, Vector3::Zero(), Vector3(0.0f, 5.0f, 0.0f), 2.0f));
-		const DistanceJointRef ref = ctx.world.GetJointReference<DistanceJointRef>(joint);
+		const JointHandle joint = ctx.world.AddDistanceJoint(DistanceJointDescription(bob, Vector3::Zero(), Vector3(0.0f, 5.0f, 0.0f), 2.0f));
+		const DistanceJointRef ref = ctx.world.GetDistanceJointRef(joint);
 
 		float worst = 0.0f;
 		for (int i = 0; i < 180; i++)
@@ -34,7 +34,7 @@ TEST_SUITE("Joints")
 		const RigidbodyHandle bob = ctx.AddSphere(Vector3(0.0f, 4.0f, 0.0f), 0.25f);
 		DistanceJointDescription desc(bob, Vector3::Zero(), Vector3(0.0f, 5.0f, 0.0f), 3.0f);
 		desc.SetRange(0.0f, 3.0f);
-		const DistanceJointRef ref = ctx.world.GetJointReference<DistanceJointRef>(ctx.world.Add(desc));
+		const DistanceJointRef ref = ctx.world.GetDistanceJointRef(ctx.world.AddDistanceJoint(desc));
 
 		ctx.Simulate(0.1f);
 		CHECK(ctx.Velocity(bob).y < -0.5f);   // falling freely while slack
@@ -47,8 +47,8 @@ TEST_SUITE("Joints")
 	{
 		TestContext ctx;
 		const RigidbodyHandle bob = ctx.AddBox(Vector3(1.0f, 5.0f, 0.0f), Vector3(0.5f, 0.5f, 0.5f));
-		const JointHandle joint = ctx.world.Add(BallJointDescription(bob, At(Vector3(-1.0f, 0.0f, 0.0f)), At(Vector3(0.0f, 5.0f, 0.0f))));
-		const BallJointRef ref = ctx.world.GetJointReference<BallJointRef>(joint);
+		const JointHandle joint = ctx.world.AddBallJoint(BallJointDescription(bob, At(Vector3(-1.0f, 0.0f, 0.0f)), At(Vector3(0.0f, 5.0f, 0.0f))));
+		const BallJointRef ref = ctx.world.GetBallJointRef(joint);
 
 		float worst = 0.0f;
 		for (int i = 0; i < 180; i++)
@@ -65,7 +65,7 @@ TEST_SUITE("Joints")
 		TestContext ctx;
 		const Vector3 start(0.0f, 5.0f, 0.0f);
 		const RigidbodyHandle box = ctx.AddBox(start, Vector3::One());
-		ctx.world.Add(FixedJointDescription(box, Pose::Identity(), At(start)));
+		ctx.world.AddFixedJoint(FixedJointDescription(box, Pose::Identity(), At(start)));
 
 		ctx.Simulate(2.0f);
 
@@ -79,7 +79,7 @@ TEST_SUITE("Joints")
 		const RigidbodyHandle box = ctx.AddBox(Vector3::Zero(), Vector3::One());
 		HingeJointDescription desc(box, Pose::Identity(), Pose::Identity());
 		desc.SetMotorVelocity(2.0f);
-		const HingeJointRef ref = ctx.world.GetJointReference<HingeJointRef>(ctx.world.Add(desc));
+		const HingeJointRef ref = ctx.world.GetHingeJointRef(ctx.world.AddHingeJoint(desc));
 
 		ctx.Simulate(1.0f);
 
@@ -97,7 +97,7 @@ TEST_SUITE("Joints")
 		const RigidbodyHandle box = ctx.AddBox(Vector3::Zero(), Vector3::One());
 		HingeJointDescription desc(box, Pose::Identity(), Pose::Identity());
 		desc.SetMotorPosition(1.0f);
-		const HingeJointRef ref = ctx.world.GetJointReference<HingeJointRef>(ctx.world.Add(desc));
+		const HingeJointRef ref = ctx.world.GetHingeJointRef(ctx.world.AddHingeJoint(desc));
 
 		ctx.Simulate(2.0f);
 
@@ -112,7 +112,7 @@ TEST_SUITE("Joints")
 		const RigidbodyHandle rod = ctx.AddBox(spawnPos, Vector3(0.2f, 1.0f, 0.2f));
 		HingeJointDescription desc(rod, At(Vector3(0.0f, 1.0f, 0.0f)), At(spawnPos + Vector3(0.0f, 1.0f, 0.0f)));
 		desc.SetLimits(-0.5f, 0.5f);
-		const HingeJointRef ref = ctx.world.GetJointReference<HingeJointRef>(ctx.world.Add(desc));
+		const HingeJointRef ref = ctx.world.GetHingeJointRef(ctx.world.AddHingeJoint(desc));
 		
 		// Apply impulse at the bottom of the rod
 		ctx.Body(rod).ApplyImpulseAtPoint(Vector3(0.0f, 0.0f, 4.5f), Vector3(0.0f, 3.5f, 0.0f));
@@ -133,12 +133,12 @@ TEST_SUITE("Joints")
 	{
 		TestContext ctx;
 		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 5.0f, 0.0f), Vector3::One());
-		const JointHandle joint = ctx.world.Add(BallJointDescription(box, Pose::Identity(), At(Vector3(0.0f, 5.0f, 0.0f))));
+		const JointHandle joint = ctx.world.AddBallJoint(BallJointDescription(box, Pose::Identity(), At(Vector3(0.0f, 5.0f, 0.0f))));
 		REQUIRE(ctx.world.GetJointCount() == 1);
 
-		ctx.world.Remove(box);
+		ctx.world.RemoveRigidbody(box);
 
 		CHECK(ctx.world.GetJointCount() == 0);
-		CHECK_FALSE(ctx.world.GetJointReference<BallJointRef>(joint).IsValid());
+		CHECK_FALSE(ctx.world.GetBallJointRef(joint).IsValid());
 	}
 }

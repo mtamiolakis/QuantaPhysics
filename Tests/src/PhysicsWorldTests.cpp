@@ -14,11 +14,11 @@ TEST_SUITE("World")
 		const RigidbodyHandle b = ctx.AddSphere(Vector3(3.0f, 5.0f, 0.0f), 0.5f);
 		CHECK(ctx.world.GetRigidbodyCount() == 2);
 
-		ctx.world.Remove(a);
+		ctx.world.RemoveRigidbody(a);
 
 		CHECK(ctx.world.GetRigidbodyCount() == 1);
-		CHECK_FALSE(ctx.world.GetReference(a).IsValid());
-		CHECK(ctx.world.GetReference(b).IsValid());
+		CHECK_FALSE(ctx.world.GetRigidbodyRef(a).IsValid());
+		CHECK(ctx.world.GetRigidbodyRef(b).IsValid());
 	}
 
 	TEST_CASE("Removing a body removes its colliders")
@@ -27,9 +27,9 @@ TEST_SUITE("World")
 		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 5.0f, 0.0f), Vector3::One());
 		const ColliderHandle collider = ctx.ColliderOf(box);
 
-		ctx.world.Remove(box);
+		ctx.world.RemoveRigidbody(box);
 
-		CHECK_FALSE(ctx.world.GetReference(collider).IsValid());
+		CHECK_FALSE(ctx.world.GetColliderRef(collider).IsValid());
 	}
 
 	TEST_CASE("A body added after a removal gets its own state")
@@ -37,7 +37,7 @@ TEST_SUITE("World")
 		TestContext ctx(0, TestContext::ZeroGravity());
 		const RigidbodyHandle a = ctx.AddBox(Vector3(0.0f, 5.0f, 0.0f), Vector3::One());
 		ctx.Body(a).SetLinearVelocity(Vector3(3.0f, 0.0f, 0.0f));
-		ctx.world.Remove(a);
+		ctx.world.RemoveRigidbody(a);
 
 		const RigidbodyHandle c = ctx.AddSphere(Vector3(7.0f, 1.0f, 0.0f), 0.5f);   // may reuse a's slot
 		ctx.Step();

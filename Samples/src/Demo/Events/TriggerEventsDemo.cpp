@@ -31,13 +31,13 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.target = { 0.0f, 0.8f, 0.0f };
 
 
-		Quanta::ShapeHandle triggerShape = physicsWorld.Add(Quanta::BoxDescription(2.0f, 2.0f, 2.0f));
-		ColliderHandle triggerCol = physicsWorld.Add(ColliderDescription(triggerShape, qm::Pose::Identity()));
-		ColliderRef triggerColRef = physicsWorld.GetReference(triggerCol);
-		triggerColRef.SetIsTrigger(true);
+		Quanta::ShapeHandle triggerShape = physicsWorld.AddBoxShape(Quanta::BoxDescription(2.0f, 2.0f, 2.0f));
+		ColliderHandle triggerCol = physicsWorld.AddCollider(ColliderDescription(triggerShape, qm::Pose::Identity()));
+		ColliderRef triggerColRef = physicsWorld.GetColliderRef(triggerCol);
+		triggerColRef.SetTrigger(true);
 
 		staticColliders.push_back(triggerColRef);
-		staticColliders.push_back(physicsWorld.GetReference(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
+		staticColliders.push_back(physicsWorld.GetColliderRef(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
 
 		SpawnSoftbody();
 		SpawnCloth();
@@ -63,7 +63,7 @@ namespace QuantaRenderer::Demos
 		if (Utilities::SpawnSkinnedSoftbody(physicsWorld, kSoftbodyPath, kSoftbodyMeshPath, .5f, 1.0f, qm::Pose({ 0.0f, 1.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, softbody))
 		{
 			softbodies.push_back(softbody);
-			physicsWorld.GetReference(physicsWorld.GetReference(softbody.body).GetAttachedColliders()[0]).SetEnableContactEvents(true);
+			physicsWorld.GetColliderRef(physicsWorld.GetSoftbodyRef(softbody.body).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
 		}
 	}
 
@@ -79,7 +79,7 @@ namespace QuantaRenderer::Demos
 
 		if (Utilities::SpawnSkinnedCloth(physicsWorld, kClothPath, kClothMeshPath, 1.0f, qm::Pose({ 0.0f, 2.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, cloth, options))
 		{
-			physicsWorld.GetReference(cloth.collider).SetEnableContactEvents(true);
+			physicsWorld.GetColliderRef(cloth.collider).SetContactEventsEnabled(true);
 			cloths.push_back(cloth);
 		}
 	}
@@ -88,9 +88,9 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		rigidbodies.push_back(physicsWorld.GetReference(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
-		physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
-		physicsWorld.GetReference(physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetEnableContactEvents(true);
+		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
+		physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
+		physicsWorld.GetColliderRef(physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
 	}
 
 	void TriggerEventsDemo::PostStep(float)
@@ -136,7 +136,7 @@ namespace QuantaRenderer::Demos
 		for (auto& sb : softbodies)
 		{
 			sb.color = ORANGE;
-			for (auto& col : physicsWorld.GetReference(sb.body).GetAttachedColliders())
+			for (auto& col : physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders())
 			{
 				if (IsInTrigger(staticColliders[0].GetHandle(), col))
 				{
@@ -154,7 +154,7 @@ namespace QuantaRenderer::Demos
 		for (auto& sb : cloths)
 		{
 			sb.color = ORANGE;
-			for (auto& col : physicsWorld.GetReference(sb.body).GetAttachedColliders())
+			for (auto& col : physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders())
 			{
 				if (IsInTrigger(staticColliders[0].GetHandle(), col))
 				{

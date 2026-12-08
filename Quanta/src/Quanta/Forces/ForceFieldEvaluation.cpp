@@ -282,7 +282,7 @@ namespace Quanta
 			{
 				uint32_t v0, v1, v2;
 				shape.TriangleCorners(t, v0, v1, v2);
-				const uint32_t p[3] = { shape.PointParticle(v0), shape.PointParticle(v1), shape.PointParticle(v2) };
+				const uint32_t p[3] = { shape.PointSoftbodyParticle(v0), shape.PointSoftbodyParticle(v1), shape.PointSoftbodyParticle(v2) };
 
 				const Vector3& a = body.particles[p[0]].pos;
 				const Vector3& b = body.particles[p[1]].pos;
@@ -315,7 +315,7 @@ namespace Quanta
 
 			for (uint32_t i = 0; i < shape.PointCount(); i++)
 			{
-				const uint32_t p = shape.PointParticle(i);
+				const uint32_t p = shape.PointSoftbodyParticle(i);
 				const float wet = cut ? ComputeSubmergedSphere(radius, body.particles[p].pos, top, up).volume : sphereVolume;
 				forces[p] += (weight * wet) * up;
 			}

@@ -58,8 +58,8 @@ namespace QuantaRenderer::Demos
 			desc.Weld();
 		}
 
-		terrainShape = physicsWorld.Add(desc);
-		terrain = physicsWorld.Add(ColliderDescription(terrainShape, qm::Pose::Identity()));
+		terrainShape = physicsWorld.AddTriangleMeshShape(desc);
+		terrain = physicsWorld.AddCollider(ColliderDescription(terrainShape, qm::Pose::Identity()));
 
 		DropSpheres();
 	}
@@ -73,9 +73,9 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		const TriangleMesh& mesh = physicsWorld.shapes.Get<TriangleMesh>(terrainShape);
-		const qm::Vector3 min = mesh.localBounds.min + qm::Vector3::FromNumber(5.0f);
-		const qm::Vector3 max = mesh.localBounds.max - qm::Vector3::FromNumber(5.0f);
+		auto terrainShapeRef = physicsWorld.GetTriangleMeshShapeRef(terrainShape);
+		const qm::Vector3 min = terrainShapeRef.GetLocalBounds().min + qm::Vector3::FromNumber(5.0f);
+		const qm::Vector3 max = terrainShapeRef.GetLocalBounds().max - qm::Vector3::FromNumber(5.0f);
 
 		// A grid over the terrain, kept a sphere away from its edges, jittered so they don't land in lockstep.
 		std::uniform_real_distribution<float> jitter(-0.25f, 0.25f);
@@ -105,7 +105,7 @@ namespace QuantaRenderer::Demos
 	{
 		// Removing a body also removes its collider.
 		for (const Quanta::RigidbodyHandle sphere : spheres)
-			physicsWorld.Remove(sphere);
+			physicsWorld.RemoveRigidbody(sphere);
 
 		spheres.clear();
 	}
@@ -127,10 +127,10 @@ namespace QuantaRenderer::Demos
 			return;
 
 		// Active edges in red.
-		const Quanta::TriangleMesh& mesh = physicsWorld.shapes.Get<Quanta::TriangleMesh>(terrainShape);
+		const auto mesh = physicsWorld.GetTriangleMeshShapeRef(terrainShape);
 		const qm::Vector3 lift(0.0f, 0.02f, 0.0f);   // just above the surface, so it isn't hidden in it
 
-		for (uint32_t t = 0; t < mesh.TriangleCount(); t++)
+		for (uint32_t t = 0; t < mesh.GetTriangleCount(); t++)
 		{
 			qm::Vector3 corners[3];
 			mesh.GetTriangle(t, corners[0], corners[1], corners[2]);

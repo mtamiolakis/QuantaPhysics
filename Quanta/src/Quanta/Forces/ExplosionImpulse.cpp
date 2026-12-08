@@ -118,7 +118,7 @@ namespace Quanta
 
 			for (uint32_t i = 0; i < shape.PointCount(); i++)
 			{
-				const uint32_t p = shape.PointParticle(i);
+				const uint32_t p = shape.PointSoftbodyParticle(i);
 				const Vector3& position = body.particles[p].pos;
 
 				const float scale = Scale(e, (position - e.position).Length() - radius);
@@ -135,7 +135,7 @@ namespace Quanta
 			{
 				uint32_t v0, v1;
 				shape.SegmentEnds(s, v0, v1);
-				const uint32_t p[2] = { shape.PointParticle(v0), shape.PointParticle(v1) };
+				const uint32_t p[2] = { shape.PointSoftbodyParticle(v0), shape.PointSoftbodyParticle(v1) };
 
 				const Vector3& a = body.particles[p[0]].pos;
 				const Vector3& b = body.particles[p[1]].pos;
@@ -164,7 +164,7 @@ namespace Quanta
 			{
 				uint32_t v0, v1, v2;
 				shape.TriangleCorners(t, v0, v1, v2);
-				const uint32_t p[3] = { shape.PointParticle(v0), shape.PointParticle(v1), shape.PointParticle(v2) };
+				const uint32_t p[3] = { shape.PointSoftbodyParticle(v0), shape.PointSoftbodyParticle(v1), shape.PointSoftbodyParticle(v2) };
 
 				const Vector3& a = body.particles[p[0]].pos;
 				const Vector3& b = body.particles[p[1]].pos;
