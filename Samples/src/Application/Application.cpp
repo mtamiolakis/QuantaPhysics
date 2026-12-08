@@ -121,7 +121,12 @@ namespace QuantaRenderer
 				demo->DrawDebug();
 
 			if (viewSettings.debugView && context.physicsWorld)
+			{
+				// Joints sit inside the bodies: draw them on top.
+				debugRenderer.SetLinesOnTop(viewSettings.debugDraw.view == Quanta::DebugView::Joints);
 				context.physicsWorld->DebugDraw(debugRenderer, viewSettings.debugDraw);
+				debugRenderer.FlushLinesOnTop();
+			}
 
 			DrawSelection();
 			EndMode3D();

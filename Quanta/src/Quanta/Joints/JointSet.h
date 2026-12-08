@@ -31,6 +31,12 @@ namespace Quanta
 			return std::get<JointTypeSet<T>>(typeSets);
 		}
 
+		template <typename T>
+		const JointTypeSet<T>& GetTypeSet() const
+		{
+			return std::get<JointTypeSet<T>>(typeSets);
+		}
+
 		/// <summary>
 		/// Gets the total number of joints in this set.
 		/// </summary>

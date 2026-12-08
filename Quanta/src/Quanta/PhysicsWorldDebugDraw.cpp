@@ -334,6 +334,290 @@ namespace Quanta
 				r.DrawLine(centroid, p[c.b].pos, color);
 			}
 		}
+	
+		// A joint frame in world space. The world end (no body) is already in world space.
+		Math::Pose WorldFrame(const RigidbodyCollection& rigidbodies, const RigidbodyHandle body, const Math::Pose& frame)
+		{
+			if (!body.IsValid())
+				return frame;
+
+			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			return Math::Pose(state.position + state.rotation.Rotate(frame.position), state.rotation * frame.rotation);
+		}
+
+		Vector3 WorldAnchor(const RigidbodyCollection& rigidbodies, const RigidbodyHandle body, const Vector3& anchor)
+		{
+			if (!body.IsValid())
+				return anchor;
+
+			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			return state.position + state.rotation.Rotate(anchor);
+		}
+
+		void DrawCross(DebugRenderer& r, const Vector3& p, float size, Color color)
+		{
+			r.DrawLine(p - Vector3(size, 0.0f, 0.0f), p + Vector3(size, 0.0f, 0.0f), color);
+			r.DrawLine(p - Vector3(0.0f, size, 0.0f), p + Vector3(0.0f, size, 0.0f), color);
+			r.DrawLine(p - Vector3(0.0f, 0.0f, size), p + Vector3(0.0f, 0.0f, size), color);
+		}
+
+		// A short line across 'direction' at p.
+		void DrawTick(DebugRenderer& r, const Vector3& p, const Vector3& direction, float size, Color color)
+		{
+			Vector3 side = Vector3::Cross(direction, Vector3(0.0f, 1.0f, 0.0f));
+			if (side.LengthSqr() < 1e-6f)
+				side = Vector3::Cross(direction, Vector3(1.0f, 0.0f, 0.0f));
+
+			side = side.NormalizedSafe();
+			r.DrawLine(p - size * side, p + size * side, color);
+		}
+
+		void DrawFrameAxes(DebugRenderer& r, const Math::Pose& frame, float length, Color color)
+		{
+			r.DrawLine(frame.position, frame.position + length * frame.rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f)), color);
+			r.DrawLine(frame.position, frame.position + length * frame.rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f)), color);
+			r.DrawLine(frame.position, frame.position + length * frame.rotation.Rotate(Vector3(0.0f, 0.0f, 1.0f)), color);
+		}
+
+		void DrawDistanceJoint(DebugRenderer& r, const Vector3& pA, const Vector3& pB, const DistanceJointSettings& settings, float size, const DebugColors& colors)
+		{
+			DrawCross(r, pA, 0.15f * size, colors.jointLink);
+			DrawCross(r, pB, 0.15f * size, colors.jointLink);
+			r.DrawLine(pA, pB, colors.jointLink);
+
+			const Vector3 offset = pB - pA;
+			const float length = offset.Length();
+			if (length < 1e-6f)
+				return;
+
+			const Vector3 direction = (1.0f / length) * offset;
+
+			if (settings.minDistance > 0.0f)
+				DrawTick(r, pA + settings.minDistance * direction, direction, 0.3f * size, colors.jointLimit);
+			if (settings.maxDistance > settings.minDistance && settings.maxDistance < 1e6f)
+				DrawTick(r, pA + settings.maxDistance * direction, direction, 0.3f * size, colors.jointLimit);
+		}
+
+		void DrawFrameJoint(DebugRenderer& r, const Math::Pose& frameA, const Math::Pose& frameB, float size, const DebugColors& colors)
+		{
+			DrawCross(r, frameA.position, 0.15f * size, colors.jointLink);
+			DrawCross(r, frameB.position, 0.15f * size, colors.jointLink);
+			r.DrawLine(frameA.position, frameB.position, colors.jointLink);
+		}
+
+		// The point at 'angle' about 'axis' from 'zero' (a unit vector perpendicular to the axis), at 'radius' from 'center'.
+		Vector3 ArcPoint(const Vector3& center, const Vector3& axis, const Vector3& zero, float radius, float angle)
+		{
+			return center + radius * (std::cos(angle) * zero + std::sin(angle) * Vector3::Cross(axis, zero));
+		}
+
+		void DrawArc(DebugRenderer& r, const Vector3& center, const Vector3& axis, const Vector3& zero, float radius, float from, float to, Color color)
+		{
+			const int segments = std::max(2, (int)std::ceil(std::abs(to - from) / (Math::kPi / 16.0f)));
+
+			Vector3 previous = ArcPoint(center, axis, zero, radius, from);
+			for (int i = 1; i <= segments; i++)
+			{
+				const Vector3 point = ArcPoint(center, axis, zero, radius, from + (to - from) * (float)i / (float)segments);
+				r.DrawLine(previous, point, color);
+				previous = point;
+			}
+		}
+
+		// The hinge axis, the limit arc from A's y (angle 0), B's current angle and the position motor's target, all about A's x.
+		void DrawHingeJoint(DebugRenderer& r, const HingeJoint& joint, const Math::Pose& frameA, const Math::Pose& frameB, float size, const DebugColors& colors)
+		{
+			DrawFrameJoint(r, frameA, frameB, size, colors);
+
+			const Vector3& center = frameA.position;
+			const Vector3 axis = frameA.rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+			const Vector3 zero = frameA.rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+
+			r.DrawLine(center - size * axis, center + size * axis, colors.jointAxis);
+
+			if (joint.minLimit.enabled || joint.maxLimit.enabled)
+			{
+				// A disabled side is open: the arc runs to half a turn.
+				const float from = joint.minLimit.enabled ? joint.minLimit.limit : -Math::kPi;
+				const float to = joint.maxLimit.enabled ? joint.maxLimit.limit : Math::kPi;
+				DrawArc(r, center, axis, zero, size, from, to, colors.jointLimit);
+
+				if (joint.minLimit.enabled)
+					r.DrawLine(center, ArcPoint(center, axis, zero, size, from), colors.jointLimit);
+				if (joint.maxLimit.enabled)
+					r.DrawLine(center, ArcPoint(center, axis, zero, size, to), colors.jointLimit);
+			}
+
+			Vector3 measuredAxis;
+			const float angle = HingeJoint::HingeAngle(frameA.rotation, frameB.rotation, measuredAxis);
+			r.DrawLine(center, ArcPoint(center, axis, zero, 1.1f * size, angle), colors.jointCurrent);
+
+			if (joint.motor.mode == JointMotor::Mode::Position)
+				r.DrawLine(center, ArcPoint(center, axis, zero, 1.2f * size, joint.motor.target), colors.jointMotor);
+		}
+
+		// The slide axis through A's anchor, ticks at the limits, B's anchor's current position along it and the position motor's target.
+		void DrawSliderJoint(DebugRenderer& r, const SliderJoint& joint, const Math::Pose& frameA, const Math::Pose& frameB, float size, const DebugColors& colors)
+		{
+			DrawFrameJoint(r, frameA, frameB, size, colors);
+
+			const Vector3& pA = frameA.position;
+			const Vector3 axis = frameA.rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+			const float tick = 0.3f * size;
+
+			r.DrawLine(pA - size * axis, pA + size * axis, colors.jointAxis);
+
+			if (joint.minLimit.enabled && joint.maxLimit.enabled)
+				r.DrawLine(pA + joint.minLimit.limit * axis, pA + joint.maxLimit.limit * axis, colors.jointLimit);
+			if (joint.minLimit.enabled)
+				DrawTick(r, pA + joint.minLimit.limit * axis, axis, tick, colors.jointLimit);
+			if (joint.maxLimit.enabled)
+				DrawTick(r, pA + joint.maxLimit.limit * axis, axis, tick, colors.jointLimit);
+
+			const float along = Vector3::Dot(frameB.position - pA, axis);
+			DrawTick(r, pA + along * axis, axis, tick, colors.jointCurrent);
+
+			if (joint.motor.mode == JointMotor::Mode::Position)
+				DrawTick(r, pA + joint.motor.target * axis, axis, 1.5f * tick, colors.jointMotor);
+		}
+
+		// The rotation of a rotation vector (axis * angle).
+		Math::Quaternion FromRotationVector(const Vector3& v)
+		{
+			const float angle = v.Length();
+			if (angle < 1e-6f)
+				return Math::Quaternion::Identity();
+
+			const float s = std::sin(0.5f * angle) / angle;
+			return Math::Quaternion(v.x * s, v.y * s, v.z * s, std::cos(0.5f * angle));
+		}
+
+		// The twist axis, the swing limit outline (the solver's per-quadrant ellipse or rectangle), B's current x axis,
+		// the twist limit arc from A's y and B's current twist, all in A's frame.
+		void DrawBallJoint(DebugRenderer& r, const BallJoint& joint, const Math::Pose& frameA, const Math::Pose& frameB, float size, const DebugColors& colors)
+		{
+			DrawFrameJoint(r, frameA, frameB, size, colors);
+
+			const Vector3& center = frameA.position;
+			const Vector3 axis = frameA.rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f));
+			const Vector3 zero = frameA.rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+
+			r.DrawLine(center - size * axis, center + size * axis, colors.jointAxis);
+
+			// A disabled side doesn't limit: half a turn, as in the solver.
+			auto bound = [](const JointLimit& limit, float unlimited) { return limit.enabled ? limit.limit : unlimited; };
+
+			// ---- Swing: the outline of the allowed directions of B's x ----
+			if (joint.swingYMin.enabled || joint.swingYMax.enabled || joint.swingZMin.enabled || joint.swingZMax.enabled)
+			{
+				constexpr int kSamples = 48;
+
+				// A swing (y, z), as axis * angle in A's frame, to where it turns the x axis.
+				auto swungPoint = [&](float y, float z)
+					{
+						return center + size * frameA.rotation.Rotate(FromRotationVector(Vector3(0.0f, y, z)).Rotate(Vector3(1.0f, 0.0f, 0.0f)));
+					};
+
+				const float minY = bound(joint.swingYMin, -Math::kPi), maxY = bound(joint.swingYMax, Math::kPi);
+				const float minZ = bound(joint.swingZMin, -Math::kPi), maxZ = bound(joint.swingZMax, Math::kPi);
+
+				Vector3 outline[kSamples];
+				for (int i = 0; i < kSamples; i++)
+				{
+					const float t = 2.0f * Math::kPi * (float)i / (float)kSamples;
+					const float c = std::cos(t), s = std::sin(t);
+
+					float y, z;
+					if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
+					{
+						// The rectangle's edge along the ray from its centre (the zero swing) at angle t.
+						const float reachY = c >= 0.0f ? maxY : minY;
+						const float reachZ = s >= 0.0f ? maxZ : minZ;
+						const float scaleY = std::abs(c) > 1e-6f ? reachY / c : FLT_MAX;
+						const float scaleZ = std::abs(s) > 1e-6f ? reachZ / s : FLT_MAX;
+						const float scale = std::min(std::abs(scaleY), std::abs(scaleZ));
+						y = scale * c;
+						z = scale * s;
+					}
+					else
+					{
+						// The ellipse through this quadrant's bounds.
+						y = c * std::abs(c >= 0.0f ? maxY : minY);
+						z = s * std::abs(s >= 0.0f ? maxZ : minZ);
+					}
+
+					outline[i] = swungPoint(y, z);
+				}
+
+				for (int i = 0; i < kSamples; i++)
+				{
+					r.DrawLine(outline[i], outline[(i + 1) % kSamples], colors.jointLimit);
+
+					// A few spokes from the anchor show the cone.
+					if (i % (kSamples / 4) == 0)
+						r.DrawLine(center, outline[i], colors.jointLimit);
+				}
+			}
+
+			Vector3 swing;
+			const float twistAngle = BallJoint::Decompose(frameA.rotation, frameB.rotation, swing);
+			r.DrawLine(center, center + 1.1f * size * frameB.rotation.Rotate(Vector3(1.0f, 0.0f, 0.0f)), colors.jointCurrent);
+
+			// ---- Twist: about A's x, from A's y ----
+			const float twistRadius = 0.5f * size;
+			if (joint.twistMin.enabled || joint.twistMax.enabled)
+			{
+				const float from = bound(joint.twistMin, -Math::kPi);
+				const float to = bound(joint.twistMax, Math::kPi);
+				DrawArc(r, center, axis, zero, twistRadius, from, to, colors.jointLimit);
+
+				if (joint.twistMin.enabled)
+					r.DrawLine(center, ArcPoint(center, axis, zero, twistRadius, from), colors.jointLimit);
+				if (joint.twistMax.enabled)
+					r.DrawLine(center, ArcPoint(center, axis, zero, twistRadius, to), colors.jointLimit);
+			}
+
+			r.DrawLine(center, ArcPoint(center, axis, zero, 1.1f * twistRadius, twistAngle), colors.jointCurrent);
+		}
+
+		void DrawJoints(DebugRenderer& r, const JointCollection& joints, const RigidbodyCollection& rigidbodies, const SoftbodyCollection& softbodies, const DebugDrawSettings& settings)
+		{
+			const DebugColors& colors = settings.colors;
+			const float size = settings.jointSize;
+
+			auto particle = [&](const SoftbodyHandle body, const int index) -> const Vector3& { return softbodies.GetInternalSoftbody(body).particles[index].pos; };
+
+			// Every set: the active one and the sleeping islands.
+			for (const JointSet& set : joints.jointSets)
+			{
+				for (const DistanceJoint_RigidRigid& j : set.GetTypeSet<DistanceJoint_RigidRigid>().joints)
+					DrawDistanceJoint(r, WorldAnchor(rigidbodies, j.bodyA, j.localAnchorA), WorldAnchor(rigidbodies, j.bodyB, j.localAnchorB), j.settings, size, colors);
+
+				for (const DistanceJoint_ParticleRigid& j : set.GetTypeSet<DistanceJoint_ParticleRigid>().joints)
+					DrawDistanceJoint(r, particle(j.softbody, j.particle), WorldAnchor(rigidbodies, j.body, j.localAnchor), j.settings, size, colors);
+
+				for (const DistanceJoint_ParticleParticle& j : set.GetTypeSet<DistanceJoint_ParticleParticle>().joints)
+					DrawDistanceJoint(r, particle(j.softbodyA, j.particleA), particle(j.softbodyB, j.particleB), j.settings, size, colors);
+
+				for (const FixedJoint& j : set.GetTypeSet<FixedJoint>().joints)
+				{
+					const Math::Pose frameA = WorldFrame(rigidbodies, j.bodyA, j.localAnchorA);
+					const Math::Pose frameB = WorldFrame(rigidbodies, j.bodyB, j.localAnchorB);
+					DrawFrameJoint(r, frameA, frameB, size, colors);
+					DrawFrameAxes(r, frameA, 0.5f * size, colors.jointAxis);
+					DrawFrameAxes(r, frameB, 0.5f * size, colors.jointCurrent);
+				}
+
+				for (const BallJoint& j : set.GetTypeSet<BallJoint>().joints)
+					DrawBallJoint(r, j,WorldFrame(rigidbodies, j.bodyA, j.localAnchorA), WorldFrame(rigidbodies, j.bodyB, j.localAnchorB), size, colors);
+
+				for (const HingeJoint& j : set.GetTypeSet<HingeJoint>().joints)
+					DrawHingeJoint(r, j, WorldFrame(rigidbodies, j.bodyA, j.localAnchorA), WorldFrame(rigidbodies, j.bodyB, j.localAnchorB), size, colors);
+
+				for (const SliderJoint& j : set.GetTypeSet<SliderJoint>().joints)
+					DrawSliderJoint(r, j, WorldFrame(rigidbodies, j.bodyA, j.localAnchorA), WorldFrame(rigidbodies, j.bodyB, j.localAnchorB), size, colors);
+			}
+		}
 	}
 
 	void PhysicsWorld::DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const
@@ -496,6 +780,14 @@ namespace Quanta
 						return colors.staticBody;
 					}
 				});
+			break;
+
+		case DebugView::Joints:
+			DrawColliders(colliders, shapes, softbodies, renderer, [&](const Collider&, uint32_t)
+				{
+					return colors.neutral;
+				});
+			DrawJoints(renderer, joints, rigidbodies, softbodies, settings);
 			break;
 		}
 	}
