@@ -167,7 +167,7 @@ namespace Quanta
 		physicsWorld->MarkToWake(handle);
 	}
 
-	int SoftbodyRef::ParticleCount() const
+	int SoftbodyRef::GetParticleCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -175,7 +175,7 @@ namespace Quanta
 		return GetInternalBody().ParticleCount();
 	}
 
-	int SoftbodyRef::DistanceConstraintCount() const
+	int SoftbodyRef::GetDistanceConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -183,7 +183,7 @@ namespace Quanta
 		return GetInternalBody().DistanceConstraintCount();
 	}
 
-	int SoftbodyRef::TetrahedronVolumeConstraintCount() const
+	int SoftbodyRef::GetTetrahedronVolumeConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -191,7 +191,7 @@ namespace Quanta
 		return GetInternalBody().TetrahedronVolumeConstraintCount();
 	}
 
-	int SoftbodyRef::DihedralBendConstraintCount() const
+	int SoftbodyRef::GetDihedralBendConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -199,7 +199,7 @@ namespace Quanta
 		return GetInternalBody().DihedralBendConstraintCount();
 	}
 
-	int SoftbodyRef::SegmentBendConstraintCount() const
+	int SoftbodyRef::GetSegmentBendConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -207,7 +207,7 @@ namespace Quanta
 		return GetInternalBody().SegmentBendConstraintCount();
 	}
 
-	int SoftbodyRef::TetrahedronElasticityConstraintCount() const
+	int SoftbodyRef::GetTetrahedronElasticityConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -291,42 +291,42 @@ namespace Quanta
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)ParticleCount()), "Particle index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetParticleCount()), "Particle index out of range");
 
 		return ParticleRef(handle, index, physicsWorld);
 	}
 
 	DistanceConstraintRef SoftbodyRef::GetDistanceConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DistanceConstraintCount()), "Distance constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetDistanceConstraintCount()), "Distance constraint index out of range");
 
 		return DistanceConstraintRef(handle, index, physicsWorld);
 	}
 
 	TetrahedronVolumeConstraintRef SoftbodyRef::GetTetrahedronVolumeConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronVolumeConstraintCount()), "Tetrahedron volume constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetTetrahedronVolumeConstraintCount()), "Tetrahedron volume constraint index out of range");
 
 		return TetrahedronVolumeConstraintRef(handle, index, physicsWorld);
 	}
 
 	DihedralBendConstraintRef SoftbodyRef::GetDihedralBendConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DihedralBendConstraintCount()), "Dihedral bend constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetDihedralBendConstraintCount()), "Dihedral bend constraint index out of range");
 
 		return DihedralBendConstraintRef(handle, index, physicsWorld);
 	}
 
 	SegmentBendConstraintRef SoftbodyRef::GetSegmentBendConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)SegmentBendConstraintCount()), "Segment bend constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetSegmentBendConstraintCount()), "Segment bend constraint index out of range");
 
 		return SegmentBendConstraintRef(handle, index, physicsWorld);
 	}
 
 	TetrahedronElasticityConstraintRef SoftbodyRef::GetTetrahedronElasticityConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronElasticityConstraintCount()), "Tetrahedron elasticity constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetTetrahedronElasticityConstraintCount()), "Tetrahedron elasticity constraint index out of range");
 
 		return TetrahedronElasticityConstraintRef(handle, index, physicsWorld);
 	}

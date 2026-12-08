@@ -704,7 +704,7 @@ namespace QuantaRenderer::Demos
 
 			int nearest = -1;
 			float nearestDistanceSqr = std::numeric_limits<float>::max();
-			for (int i = 0; i < bodyRef.ParticleCount(); i++)
+			for (int i = 0; i < bodyRef.GetParticleCount(); i++)
 			{
 				if (bodyRef.GetParticleRef(i).IsPinned())
 					continue;

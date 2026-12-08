@@ -109,7 +109,7 @@ namespace Quanta::Utilities
 		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody)
 		{
 			auto particlesPos = softbody.GetParticlePositions();
-			ComputeParticleNormals(softbody.ParticleCount(), [&](uint32_t i) -> const Math::Vector3& { return particlesPos[i]; });
+			ComputeParticleNormals(softbody.GetParticleCount(), [&](uint32_t i) -> const Math::Vector3& { return particlesPos[i]; });
 
 			for (size_t i = 0; i < bindings.size(); i++)
 			{
