@@ -333,6 +333,8 @@ namespace Quanta
 
 			softbodies.ApplyPendingChanges([&](const SoftbodyHandle handle) { solver.UpdateSoftbodyConstraints(handle); });
 			joints.FlushDirty([&](const JointHandle handle) { solver.UpdateJointConstraint(handle); });
+
+			colliders.RefreshDirtySoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.softSpeculativeDistance, dt);
 		}
 
 		// Apply all forces of the force fields.

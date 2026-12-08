@@ -177,6 +177,7 @@ namespace Quanta
 
 		// Cold data
 		bool materialsChanged = false;
+		bool collidersDirty = false; // Set when the user manually moves the particles or alters their velocity since the last step.
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.

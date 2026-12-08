@@ -313,6 +313,37 @@ namespace Quanta
 			}
 		}
 
+		// Refreshes the colliders of awake softbodies whose collidersDirty flag is set.
+		void RefreshDirtySoftbodyColliders(SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
+		{
+			// TODO: If the user changes a lot of bodies per step, we should consider multi-threading this.
+			for (Softbody& body : softbodies.GetActiveSet().bodies)
+			{
+				if (!body.collidersDirty)
+					continue;
+
+				body.collidersDirty = false;
+				const SoftbodyView view = body.GetView();
+
+				for (const ColliderHandle handle : body.attachedColliders)
+				{
+					const Collider& collider = colliders[handle];
+					shapes.VisitDynamic(collider.shape, [&](auto& shape)
+						{
+							if (shape.core.attachedVersion != body.topologyVersion)
+								shape.OnTopologyChanged(view, body.topologyVersion);
+
+							shape.Refresh(view, dt);
+						});
+
+					Math::Bounds bounds = shapes.ComputeBounds(collider.shape, Math::Pose::Identity());
+					bounds.min -= speculativeDistance;
+					bounds.max += speculativeDistance;
+
+					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
+				}
+			}
+		}
 
 		// Updates the position and bounds of all colliders belonging to the given rigidbody.
 		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
