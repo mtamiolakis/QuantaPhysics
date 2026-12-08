@@ -150,7 +150,7 @@ namespace Quanta
 		physicsWorld->joints.EditJoint<SliderJoint>(handle).angularDamping = damping;
 	}
 
-	void SliderJointRef::EnableCollision(bool enabled) const
+	void SliderJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;
