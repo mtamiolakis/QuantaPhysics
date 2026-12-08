@@ -37,42 +37,43 @@ namespace Quanta
 		return core ? core->selfCollision : false;
 	}
 
-	uint32_t SoftShapeRefBase::GetParticleCount() const
+	int SoftShapeRefBase::GetParticleCount() const
 	{
 		const DynamicShapeCore* core = GetCore();
-		return core ? (uint32_t)core->vertices.size() : 0;
+		return core ? (int)core->vertices.size() : 0;
 	}
 
-	uint32_t SoftShapeRefBase::ToSoftbodyParticleIndex(uint32_t shapeParticleIndex) const
+	int SoftShapeRefBase::ToSoftbodyParticleIndex(int shapeParticleIndex) const
 	{
 		const DynamicShapeCore* core = GetCore();
-		QT_ASSERT(core == nullptr || shapeParticleIndex < core->vertices.size(), "Soft shape particle index out of range");
-		if (core == nullptr || shapeParticleIndex >= core->vertices.size())
-			return UINT32_MAX;
+		const bool inRange = core != nullptr && shapeParticleIndex >= 0 && shapeParticleIndex < (int)core->vertices.size();
+		QT_ASSERT(core == nullptr || inRange, "Soft shape particle index out of range");
+		if (!inRange)
+			return -1;
 
-		return core->vertices[shapeParticleIndex];
+		return (int)core->vertices[shapeParticleIndex];
 	}
 
-	uint32_t SoftShapeRefBase::FromSoftbodyParticleIndex(uint32_t softbodyParticleIndex) const
+	int SoftShapeRefBase::FromSoftbodyParticleIndex(int softbodyParticleIndex) const
 	{
 		const DynamicShapeCore* core = GetCore();
-		if (core == nullptr)
-			return UINT32_MAX;
+		if (core == nullptr || softbodyParticleIndex < 0)
+			return -1;
 
-		for (uint32_t i = 0; i < (uint32_t)core->vertices.size(); i++)
-			if (core->vertices[i] == softbodyParticleIndex)
-				return i;
+		for (size_t i = 0; i < core->vertices.size(); i++)
+			if (core->vertices[i] == (uint32_t)softbodyParticleIndex)
+				return (int)i;
 
-		return UINT32_MAX;
+		return -1;
 	}
 
-	Math::Vector3 SoftShapeRefBase::GetParticlePosition(uint32_t shapeParticleIndex) const
+	Math::Vector3 SoftShapeRefBase::GetParticlePosition(int shapeParticleIndex) const
 	{
-		const uint32_t particle = ToSoftbodyParticleIndex(shapeParticleIndex);   // Asserts the range, UINT32_MAX when invalid
-		if (particle == UINT32_MAX || !physicsWorld->softbodies.SoftbodyExists(GetCore()->body))
+		const int particle = ToSoftbodyParticleIndex(shapeParticleIndex);   // Asserts the range, -1 when invalid
+		if (particle < 0 || !physicsWorld->softbodies.SoftbodyExists(GetCore()->body))
 			return Math::Vector3::Zero();
 
-		return GetBodyView().positions[(int)particle];
+		return GetBodyView().positions[particle];
 	}
 
 	Collections::Span<Math::Vector3> SoftShapeRefBase::GetParticlePositions() const

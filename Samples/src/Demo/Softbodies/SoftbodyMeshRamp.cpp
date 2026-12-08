@@ -180,7 +180,7 @@ namespace QuantaRenderer::Demos
 			auto shapeRef = physicsWorld.GetTriangleMeshShapeRef(rampShape);
 			const qm::Vector3 lift(0.0f, 0.02f, 0.0f);   // just above the surface, so it isn't hidden in it
 
-			for (uint32_t t = 0; t < shapeRef.GetTriangleCount(); t++)
+			for (int t = 0; t < shapeRef.GetTriangleCount(); t++)
 			{
 				qm::Vector3 corners[3];
 				shapeRef.GetTriangle(t, corners[0], corners[1], corners[2]);

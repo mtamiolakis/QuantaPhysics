@@ -19,33 +19,33 @@ namespace Quanta
 
 		// Whether the triangle's edge can push bodies along its own normal.
 		// Inactive edges (flat or concave seams) push along the face normal, to avoid ghost bumps.
-		bool IsEdgeActive(uint32_t triangle, int edge) const;
+		bool IsEdgeActive(int triangle, int edge) const;
 
 		// Convex edges that bend more than this angle (radians) are active.
 		float GetActiveEdgeAngle() const;
 
 		// Samples along x and z.
-		uint32_t GetCountX() const;
-		uint32_t GetCountZ() const;
+		int GetCountX() const;
+		int GetCountZ() const;
 
 		Math::Vector3 GetScale() const;
 
 		// The sample's local position, height scaled.
-		Math::Vector3 GetSample(uint32_t x, uint32_t z) const;
+		Math::Vector3 GetSample(int x, int z) const;
 
 		// Cells are (countX - 1) * (countZ - 1).
-		bool IsHole(uint32_t cellX, uint32_t cellZ) const;
+		bool IsHole(int cellX, int cellZ) const;
 
-		uint32_t GetTriangleCount() const;
+		int GetTriangleCount() const;
 
 		// False for holes and out of range triangles.
-		bool HasTriangle(uint32_t triangle) const;
+		bool HasTriangle(int triangle) const;
 
 		// Local space, counter-clockwise from above. False for holes.
-		bool GetTriangle(uint32_t triangle, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const;
+		bool GetTriangle(int triangle, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const;
 
 		// Unit, up out of the front face, in local space. Zero for holes.
-		Math::Vector3 GetTriangleNormal(uint32_t triangle) const;
+		Math::Vector3 GetTriangleNormal(int triangle) const;
 
 		Math::Bounds GetLocalBounds() const;
 	};

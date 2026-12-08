@@ -14,12 +14,17 @@ namespace Quanta
 		return ShapeRefBase::IsValid(ShapeType::SoftbodyParticles);
 	}
 
-	bool SoftbodyParticlesShapeRef::AddParticle(uint32_t softbodyParticleIndex) const
+	bool SoftbodyParticlesShapeRef::AddParticle(int softbodyParticleIndex) const
 	{
-		return AddParticles({ &softbodyParticleIndex, 1 }) == 1;
+		QT_ASSERT(softbodyParticleIndex >= 0, "Softbody particle index out of range");
+		if (softbodyParticleIndex < 0)
+			return false;
+
+		const uint32_t particle = (uint32_t)softbodyParticleIndex;
+		return AddParticles({ &particle, 1 }) == 1;
 	}
 
-	uint32_t SoftbodyParticlesShapeRef::AddParticles(Collections::Span<uint32_t> softbodyParticleIndices) const
+	int SoftbodyParticlesShapeRef::AddParticles(Collections::Span<uint32_t> softbodyParticleIndices) const
 	{
 		if (!CanEdit())
 			return 0;
@@ -27,15 +32,20 @@ namespace Quanta
 		const uint32_t count = physicsWorld->shapes.Get<SoftbodyParticlesShape>(handle).AddParticles(softbodyParticleIndices, GetBodyView());
 		if (count > 0)
 			OnEdited();
-		return count;
+		return (int)count;
 	}
 
-	bool SoftbodyParticlesShapeRef::RemoveParticle(uint32_t softbodyParticleIndex) const
+	bool SoftbodyParticlesShapeRef::RemoveParticle(int softbodyParticleIndex) const
 	{
-		return RemoveParticles({ &softbodyParticleIndex, 1 }) == 1;
+		QT_ASSERT(softbodyParticleIndex >= 0, "Softbody particle index out of range");
+		if (softbodyParticleIndex < 0)
+			return false;
+
+		const uint32_t particle = (uint32_t)softbodyParticleIndex;
+		return RemoveParticles({ &particle, 1 }) == 1;
 	}
 
-	uint32_t SoftbodyParticlesShapeRef::RemoveParticles(Collections::Span<uint32_t> softbodyParticleIndices) const
+	int SoftbodyParticlesShapeRef::RemoveParticles(Collections::Span<uint32_t> softbodyParticleIndices) const
 	{
 		if (!CanEdit())
 			return 0;
@@ -43,7 +53,7 @@ namespace Quanta
 		const uint32_t count = physicsWorld->shapes.Get<SoftbodyParticlesShape>(handle).RemoveParticles(softbodyParticleIndices, GetBodyView());
 		if (count > 0)
 			OnEdited();
-		return count;
+		return (int)count;
 	}
 
 	const DynamicShapeCore* SoftbodyParticlesShapeRef::GetCore() const

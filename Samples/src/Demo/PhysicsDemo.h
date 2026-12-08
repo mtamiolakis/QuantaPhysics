@@ -302,7 +302,7 @@ namespace QuantaRenderer::Demos
 				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 
 				int written = 0;
-				for (uint32_t t = 0; t < triangleCount; t++)
+				for (int t = 0; t < triangleCount; t++)
 				{
 					Quanta::Math::Vector3 corners[3];
 					shape.GetTriangle(t, corners[0], corners[1], corners[2]);
@@ -325,7 +325,7 @@ namespace QuantaRenderer::Demos
 				Quanta::HeightFieldShapeRef shape = physicsWorld.GetHeightFieldShapeRef(shapeHandle);
 
 				int triangleCount = 0;
-				for (uint32_t t = 0; t < shape.GetTriangleCount(); t++)
+				for (int t = 0; t < shape.GetTriangleCount(); t++)
 					triangleCount += shape.HasTriangle(t) ? 1 : 0;
 
 				mesh.triangleCount = triangleCount;
@@ -336,7 +336,7 @@ namespace QuantaRenderer::Demos
 				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 
 				int written = 0;
-				for (uint32_t t = 0; t < triangleCount; t++)
+				for (int t = 0; t < triangleCount; t++)
 				{
 					if (!shape.HasTriangle(t))
 						continue;
@@ -426,8 +426,8 @@ namespace QuantaRenderer::Demos
 			softPointNormals.assign(shape.GetParticleCount(), Quanta::Math::Vector3(0.0f, 0.0f, 0.0f));
 			for (int t = 0; t < triangleCount; t++)
 			{
-				uint32_t v0, v1, v2;
-				shape.GetTriangleParticles((uint32_t)t, v0, v1, v2);
+				int v0, v1, v2;
+				shape.GetTriangleParticles(t, v0, v1, v2);
 
 				const Quanta::Math::Vector3& a = particlesPos[v0];
 				const Quanta::Math::Vector3& b = particlesPos[v1];
@@ -447,8 +447,8 @@ namespace QuantaRenderer::Demos
 
 			for (int t = 0; t < triangleCount; t++)
 			{
-				uint32_t v0, v1, v2;
-				shape.GetTriangleParticles((uint32_t)t, v0, v1, v2);
+				int v0, v1, v2;
+				shape.GetTriangleParticles(t, v0, v1, v2);
 
 				const Quanta::Math::Vector3 corners[3] =
 				{
@@ -563,7 +563,7 @@ namespace QuantaRenderer::Demos
 				auto particlesPos = shape.GetParticlePositions();
 				const float r = shape.GetRadius();
 
-				for (uint32_t p = 0; p < shape.GetParticleCount(); p++)
+				for (int p = 0; p < shape.GetParticleCount(); p++)
 				{
 					ShapeItem item = { ShapeKind::Sphere, PoseToMatrix(Quanta::Math::Pose(particlesPos[p], Quanta::Math::Quaternion::Identity()),{ r, r, r }), color };
 					item.lowPoly = true;
@@ -576,9 +576,9 @@ namespace QuantaRenderer::Demos
 				const Quanta::SoftbodySegmentsShapeRef shape = physicsWorld.GetSoftbodySegmentsShapeRef(shapeHandle);
 				auto particlesPos = shape.GetParticlePositions();
 
-				for (uint32_t s = 0; s < shape.GetSegmentCount(); s++)
+				for (int s = 0; s < shape.GetSegmentCount(); s++)
 				{
-					uint32_t v0, v1;
+					int v0, v1;
 					shape.GetSegmentParticles(s, v0, v1);
 					const Quanta::Math::Vector3 b = particlesPos[v1];
 					const Quanta::Math::Vector3 a = particlesPos[v0];

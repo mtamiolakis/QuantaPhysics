@@ -28,16 +28,16 @@ namespace Quanta
 		bool HasSelfCollision() const;
 
 		// The number of particles the shape uses.
-		uint32_t GetParticleCount() const;
+		int GetParticleCount() const;
 
-		// The softbody particle index of a shape particle. UINT32_MAX if the ref isn't valid.
-		uint32_t ToSoftbodyParticleIndex(uint32_t shapeParticleIndex) const;
+		// The softbody particle index of a shape particle. -1 if the ref isn't valid.
+		int ToSoftbodyParticleIndex(int shapeParticleIndex) const;
 
-		// The shape particle index of a softbody particle. UINT32_MAX if the shape doesn't use it. Linear in GetParticleCount().
-		uint32_t FromSoftbodyParticleIndex(uint32_t softbodyParticleIndex) const;
+		// The shape particle index of a softbody particle. -1 if the shape doesn't use it. Linear in GetParticleCount().
+		int FromSoftbodyParticleIndex(int softbodyParticleIndex) const;
 
 		// The current world position of a shape particle. Zero if the ref or its body isn't valid.
-		Math::Vector3 GetParticlePosition(uint32_t shapeParticleIndex) const;
+		Math::Vector3 GetParticlePosition(int shapeParticleIndex) const;
 
 		// The world positions of the shape's particles, indexed by shape particle index, as of the end of the last step.
 		// Empty until the collider is added. Valid until the next step, or until the shape is edited or its body's topology changes.

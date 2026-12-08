@@ -14,9 +14,9 @@ namespace Quanta
 		return physicsWorld != nullptr && handle.GetShapeType() == type && physicsWorld->shapes.ShapeExists(handle);
 	}
 
-	uint32_t ShapeRefBase::GetColliderCount() const
+	int ShapeRefBase::GetColliderCount() const
 	{
-		return IsValid() ? physicsWorld->shapes.GetUserCount(handle) : 0;
+		return IsValid() ? (int)physicsWorld->shapes.GetUserCount(handle) : 0;
 	}
 
 	bool ShapeRefBase::IsEditable() const

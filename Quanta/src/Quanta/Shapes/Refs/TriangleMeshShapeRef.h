@@ -19,23 +19,23 @@ namespace Quanta
 
 		// Whether the triangle's edge can push bodies along its own normal.
 		// Inactive edges (flat or concave seams) push along the face normal, to avoid ghost bumps.
-		bool IsEdgeActive(uint32_t triangle, int edge) const;
+		bool IsEdgeActive(int triangle, int edge) const;
 
 		// Convex edges that bend more than this angle (radians) are active.
 		float GetActiveEdgeAngle() const;
 
-		uint32_t GetVertexCount() const;
-		uint32_t GetTriangleCount() const;
+		int GetVertexCount() const;
+		int GetTriangleCount() const;
 
 		// Local space.
-		Math::Vector3 GetVertex(uint32_t index) const;
+		Math::Vector3 GetVertex(int index) const;
 
 		// Local space, counter-clockwise seen from the front face.
-		bool GetTriangle(uint32_t triangle, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const;
-		bool GetTriangleIndices(uint32_t triangle, uint32_t& i0, uint32_t& i1, uint32_t& i2) const;
+		bool GetTriangle(int triangle, Math::Vector3& a, Math::Vector3& b, Math::Vector3& c) const;
+		bool GetTriangleIndices(int triangle, int& i0, int& i1, int& i2) const;
 
 		// Unit, out of the front face, in local space.
-		Math::Vector3 GetTriangleNormal(uint32_t triangle) const;
+		Math::Vector3 GetTriangleNormal(int triangle) const;
 
 		Math::Bounds GetLocalBounds() const;
 	};

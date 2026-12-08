@@ -58,8 +58,8 @@ namespace QuantaRenderer::UI
 		// How many colliders use the shape. Shared shapes are read-only: returns false for them.
 		bool DrawShapeUsers(const Quanta::ShapeRefBase& shape)
 		{
-			const uint32_t users = shape.GetColliderCount();
-			Row("Used by", "%u collider%s", users, users == 1 ? "" : "s");
+			const int users = shape.GetColliderCount();
+			Row("Used by", "%d collider%s", users, users == 1 ? "" : "s");
 			if (users <= 1)
 				return true;
 
@@ -71,7 +71,7 @@ namespace QuantaRenderer::UI
 		void DrawSoftShapeCommon(const Quanta::SoftShapeRefBase& shape)
 		{
 			Row("Body", "%d", (int)shape.GetBody());
-			Row("Particles", "%u", shape.GetParticleCount());
+			Row("Particles", "%d", shape.GetParticleCount());
 			Row("Self collision", "%s", shape.HasSelfCollision() ? "yes" : "no");
 
 			float radius = shape.GetRadius();
@@ -862,13 +862,13 @@ namespace QuantaRenderer::UI
 		{
 			const auto shape = world.GetSoftbodySegmentsShapeRef(colShapeHandle);
 			DrawSoftShapeCommon(shape);
-			Row("Segments", "%u", shape.GetSegmentCount());
+			Row("Segments", "%d", shape.GetSegmentCount());
 		}
 		else if (colShapeHandle.GetShapeType() == ShapeType::SoftbodyTriangles)
 		{
 			const auto shape = world.GetSoftbodyTrianglesShapeRef(colShapeHandle);
 			DrawSoftShapeCommon(shape);
-			Row("Triangles", "%u", shape.GetTriangleCount());
+			Row("Triangles", "%d", shape.GetTriangleCount());
 
 			bool doubleSided = shape.IsDoubleSided();
 			if (ImGui::Checkbox("Double sided", &doubleSided))
@@ -946,14 +946,14 @@ namespace QuantaRenderer::UI
 			{
 				const auto mesh = world.GetTriangleMeshShapeRef(colShapeHandle);
 				DrawShapeUsers(mesh);
-				Row("Shape", "Triangle mesh  %u vertices, %u triangles", mesh.GetVertexCount(), mesh.GetTriangleCount());
+				Row("Shape", "Triangle mesh  %d vertices, %d triangles", mesh.GetVertexCount(), mesh.GetTriangleCount());
 				break;
 			}
 			case ShapeType::HeightField:
 			{
 				const auto field = world.GetHeightFieldShapeRef(colShapeHandle);
 				DrawShapeUsers(field);
-				Row("Shape", "Height field  %u x %u samples, %u triangles", field.GetCountX(), field.GetCountZ(), field.GetTriangleCount());
+				Row("Shape", "Height field  %d x %d samples, %d triangles", field.GetCountX(), field.GetCountZ(), field.GetTriangleCount());
 				break;
 			}
 			default:
