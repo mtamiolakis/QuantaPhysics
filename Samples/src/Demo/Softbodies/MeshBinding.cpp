@@ -119,7 +119,7 @@ namespace QuantaRenderer::Demos
 			const Quanta::SoftbodyRef ref = physicsWorld.GetSoftbodyRef(softbody);
 
 			const Quanta::Collections::StridedSpan particlesPos = ref.GetParticlePositions();
-			const int edgeCount = ref.DistanceConstraintCount();
+			const int edgeCount = ref.GetDistanceConstraintCount();
 
 			for (int i = 0; i < edgeCount; i++)
 			{

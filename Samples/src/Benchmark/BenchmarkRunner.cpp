@@ -199,7 +199,7 @@ namespace QuantaRenderer
 				particleCount = 0;
 				world->ForEachSoftbody([&](Quanta::SoftbodyHandle h)
 					{
-						particleCount += world->GetSoftbodyRef(h).ParticleCount();
+						particleCount += world->GetSoftbodyRef(h).GetParticleCount();
 					});
 			}
 

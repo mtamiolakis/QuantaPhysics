@@ -720,16 +720,16 @@ namespace QuantaRenderer::UI
 
 		ImGui::SeparatorText("Softbody");
 		Row("Handle", "%d", bodyHandle);
-		Row("Particles", "%d", ref.ParticleCount());
-		Row("Distance constraints", "%d", ref.DistanceConstraintCount());
-		Row("TetrahedronVolume constraints", "%d", ref.TetrahedronVolumeConstraintCount());
-		Row("DihedralBend constraints", "%d", ref.DihedralBendConstraintCount());
-		Row("SegmentBend constraints", "%d", ref.SegmentBendConstraintCount());
+		Row("Particles", "%d", ref.GetParticleCount());
+		Row("Distance constraints", "%d", ref.GetDistanceConstraintCount());
+		Row("TetrahedronVolume constraints", "%d", ref.GetTetrahedronVolumeConstraintCount());
+		Row("DihedralBend constraints", "%d", ref.GetDihedralBendConstraintCount());
+		Row("SegmentBend constraints", "%d", ref.GetSegmentBendConstraintCount());
 
 
 		// Where it is: the average of its particles. Moving a whole softbody has no engine function yet: read-only.
 		auto particlesPos = ref.GetParticlePositions();
-		const int particleCount = ref.ParticleCount();
+		const int particleCount = ref.GetParticleCount();
 		Math::Vector3 center = Math::Vector3::Zero();
 		for (int i = 0; i < particleCount; i++)
 			center = center + particlesPos[i];
@@ -766,31 +766,31 @@ namespace QuantaRenderer::UI
 			SoftPhysicsMaterialDescription material = ref.GetMaterial(m);
 			bool changed = false;
 
-			if (ref.DistanceConstraintCount() > 0)
+			if (ref.GetDistanceConstraintCount() > 0)
 			{
 				changed |= ImGui::DragFloat("Distance compliance", &material.distanceConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 				ImGui::SetItemTooltip("Resistance to stretching: 0 doesn't stretch, larger stretches more easily.");
 			}
 
-			if (ref.TetrahedronVolumeConstraintCount())
+			if (ref.GetTetrahedronVolumeConstraintCount())
 			{
 				changed |= ImGui::DragFloat("Tetrahedron Volume compliance", &material.tetrahedronVolumeConstraintCompliance, 0.00001f, 0.0f, 1.0f, "%.6f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 				ImGui::SetItemTooltip("Resistance to being compressed: 0 keeps its volume exactly, larger squishes more easily.");
 			}
 			
-			if (ref.DihedralBendConstraintCount() > 0)
+			if (ref.GetDihedralBendConstraintCount() > 0)
 			{
 				changed |= ImGui::DragFloat("Dihedral Bend compliance", &material.dihedralBendConstraintCompliance, 1.0f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 				ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its triangles angles exactly, larger bends more easily.");
 			}
 
-			if (ref.SegmentBendConstraintCount() > 0)
+			if (ref.GetSegmentBendConstraintCount() > 0)
 			{
 				changed |= ImGui::DragFloat("Segment Bend compliance", &material.segmentBendConstraintCompliance, 1.0f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 				ImGui::SetItemTooltip("Resistance to being bend: 0 keeps its angles exactly, larger bends more easily.");
 			}
 
-			if (ref.TetrahedronElasticityConstraintCount() > 0)
+			if (ref.GetTetrahedronElasticityConstraintCount() > 0)
 			{
 				changed |= ImGui::DragFloat("Young's modulus (Pa)", &material.tetrahedronElasticityYoungModulus, 100.0f, 100.0f, 10000000.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
 				ImGui::SetItemTooltip("Stiffness of the elasticity tetrahedra: larger resists stretching and shearing more.");

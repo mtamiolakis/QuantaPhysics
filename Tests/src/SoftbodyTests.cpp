@@ -46,9 +46,9 @@ namespace
 	{
 		const SoftbodyRef ref = ctx.world.GetSoftbodyRef(body);
 		Vector3 sum = Vector3::Zero();
-		for (int i = 0; i < ref.ParticleCount(); i++)
+		for (int i = 0; i < ref.GetParticleCount(); i++)
 			sum = sum + ref.GetParticleRef(i).GetPosition();
-		return sum * (1.0f / ref.ParticleCount());
+		return sum * (1.0f / ref.GetParticleCount());
 	}
 
 	Quanta::ColliderHandle AddParticleCollider(TestContext& ctx, SoftbodyHandle body, float radius)

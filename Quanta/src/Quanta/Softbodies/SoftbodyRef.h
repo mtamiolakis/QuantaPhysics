@@ -286,17 +286,17 @@ namespace Quanta
 		// To follow a pose: transform = newPose * oldPose.Inverse().
 		void MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, float dt) const;
 
-		int ParticleCount() const;
+		int GetParticleCount() const;
 
-		int DistanceConstraintCount() const;
+		int GetDistanceConstraintCount() const;
 
-		int TetrahedronVolumeConstraintCount() const;
+		int GetTetrahedronVolumeConstraintCount() const;
 
-		int DihedralBendConstraintCount() const;
+		int GetDihedralBendConstraintCount() const;
 
-		int SegmentBendConstraintCount() const;
+		int GetSegmentBendConstraintCount() const;
 
-		int TetrahedronElasticityConstraintCount() const;
+		int GetTetrahedronElasticityConstraintCount() const;
 
 		// --- Sleeping ---
 
