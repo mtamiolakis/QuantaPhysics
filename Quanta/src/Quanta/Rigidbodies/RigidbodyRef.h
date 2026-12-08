@@ -6,8 +6,7 @@
 #include <Quanta/Collections/Span.h>
 #include <Quanta/Handles/RigidbodyHandle.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
-#include <Quanta/Rigidbodies/Rigidbody.h>
-#include <Quanta/ActivityManager/BodyActivity.h>
+#include <Quanta/Rigidbodies/CollisionDetectionMode.h>
 #include <Quanta/Rigidbodies/MotionLocks.h>
 
 namespace Quanta
@@ -15,7 +14,6 @@ namespace Quanta
 	class PhysicsWorld;
 	struct ColliderHandle;
 	struct JointHandle;
-	struct BodyActivity;
 	struct FluidFlow;
 	struct RigidbodyForces;
 

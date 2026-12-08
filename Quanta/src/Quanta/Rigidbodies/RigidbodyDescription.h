@@ -3,7 +3,7 @@
 #include <QUANTA_API.h>
 
 #include <Quanta/Math/Math.h>
-#include <Quanta/Rigidbodies/Rigidbody.h>
+#include <Quanta/Rigidbodies/CollisionDetectionMode.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
 #include <Quanta/Rigidbodies/MotionLocks.h>
 

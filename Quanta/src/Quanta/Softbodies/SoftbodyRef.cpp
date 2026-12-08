@@ -7,6 +7,7 @@
 #include <Quanta/PhysicsWorld.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
+#include <Quanta/ActivityManager/BodyActivity.h>
 
 #include <Quanta//Softbodies/Softbody.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
@@ -37,11 +38,6 @@ namespace Quanta
 	Softbody& SoftbodyRef::GetInternalBody() const
 	{
 		return physicsWorld->softbodies.GetInternalSoftbody(handle);
-	}
-
-	BodyActivity& SoftbodyRef::GetInternalActivity() const
-	{
-		return physicsWorld->softbodies.GetInternalActivity(handle);
 	}
 
 	bool SoftbodyRef::AcceptsForce(bool wake) const
@@ -246,7 +242,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalActivity().sleepVelocityThreshold;
+		return physicsWorld->softbodies.GetInternalActivity(handle).sleepVelocityThreshold;
 	}
 
 	void SoftbodyRef::SetSleepVelocityThreshold(float threshold) const
@@ -256,7 +252,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalActivity().sleepVelocityThreshold = threshold;
+		physicsWorld->softbodies.GetInternalActivity(handle).sleepVelocityThreshold = threshold;
 
 		WakeUp();
 	}
@@ -266,7 +262,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalActivity().sleepTime;
+		return physicsWorld->softbodies.GetInternalActivity(handle).sleepTime;
 	}
 
 	void SoftbodyRef::SetSleepTime(float sleepTime) const
@@ -276,7 +272,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalActivity().sleepTime = sleepTime;
+		physicsWorld->softbodies.GetInternalActivity(handle).sleepTime = sleepTime;
 
 		WakeUp();
 	}
