@@ -765,4 +765,639 @@ namespace Quanta
 		// Sleeping
 		activityManager.Clear();
 	}
+
+	const PhysicsWorldOptions& PhysicsWorld::GetWorldOptions() const
+	{
+		return options;
+	}
+
+	void PhysicsWorld::SetWorldOptions(const PhysicsWorldOptions& worldOptions)
+	{
+		const bool matrixChanged = worldOptions.collisionMatrix != options.collisionMatrix;
+
+		bool shouldWake =
+			worldOptions.gravity != options.gravity ||
+			matrixChanged ||
+			worldOptions.solveDistanceConstraints != options.solveDistanceConstraints ||
+			worldOptions.solveTetrahedronVolumeConstraints != options.solveTetrahedronVolumeConstraints ||
+			worldOptions.solveDihedralBendConstraints != options.solveDihedralBendConstraints ||
+			worldOptions.solveSegmentBendConstraints != options.solveSegmentBendConstraints ||
+			worldOptions.solveTetrahedronElasticityConstraints != options.solveTetrahedronElasticityConstraints ||
+			!worldOptions.enableSleeping;
+
+		options = worldOptions;
+
+		ValidateOptions();
+
+		if (matrixChanged)
+			MarkAllForPairSearch();
+
+		if (shouldWake)
+			WakeAll();
+	}
+
+	const PhysicsWorldConfiguration& PhysicsWorld::GetConfiguration() const
+	{
+		return config;
+	}
+
+	int PhysicsWorld::GetBodyCount() const
+	{
+		return GetSoftbodyCount() + GetRigidbodyCount();
+	}
+
+	// ------ Softbodies -------
+
+	SoftbodyRef PhysicsWorld::GetReference(const SoftbodyHandle handle)
+	{
+		return SoftbodyRef(handle, this);
+	}
+
+	int PhysicsWorld::GetSoftbodyCount() const
+	{
+		return softbodies.Size();
+	}
+
+	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const SoftbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		return { softbodies.GetAttachedColliders(handle) };
+	}
+
+	// ------ Rigidbodies -------
+
+	RigidbodyHandle PhysicsWorld::Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
+	{
+		Validate(desc, spawnPose);
+		return rigidbodies.Add(desc, spawnPose);
+	}
+
+	void PhysicsWorld::Remove(const RigidbodyHandle& handle)
+	{
+		QT_ASSERT(rigidbodies.RigidbodyExists(handle), "Removing a rigidbody that doesn't exist");
+
+		// Before removing the body, remove all attached joints, if any.
+		std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
+
+		for (int j = attachedJoints.size() - 1; j >= 0; j--)
+		{
+			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
+		}
+
+		// Remove body colliders if any.
+		std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
+		for (int c = attachedColliders.size() - 1; c >= 0; c--)
+		{
+			const ColliderHandle col = attachedColliders[c];
+
+			// Remove from triggers
+			triggers.OnColliderRemoved(col);
+
+			// Remove contacts
+			contactCache.RemovePairsOf(col, contactConstraints);
+
+			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+		}
+
+		// Wake island
+		MarkToWake(handle);
+
+		// Remove the body itself.
+		rigidbodies.Remove(handle);
+	}
+
+	RigidbodyRef PhysicsWorld::GetReference(const RigidbodyHandle handle)
+	{
+		return RigidbodyRef(handle, this);
+	}
+
+	int PhysicsWorld::GetRigidbodyCount() const
+	{
+		return rigidbodies.Size();
+	}
+
+	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const RigidbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		return { rigidbodies.GetAttachedColliders(handle) };
+	}
+
+	// ------ Joints -------
+
+	JointHandle PhysicsWorld::Add(const DistanceJointDescription& desc)
+	{
+		Validate(desc);
+		WarnIfJointCantMove(desc);
+
+		// Awake joint bodies.
+		DistanceJointEnd endA = desc.GetEndA();
+		DistanceJointEnd endB = desc.GetEndB();
+
+		MarkToWake(endA.softbody);
+		MarkToWake(endB.softbody);
+		MarkToWake(endA.rigidbody);
+		MarkToWake(endB.rigidbody);
+
+		return joints.Add(desc, softbodies, rigidbodies, collisionFilter);
+	}
+
+	JointHandle PhysicsWorld::Add(const FixedJointDescription& desc)
+	{
+		Validate(desc);
+		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Fixed");
+		MarkToWake(desc.GetBody());
+		MarkToWake(desc.GetConnectedBody());
+
+		return joints.Add(desc, rigidbodies, collisionFilter);
+	}
+
+	JointHandle PhysicsWorld::Add(const BallJointDescription& desc)
+	{
+		Validate(desc);
+		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Ball");
+		MarkToWake(desc.GetBody());
+		MarkToWake(desc.GetConnectedBody());
+
+		return joints.Add(desc, rigidbodies, collisionFilter);
+	}
+
+	JointHandle PhysicsWorld::Add(const HingeJointDescription& desc)
+	{
+		Validate(desc);
+		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Hinge");
+		MarkToWake(desc.GetBody());
+		MarkToWake(desc.GetConnectedBody());
+
+		return joints.Add(desc, rigidbodies, collisionFilter);
+	}
+
+	JointHandle PhysicsWorld::Add(const SliderJointDescription& desc)
+	{
+		Validate(desc);
+		WarnIfJointCantMove(desc.GetBody(), desc.GetConnectedBody(), "Slider");
+		MarkToWake(desc.GetBody());
+		MarkToWake(desc.GetConnectedBody());
+
+		return joints.Add(desc, rigidbodies, collisionFilter);
+	}
+
+	void PhysicsWorld::Remove(const JointHandle handle)
+	{
+		QT_ASSERT(joints.JointExists(handle), "Removing a joint that doesn't exist");
+
+		// Wake the island of the joint's bodies.
+		MarkToWake(joints.GetFirstOwner(handle));
+
+		// Before the removal: its own EnableJointCollisions then finds nothing left to undo.
+		OwnerHandle ownerA, ownerB;
+		if (collisionFilter.EnableJointCollisions(handle, &ownerA, &ownerB))
+		{
+			MarkForPairSearch(ownerA);
+			MarkForPairSearch(ownerB);
+		}
+
+		// Remove the actual joint and from to the internal lookup data of the bodies.
+		joints.Remove(handle, softbodies, rigidbodies, collisionFilter);
+	}
+
+	int PhysicsWorld::GetJointCount() const
+	{
+		return joints.Size();
+	}
+
+	JointEvents PhysicsWorld::GetJointEvents() const
+	{
+		return joints.GetEvents();
+	}
+
+	// ------ Shapes -------
+
+	void PhysicsWorld::Remove(const ShapeHandle handle)
+	{
+		QT_ASSERT(shapes.ShapeExists(handle), "Removing a shape that doesn't exist");
+
+		if (shapes.GetUserCount(handle) > 0)
+		{
+			ErrorIfInUse(handle);
+			return;
+		}
+
+		shapes.Remove(handle);
+	}
+
+	// ------ Surface Materials -------
+
+	SurfaceMaterialHandle PhysicsWorld::Add(const SurfaceMaterialDescription& desc)
+	{
+		Validate(desc);
+		return surfaceMaterials.Add(desc);
+	}
+
+	void PhysicsWorld::Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
+	{
+		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
+		Validate(desc);
+		surfaceMaterials.Update(handle, desc);
+
+		// Cached contacts carry the old material: make every pair detect again.
+		contactCache.ForceClearDetectionPoses();
+	}
+
+	void PhysicsWorld::Remove(const SurfaceMaterialHandle handle)
+	{
+		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Removing a surface material that doesn't exist");
+		ErrorIfInUse(handle);
+		surfaceMaterials.Remove(handle);
+	}
+
+	SurfaceMaterialDescription PhysicsWorld::GetDescription(const SurfaceMaterialHandle handle)
+	{
+		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "The surface material doesn't exist");
+		return surfaceMaterials.GetDescription(handle);
+	}
+
+	// ------ Colliders -------
+
+	ColliderHandle PhysicsWorld::Add(const ColliderDescription& desc)
+	{
+		Validate(desc);
+		WarnIfStaticShapeOnDynamicBody(desc.owner, desc.shape, desc.isTrigger);
+
+		auto handle = colliders.Add(desc, shapes, rigidbodies, softbodies, broadPhase);
+
+		// Add to triggers if the added collider is trigger.
+		if (desc.isTrigger)
+		{
+			triggers.AddTrigger(handle);
+			return handle;
+		}
+
+		if (desc.owner.GetOwnerType() == OwnerType::Rigidbody)
+		{
+			// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
+			rigidbodies.UpdateAutomaticMassProperties(desc.owner.GetOwnerHandle(), colliders, joints, shapes);
+
+			// The anchors are in the old mass frame.
+			RemoveContactsOf(RigidbodyHandle(desc.owner.GetOwnerHandle()));
+
+			MarkToWake(RigidbodyHandle(desc.owner.GetOwnerHandle()));
+		}
+		else if (desc.owner.GetOwnerType() == OwnerType::Softbody)
+		{
+			MarkToWake(SoftbodyHandle(desc.owner.GetOwnerHandle()));
+		}
+		else
+		{
+			MarkToWakeAroundCollider(handle);
+		}
+
+		return handle;
+	}
+
+	ColliderRef PhysicsWorld::GetReference(ColliderHandle handle)
+	{
+		return ColliderRef(handle, this);
+	}
+
+	void PhysicsWorld::IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore)
+	{
+		QT_ASSERT(colliders.ColliderExists(a) && colliders.ColliderExists(b), "IgnoreCollision: a collider doesn't exist");
+		QT_ASSERT(a != b, "IgnoreCollision: a collider with itself");
+
+		// Ignored pairs end on their own in the broad phase; allowed ones must be searched for again.
+		if (collisionFilter.SetIgnored(a, b, ignore))
+		{
+			MarkForPairSearch(a);
+			MarkForPairSearch(b);
+		}
+
+		const Collider& colA = colliders.colliders[a];
+		const Collider& colB = colliders.colliders[b];
+
+		MarkToWake(colA.owner);
+		MarkToWake(colB.owner);
+	}
+
+	void PhysicsWorld::Remove(const ColliderHandle handle)
+	{
+		QT_ASSERT(colliders.ColliderExists(handle), "Removing a collider that doesn't exist");
+
+		const Collider& col = colliders.colliders[handle];
+		const OwnerHandle owner = col.owner;
+		const bool isTrigger = col.GetIsTrigger();
+
+		// Remove first from trigger system
+		triggers.OnColliderRemoved(handle);
+
+		// Wake bodies.
+		if (!isTrigger)
+		{
+			if (owner.GetOwnerType() == OwnerType::None)
+				MarkToWakeAroundCollider(handle);
+			else
+				MarkToWake(owner);
+		}
+
+		// Remove contacts
+		if (!isTrigger)
+			contactCache.RemovePairsOf(handle, contactConstraints);
+
+		colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+
+		// TODO: If this gets slow for complex colliders, we can utilize a mark diry flag and update all before a time step.
+		if (!isTrigger && owner.GetOwnerType() == OwnerType::Rigidbody)
+		{
+			rigidbodies.UpdateAutomaticMassProperties(owner.GetOwnerHandle(), colliders, joints, shapes);
+
+			// The anchors are in the old mass frame.
+			RemoveContactsOf(RigidbodyHandle(owner.GetOwnerHandle()));
+		}
+	}
+
+	ContactEvents PhysicsWorld::GetContactEvents() const
+	{
+		return contactCache.GetContactEvents();
+	}
+
+	TriggerEvents PhysicsWorld::GetTriggerEvents() const
+	{ 
+		return triggers.GetEvents();
+	}
+
+	Collections::Span<ColliderHandle> PhysicsWorld::GetTriggerOverlaps(ColliderHandle trigger) const
+	{
+		QT_ASSERT(colliders.ColliderExists(trigger) && colliders.colliders[trigger].GetIsTrigger(), "GetTriggerOverlaps needs an existing trigger collider");
+		return triggers.GetOverlaps(trigger);
+	}
+
+
+	void PhysicsWorld::MarkForPairSearch(const ColliderHandle collider)
+	{
+		broadPhase.SetIgnoreCachedPairs(colliders.colliders[collider].broadPhaseProxy);
+	}
+
+	void PhysicsWorld::MarkForPairSearch(const OwnerHandle owner)
+	{
+		if (owner.GetOwnerType() == OwnerType::Rigidbody)
+		{
+			for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(RigidbodyHandle(owner.GetOwnerHandle())))
+				MarkForPairSearch(collider);
+		}
+		else if (owner.GetOwnerType() == OwnerType::Softbody)
+		{
+			for (const ColliderHandle collider : softbodies.GetAttachedColliders(SoftbodyHandle(owner.GetOwnerHandle())))
+				MarkForPairSearch(collider);
+		}
+	}
+
+	void PhysicsWorld::MarkAllForPairSearch()
+	{
+		for (int i = 0; i < (int)colliders.colliders.size(); i++)
+		{
+			if (colliders.ColliderExists(ColliderHandle(i)))
+				MarkForPairSearch(ColliderHandle(i));
+		}
+	}
+
+	void PhysicsWorld::RemoveContactsOf(const RigidbodyHandle body)
+	{
+		for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(body))
+			contactCache.RemovePairsOf(collider, contactConstraints);
+	}
+
+	ColliderHandle PhysicsWorld::FindShapeOwner(const ShapeHandle shape)
+	{
+		if (shapes.GetUserCount(shape) != 1)
+			return ColliderHandle();
+
+		const ColliderHandle known = shapes.GetKnownOwner(shape);
+		if (known.IsValid())
+			return known;
+
+		// Freed collider slots have no shape, so only live colliders match.
+		for (int i = 0; i < (int)colliders.colliders.size(); i++)
+		{
+			if (colliders.colliders[i].shape == shape)
+			{
+				shapes.SetKnownOwner(shape, ColliderHandle(i));
+				return ColliderHandle(i);
+			}
+		}
+
+		QT_ASSERT(false, "A shape with one user has no collider using it");
+		return ColliderHandle();
+	}
+
+	void PhysicsWorld::OnColliderShapeChanged(const ColliderHandle handle)
+	{
+		const Collider& col = colliders.GetInternalCollider(handle);
+		const PhysicsWorldOptions& options = GetWorldOptions();
+		const bool wakes = !col.GetIsTrigger();
+
+		switch (col.owner.GetOwnerType())
+		{
+		case OwnerType::Rigidbody:
+		{
+			const RigidbodyHandle body = col.owner.GetOwnerHandle();
+			const Math::Pose massPose = rigidbodies.GetInternalLocalMassPose(body);
+
+			// Mass first: collider poses are kept in the mass frame.
+			rigidbodies.UpdateAutomaticMassProperties(body, colliders, joints, shapes);
+			colliders.UpdateRigidbodyColliders(body, rigidbodies, shapes, broadPhase, options.broadPhaseMargin, options.speculativeDistance);
+			rigidbodies.MarkCollidersDirty(body);
+
+			// A moved mass frame leaves the contact anchors behind: drop them. Otherwise the pairs just detect again.
+			const Math::Pose& newMassPose = rigidbodies.GetInternalLocalMassPose(body);
+			if (!(newMassPose.position == massPose.position) || !(newMassPose.rotation == massPose.rotation))
+				RemoveContactsOf(body);
+			else
+				contactCache.ForceClearDetectionPoses(handle);
+
+			if (wakes)
+				MarkToWake(body);
+			break;
+		}
+		case OwnerType::None:
+		{
+			// Bodies around the old bounds, then around the new ones.
+			if (wakes)
+				MarkToWakeAroundCollider(handle);
+
+			broadPhase.UpdateProxy(col.broadPhaseProxy, shapes.ComputeBounds(col.shape, colliders.GetInternalColliderWorldPose(handle)), 0.0f);
+			contactCache.ForceClearDetectionPoses(handle);
+
+			if (wakes)
+				MarkToWakeAroundCollider(handle);
+			break;
+		}
+		case OwnerType::Softbody:
+		{
+			// Soft contacts are made again every step: only the bounds.
+			Math::Bounds bounds = shapes.ComputeBounds(col.shape, Math::Pose::Identity());
+			bounds.min -= options.speculativeDistance;
+			bounds.max += options.speculativeDistance;
+			broadPhase.UpdateProxy(col.broadPhaseProxy, bounds, options.broadPhaseMargin);
+
+			if (wakes)
+				MarkToWake(SoftbodyHandle(col.owner.GetOwnerHandle()));
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	// ------ Sleeping -------
+
+	int PhysicsWorld::GetSleepingIslandCount() const
+	{
+		return activityManager.GetSleepingIslandCount();
+	}
+
+	int PhysicsWorld::GetSleepingBodyCount() const
+	{
+		int cnt = 0;
+		for (int i = 1; i < rigidbodies.bodySets.size(); i++)
+		{
+			const RigidbodySet& set = rigidbodies.bodySets[i];
+
+			cnt += set.Size();
+		}
+
+		for (int i = 1; i < softbodies.bodySets.size(); i++)
+		{
+			const SoftbodySet& set = softbodies.bodySets[i];
+
+			cnt += set.Size();
+		}
+
+		return cnt;
+	}
+
+	bool PhysicsWorld::IsSleeping(RigidbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		return rigidbodies.IsRigidbodySleeping(handle);
+	}
+
+	bool PhysicsWorld::IsSleeping(SoftbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		return softbodies.IsSoftbodySleeping(handle);
+	}
+
+	bool PhysicsWorld::IsSleepCandidate(RigidbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		return rigidbodies.IsRigidbodySleepCandidate(handle);
+	}
+
+	bool PhysicsWorld::IsSleepCandidate(SoftbodyHandle handle) const
+	{
+		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		return softbodies.IsSoftbodySleepCandidate(handle);
+	}
+
+	void PhysicsWorld::WakeAll()
+	{
+		activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+	}
+
+
+	void PhysicsWorld::MarkToWake(RigidbodyHandle handle)
+	{
+		if (!handle.IsValid())
+			return;
+
+		activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+	}
+
+	void PhysicsWorld::MarkToWake(SoftbodyHandle handle)
+	{
+		if (!handle.IsValid())
+			return;
+
+		activityManager.MarkToWake(handle, rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
+	}
+
+	void PhysicsWorld::MarkToWake(OwnerHandle handle)
+	{
+		if (handle.GetOwnerType() == OwnerType::Rigidbody)
+			MarkToWake(RigidbodyHandle(handle.GetOwnerHandle()));
+		else if (handle.GetOwnerType() == OwnerType::Softbody)
+			MarkToWake(SoftbodyHandle(handle.GetOwnerHandle()));
+	}
+
+	void PhysicsWorld::MarkToWakeAroundCollider(ColliderHandle handle)
+	{
+		Collider& col = colliders.GetInternalCollider(handle);
+
+		// Wake up any nearby bodies.
+		Math::Bounds bounds = broadPhase.GetBounds(col.broadPhaseProxy);
+
+		broadPhase.QueryStatic(bounds, [&](const ColliderHandle nearbyColHandle)
+			{
+				MarkToWake(colliders.GetInternalCollider(nearbyColHandle).owner);
+
+				// Continue
+				return true;
+			});
+	}
+
+	void PhysicsWorld::MarkToWakeInRegion(const ForceFieldDescription& desc)
+	{
+		broadPhase.QueryStatic(desc.region.ComputeBounds(), [&](const ColliderHandle handle)
+			{
+				const Collider& col = colliders.GetInternalCollider(handle);
+				if (!col.GetIsTrigger() && desc.layerMask.CheckLayer(col.GetLayer()))
+					MarkToWake(col.owner);
+
+				return true;
+			});
+	}
+
+	// ------ Forces -------
+
+	ForceFieldHandle PhysicsWorld::Add(const ForceFieldDescription& desc)
+	{
+		Validate(desc);
+		MarkToWakeInRegion(desc);
+		return forceFields.Add(desc);
+	}
+
+	ForceFieldRef PhysicsWorld::GetReference(ForceFieldHandle handle)
+	{
+		return ForceFieldRef(handle, this);
+	}
+
+	ForceFieldDescription PhysicsWorld::GetDescription(ForceFieldHandle handle) const
+	{
+		QT_ASSERT(forceFields.FieldExists(handle), "The force field doesn't exist");
+		return forceFields.GetDescription(handle);
+	}
+
+	bool PhysicsWorld::FieldExists(ForceFieldHandle handle) const
+	{
+		return forceFields.FieldExists(handle);
+	}
+
+	void PhysicsWorld::Remove(ForceFieldHandle handle)
+	{
+		QT_ASSERT(forceFields.FieldExists(handle), "Removing a force field that doesn't exist");
+		MarkToWakeInRegion(forceFields.GetDescription(handle));
+		forceFields.Remove(handle);
+	}
+
+	// ------ Debug view & Statistics -------
+
+	const ContactPairCacheStats& PhysicsWorld::GetContactCacheStats() const
+	{
+		return contactCache.GetStats();
+	}
+
+	const SolverColourStats& PhysicsWorld::GetSolverColourStats() const
+	{
+		return solver.GetColourStats();
+	}
 }

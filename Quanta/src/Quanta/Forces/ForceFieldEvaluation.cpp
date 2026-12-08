@@ -77,8 +77,14 @@ namespace Quanta
 			return length > 1e-6f ? (effect.strength / length) * offset : Vector3::Zero();
 		}
 
+	}
+
+	// Friend of PhysicsWorld: the field passes read its collections.
+	class ForceFieldEvaluator
+	{
+	public:
 		// Rigid bodies are inside by their centre of mass.
-		void ApplyToRigidbody(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle)
+		static void ApplyToRigidbody(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle)
 		{
 			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
 			if (state.invMass == 0.0f)
@@ -96,7 +102,7 @@ namespace Quanta
 		}
 
 		// Softbodies are inside per particle. A force is shared by mass, like SoftbodyRef::ApplyForce: a body fully inside gets all of it.
-		void ApplyToSoftbody(PhysicsWorld& world, const ForceFieldDescription& field, SoftbodyHandle handle)
+		static void ApplyToSoftbody(PhysicsWorld& world, const ForceFieldDescription& field, SoftbodyHandle handle)
 		{
 			Softbody& body = world.softbodies.GetInternalSoftbody(handle);
 
@@ -148,7 +154,7 @@ namespace Quanta
 		using RigidGravity = std::unordered_map<int, GravitySum>;
 		using SoftGravity = std::unordered_map<int, std::vector<GravitySum>>;   // Per particle
 
-		void GatherRigidbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle, RigidGravity& sums)
+		static void GatherRigidbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle, RigidGravity& sums)
 		{
 			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
 			if (state.invMass == 0.0f)
@@ -159,7 +165,7 @@ namespace Quanta
 				sums[handle].Add(field.effect.priority, scale * Push(field, state.position));
 		}
 
-		void GatherSoftbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, SoftbodyHandle handle, SoftGravity& sums)
+		static void GatherSoftbodyGravity(PhysicsWorld& world, const ForceFieldDescription& field, SoftbodyHandle handle, SoftGravity& sums)
 		{
 			const Softbody& body = world.softbodies.GetInternalSoftbody(handle);
 
@@ -179,7 +185,7 @@ namespace Quanta
 		}
 
 		// Swaps world gravity for the field's: the solver still adds gravityScale * world gravity.
-		void ApplyGravity(PhysicsWorld& world, const RigidGravity& rigid, const SoftGravity& soft)
+		static void ApplyGravity(PhysicsWorld& world, const RigidGravity& rigid, const SoftGravity& soft)
 		{
 			const Vector3& worldGravity = world.GetWorldOptions().gravity;
 
@@ -204,7 +210,7 @@ namespace Quanta
 		// --- Fluid Fields ---
 
 		// Box regions have a surface: their top face. Other regions are full of the fluid.
-		bool GetSurface(const FieldRegion& region, Vector3& point, Vector3& normal)
+		static bool GetSurface(const FieldRegion& region, Vector3& point, Vector3& normal)
 		{
 			if (region.type != FieldRegion::Type::Box)
 				return false;
@@ -216,7 +222,7 @@ namespace Quanta
 
 		// The pressure over the tip of a triangle at corner i, cut where the depth is 0. A third goes to each of the tip's corners:
 		// the corner itself, and two cut points, each shared by its edge's ends.
-		void AddTip(const uint32_t p[3], const float depth[3], int i, const Vector3& areaVector, float sign, float weight, std::vector<Vector3>& forces)
+		static void AddTip(const uint32_t p[3], const float depth[3], int i, const Vector3& areaVector, float sign, float weight, std::vector<Vector3>& forces)
 		{
 			const int j = (i + 1) % 3;
 			const int k = (i + 2) % 3;
@@ -231,7 +237,7 @@ namespace Quanta
 
 		// Pressure (rho |g| depth) pushes in against the triangle's outward area vector. It's linear, so a third goes to each corner.
 		// Cut at the surface, only the wet part counts.
-		void AddPressure(const uint32_t p[3], const float depth[3], const Vector3& areaVector, bool cut, float weight, std::vector<Vector3>& forces)
+		static void AddPressure(const uint32_t p[3], const float depth[3], const Vector3& areaVector, bool cut, float weight, std::vector<Vector3>& forces)
 		{
 			int wetCount = 0, wet = 0, dry = 0;
 			for (int i = 0; i < 3; i++)
@@ -266,7 +272,7 @@ namespace Quanta
 
 		// Over a closed surface the pressure adds up to Archimedes' buoyancy, turning included. Returns the enclosed volume.
 		// Two-sided surfaces (cloth) have no inside: the pressure on both sides cancels.
-		float AddBuoyancy(const SoftbodyTrianglesShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
+		static float AddBuoyancy(const SoftbodyTrianglesShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
 		{
 			if (shape.IsDoubleSided())
 				return 0.0f;
@@ -302,7 +308,7 @@ namespace Quanta
 
 		// A sphere of the shape's radius at every point. For ropes, a sphere at each segment's end, for now.
 		template <typename PointShape>
-		float AddPointBuoyancy(const PointShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
+		static float AddPointBuoyancy(const PointShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
 		{
 			const float radius = shape.GetRadius();
 			const float sphereVolume = (4.0f / 3.0f) * Math::kPi * radius * radius * radius;
@@ -317,18 +323,18 @@ namespace Quanta
 			return shape.PointCount() * sphereVolume;
 		}
 
-		float AddBuoyancy(const SoftbodyParticlesShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
+		static float AddBuoyancy(const SoftbodyParticlesShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
 		{
 			return AddPointBuoyancy(shape, body, top, up, cut, weight, forces);
 		}
 
-		float AddBuoyancy(const SoftbodySegmentsShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
+		static float AddBuoyancy(const SoftbodySegmentsShape& shape, const Softbody& body, const Vector3& top, const Vector3& up, bool cut, float weight, std::vector<Vector3>& forces)
 		{
 			return AddPointBuoyancy(shape, body, top, up, cut, weight, forces);
 		}
 
 		// Colliders are inside if any part of their bounds is: measured at the bounds' point nearest the region's centre.
-		void ApplyFluid(PhysicsWorld& world, const ForceFieldDescription& field, ColliderHandle collider)
+		static void ApplyFluid(PhysicsWorld& world, const ForceFieldDescription& field, ColliderHandle collider)
 		{
 			const Collider& col = world.colliders.GetInternalCollider(collider);
 			const Math::Bounds bounds = world.broadPhase.GetBounds(col.broadPhaseProxy);
@@ -504,9 +510,11 @@ namespace Quanta
 
 			ApplyFluidForce(world, collider, flow, false);
 		}
-	}
 
-	void ApplyForceFields(PhysicsWorld& world)
+		static void Run(PhysicsWorld& world);
+	};
+
+	void ForceFieldEvaluator::Run(PhysicsWorld& world)
 	{
 		const std::vector<ForceFieldDescription>& fields = world.forceFields.GetFields();
 		if (fields.empty())
@@ -577,5 +585,10 @@ namespace Quanta
 		}
 
 		ApplyGravity(world, rigidGravity, softGravity);
+	}
+
+	void ApplyForceFields(PhysicsWorld& world)
+	{
+		ForceFieldEvaluator::Run(world);
 	}
 }
