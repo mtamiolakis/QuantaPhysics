@@ -78,6 +78,20 @@ namespace Quanta
 {
 	class DebugRenderer;
 	struct DebugDrawSettings;
+	class DistanceJointRef;
+	class FixedJointRef;
+	class BallJointRef;
+	class HingeJointRef;
+	class SliderJointRef;
+	class BoxShapeRef;
+	class SphereShapeRef;
+	class CapsuleShapeRef;
+	class ConvexHullShapeRef;
+	class TriangleMeshShapeRef;
+	class HeightFieldShapeRef;
+	class SoftbodyParticlesShapeRef;
+	class SoftbodySegmentsShapeRef;
+	class SoftbodyTrianglesShapeRef;
 
 	// Holds all the physics data
 	class QUANTA_API PhysicsWorld
@@ -139,11 +153,11 @@ namespace Quanta
 		int GetBodyCount() const;
 
 		// ------ Softbodies -------
-		SoftbodyHandle Add(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
+		SoftbodyHandle AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 
-		void Remove(const SoftbodyHandle handle);
+		void RemoveSoftbody(const SoftbodyHandle handle);
 
-		SoftbodyRef GetReference(const SoftbodyHandle handle);
+		SoftbodyRef GetSoftbodyRef(const SoftbodyHandle handle);
 
 		int GetSoftbodyCount() const;
 
@@ -152,11 +166,11 @@ namespace Quanta
 		Collections::Span<ColliderHandle> GetAttachedColliders(const SoftbodyHandle handle) const;
 
 		// ------ Rigidbodies -------
-		RigidbodyHandle Add(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
+		RigidbodyHandle AddRigidbody(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
 
-		void Remove(const RigidbodyHandle& handle);
+		void RemoveRigidbody(const RigidbodyHandle handle);
 
-		RigidbodyRef GetReference(const RigidbodyHandle handle);
+		RigidbodyRef GetRigidbodyRef(const RigidbodyHandle handle);
 
 		int GetRigidbodyCount() const;
 
@@ -165,24 +179,19 @@ namespace Quanta
 		Collections::Span<ColliderHandle> GetAttachedColliders(const RigidbodyHandle handle) const;
 
 		// ------ Joints -------
-		JointHandle Add(const DistanceJointDescription& desc);
+		JointHandle AddDistanceJoint(const DistanceJointDescription& desc);
+		JointHandle AddFixedJoint(const FixedJointDescription& desc);
+		JointHandle AddBallJoint(const BallJointDescription& desc);
+		JointHandle AddHingeJoint(const HingeJointDescription& desc);
+		JointHandle AddSliderJoint(const SliderJointDescription& desc);
 
-		JointHandle Add(const FixedJointDescription& desc);
+		DistanceJointRef GetDistanceJointRef(const JointHandle handle);
+		FixedJointRef GetFixedJointRef(const JointHandle handle);
+		BallJointRef GetBallJointRef(const JointHandle handle);
+		HingeJointRef GetHingeJointRef(const JointHandle handle);
+		SliderJointRef GetSliderJointRef(const JointHandle handle);
 
-		JointHandle Add(const BallJointDescription& desc);
-
-		JointHandle Add(const HingeJointDescription& desc);
-
-		JointHandle Add(const SliderJointDescription& desc);
-
-		template <typename TJointRef>
-		TJointRef GetJointReference(const JointHandle handle)
-		{
-			static_assert(std::is_base_of_v<JointRefBase, TJointRef>, "TJointRef must be a joint reference type.");
-			return TJointRef(handle, this);
-		}
-
-		void Remove(const JointHandle handle);
+		void RemoveJoint(const JointHandle handle);
 
 		int GetJointCount() const;
 
@@ -191,48 +200,47 @@ namespace Quanta
 		JointEvents GetJointEvents() const;
 
 		// ------ Shapes -------
-		template <typename ShapeDesc>
-		ShapeHandle Add(const ShapeDesc& shape)
-		{
-			Validate(shape);
-			return shapes.Add(shape);
-		}
+		ShapeHandle AddBoxShape(const BoxDescription& desc);
+		ShapeHandle AddSphereShape(const SphereDescription& desc);
+		ShapeHandle AddCapsuleShape(const CapsuleDescription& desc);
+		ShapeHandle AddConvexHullShape(const ConvexHullDescription& desc);
+		ShapeHandle AddTriangleMeshShape(const TriangleMeshDescription& desc);
+		ShapeHandle AddHeightFieldShape(const HeightFieldDescription& desc);
+		ShapeHandle AddSoftbodyParticlesShape(const SoftbodyParticlesShapeDescription& desc);
+		ShapeHandle AddSoftbodySegmentsShape(const SoftbodySegmentsShapeDescription& desc);
+		ShapeHandle AddSoftbodyTrianglesShape(const SoftbodyTrianglesShapeDescription& desc);
 
-		void Remove(const ShapeHandle handle);
+		BoxShapeRef GetBoxShapeRef(const ShapeHandle handle);
+		SphereShapeRef GetSphereShapeRef(const ShapeHandle handle);
+		CapsuleShapeRef GetCapsuleShapeRef(const ShapeHandle handle);
+		ConvexHullShapeRef GetConvexHullShapeRef(const ShapeHandle handle);
+		TriangleMeshShapeRef GetTriangleMeshShapeRef(const ShapeHandle handle);
+		HeightFieldShapeRef GetHeightFieldShapeRef(const ShapeHandle handle);
+		SoftbodyParticlesShapeRef GetSoftbodyParticlesShapeRef(const ShapeHandle handle);
+		SoftbodySegmentsShapeRef GetSoftbodySegmentsShapeRef(const ShapeHandle handle);
+		SoftbodyTrianglesShapeRef GetSoftbodyTrianglesShapeRef(const ShapeHandle handle);
 
-		template <typename ShapeDesc>
-		ShapeDesc GetDescription(ShapeHandle handle) const
-		{
-			QT_ASSERT(shapes.ShapeExists(handle), "The shape doesn't exist");
-			return shapes.GetDescription<ShapeDesc>(handle);
-		}
+		void RemoveShape(const ShapeHandle handle);
 
 		// ------ Surface Materials -------
-		SurfaceMaterialHandle Add(const SurfaceMaterialDescription& desc);
-
-		template <typename TShapeRef>
-		TShapeRef GetShapeReference(const ShapeHandle handle)
-		{
-			static_assert(std::is_base_of_v<ShapeRefBase, TShapeRef>, "TShapeRef must be a shape reference type.");
-			return TShapeRef(handle, this);
-		}
+		SurfaceMaterialHandle AddSurfaceMaterial(const SurfaceMaterialDescription& desc);
 
 		// Updates the material
 		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
-		void Update(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc);
+		void UpdateSurfaceMaterial(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc);
 
-		void Remove(const SurfaceMaterialHandle handle);
+		void RemoveSurfaceMaterial(const SurfaceMaterialHandle handle);
 
-		SurfaceMaterialDescription GetDescription(const SurfaceMaterialHandle handle);
+		SurfaceMaterialDescription GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle);
 
 		// ------ Colliders -------
-		ColliderHandle Add(const ColliderDescription& desc);
+		ColliderHandle AddCollider(const ColliderDescription& desc);
 
-		ColliderRef GetReference(ColliderHandle handle);
+		ColliderRef GetColliderRef(ColliderHandle handle);
 
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true);
 
-		void Remove(const ColliderHandle handle);
+		void RemoveCollider(const ColliderHandle handle);
 
 		// The contact that begun/ended during the last step.
 		// Valid until next step starts.
@@ -364,16 +372,16 @@ namespace Quanta
 		void Explode(const Explosion& explosion);
 
 		// Adds a region that pushes or pulls the bodies inside it every step, waking the sleeping ones it covers.
-		ForceFieldHandle Add(const ForceFieldDescription& desc);
+		ForceFieldHandle AddForceField(const ForceFieldDescription& desc);
 
-		ForceFieldRef GetReference(ForceFieldHandle handle);
+		ForceFieldRef GetForceFieldRef(ForceFieldHandle handle);
 
-		ForceFieldDescription GetDescription(ForceFieldHandle handle) const;
+		ForceFieldDescription GetForceFieldDescription(ForceFieldHandle handle) const;
 
-		bool FieldExists(ForceFieldHandle handle) const;
+		bool ForceFieldExists(ForceFieldHandle handle) const;
 
 		// Removes a field, waking the sleeping bodies it covered.
-		void Remove(ForceFieldHandle handle);
+		void RemoveForceField(ForceFieldHandle handle);
 
 		// ------ Debug view & Statistics -------
 		const ContactPairCacheStats& GetContactCacheStats() const;

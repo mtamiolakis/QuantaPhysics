@@ -74,7 +74,7 @@ namespace Quanta
 		const bool softShape = ShapeCollection::IsDynamic(shape.GetShapeType());
 		QT_ASSERT(!softOwner || softShape, "A softbody collider needs a softbody shape");
 		QT_ASSERT(softOwner || !softShape, "A softbody shape needs its softbody as the collider owner");
-		QT_ASSERT(!col.GetIsTrigger() || TriggerSystem::SupportsShape(shape.GetShapeType()),
+		QT_ASSERT(!col.IsTrigger() || TriggerSystem::SupportsShape(shape.GetShapeType()),
 			"Triggers support only primitive shapes (Sphere, Capsule, Box).");
 
 		if (softOwner != softShape)
@@ -102,7 +102,7 @@ namespace Quanta
 		}
 		else
 		{
-			physicsWorld->WarnIfStaticShapeOnDynamicBody(col.owner, shape, col.GetIsTrigger());
+			physicsWorld->WarnIfStaticShapeOnDynamicBody(col.owner, shape, col.IsTrigger());
 		}
 
 		// Move the use count: the old shape may drop to one user (owner found again on its next edit).
@@ -191,7 +191,7 @@ namespace Quanta
 			else
 				physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
-			if (!col.GetIsTrigger())
+			if (!col.IsTrigger())
 				WakeAffectedBodies();
 
 			break;
@@ -199,7 +199,7 @@ namespace Quanta
 		case OwnerType::None:
 		{
 			// Wake up any bodies in the current position
-			if (!col.GetIsTrigger())
+			if (!col.IsTrigger())
 				WakeAffectedBodies();
 
 			// Static: the pose is its world pose.
@@ -210,7 +210,7 @@ namespace Quanta
 			physicsWorld->contactCache.ForceClearDetectionPoses(handle);
 
 			// Wake up any bodies in the updated position
-			if (!col.GetIsTrigger())
+			if (!col.IsTrigger())
 				WakeAffectedBodies();
 
 			break;
@@ -258,23 +258,23 @@ namespace Quanta
 		physicsWorld->colliders.GetInternalCollider(handle).SetLayer(layer);
 
 		// Update proxy ref too.
-		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, physicsWorld->colliders.colliders[handle].owner, layer, GetIsTrigger());
+		physicsWorld->broadPhase.UpdateColliderInfo(physicsWorld->colliders.colliders[handle].broadPhaseProxy, physicsWorld->colliders.colliders[handle].owner, layer, IsTrigger());
 
 		// Wake up all affected bodies
 		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
-		if(!col.GetIsTrigger())
+		if(!col.IsTrigger())
 			WakeAffectedBodies();
 	}
 
-	bool ColliderRef::GetIsTrigger() const
+	bool ColliderRef::IsTrigger() const
 	{
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->colliders.GetInternalCollider(handle).GetIsTrigger();
+		return physicsWorld->colliders.GetInternalCollider(handle).IsTrigger();
 	}
 
-	void ColliderRef::SetIsTrigger(bool trigger) const
+	void ColliderRef::SetTrigger(bool trigger) const
 	{
 		if (!IsValid())
 			return;
@@ -282,7 +282,7 @@ namespace Quanta
 		QT_ASSERT(!trigger || TriggerSystem::SupportsShape(physicsWorld->colliders.colliders[handle].shape.GetShapeType()),
 			"Triggers support only primitive shapes (Sphere, Capsule, Box).");
 
-		physicsWorld->colliders.GetInternalCollider(handle).SetIsTrigger(trigger);
+		physicsWorld->colliders.GetInternalCollider(handle).SetTrigger(trigger);
 
 		// The collider updated, update mass properties.
 		Collider& col = physicsWorld->colliders.GetInternalCollider(handle);
@@ -299,20 +299,20 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	bool ColliderRef::GetEnableContactEvents() const
+	bool ColliderRef::AreContactEventsEnabled() const
 	{
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->colliders.GetInternalCollider(handle).GetEnableContactEvents();
+		return physicsWorld->colliders.GetInternalCollider(handle).AreContactEventsEnabled();
 	}
 
-	void ColliderRef::SetEnableContactEvents(bool enable) const
+	void ColliderRef::SetContactEventsEnabled(bool enable) const
 	{
 		if (!IsValid())
 			return;
 
-		physicsWorld->colliders.GetInternalCollider(handle).SetEnableContactEvents(enable);
+		physicsWorld->colliders.GetInternalCollider(handle).SetContactEventsEnabled(enable);
 	}
 
 	SurfaceMaterialHandle ColliderRef::GetSurfaceMaterial() const

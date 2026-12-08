@@ -114,7 +114,7 @@ namespace Quanta
 
 				const Collider& other = world.colliders.colliders[candidate];
 
-				if (other.GetIsTrigger())
+				if (other.IsTrigger())
 					return true;   // Triggers don't detect triggers
 				if (!triggerIsStatic && other.owner.GetRawValue() == trigger.owner.GetRawValue())
 					return true;   // Its own body

@@ -235,7 +235,7 @@ namespace Quanta
 	void ApplyFluidForce(PhysicsWorld& world, ColliderHandle collider, const FluidFlow& flow, bool wake)
 	{
 		const Collider& col = world.colliders.GetInternalCollider(collider);
-		if (col.GetIsTrigger())
+		if (col.IsTrigger())
 			return;
 
 		switch (col.owner.GetOwnerType())
