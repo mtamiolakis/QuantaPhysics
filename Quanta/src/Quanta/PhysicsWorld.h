@@ -163,10 +163,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The body's handle.</param>
 		/// <returns>True if the body exists, false otherwise.</returns>
-		bool SoftbodyExists(const SoftbodyHandle handle) const
-		{
-			return softbodies.SoftbodyExists(handle);
-		}
+		bool SoftbodyExists(const SoftbodyHandle handle) const;
 
 		SoftbodyRef GetSoftbodyRef(const SoftbodyHandle handle);
 
@@ -177,10 +174,7 @@ namespace Quanta
 		/// Valid until the next step, or until a softbody is added, removed, put to sleep or woken.
 		/// </summary>
 		/// <returns>A span of the handles of the awake softbodies.</returns>
-		Collections::Span<SoftbodyHandle> GetActiveSoftbodies() const
-		{
-			return softbodies.GetActiveBodyHandles();
-		}
+		Collections::Span<SoftbodyHandle> GetActiveSoftbodies() const;
 
 		/// <summary>
 		/// Calls f(SoftbodyHandle) for every softbody.
@@ -209,10 +203,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The body's handle.</param>
 		/// <returns>True if the body exists, false otherwise.</returns>
-		bool RigidbodyExists(const RigidbodyHandle handle) const
-		{
-			return rigidbodies.RigidbodyExists(handle);
-		}
+		bool RigidbodyExists(const RigidbodyHandle handle) const;
 
 		RigidbodyRef GetRigidbodyRef(const RigidbodyHandle handle);
 
@@ -223,10 +214,7 @@ namespace Quanta
 		/// Valid until the next step, or until a rigidbody is added, removed, put to sleep or woken.
 		/// </summary>
 		/// <returns>A span of the handles of the awake rigidbodies.</returns>
-		Collections::Span<RigidbodyHandle> GetActiveRigidbodies() const
-		{
-			return rigidbodies.GetActiveBodyHandles();
-		}
+		Collections::Span<RigidbodyHandle> GetActiveRigidbodies() const;
 
 		/// <summary>
 		/// Calls f(RigidbodyHandle) for every rigidbody.
@@ -257,10 +245,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The joint's handle.</param>
 		/// <returns>True if the joint exists, false otherwise.</returns>
-		bool JointExists(const JointHandle handle) const
-		{
-			return joints.JointExists(handle);
-		}
+		bool JointExists(const JointHandle handle) const;
 
 		DistanceJointRef GetDistanceJointRef(const JointHandle handle);
 		FixedJointRef GetFixedJointRef(const JointHandle handle);
@@ -306,10 +291,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The shape's handle.</param>
 		/// <returns>True if the shape exists, false otherwise.</returns>
-		bool ShapeExists(const ShapeHandle handle) const
-		{
-			return shapes.ShapeExists(handle);
-		}
+		bool ShapeExists(const ShapeHandle handle) const;
 
 		BoxShapeRef GetBoxShapeRef(const ShapeHandle handle);
 		SphereShapeRef GetSphereShapeRef(const ShapeHandle handle);
@@ -333,10 +315,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The material's handle.</param>
 		/// <returns>True if the material exists, false otherwise.</returns>
-		bool SurfaceMaterialExists(const SurfaceMaterialHandle handle) const
-		{
-			return surfaceMaterials.SurfaceMaterialExists(handle);
-		}
+		bool SurfaceMaterialExists(const SurfaceMaterialHandle handle) const;
 
 		// Updates the material
 		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
@@ -355,10 +334,7 @@ namespace Quanta
 		/// </summary>
 		/// <param name="handle">The collider's handle.</param>
 		/// <returns>True if the collider exists, false otherwise.</returns>
-		bool ColliderExists(const ColliderHandle handle) const
-		{
-			return colliders.ColliderExists(handle);
-		}
+		bool ColliderExists(const ColliderHandle handle) const;
 
 		ColliderRef GetColliderRef(ColliderHandle handle);
 
@@ -580,8 +556,6 @@ namespace Quanta
 		Quanta::Collections::ThreadPool threadPool;
 
 		// ------ Input checks (PhysicsWorldValidation.cpp): asserts only, empty without QT_ENABLE_DIAGNOSTICS ------
-		bool BodyExists(const RigidbodyHandle body) const;
-		bool BodyExists(const SoftbodyHandle body) const;
 		void ValidateOptions() const;
 		void ValidateConfiguration() const;
 		void Validate(const RigidbodyDescription& desc, const Math::Pose& spawnPose) const;
