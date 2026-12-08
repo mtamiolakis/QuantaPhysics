@@ -180,6 +180,7 @@ namespace Quanta
 		bool collidersDirty = false; // Set when the user manually moves the particles or alters their velocity since the last step.
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
+		std::vector<float> particleMass; // Particles' mass. Kept while the particle is pinned so that we can reset it when unpinned.
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.
 		std::vector<ColliderHandle> attachedColliders;
 
@@ -193,6 +194,7 @@ namespace Quanta
 			// Reserve memory
 			prevPos.reserve(desc.particles.size());
 			particles.reserve(desc.particles.size());
+			particleMass.reserve(desc.particles.size());
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			tetrahedronVolumeConstraints.reserve(desc.tetrahedronVolumeConstraints.size());
@@ -226,7 +228,8 @@ namespace Quanta
 				const Math::Vector3 worldPosition = spawnPose.LocalToWorld(pDesc.position);
 
 				prevPos.push_back(worldPosition);
-				particles.push_back({ worldPosition, pDesc.inverseMass });
+				particles.push_back({ worldPosition, pDesc.pinned ? 0.0f : 1.0f / pDesc.mass });
+				particleMass.push_back(pDesc.mass);
 				vel.push_back(Math::Vector3::Zero());
 			}
 

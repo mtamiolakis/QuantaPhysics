@@ -101,7 +101,7 @@ namespace Quanta
 		for (const ParticleDescription& particle : desc.particles)
 		{
 			QT_ASSERT(IsFinite(particle.position), "A softbody particle's position must be finite");
-			QT_ASSERT(IsNonNegative(particle.inverseMass), "A softbody particle's inverse mass can't be negative (0 pins it)");
+			QT_ASSERT(IsPositive(particle.mass), "A softbody particle's mass must be positive (use 'pinned' to fix it in place)");
 		}
 
 		for (const SoftPhysicsMaterialDescription& material : desc.physicsMaterials)

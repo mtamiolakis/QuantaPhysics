@@ -599,26 +599,38 @@ namespace Quanta
 		return IsValid() && GetInternalParticle().invMass == 0.0f;
 	}
 
-	void ParticleRef::SetInvMass(float invMass) const
+	void ParticleRef::SetPinned(bool pinned) const
 	{
-		QT_ASSERT(Validation::IsNonNegative(invMass), "The inverse mass can't be negative (0 pins the particle)");
-
-		if (!IsValid())
+		if (!IsValid() || pinned == IsPinned())
 			return;
 
-		// A newly pinned particle stops where it is.
 		Softbody& body = GetParticleBody();
-		if (invMass == 0.0f)
+		if (pinned)
 			body.vel[index] = Math::Vector3::Zero();
 
-		body.particles[index].invMass = invMass;
+		body.particles[index].invMass = pinned ? 0.0f : 1.0f / body.particleMass[index];
 
 		physicsWorld->MarkToWake(handle);
 	}
 
-	float ParticleRef::GetInvMass() const
+	float ParticleRef::GetMass() const
 	{
-		return IsValid() ? GetInternalParticle().invMass : 0.0f;
+		return IsValid() ? GetParticleBody().particleMass[index] : 0.0f;
+	}
+
+	void ParticleRef::SetMass(float mass) const
+	{
+		QT_ASSERT(Validation::IsPositive(mass), "A particle's mass must be positive");
+
+		if (!IsValid() || mass <= 0.0f)
+			return;
+
+		Softbody& body = GetParticleBody();
+		body.particleMass[index] = mass;
+		if (body.particles[index].invMass != 0.0f)
+			body.particles[index].invMass = 1.0f / mass;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	Math::Vector3 ParticleRef::GetPosition() const
