@@ -35,7 +35,7 @@ namespace Quanta
 			: OwnerHandle(OwnerType::Softbody, handle)
 		{}
 
-		bool IsValid()
+		bool IsValid() const
 		{
 			return GetOwnerHandle() >= 0;
 		}
@@ -43,6 +43,20 @@ namespace Quanta
 		OwnerType GetOwnerType() const
 		{
 			return (OwnerType)((packedValue & 0xF0000000) >> 28);
+		}
+
+		// Returns the rigidbody owner.
+		// Invalid handle if the owner is not a rigidbody.
+		RigidbodyHandle GetRigidbodyOwner() const
+		{
+			return GetOwnerType() == OwnerType::Rigidbody ? RigidbodyHandle(GetOwnerHandle()) : RigidbodyHandle();
+		}
+
+		// Returns the softbody owner.
+		// Invalid handle if the owner is not a softbody.
+		SoftbodyHandle GetSoftbodyOwner() const
+		{
+			return GetOwnerType() == OwnerType::Softbody ? SoftbodyHandle(GetOwnerHandle()) : SoftbodyHandle();
 		}
 
 		int GetOwnerHandle() const

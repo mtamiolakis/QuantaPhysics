@@ -28,8 +28,8 @@ namespace QuantaRenderer::Demos
 		SpawnPool();
 
 		// Every collider inside feels the flow's drag and lift, by its shape.
-		windField = physicsWorld.GetReference(physicsWorld.Add(Quanta::ForceFieldDescription(tunnel, Quanta::FieldEffect::Fluid(wind, false))));
-		waterField = physicsWorld.GetReference(physicsWorld.Add(Quanta::ForceFieldDescription(pool, Quanta::FieldEffect::Fluid(water, waterBuoyancy))));
+		windField = physicsWorld.GetForceFieldRef(physicsWorld.AddForceField(Quanta::ForceFieldDescription(tunnel, Quanta::FieldEffect::Fluid(wind, false))));
+		waterField = physicsWorld.GetForceFieldRef(physicsWorld.AddForceField(Quanta::ForceFieldDescription(pool, Quanta::FieldEffect::Fluid(water, waterBuoyancy))));
 	}
 
 	Fluids::~Fluids()
@@ -49,12 +49,12 @@ namespace QuantaRenderer::Demos
 		rigidbodies.push_back(Utilities::SpawnConvexHull(&physicsWorld, "./resources/Rock.glb", qm::Pose(qm::Vector3(-9.0f, 0.3f, 1.2f), qm::Quaternion::Identity()), 0.25f));
 
 		for (const Quanta::RigidbodyHandle body : rigidbodies)
-			physicsWorld.GetReference(body).SetMass(0.1f);
+			physicsWorld.GetRigidbodyRef(body).SetMass(0.1f);
 
 		// A flag at the tunnel's end, its edge pinned beside the pole.
 		const qm::Vector3 poleBase(-4.5f, 0.0f, 0.0f);
-		const Quanta::ShapeHandle poleShape = physicsWorld.Add(Quanta::CapsuleDescription(.08f, 3.6f));
-		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(poleShape, qm::Pose(poleBase + qm::Vector3(0.0f, 1.8f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+		const Quanta::ShapeHandle poleShape = physicsWorld.AddCapsuleShape(Quanta::CapsuleDescription(.08f, 3.6f));
+		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(poleShape, qm::Pose(poleBase + qm::Vector3(0.0f, 1.8f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 
 		const qm::Pose flagPose(poleBase + qm::Vector3(1.0f, 2.6f, 0.0f), kStandUp);
 		Utilities::SkinnedClothOptions flagOptions;
@@ -69,22 +69,22 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3 half = pool.halfExtents;
 		const float thickness = 0.2f;
 
-		const Quanta::ShapeHandle sideX = physicsWorld.Add(Quanta::BoxDescription(qm::Vector3(thickness, 2.0f * half.y + .1f, 2.0f * half.z + 2.0f * thickness)));
-		const Quanta::ShapeHandle sideZ = physicsWorld.Add(Quanta::BoxDescription(qm::Vector3(2.0f * half.x, 2.0f * half.y + .1f, thickness)));
+		const Quanta::ShapeHandle sideX = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(thickness, 2.0f * half.y + .1f, 2.0f * half.z + 2.0f * thickness)));
+		const Quanta::ShapeHandle sideZ = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(2.0f * half.x, 2.0f * half.y + .1f, thickness)));
 
 		const float x = half.x + 0.5f * thickness;
 		const float z = half.z + 0.5f * thickness;
-		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, z), qm::Quaternion::Identity()), 0, 0, false)));
-		staticColliders.push_back(physicsWorld.Add(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, -z), qm::Quaternion::Identity()), 0, 0, false)));
+		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, z), qm::Quaternion::Identity()), 0, 0, false)));
+		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, -z), qm::Quaternion::Identity()), 0, 0, false)));
 
 		// Crates and softbodies dropped into the water.
 		for (int i = 0; i < 3; i++)
 		{
 			auto rbHandle = Utilities::SpawnCube(&physicsWorld, qm::Pose(center + qm::Vector3(-1.0f + i, 3.0f + i, 1.0f + i * -1.0f), qm::Quaternion::Identity()), qm::Vector3(0.4f, 0.4f, 0.4f));
 
-			Quanta::RigidbodyRef rbRef = physicsWorld.GetReference(rbHandle);
+			Quanta::RigidbodyRef rbRef = physicsWorld.GetRigidbodyRef(rbHandle);
 			rbRef.SetMass((i+1) * 25.0f);
 
 			rigidbodies.push_back(rbHandle);
@@ -99,7 +99,7 @@ namespace QuantaRenderer::Demos
 		// Adjust damping so that rotation feels natural in the water
 		for (int i = 0; i < 3; i++)
 		{
-			physicsWorld.GetReference(softbodies[i].body).SetDamping(0.5f);
+			physicsWorld.GetSoftbodyRef(softbodies[i].body).SetDamping(0.5f);
 		}
 	}
 

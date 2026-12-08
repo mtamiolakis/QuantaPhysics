@@ -180,6 +180,7 @@ namespace Quanta
 		bool collidersDirty = false; // Set when the user manually moves the particles or alters their velocity since the last step.
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
+		std::vector<float> particleMass; // Particles' mass. Kept while the particle is pinned so that we can reset it when unpinned.
 		std::vector<JointHandle> attachedJoints; // All joints that use this body.
 		std::vector<ColliderHandle> attachedColliders;
 
@@ -193,6 +194,7 @@ namespace Quanta
 			// Reserve memory
 			prevPos.reserve(desc.particles.size());
 			particles.reserve(desc.particles.size());
+			particleMass.reserve(desc.particles.size());
 			vel.reserve(desc.particles.size());
 			distanceConstraints.reserve(desc.distanceConstraints.size());
 			tetrahedronVolumeConstraints.reserve(desc.tetrahedronVolumeConstraints.size());
@@ -226,7 +228,8 @@ namespace Quanta
 				const Math::Vector3 worldPosition = spawnPose.LocalToWorld(pDesc.position);
 
 				prevPos.push_back(worldPosition);
-				particles.push_back({ worldPosition, pDesc.inverseMass });
+				particles.push_back({ worldPosition, pDesc.pinned ? 0.0f : 1.0f / pDesc.mass });
+				particleMass.push_back(pDesc.mass);
 				vel.push_back(Math::Vector3::Zero());
 			}
 
@@ -426,12 +429,12 @@ namespace Quanta
 		// Gets a readonly view in the softbody data.
 		SoftbodyView GetView() const
 		{
-			const size_t particleCount = particles.size();
+			const int particleCount = (int)particles.size();
 
 			// Tetrahedra from the volume constraints, or the elasticity constraints for bodies without them.
 			const uint32_t* tets = nullptr;
-			size_t tetStride = sizeof(TetrahedronVolumeConstraint);
-			size_t tetCount = tetrahedronVolumeConstraints.size();
+			int tetStride = sizeof(TetrahedronVolumeConstraint);
+			int tetCount = (int)tetrahedronVolumeConstraints.size();
 
 			if (tetCount > 0)
 				tets = &tetrahedronVolumeConstraints[0].a;
@@ -439,14 +442,14 @@ namespace Quanta
 			{
 				tets = &tetrahedronElasticityConstraints[0].a;
 				tetStride = sizeof(TetrahedronElasticityConstraint);
-				tetCount = tetrahedronElasticityConstraints.size();
+				tetCount = (int)tetrahedronElasticityConstraints.size();
 			}
 
 			return SoftbodyView{
-				SoftbodyView::StridedArrayView(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
-				SoftbodyView::StridedArrayView(prevPos.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(vel.data(), sizeof(Math::Vector3), particleCount),
-				SoftbodyView::StridedArrayView(tets, tetStride, tetCount)
+				Collections::StridedSpan<Math::Vector3>(particleCount ? &particles[0].pos : nullptr, sizeof(Particle), particleCount),
+				Collections::StridedSpan<Math::Vector3>(prevPos.data(), sizeof(Math::Vector3), particleCount),
+				Collections::StridedSpan<Math::Vector3>(vel.data(), sizeof(Math::Vector3), particleCount),
+				Collections::StridedSpan<uint32_t>(tets, tetStride, tetCount)
 			};
 		}
 

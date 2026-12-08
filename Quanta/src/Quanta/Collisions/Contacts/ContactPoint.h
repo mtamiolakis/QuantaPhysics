@@ -10,7 +10,7 @@ namespace Quanta
 	struct ContactFeature
 	{
 		ShapeFeature feature = ShapeFeature::Convex;
-		int index = -1;										// The index of the triangle, particle or segment. -1 for Convex
+		int index = -1;										// The shape's own triangle, particle or segment index. -1 for Convex
 		Math::Vector3 barycentric = Math::Vector3::Zero();	// Where on the element: (1, 0, 0) for a particle, (1 - t, t, 0) for a segment.
 	};
 

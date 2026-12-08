@@ -50,23 +50,7 @@ namespace Quanta {
 
 		RigidbodySet(int expectedBodyCount)
 		{
-			indexToHandle = {};
-
-			currState = {};
-
-			vel = {};
-
-			prevPose = {};
-			prevVel = {};
-
-			activity = {};
-
-			collisionDetectionMode = {};
-
-			localMassPose = {};
-
-			attachedJoints = {};
-			attachedColliders = {};
+			ReserveCapacity(expectedBodyCount);
 		}
 
 		uint32_t Size() const
@@ -167,13 +151,7 @@ namespace Quanta {
 			return index;
 		}
 
-		/// <summary>
-		/// Removes the body at the given 'index'
-		/// </summary>
-		/// <param name="index"></param>
-		/// <param name="handle"></param>
-		/// <param name="movedBodyIndex"></param>
-		/// <param name="movedBodyHandle"></param>
+		// Removes the body at 'index' by moving the last body into its place. 'swappedBody' gets the moved body's handle, if any.
 		bool RemoveAtSwapBack(int index, RigidbodyHandle& swappedBody)
 		{
 			if (index >= Size())

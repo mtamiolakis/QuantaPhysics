@@ -49,14 +49,14 @@ namespace QuantaRenderer::Demos
 		desc.SetMass(kMass);
 
 		// Spawn body
-		body = physicsWorld.Add(desc, kSpawnPose);
+		body = physicsWorld.AddRigidbody(desc, kSpawnPose);
 
 		// Add colliders
-		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(bigCapsule), Quanta::Math::Pose::Identity(), 0, 0, false));
-		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
+		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddCapsuleShape(bigCapsule), Quanta::Math::Pose::Identity(), 0, 0, false));
+		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddCapsuleShape(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
 	
 		// Add initial velocity
-		RigidbodyRef ref = physicsWorld.GetReference(body);
+		RigidbodyRef ref = physicsWorld.GetRigidbodyRef(body);
 		ref.SetAngularVelocity(Quanta::Math::Vector3(15.0f, 0.0f, 0.0f));
 	}
 

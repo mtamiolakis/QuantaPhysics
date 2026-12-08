@@ -19,7 +19,7 @@ namespace Quanta
 
 		static constexpr bool kSolvesVelocity = false;
 		static constexpr bool kHasReaction = false;
-		static constexpr uint32_t kWorkPerConstraint = 3;   // Relative solve cost, for splitting a colour across workers
+		static constexpr uint32_t kWorkPerConstraint = 3;   // Relative solve cost, for splitting a color across workers
 
 		static constexpr int kParticles = 4;
 		static constexpr bool kUsesPreviousPositions = true;   // For the β damping

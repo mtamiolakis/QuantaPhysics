@@ -33,7 +33,7 @@ namespace QuantaRenderer::Demos
 		options.solverSubsteps = 12;
 		physicsWorld.SetWorldOptions(options);
 
-		staticColliders.push_back(physicsWorld.GetReference(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
+		staticColliders.push_back(physicsWorld.GetColliderRef(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
 
 		SpawnDistanceJoint();
 		SpawnSliderJoint();
@@ -51,15 +51,15 @@ namespace QuantaRenderer::Demos
 		RigidbodyHandle bodyA = Utilities::SpawnSphere(&physicsWorld, qm::Pose({ -2.0f, 2.5f, 0.f }, qm::Quaternion::Identity()), .5f);
 		RigidbodyHandle bodyB = Utilities::SpawnSphere(&physicsWorld, qm::Pose({ -2.0f, 1.0f, 0.f }, qm::Quaternion::Identity()), .5f);
 
-		RigidbodyRef bodyARef = physicsWorld.GetReference(bodyA);
-		bodyARef.SetIsKinematic(true);
+		RigidbodyRef bodyARef = physicsWorld.GetRigidbodyRef(bodyA);
+		bodyARef.SetKinematic(true);
 
 		rigidbodies.push_back(bodyARef);
-		rigidbodies.push_back(physicsWorld.GetReference(bodyB));
+		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(bodyB));
 
 		DistanceJointDescription jointDesc = DistanceJointDescription(bodyA, qm::Vector3::Zero(), bodyB, qm::Vector3::Zero(), 1.5f);
 		jointDesc.breakForce = 70.0f;
-		joints.insert(std::pair<int, bool>(distanceJoint = physicsWorld.Add(jointDesc), false));
+		joints.insert(std::pair<int, bool>(distanceJoint = physicsWorld.AddDistanceJoint(jointDesc), false));
 	}
 
 	void JointEventsDemo::SpawnSliderJoint()
@@ -73,11 +73,11 @@ namespace QuantaRenderer::Demos
 		RigidbodyHandle bodyA = Utilities::SpawnCube(&physicsWorld, qm::Pose(cubePosition, qm::Quaternion::Identity()), qm::Vector3(0.5f, 0.5f, 0.5f));
 		RigidbodyHandle bodyB = Utilities::SpawnCapsule(&physicsWorld, qm::Pose(capsulePosition, qm::Quaternion::Identity()), 0.2f, 1.0f);
 
-		RigidbodyRef bodyARef = physicsWorld.GetReference(bodyA);
-		bodyARef.SetIsKinematic(true);
+		RigidbodyRef bodyARef = physicsWorld.GetRigidbodyRef(bodyA);
+		bodyARef.SetKinematic(true);
 
 		rigidbodies.push_back(bodyARef);
-		rigidbodies.push_back(physicsWorld.GetReference(bodyB));
+		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(bodyB));
 
 		const qm::Quaternion slideDown = qm::Quaternion::Euler(0.0f, 0.0f, -90.0f);
 		const qm::Pose anchorA(qm::Vector3::Zero(), slideDown);
@@ -88,7 +88,7 @@ namespace QuantaRenderer::Demos
 		jointDesc.SetMotorPosition(0.0f, 13.0f); // Just so that it keeps the capsule from falling hard and breaking the joint
 		jointDesc.motor.damping = 5.0f;
 		jointDesc.breakForce = 300.0f;
-		joints.insert(std::pair<int, bool>(sliderJoint = physicsWorld.Add(jointDesc), false));
+		joints.insert(std::pair<int, bool>(sliderJoint = physicsWorld.AddSliderJoint(jointDesc), false));
 	}
 
 	void JointEventsDemo::SpawnHingeJoint()
@@ -107,11 +107,11 @@ namespace QuantaRenderer::Demos
 		RigidbodyHandle post = Utilities::SpawnCube(&physicsWorld, qm::Pose(postCenter, qm::Quaternion::Identity()), postSize);
 		RigidbodyHandle door = Utilities::SpawnCube(&physicsWorld, qm::Pose(doorCenter, qm::Quaternion::Identity()), doorSize);
 
-		RigidbodyRef postRef = physicsWorld.GetReference(post);
-		postRef.SetIsKinematic(true);
+		RigidbodyRef postRef = physicsWorld.GetRigidbodyRef(post);
+		postRef.SetKinematic(true);
 
 		rigidbodies.push_back(postRef);
-		rigidbodies.push_back(physicsWorld.GetReference(door));
+		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(door));
 
 		const qm::Quaternion upright = qm::Quaternion::Euler(0.0f, 0.0f, 90.0f);
 		const qm::Pose postAnchor(hinge - postCenter, upright);
@@ -125,7 +125,7 @@ namespace QuantaRenderer::Demos
 
 		jointDesc.breakForce = 250.0f;
 		jointDesc.breakTorque = 220.0f;
-		joints.insert(std::pair<int, bool>(hingeJoint = physicsWorld.Add(jointDesc), false));
+		joints.insert(std::pair<int, bool>(hingeJoint = physicsWorld.AddHingeJoint(jointDesc), false));
 	}
 
 	void JointEventsDemo::PostStep(float)
@@ -135,7 +135,7 @@ namespace QuantaRenderer::Demos
 		for (const Quanta::JointBreakEvent& e : events.breaks)
 		{
 			// Actually remove joint
-			physicsWorld.Remove(e.joint);
+			physicsWorld.RemoveJoint(e.joint);
 			
 			// Mark broken
 			joints[e.joint] = true;
@@ -185,9 +185,9 @@ namespace QuantaRenderer::Demos
 		// Distance Joint
 		if (!joints[distanceJoint])
 		{
-			Quanta::DistanceJointRef jointRef = physicsWorld.GetJointReference<Quanta::DistanceJointRef>(distanceJoint);
-			Quanta::RigidbodyRef bodyA = physicsWorld.GetReference(jointRef.GetEndA().rigidbody);
-			Quanta::RigidbodyRef bodyB = physicsWorld.GetReference(jointRef.GetEndB().rigidbody);
+			Quanta::DistanceJointRef jointRef = physicsWorld.GetDistanceJointRef(distanceJoint);
+			Quanta::RigidbodyRef bodyA = physicsWorld.GetRigidbodyRef(jointRef.GetEnd().rigidbody);
+			Quanta::RigidbodyRef bodyB = physicsWorld.GetRigidbodyRef(jointRef.GetConnectedEnd().rigidbody);
 
 			DrawLine3D(ToRaylib(bodyA.GetPosition()), ToRaylib(bodyB.GetPosition()), ORANGE);
 		}

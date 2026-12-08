@@ -31,6 +31,12 @@ namespace Quanta
 			return std::get<JointTypeSet<T>>(typeSets);
 		}
 
+		template <typename T>
+		const JointTypeSet<T>& GetTypeSet() const
+		{
+			return std::get<JointTypeSet<T>>(typeSets);
+		}
+
 		/// <summary>
 		/// Gets the total number of joints in this set.
 		/// </summary>
@@ -99,6 +105,21 @@ namespace Quanta
 			case (int)JointType::SliderJoint:
 				return RemoveAtSwapBack<SliderJoint>(index, swappedJoint);
 			}
+		}
+
+		// Calls f(JointHandle) for every joint in the set.
+		// Don't modify the joint set inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			std::apply([&](const auto&... sets)
+				{
+					(([&]
+						{
+							for (const JointHandle handle : sets.indexToHandle)
+								f(handle);
+						}()), ...);
+				}, typeSets);
 		}
 
 		void Clear()

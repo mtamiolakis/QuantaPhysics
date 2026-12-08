@@ -236,15 +236,16 @@ namespace Quanta::Utilities
 		}
 
 		// Called to update the mesh vertices from the simulation.
-		void Deform(Math::Vector3* vertices, const SoftbodyHandle handle, const SoftbodyCollection& softbodies)
+		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody)
 		{
 			using Math::Vector3;
 
 			if (chain.size() < 2)
 				return;
 
-			const Softbody& body = softbodies.GetInternalSoftbody(handle);
-			const auto positionOf = [&body](uint32_t particle) -> const Vector3& { return body.particles[particle].pos; };
+			const auto particlesPos = softbody.GetParticlePositions();
+
+			const auto positionOf = [&particlesPos](uint32_t particle) -> const Vector3& { return particlesPos[particle]; };
 
 			const Vector3 tangent = (positionOf(chain[1]) - positionOf(chain[0])).NormalizedSafe();
 			if (tangent.LengthSqr() > 0.0f)

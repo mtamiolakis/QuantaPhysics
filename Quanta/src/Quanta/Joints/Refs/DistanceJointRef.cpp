@@ -59,7 +59,7 @@ namespace Quanta
 		Math::Pose PointPose(const Math::Vector3& point) { return Math::Pose(point, Math::Quaternion::Identity()); }
 	}
 
-	DistanceJointEnd DistanceJointRef::GetEndA() const
+	DistanceJointEnd DistanceJointRef::GetEnd() const
 	{
 		if (!IsValid())
 			return DistanceJointEnd();
@@ -86,7 +86,7 @@ namespace Quanta
 		}
 	}
 
-	DistanceJointEnd DistanceJointRef::GetEndB() const
+	DistanceJointEnd DistanceJointRef::GetConnectedEnd() const
 	{
 		if (!IsValid())
 			return DistanceJointEnd();
@@ -121,7 +121,7 @@ namespace Quanta
 		}
 	}
 
-	void DistanceJointRef::SetAnchorA(const Math::Vector3& anchor) const
+	void DistanceJointRef::SetAnchor(const Math::Vector3& anchor) const
 	{
 		QT_ASSERT(Validation::IsFinite(anchor), "The joint anchor must be finite");
 
@@ -134,7 +134,7 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	void DistanceJointRef::SetAnchorB(const Math::Vector3& anchor) const
+	void DistanceJointRef::SetConnectedAnchor(const Math::Vector3& anchor) const
 	{
 		QT_ASSERT(Validation::IsFinite(anchor), "The joint anchor must be finite");
 
@@ -252,7 +252,7 @@ namespace Quanta
 		GetSettings().damping = damping;
 	}
 
-	void DistanceJointRef::EnableCollision(bool enabled) const
+	void DistanceJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;
@@ -267,7 +267,7 @@ namespace Quanta
 				}
 			};
 
-		SetIgnoreJointColliders(ownerOf(GetEndA()), ownerOf(GetEndB()), !enabled);
+		SetIgnoreJointColliders(ownerOf(GetEnd()), ownerOf(GetConnectedEnd()), !enabled);
 		WakeAffectedBodies();
 	}
 
@@ -278,7 +278,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return Math::Vector3::Distance(WorldPosition(GetEndA()), WorldPosition(GetEndB()));
+		return Math::Vector3::Distance(WorldPosition(GetEnd()), WorldPosition(GetConnectedEnd()));
 	}
 
 	float DistanceJointRef::GetRangeError() const
@@ -329,7 +329,7 @@ namespace Quanta
 		// We only need to wake one of the bodies.
 		// Since they are on the same island all the bodies will wake.
 
-		DistanceJointEnd endA = GetEndA();
+		DistanceJointEnd endA = GetEnd();
 
 		if (endA.kind == DistanceJointEnd::Kind::Rigidbody)
 			physicsWorld->MarkToWake(endA.rigidbody);

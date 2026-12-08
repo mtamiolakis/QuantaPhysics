@@ -38,16 +38,6 @@ namespace Quanta
 		}
 	}
 
-	bool PhysicsWorld::BodyExists(const RigidbodyHandle body) const
-	{
-		return body.IsValid() && rigidbodies.RigidbodyExists(body);
-	}
-
-	bool PhysicsWorld::BodyExists(const SoftbodyHandle body) const
-	{
-		return body.IsValid() && softbodies.SoftbodyExists(body);
-	}
-
 	void PhysicsWorld::ValidateOptions() const
 	{
 		QT_ASSERT(options.solverSubsteps >= 1, "solverSubsteps must be at least 1");
@@ -101,7 +91,7 @@ namespace Quanta
 		for (const ParticleDescription& particle : desc.particles)
 		{
 			QT_ASSERT(IsFinite(particle.position), "A softbody particle's position must be finite");
-			QT_ASSERT(IsNonNegative(particle.inverseMass), "A softbody particle's inverse mass can't be negative (0 pins it)");
+			QT_ASSERT(IsPositive(particle.mass), "A softbody particle's mass must be positive (use 'pinned' to fix it in place)");
 		}
 
 		for (const SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
@@ -181,8 +171,8 @@ namespace Quanta
 
 	void PhysicsWorld::ValidateJointBodies(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance) const
 	{
-		QT_ASSERT(BodyExists(body), "A joint's body doesn't exist");
-		QT_ASSERT(!connectedBody.IsValid() || BodyExists(connectedBody), "A joint's connected body doesn't exist (use -1 for the world)");
+		QT_ASSERT(RigidbodyExists(body), "A joint's body doesn't exist");
+		QT_ASSERT(!connectedBody.IsValid() || RigidbodyExists(connectedBody), "A joint's connected body doesn't exist (use -1 for the world)");
 		QT_ASSERT(body != connectedBody, "A joint connects a body to itself");
 		QT_ASSERT(IsValidPose(anchor) && IsValidPose(connectedAnchor), "A joint's anchors must be finite, with non-zero rotations");
 		QT_ASSERT(IsNonNegative(compliance), "A joint's compliance can't be negative");
@@ -191,25 +181,25 @@ namespace Quanta
 	void PhysicsWorld::Validate(const DistanceJointDescription& desc)
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
-		const DistanceJointEnd* ends[2] = { &desc.GetEndA(), &desc.GetEndB() };
+		const DistanceJointEnd* ends[2] = { &desc.GetEnd(), &desc.GetConnectedEnd() };
 		for (const DistanceJointEnd* end : ends)
 		{
 			QT_ASSERT(IsFinite(end->anchor), "A distance joint's anchor must be finite");
 
 			if (end->kind == DistanceJointEnd::Kind::Rigidbody)
 			{
-				QT_ASSERT(BodyExists(end->rigidbody), "A distance joint's rigidbody doesn't exist");
+				QT_ASSERT(RigidbodyExists(end->rigidbody), "A distance joint's rigidbody doesn't exist");
 			}
 			else if (end->kind == DistanceJointEnd::Kind::Particle)
 			{
-				QT_ASSERT(BodyExists(end->softbody), "A distance joint's softbody doesn't exist");
-				QT_ASSERT(!BodyExists(end->softbody) || IsIndex(end->particle, (size_t)softbodies.GetInternalSoftbody(end->softbody).ParticleCount()),
+				QT_ASSERT(SoftbodyExists(end->softbody), "A distance joint's softbody doesn't exist");
+				QT_ASSERT(!SoftbodyExists(end->softbody) || IsIndex(end->particle, (size_t)softbodies.GetInternalSoftbody(end->softbody).ParticleCount()),
 					"A distance joint's particle index is out of range");
 			}
 		}
 
-		const DistanceJointEnd& a = desc.GetEndA();
-		const DistanceJointEnd& b = desc.GetEndB();
+		const DistanceJointEnd& a = desc.GetEnd();
+		const DistanceJointEnd& b = desc.GetConnectedEnd();
 		QT_ASSERT(!(a.kind == DistanceJointEnd::Kind::Rigidbody && b.kind == DistanceJointEnd::Kind::Rigidbody && a.rigidbody == b.rigidbody),
 			"A distance joint connects a rigidbody to itself");
 		QT_ASSERT(!(a.kind == DistanceJointEnd::Kind::Particle && b.kind == DistanceJointEnd::Kind::Particle && a.softbody == b.softbody && a.particle == b.particle),
@@ -299,10 +289,10 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const SoftbodyParticlesShapeDescription& desc)
 	{
-		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.particleRadius) && desc.particleRadius > 0.0f, "The particle radius must be positive");
 
-		if (!BodyExists(desc.body))
+		if (!SoftbodyExists(desc.body))
 			return;
 
 		const size_t particleCount = (size_t)softbodies.GetInternalSoftbody(desc.body).ParticleCount();
@@ -312,11 +302,11 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const SoftbodySegmentsShapeDescription& desc)
 	{
-		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The segment radius must be positive");
 		QT_ASSERT(desc.segments.size() % 2 == 0, "Segments need 2 particle indices each");
 
-		if (!BodyExists(desc.body))
+		if (!SoftbodyExists(desc.body))
 			return;
 
 		const size_t particleCount = (size_t)softbodies.GetInternalSoftbody(desc.body).ParticleCount();
@@ -331,11 +321,11 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const SoftbodyTrianglesShapeDescription& desc)
 	{
-		QT_ASSERT(BodyExists(desc.body), "The shape's softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The triangle thickness must be positive");
 		QT_ASSERT(desc.triangles.size() % 3 == 0, "Triangles need 3 particle indices each");
 
-		if (!BodyExists(desc.body))
+		if (!SoftbodyExists(desc.body))
 			return;
 
 		const size_t particleCount = (size_t)softbodies.GetInternalSoftbody(desc.body).ParticleCount();
@@ -373,11 +363,11 @@ namespace Quanta
 			QT_ASSERT(!softShape, "A softbody shape needs its softbody as the collider owner");
 			break;
 		case OwnerType::Rigidbody:
-			QT_ASSERT(BodyExists(RigidbodyHandle(desc.owner.GetOwnerHandle())), "The collider's rigidbody doesn't exist");
+			QT_ASSERT(RigidbodyExists(RigidbodyHandle(desc.owner.GetOwnerHandle())), "The collider's rigidbody doesn't exist");
 			QT_ASSERT(!softShape, "A softbody shape can't be attached to a rigidbody");
 			break;
 		case OwnerType::Softbody:
-			QT_ASSERT(BodyExists(SoftbodyHandle(desc.owner.GetOwnerHandle())), "The collider's softbody doesn't exist");
+			QT_ASSERT(SoftbodyExists(SoftbodyHandle(desc.owner.GetOwnerHandle())), "The collider's softbody doesn't exist");
 			QT_ASSERT(softShape, "A softbody collider needs a softbody shape");
 			break;
 		default:
@@ -501,8 +491,8 @@ namespace Quanta
 	void PhysicsWorld::WarnIfJointCantMove(const RigidbodyHandle body, const RigidbodyHandle connectedBody, const char* jointType) const
 	{
 #ifdef QT_ENABLE_DIAGNOSTICS
-		auto immovable = [&](RigidbodyHandle b) { return !b.IsValid() || (BodyExists(b) && rigidbodies.GetInternalBodyState(b).invMass == 0.0f); };
-		if (!BodyExists(body) || !immovable(body) || !immovable(connectedBody))
+		auto immovable = [&](RigidbodyHandle b) { return !b.IsValid() || (RigidbodyExists(b) && rigidbodies.GetInternalState(b).invMass == 0.0f); };
+		if (!RigidbodyExists(body) || !immovable(body) || !immovable(connectedBody))
 			return;
 
 		if (connectedBody.IsValid())
@@ -520,10 +510,10 @@ namespace Quanta
 				switch (end.kind)
 				{
 				case DistanceJointEnd::Kind::Rigidbody:
-					return BodyExists(end.rigidbody) && rigidbodies.GetInternalBodyState(end.rigidbody).invMass == 0.0f;
+					return RigidbodyExists(end.rigidbody) && rigidbodies.GetInternalState(end.rigidbody).invMass == 0.0f;
 				case DistanceJointEnd::Kind::Particle:
 				{
-					if (!BodyExists(end.softbody))
+					if (!SoftbodyExists(end.softbody))
 						return false;
 					const Softbody& body = softbodies.GetInternalSoftbody(end.softbody);
 					return IsIndex(end.particle, (size_t)body.ParticleCount()) && body.particles[end.particle].invMass == 0.0f;
@@ -533,7 +523,7 @@ namespace Quanta
 				}
 			};
 
-		if (immovable(desc.GetEndA()) && immovable(desc.GetEndB()))
+		if (immovable(desc.GetEnd()) && immovable(desc.GetConnectedEnd()))
 			QT_LOG_WARNING("Distance joint: neither end can move (the world, kinematic rigidbodies or pinned particles), so the joint has no effect");
 #endif
 	}
@@ -549,7 +539,7 @@ namespace Quanta
 			return;
 
 		const RigidbodyHandle body(owner.GetOwnerHandle());
-		if (BodyExists(body) && rigidbodies.GetInternalBodyState(body).invMass != 0.0f)
+		if (RigidbodyExists(body) && rigidbodies.GetInternalState(body).invMass != 0.0f)
 			QT_LOG_WARNING("Collider on dynamic rigidbody %d: %s shapes have no volume, so they add no mass or inertia to the body. They're meant for static and kinematic bodies",
 				(int)body, type == ShapeType::TriangleMesh ? "Triangle mesh" : "Height field");
 #endif

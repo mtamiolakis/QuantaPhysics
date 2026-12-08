@@ -121,7 +121,7 @@ namespace Quanta
 				return requestedSegments;
 
 			std::vector<uint32_t> chain;
-			for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.size; i++)
+			for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.Size(); i++)
 			{
 				chain.push_back(i);
 				chain.push_back(i + 1);
@@ -149,7 +149,8 @@ namespace Quanta
 
 			// The particles the segments use, in the order they're first met, and each one's place among them.
 			core.vertices.clear();
-			std::vector<uint32_t> vertexOf(view.positions.size, UINT32_MAX);
+			std::vector<uint32_t>& vertexOf = core.pointOfParticle;
+			vertexOf.assign(view.positions.Size(), UINT32_MAX);
 
 			segments.resize(bodySegments.size());
 			for (size_t i = 0; i < bodySegments.size(); i++)
@@ -207,7 +208,7 @@ namespace Quanta
 			for (int i = 0; i + 1 < particlePairs.Size(); i += 2)
 			{
 				const uint32_t a = particlePairs[i], b = particlePairs[i + 1];
-				const bool valid = a < (uint32_t)view.positions.size && b < (uint32_t)view.positions.size && a != b;
+				const bool valid = a < (uint32_t)view.positions.Size() && b < (uint32_t)view.positions.Size() && a != b;
 				QT_ASSERT(valid, "A segment needs 2 different particles of the body");
 				if (!valid || !existing.insert(SegmentKey(a, b)).second)
 					continue;
@@ -296,6 +297,7 @@ namespace Quanta
 		{
 			core.collider = ColliderHandle();
 			core.vertices.clear();        core.vertices.shrink_to_fit();
+			core.pointOfParticle.clear(); core.pointOfParticle.shrink_to_fit();
 			core.packed.clear();          core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			segments.clear();             segments.shrink_to_fit();
@@ -355,7 +357,7 @@ namespace Quanta
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
 		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
+		uint32_t PointSoftbodyParticle(uint32_t point) const { return core.vertices[point]; }   // The softbody particle index of a shape particle (point)
 
 		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
 		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
@@ -389,7 +391,7 @@ namespace Quanta
 		// Segments.
 		uint32_t SegmentCount() const { return (uint32_t)(segments.size() / 2); }
 
-		// A segment's ends, as points (PointPosition / PointParticle).
+		// A segment's ends, as points (PointPosition / PointSoftbodyParticle).
 		void SegmentEnds(uint32_t segment, uint32_t& v0, uint32_t& v1) const
 		{
 			v0 = segments[2 * segment];
@@ -447,7 +449,7 @@ namespace Quanta
 		}
 
 		// The body's particle indices of a segment's ends.
-		void SegmentParticles(uint32_t segment, uint32_t& p0, uint32_t& p1) const
+		void SegmentSoftbodyParticles(uint32_t segment, uint32_t& p0, uint32_t& p1) const
 		{
 			uint32_t v0, v1;
 			SegmentEnds(segment, v0, v1);

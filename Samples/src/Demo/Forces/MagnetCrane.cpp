@@ -19,7 +19,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 6.0f, 16.0f };
 		Application::context.cameraView.target = { 0.0f, 2.0f, 0.0f };
 
-		staticColliders.push_back(physicsWorld.GetReference(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
+		staticColliders.push_back(physicsWorld.GetColliderRef(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
 
 		SpawnCrane();
 		SpawnBoxes();
@@ -58,16 +58,16 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 		RigidbodyDescription rbDesc = RigidbodyDescription();
 		rbDesc.SetKinematic(true);
-		RigidbodyHandle craneRb = physicsWorld.Add(rbDesc, qm::Pose::Identity());
-		craneRef = physicsWorld.GetReference(craneRb);
+		RigidbodyHandle craneRb = physicsWorld.AddRigidbody(rbDesc, qm::Pose::Identity());
+		craneRef = physicsWorld.GetRigidbodyRef(craneRb);
 
 		// Create shapes
 		BoxDescription legDesc({ 0.5f, 4.0f, 0.5f });
 		BoxDescription horizontalBeamDesc({ 0.5, 0.5f, 5.0f });
 		BoxDescription horizontalConnBeamDesc({ 7.0, 0.5f, 0.5f });
-		ShapeHandle legShape = physicsWorld.Add(legDesc);
-		ShapeHandle horizontalBeamShape = physicsWorld.Add(horizontalBeamDesc);
-		ShapeHandle horizontalConnectingBeamShape = physicsWorld.Add(horizontalConnBeamDesc);
+		ShapeHandle legShape = physicsWorld.AddBoxShape(legDesc);
+		ShapeHandle horizontalBeamShape = physicsWorld.AddBoxShape(horizontalBeamDesc);
+		ShapeHandle horizontalConnectingBeamShape = physicsWorld.AddBoxShape(horizontalConnBeamDesc);
 
 		// Attach colliders
 		ColliderDescription legFLCol(craneRb, legShape, qm::Pose({ -3.25f, 2.0f, -2.25f }, qm::Quaternion::Identity()), 0, 1, false);
@@ -79,26 +79,26 @@ namespace QuantaRenderer::Demos
 		ColliderDescription horizontalBeamRCol(craneRb, horizontalBeamShape, qm::Pose({ 3.25, 4.25f, 0.0f }, qm::Quaternion::Identity()), 0, 1, false);
 		ColliderDescription horizontalBeamCol(craneRb, horizontalConnectingBeamShape, qm::Pose({ 0.0f, 4.25f, 0.0f }, qm::Quaternion::Identity()), 0, 1, false);
 
-		physicsWorld.Add(legFLCol);
-		physicsWorld.Add(legFRCol);
-		physicsWorld.Add(legRLCol);
-		physicsWorld.Add(legRRCol);
-		physicsWorld.Add(horizontalBeamFCol);
-		physicsWorld.Add(horizontalBeamRCol);
-		physicsWorld.Add(horizontalBeamCol);
+		physicsWorld.AddCollider(legFLCol);
+		physicsWorld.AddCollider(legFRCol);
+		physicsWorld.AddCollider(legRLCol);
+		physicsWorld.AddCollider(legRRCol);
+		physicsWorld.AddCollider(horizontalBeamFCol);
+		physicsWorld.AddCollider(horizontalBeamRCol);
+		physicsWorld.AddCollider(horizontalBeamCol);
 
 
 		// Add magnet: kinematic, so the crates it holds can't push it (fields have no reaction force)
 		RigidbodyDescription magnetRbDesc;
 		magnetRbDesc.SetKinematic(true);
 		const qm::Vector3 magnetStart = kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
-		RigidbodyHandle magnetRb = physicsWorld.Add(magnetRbDesc, qm::Pose(magnetStart, qm::Quaternion::Identity()));
-		magnetRef = physicsWorld.GetReference(magnetRb);
+		RigidbodyHandle magnetRb = physicsWorld.AddRigidbody(magnetRbDesc, qm::Pose(magnetStart, qm::Quaternion::Identity()));
+		magnetRef = physicsWorld.GetRigidbodyRef(magnetRb);
 
 		BoxDescription magnetShapeDesc({ .5f, .2f, .5f });
-		ShapeHandle magnetShape = physicsWorld.Add(magnetShapeDesc);
+		ShapeHandle magnetShape = physicsWorld.AddBoxShape(magnetShapeDesc);
 		ColliderDescription magnetCol(magnetRb, magnetShape, qm::Pose::Identity(), 0, 1, false);
-		physicsWorld.Add(magnetCol);
+		physicsWorld.AddCollider(magnetCol);
 	}
 
 	void MagnetCrane::SpawnBoxes()
@@ -106,7 +106,7 @@ namespace QuantaRenderer::Demos
 		for (int i = 0; i < 6; i++)
 		{
 			// Magnetic boxes (layer 2) & Non magnetic ones (layer 3)
-			rigidbodies.push_back(physicsWorld.GetReference(Utilities::SpawnCube(&physicsWorld, qm::Pose({-1.35f + i *0.55f, 0.5f, 0.0f}, qm::Quaternion::Identity()), {0.5f, 0.5f, 0.5f}, i%2 == 0 ? 2 : 3)));
+			rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCube(&physicsWorld, qm::Pose({-1.35f + i *0.55f, 0.5f, 0.0f}, qm::Quaternion::Identity()), {0.5f, 0.5f, 0.5f}, i%2 == 0 ? 2 : 3)));
 		}
 	}
 
@@ -126,7 +126,7 @@ namespace QuantaRenderer::Demos
 		{
 			// Get Collider layer
 			auto colHandle = rb.GetAttachedColliders()[0];
-			auto colRef = physicsWorld.GetReference(colHandle);
+			auto colRef = physicsWorld.GetColliderRef(colHandle);
 
 			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), colRef.GetLayer() == 2 ? GRAY : RAYWHITE);
 		}
@@ -167,11 +167,11 @@ namespace QuantaRenderer::Demos
 						Quanta::FieldFalloff::Linear,
 						Quanta::LayerMask(1u << 2));
 
-					forceField = physicsWorld.GetReference(physicsWorld.Add(magnetField));
+					forceField = physicsWorld.GetForceFieldRef(physicsWorld.AddForceField(magnetField));
 				}
 				else
 				{
-					physicsWorld.Remove(forceField.GetHandle());
+					physicsWorld.RemoveForceField(forceField.GetHandle());
 				}
 			}
 

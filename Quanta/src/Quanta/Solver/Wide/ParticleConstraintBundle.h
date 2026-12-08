@@ -32,7 +32,7 @@ namespace Quanta
 		void Copy(int, int, const PreviousPositionLanes&, int) {}
 	};
 
-	// W constraints between particles, side by side. Its lanes must not share a particle: they come from one colour.
+	// W constraints between particles, side by side. Its lanes must not share a particle: they come from one color.
 	// Lanes 0 .. count - 1 are used, the rest are padding.
 	// The constraint's SolverConstraintTraits gives, besides the common members:
 	//   static constexpr int kParticles                                     particles per constraint

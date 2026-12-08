@@ -12,7 +12,8 @@ namespace Quanta {
 	{
 		Math::Vector3 position;
 
-		float inverseMass;
+		float mass = 1.0f;
+		bool pinned = false;
 	};
 
 	struct DistanceConstraintDescription
@@ -188,13 +189,13 @@ namespace Quanta {
 			return b;
 		}
 
-		// Pins the particles (inverse mass 0), so they stay at their spawn position.
+		// Pins the particles, so they stay at their spawn position.
 		void PinParticles(Collections::Span<uint32_t> indices)
 		{
 			for (const uint32_t particle : indices)
 			{
 				QT_ASSERT(particle < particles.size(), "Pinning a particle that doesn't exist");
-				particles[particle].inverseMass = 0.0f;
+				particles[particle].pinned = true;
 			}
 		}
 

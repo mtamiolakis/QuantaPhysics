@@ -113,9 +113,9 @@ namespace Quanta
 		outDesc.particles.reserve(particleCount);
 		for (uint32_t i = 0; i < particleCount; i++)
 		{
-			// Uniform: a vertex used only by zero-area triangles has no mass; inverse mass 0 keeps it fixed.
+			// Uniform: a vertex used only by zero-area triangles has no mass: pin it, with the average mass for if it's unpinned.
 			const float m = uniformMass ? density * particleArea[i] : particleMass;
-			outDesc.particles.push_back(ParticleDescription{ positions[i], m > 0.0f ? 1.0f / m : 0.0f });
+			outDesc.particles.push_back(ParticleDescription{ positions[i], m > 0.0f ? m : particleMass, m <= 0.0f });
 		}
 
 		outDesc.distanceConstraints.reserve(edges.size());

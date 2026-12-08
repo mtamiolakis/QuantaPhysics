@@ -24,21 +24,6 @@
 
 namespace Quanta
 {
-	namespace
-	{
-		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
-		bool AcceptsForce(PhysicsWorld& world, SoftbodyHandle handle, bool wake)
-		{
-			if (world.softbodies.IsSoftbodySleeping(handle))
-			{
-				if (!wake)
-					return false;
-				world.MarkToWake(handle);
-			}
-			return true;
-		}
-	}
-
 	// ========= Softbody Ref ===========
 
 	SoftbodyRef::SoftbodyRef()
@@ -57,6 +42,17 @@ namespace Quanta
 	BodyActivity& SoftbodyRef::GetInternalActivity() const
 	{
 		return physicsWorld->softbodies.GetInternalActivity(handle);
+	}
+
+	bool SoftbodyRef::AcceptsForce(bool wake) const
+	{
+		if (physicsWorld->softbodies.IsSoftbodySleeping(handle))
+		{
+			if (!wake)
+				return false;
+			physicsWorld->MarkToWake(handle);
+		}
+		return true;
 	}
 
 	const SoftbodyHandle& Quanta::SoftbodyRef::GetHandle() const
@@ -140,7 +136,7 @@ namespace Quanta
 		if (!any)
 			return;
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 		physicsWorld->MarkToWake(handle);
 	}
 
@@ -167,11 +163,11 @@ namespace Quanta
 			body.vel[p] = (transform.LocalToWorld(pos) - pos) * invDt;
 		}
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 		physicsWorld->MarkToWake(handle);
 	}
 
-	int SoftbodyRef::ParticleCount() const
+	int SoftbodyRef::GetParticleCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -179,7 +175,7 @@ namespace Quanta
 		return GetInternalBody().ParticleCount();
 	}
 
-	int SoftbodyRef::DistanceConstraintCount() const
+	int SoftbodyRef::GetDistanceConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -187,7 +183,7 @@ namespace Quanta
 		return GetInternalBody().DistanceConstraintCount();
 	}
 
-	int SoftbodyRef::TetrahedronVolumeConstraintCount() const
+	int SoftbodyRef::GetTetrahedronVolumeConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -195,7 +191,7 @@ namespace Quanta
 		return GetInternalBody().TetrahedronVolumeConstraintCount();
 	}
 
-	int SoftbodyRef::DihedralBendConstraintCount() const
+	int SoftbodyRef::GetDihedralBendConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -203,7 +199,7 @@ namespace Quanta
 		return GetInternalBody().DihedralBendConstraintCount();
 	}
 
-	int SoftbodyRef::SegmentBendConstraintCount() const
+	int SoftbodyRef::GetSegmentBendConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -211,7 +207,7 @@ namespace Quanta
 		return GetInternalBody().SegmentBendConstraintCount();
 	}
 
-	int SoftbodyRef::TetrahedronElasticityConstraintCount() const
+	int SoftbodyRef::GetTetrahedronElasticityConstraintCount() const
 	{
 		if (!IsValid())
 			return 0;
@@ -285,76 +281,52 @@ namespace Quanta
 		WakeUp();
 	}
 
-	const Particle* SoftbodyRef::GetInternalParticles() const
+	Collections::StridedSpan<Math::Vector3> SoftbodyRef::GetParticlePositions() const
 	{
 		if (!IsValid())
-			return nullptr;
+			return {};
 
-		return GetInternalBody().particles.data();
-	}
-
-	const Math::Vector3* SoftbodyRef::GetInternalPrevParticlePositions() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().prevPos.data();
-	}
-
-	const DistanceConstraint* SoftbodyRef::GetInternalDistanceConstraints() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().distanceConstraints.data();
-	}
-
-	const TetrahedronVolumeConstraint* SoftbodyRef::GetInternalTetrahedronVolumeConstraints() const
-	{
-		if (!IsValid())
-			return nullptr;
-
-		return GetInternalBody().tetrahedronVolumeConstraints.data();
+		return GetInternalBody().GetView().positions;
 	}
 
 	ParticleRef SoftbodyRef::GetParticleRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)ParticleCount()), "Particle index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetParticleCount()), "Particle index out of range");
 
 		return ParticleRef(handle, index, physicsWorld);
 	}
 
 	DistanceConstraintRef SoftbodyRef::GetDistanceConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DistanceConstraintCount()), "Distance constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetDistanceConstraintCount()), "Distance constraint index out of range");
 
 		return DistanceConstraintRef(handle, index, physicsWorld);
 	}
 
 	TetrahedronVolumeConstraintRef SoftbodyRef::GetTetrahedronVolumeConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronVolumeConstraintCount()), "Tetrahedron volume constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetTetrahedronVolumeConstraintCount()), "Tetrahedron volume constraint index out of range");
 
 		return TetrahedronVolumeConstraintRef(handle, index, physicsWorld);
 	}
 
 	DihedralBendConstraintRef SoftbodyRef::GetDihedralBendConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)DihedralBendConstraintCount()), "Dihedral bend constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetDihedralBendConstraintCount()), "Dihedral bend constraint index out of range");
 
 		return DihedralBendConstraintRef(handle, index, physicsWorld);
 	}
 
 	SegmentBendConstraintRef SoftbodyRef::GetSegmentBendConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)SegmentBendConstraintCount()), "Segment bend constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetSegmentBendConstraintCount()), "Segment bend constraint index out of range");
 
 		return SegmentBendConstraintRef(handle, index, physicsWorld);
 	}
 
 	TetrahedronElasticityConstraintRef SoftbodyRef::GetTetrahedronElasticityConstraintRef(int index) const
 	{
-		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)TetrahedronElasticityConstraintCount()), "Tetrahedron elasticity constraint index out of range");
+		QT_ASSERT(!IsValid() || Validation::IsIndex(index, (size_t)GetTetrahedronElasticityConstraintCount()), "Tetrahedron elasticity constraint index out of range");
 
 		return TetrahedronElasticityConstraintRef(handle, index, physicsWorld);
 	}
@@ -452,7 +424,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
 
-		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || !AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetInternalBody();
@@ -473,7 +445,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
 
-		if (!IsValid() || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || !AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetInternalBody();
@@ -486,7 +458,7 @@ namespace Quanta
 			if (body.particles[p].invMass > 0.0f)
 				body.vel[p] += deltaVelocity;
 
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 	}
 
 	void SoftbodyRef::ApplyFluidForce(const FluidFlow& flow, bool wake) const
@@ -627,26 +599,38 @@ namespace Quanta
 		return IsValid() && GetInternalParticle().invMass == 0.0f;
 	}
 
-	void ParticleRef::SetInvMass(float invMass) const
+	void ParticleRef::SetPinned(bool pinned) const
 	{
-		QT_ASSERT(Validation::IsNonNegative(invMass), "The inverse mass can't be negative (0 pins the particle)");
-
-		if (!IsValid())
+		if (!IsValid() || pinned == IsPinned())
 			return;
 
-		// A newly pinned particle stops where it is.
 		Softbody& body = GetParticleBody();
-		if (invMass == 0.0f)
+		if (pinned)
 			body.vel[index] = Math::Vector3::Zero();
 
-		body.particles[index].invMass = invMass;
+		body.particles[index].invMass = pinned ? 0.0f : 1.0f / body.particleMass[index];
 
 		physicsWorld->MarkToWake(handle);
 	}
 
-	float ParticleRef::GetInvMass() const
+	float ParticleRef::GetMass() const
 	{
-		return IsValid() ? GetInternalParticle().invMass : 0.0f;
+		return IsValid() ? GetParticleBody().particleMass[index] : 0.0f;
+	}
+
+	void ParticleRef::SetMass(float mass) const
+	{
+		QT_ASSERT(Validation::IsPositive(mass), "A particle's mass must be positive");
+
+		if (!IsValid() || mass <= 0.0f)
+			return;
+
+		Softbody& body = GetParticleBody();
+		body.particleMass[index] = mass;
+		if (body.particles[index].invMass != 0.0f)
+			body.particles[index].invMass = 1.0f / mass;
+
+		physicsWorld->MarkToWake(handle);
 	}
 
 	Math::Vector3 ParticleRef::GetPosition() const
@@ -665,7 +649,7 @@ namespace Quanta
 		Softbody& body = GetParticleBody();
 		body.particles[index].pos = position;
 		body.prevPos[index] = position;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -684,7 +668,7 @@ namespace Quanta
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] = velocity;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -700,7 +684,7 @@ namespace Quanta
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] = (target - body.particles[index].pos) * (1.0f / dt);
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 
 		physicsWorld->MarkToWake(handle);
 	}
@@ -709,7 +693,7 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
 
-		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !SoftbodyRef(handle, physicsWorld).AcceptsForce(wake))
 			return;
 
 		GetParticleBody().AddParticleForce(index, force);
@@ -719,12 +703,12 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(impulse), "The impulse must be finite");
 
-		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !AcceptsForce(*physicsWorld, handle, wake))
+		if (!IsValid() || GetInternalParticle().invMass == 0.0f || !SoftbodyRef(handle, physicsWorld).AcceptsForce(wake))
 			return;
 
 		Softbody& body = GetParticleBody();
 		body.vel[index] += GetInternalParticle().invMass * impulse;
-		body.collidersDirty = true;
+		physicsWorld->softbodies.MarkCollidersDirty(handle);
 	}
 
 	// ========= Distance Constraint Ref ===========

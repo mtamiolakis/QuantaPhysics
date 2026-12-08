@@ -180,7 +180,7 @@ namespace Quanta
 			const float area = Math::kPi * shape.GetRadius() * shape.GetRadius();
 			for (uint32_t i = 0; i < shape.PointCount(); i++)
 			{
-				const uint32_t p = shape.PointParticle(i);
+				const uint32_t p = shape.PointSoftbodyParticle(i);
 				forces[p] += RoundForce(flow, body.vel[p], area);
 			}
 		}
@@ -191,8 +191,8 @@ namespace Quanta
 			{
 				uint32_t v0, v1;
 				shape.SegmentEnds(s, v0, v1);
-				const uint32_t p0 = shape.PointParticle(v0);
-				const uint32_t p1 = shape.PointParticle(v1);
+				const uint32_t p0 = shape.PointSoftbodyParticle(v0);
+				const uint32_t p1 = shape.PointSoftbodyParticle(v1);
 
 				const Vector3 axis = body.particles[p1].pos - body.particles[p0].pos;
 				const float length = axis.Length();
@@ -213,9 +213,9 @@ namespace Quanta
 			{
 				uint32_t v0, v1, v2;
 				shape.TriangleCorners(t, v0, v1, v2);
-				const uint32_t p0 = shape.PointParticle(v0);
-				const uint32_t p1 = shape.PointParticle(v1);
-				const uint32_t p2 = shape.PointParticle(v2);
+				const uint32_t p0 = shape.PointSoftbodyParticle(v0);
+				const uint32_t p1 = shape.PointSoftbodyParticle(v1);
+				const uint32_t p2 = shape.PointSoftbodyParticle(v2);
 
 				const Vector3& a = body.particles[p0].pos;
 				const Vector3 areaVector = 0.5f * Vector3::Cross(body.particles[p1].pos - a, body.particles[p2].pos - a);
@@ -235,7 +235,7 @@ namespace Quanta
 	void ApplyFluidForce(PhysicsWorld& world, ColliderHandle collider, const FluidFlow& flow, bool wake)
 	{
 		const Collider& col = world.colliders.GetInternalCollider(collider);
-		if (col.GetIsTrigger())
+		if (col.IsTrigger())
 			return;
 
 		switch (col.owner.GetOwnerType())
@@ -243,7 +243,7 @@ namespace Quanta
 		case OwnerType::Rigidbody:
 		{
 			const RigidbodyHandle handle(col.owner.GetOwnerHandle());
-			const RigidbodyState& state = world.rigidbodies.GetInternalBodyState(handle);
+			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
 			if (state.invMass == 0.0f || (!wake && world.rigidbodies.IsRigidbodySleeping(handle)))
 				return;
 

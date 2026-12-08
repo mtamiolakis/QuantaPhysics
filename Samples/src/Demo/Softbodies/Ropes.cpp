@@ -56,7 +56,7 @@ namespace QuantaRenderer::Demos
 
 		// A loop on a bar
 		{
-			bar = physicsWorld.Add(ColliderDescription(physicsWorld.Add(CapsuleDescription(0.08f, 1.0f)),
+			bar = physicsWorld.AddCollider(ColliderDescription(physicsWorld.AddCapsuleShape(CapsuleDescription(0.08f, 1.0f)),
 				qm::Pose(qm::Vector3(1.0f, 2.9f, 0.0f), qm::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
 
 			std::vector<qm::Vector3> points;
@@ -75,12 +75,12 @@ namespace QuantaRenderer::Demos
 		// Soft noodles dropped upright into a box, leaning a little so they fall over and tangle
 		{
 			const qm::Vector3 centre(4.0f, 0.3f, 0.0f);
-			const ShapeHandle sideX = physicsWorld.Add(BoxDescription(qm::Vector3(0.1f, 0.6f, 1.8f)));
-			const ShapeHandle sideZ = physicsWorld.Add(BoxDescription(qm::Vector3(1.6f, 0.6f, 0.1f)));
-			walls.push_back(physicsWorld.Add(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.Add(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.Add(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.Add(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			const ShapeHandle sideX = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(0.1f, 0.6f, 1.8f)));
+			const ShapeHandle sideZ = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(1.6f, 0.6f, 0.1f)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
 
 			Utilities::SkinnedRopeOptions options;
 			options.selfCollision = true;
@@ -108,11 +108,11 @@ namespace QuantaRenderer::Demos
 		{
 			const qm::Vector3 centre(7.0f, 1.6f, 0.0f);
 			crate = Utilities::SpawnCube(&physicsWorld, qm::Pose(centre, qm::Quaternion::Identity()), qm::Vector3(1.5f, 0.54f, 1.5f));
-			physicsWorld.GetReference(crate).SetSleepVelocityThreshold(0.05f);
-			physicsWorld.GetReference(crate).SetSleepTime(2.0f);
-			physicsWorld.GetReference(crate).SetMass(5.0f);
-			physicsWorld.GetReference(crate).SetAngularVelocity(qm::Vector3(0.0f, 7.0f, 0.0f));
-			physicsWorld.GetReference(crate).SetAngularDamping(0.01f);
+			physicsWorld.GetRigidbodyRef(crate).SetSleepVelocityThreshold(0.05f);
+			physicsWorld.GetRigidbodyRef(crate).SetSleepTime(2.0f);
+			physicsWorld.GetRigidbodyRef(crate).SetMass(5.0f);
+			physicsWorld.GetRigidbodyRef(crate).SetAngularVelocity(qm::Vector3(0.0f, 7.0f, 0.0f));
+			physicsWorld.GetRigidbodyRef(crate).SetAngularDamping(0.01f);
 
 			for (int c = 0; c < 4; c++)
 			{
@@ -130,7 +130,7 @@ namespace QuantaRenderer::Demos
 				{
 					auto jointDesc = DistanceJointDescription(crateRopes[c].body, 25, crate, anchor, 0.0f);
 					jointDesc.enableCollision = true;
-					physicsWorld.Add(jointDesc);
+					physicsWorld.AddDistanceJoint(jointDesc);
 				}
 			}
 		}

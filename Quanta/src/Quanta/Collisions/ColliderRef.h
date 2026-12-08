@@ -41,7 +41,7 @@ namespace Quanta
 		// Gives the collider a new shape, updating the properties needed.
 		void SetShape(ShapeHandle shape) const;
 
-		OwnerType GetColliderOwnerType() const;
+		OwnerType GetOwnerType() const;
 
 		// The rigidbody this collider belongs to.
 		// Invalid handle if the owner is not a rigidbody.
@@ -63,11 +63,11 @@ namespace Quanta
 		int GetLayer() const;
 		void SetLayer(int layer) const;
 		
-		bool GetIsTrigger() const;
-		void SetIsTrigger(bool trigger) const;
+		bool IsTrigger() const;
+		void SetTrigger(bool trigger) const;
 
-		bool GetEnableContactEvents() const;
-		void SetEnableContactEvents(bool enable) const;
+		bool AreContactEventsEnabled() const;
+		void SetContactEventsEnabled(bool enable) const;
 		
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 		void SetSurfaceMaterial(SurfaceMaterialHandle material) const;

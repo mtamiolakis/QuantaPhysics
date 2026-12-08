@@ -69,21 +69,20 @@ namespace Quanta
 			return 0.5f * area;
 		}
 
-		void ExplodeRigid(PhysicsWorld& world, ColliderHandle handle, const Collider& col, const Explosion& e)
+		void ExplodeRigid(PhysicsWorld& world, const ShapeCollection& shapes, float invMass, const Pose& pose, const Collider& col, const Explosion& e)
 		{
 			const RigidbodyHandle body(col.owner.GetOwnerHandle());
-			if (world.rigidbodies.GetInternalBodyState(body).invMass == 0.0f)
+			if (invMass == 0.0f)
 				return;
 
 			if (ShapeCollection::GetCategory(col.shape.GetShapeType()) != ShapeCategory::Convex)
 				return;
 
-			const Pose& pose = world.colliders.GetInternalColliderWorldPose(handle);
 			const Vector3 origin = Vector3::Zero();
 			const ShapeProxy center = ShapeProxy::FromInline(&origin, 1, 0.0f);
 			const Pose centerPose(e.position, Math::Quaternion::Identity());
 
-			world.shapes.VisitConvex(col.shape, [&](const auto& shape)
+			shapes.VisitConvex(col.shape, [&](const auto& shape)
 				{
 					const DistanceOutput closest = ShapeDistance(MakeProxy(shape), pose, center, centerPose);
 					const float scale = Scale(e, closest.distance);
@@ -119,7 +118,7 @@ namespace Quanta
 
 			for (uint32_t i = 0; i < shape.PointCount(); i++)
 			{
-				const uint32_t p = shape.PointParticle(i);
+				const uint32_t p = shape.PointSoftbodyParticle(i);
 				const Vector3& position = body.particles[p].pos;
 
 				const float scale = Scale(e, (position - e.position).Length() - radius);
@@ -136,7 +135,7 @@ namespace Quanta
 			{
 				uint32_t v0, v1;
 				shape.SegmentEnds(s, v0, v1);
-				const uint32_t p[2] = { shape.PointParticle(v0), shape.PointParticle(v1) };
+				const uint32_t p[2] = { shape.PointSoftbodyParticle(v0), shape.PointSoftbodyParticle(v1) };
 
 				const Vector3& a = body.particles[p[0]].pos;
 				const Vector3& b = body.particles[p[1]].pos;
@@ -165,7 +164,7 @@ namespace Quanta
 			{
 				uint32_t v0, v1, v2;
 				shape.TriangleCorners(t, v0, v1, v2);
-				const uint32_t p[3] = { shape.PointParticle(v0), shape.PointParticle(v1), shape.PointParticle(v2) };
+				const uint32_t p[3] = { shape.PointSoftbodyParticle(v0), shape.PointSoftbodyParticle(v1), shape.PointSoftbodyParticle(v2) };
 
 				const Vector3& a = body.particles[p[0]].pos;
 				const Vector3& b = body.particles[p[1]].pos;
@@ -189,14 +188,17 @@ namespace Quanta
 	void ApplyExplosion(PhysicsWorld& world, ColliderHandle collider, const Explosion& explosion)
 	{
 		const Collider& col = world.colliders.GetInternalCollider(collider);
-		if (col.GetIsTrigger())
+		if (col.IsTrigger())
 			return;
 
 		switch (col.owner.GetOwnerType())
 		{
 		case OwnerType::Rigidbody:
-			ExplodeRigid(world, collider, col, explosion);
+		{
+			const float invMass = world.rigidbodies.GetInternalState(RigidbodyHandle(col.owner.GetOwnerHandle())).invMass;
+			ExplodeRigid(world, world.shapes, invMass, world.colliders.GetInternalColliderWorldPose(collider), col, explosion);
 			return;
+		}
 		case OwnerType::Softbody:
 		{
 			const SoftbodyHandle handle(col.owner.GetOwnerHandle());

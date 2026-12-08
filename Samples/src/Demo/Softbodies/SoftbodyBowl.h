@@ -22,7 +22,6 @@ namespace QuantaRenderer::Demos
 		void PreStep(float dt) override;
 		void Submit(RenderList& list) override;
 		void DrawDescription() override;
-		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
 	private:
@@ -64,7 +63,6 @@ namespace QuantaRenderer::Demos
 		std::mt19937 random{ 12345 };             // seeded: the same choices every run
 
 		bool showRenderMesh = true;
-		bool showSimulationMesh = false;
 
 		void SpawnBowl();
 

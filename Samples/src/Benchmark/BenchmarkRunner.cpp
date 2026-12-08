@@ -148,13 +148,14 @@ namespace QuantaRenderer
 		stepTimes.reserve(stepsPerScene);
 		contactSum = 0.0;
 		maxContacts = 0;
-		colourSum = colouredItemSum = serialItemSum = largestColourSum = 0.0;
-		maxColours = 0;
+		colorSum = coloredItemSum = serialItemSum = largestColorSum = 0.0;
+		maxColors = 0;
 		rigidbodyCount = softbodyCount = particleCount = jointCount = 0;
 		stageSums.clear();
 
 		substeps = world != nullptr ? world->GetWorldOptions().solverSubsteps : 0;
-		workers = world != nullptr ? world->threadPool.GetWorkerCount() : 0;
+		// The pool runs at least one worker (the calling thread).
+		workers = world != nullptr ? (world->GetConfiguration().workerCount > 1 ? world->GetConfiguration().workerCount : 1) : 0;
 
 		state = State::Run;
 	}
@@ -182,13 +183,13 @@ namespace QuantaRenderer
 				contactSum += contacts;
 				maxContacts = std::max(maxContacts, contacts);
 
-				// The colours of the step's last build.
-				const Quanta::SolverColourStats& graph = world->GetSolverColourStats();
-				colourSum += graph.colours;
-				colouredItemSum += (double)graph.items;
+				// The colors of the step's last build.
+				const Quanta::SolverColorStats& graph = world->GetSolverColorStats();
+				colorSum += graph.colors;
+				coloredItemSum += (double)graph.items;
 				serialItemSum += (double)graph.serialItems;
-				largestColourSum += (double)graph.largestColour;
-				maxColours = std::max(maxColours, graph.colours);
+				largestColorSum += (double)graph.largestColor;
+				maxColors = std::max(maxColors, graph.colors);
 
 				// Scenes may still change while measured (spawning), so keep the last step's counts.
 				rigidbodyCount = world->GetRigidbodyCount();
@@ -196,9 +197,10 @@ namespace QuantaRenderer
 				jointCount = world->GetJointCount();
 
 				particleCount = 0;
-				for (const Quanta::SoftbodySet& set : world->softbodies.bodySets)
-					for (const Quanta::Softbody& body : set.bodies)
-						particleCount += (int)body.particles.size();
+				world->ForEachSoftbody([&](Quanta::SoftbodyHandle h)
+					{
+						particleCount += world->GetSoftbodyRef(h).GetParticleCount();
+					});
 			}
 
 #if defined(QT_PROFILE)
@@ -263,11 +265,11 @@ namespace QuantaRenderer
 			result.particles = particleCount;
 			result.joints = jointCount;
 
-			result.averageColours = colourSum / (double)n;
-			result.averageColouredItems = colouredItemSum / (double)n;
+			result.averageColors = colorSum / (double)n;
+			result.averageColoredItems = coloredItemSum / (double)n;
 			result.averageSerialItems = serialItemSum / (double)n;
-			result.averageLargestColour = largestColourSum / (double)n;
-			result.maxColours = maxColours;
+			result.averageLargestColor = largestColorSum / (double)n;
+			result.maxColors = maxColors;
 
 			for (const auto& [name, total] : stageSums)
 				result.stages.emplace_back(name, total / (double)n);
@@ -349,17 +351,17 @@ namespace QuantaRenderer
 			out << Quoted(label) << ',' << Quoted(date) << ',' << BuildConfiguration() << ',' << Quoted(r.name) << row;
 		}
 
-		// What each scene holds, and how its rigid joints and contacts were coloured. Items: every coloured joint and contact, serial included.
+		// What each scene holds, and how its rigid joints and contacts were colored. Items: every colored joint and contact, serial included.
 		out << "\nlabel,scene,rigidbodies,softbodies,particles,joints,"
-			"avg_colours,max_colours,avg_items,avg_serial_items,serial_share,avg_largest_colour\n";
+			"avg_colors,max_colors,avg_items,avg_serial_items,serial_share,avg_largest_color\n";
 
 		for (const SceneResult& r : results)
 		{
-			const double serialShare = r.averageColouredItems > 0.0 ? r.averageSerialItems / r.averageColouredItems : 0.0;
+			const double serialShare = r.averageColoredItems > 0.0 ? r.averageSerialItems / r.averageColoredItems : 0.0;
 
 			snprintf(row, sizeof(row), ",%d,%d,%d,%d,%.2f,%d,%.1f,%.1f,%.4f,%.1f\n",
 				r.rigidbodies, r.softbodies, r.particles, r.joints,
-				r.averageColours, r.maxColours, r.averageColouredItems, r.averageSerialItems, serialShare, r.averageLargestColour);
+				r.averageColors, r.maxColors, r.averageColoredItems, r.averageSerialItems, serialShare, r.averageLargestColor);
 
 			out << Quoted(label) << ',' << Quoted(r.name) << row;
 		}

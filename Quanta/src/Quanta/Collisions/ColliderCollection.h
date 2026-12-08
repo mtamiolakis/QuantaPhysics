@@ -125,13 +125,13 @@ namespace Quanta
 				worldPose[index] = desc.pose;
 				colliders[index] = { desc.owner, desc.shape, desc.pose, broadPhase.AddStaticProxy(shapes.ComputeBounds(desc.shape, desc.pose), handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial};
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 			}
 				break;
 			case OwnerType::Rigidbody:
 			{
-				const RigidbodyState& state = rigidbodies.GetInternalBodyState(desc.owner.GetOwnerHandle());
+				const RigidbodyState& state = rigidbodies.GetInternalState(desc.owner.GetOwnerHandle());
 				const Math::Pose& localMassPose = rigidbodies.GetInternalLocalMassPose(desc.owner.GetOwnerHandle());
 
 				// The collider is given as a local pose relative to the rb origin.
@@ -154,8 +154,8 @@ namespace Quanta
 				worldPose[index] = world;
 				colliders[index] = { desc.owner, desc.shape, massLocalPose, broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 
 				// Attach the collider to the rigidbody
 				rigidbodies.AddAttachedCollider(desc.owner.GetOwnerHandle(), handle);
@@ -183,8 +183,8 @@ namespace Quanta
 				worldPose[index] = Math::Pose::Identity();
 				colliders[index] = { desc.owner, desc.shape, Math::Pose::Identity(), broadPhase.AddActiveProxy(bounds, handle, desc.owner, desc.layer, desc.isTrigger), desc.surfaceMaterial };
 				colliders[index].SetLayer(desc.layer);
-				colliders[index].SetIsTrigger(desc.isTrigger);
-				colliders[index].SetEnableContactEvents(desc.enableContactEvents);
+				colliders[index].SetTrigger(desc.isTrigger);
+				colliders[index].SetContactEventsEnabled(desc.enableContactEvents);
 
 				softbodies.AddAttachedCollider(body, handle);
 				break;
@@ -201,7 +201,7 @@ namespace Quanta
 
 		void Remove(const ColliderHandle handle, ShapeCollection& shapes, RigidbodyCollection& rigidbodies, SoftbodyCollection& softbodies, BroadPhase& broadPhase, CollisionFilter& collisionFilter)
 		{
-			QT_ASSERT(idPool.IsIdUsed(handle), "Removing a collider that doesn't exist");
+			QT_ASSERT(ColliderExists(handle), "Removing a collider that doesn't exist");
 
 			// Get the collider data
 			Collider& col = colliders[handle];
@@ -240,7 +240,7 @@ namespace Quanta
 	
 		bool ColliderExists(const ColliderHandle handle) const
 		{
-			return idPool.IsIdUsed(handle);
+			return handle >= 0 && handle < (int)colliders.size() && colliders[handle].shape.IsValid();
 		}
 
 		// Updates the bounds/position of all rigid colliders belonging to active rigidbodies.
@@ -363,7 +363,7 @@ namespace Quanta
 		// Updates the position and bounds of all colliders belonging to the given rigidbody.
 		void UpdateRigidbodyColliders(const RigidbodyHandle body, const RigidbodyCollection& rigidbodies, const ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance)
 		{
-			const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+			const RigidbodyState& state = rigidbodies.GetInternalState(body);
 			const std::vector<ColliderHandle>& bodyColliderHandles = rigidbodies.GetAttachedColliders(body);
 
 			// Iterate over colliders
@@ -404,7 +404,7 @@ namespace Quanta
 				if (!rigidbodies.RigidbodyExists(body) || rigidbodies.IsRigidbodySleeping(body))
 					continue;
 
-				const RigidbodyState& state = rigidbodies.GetInternalBodyState(body);
+				const RigidbodyState& state = rigidbodies.GetInternalState(body);
 				const BodySweep sweep = ComputeSweep(rigidbodies.GetInternalVelocity(body), rigidbodies.GetInternalCollisionDetectionMode(body), dt);
 
 				for (const ColliderHandle handle : rigidbodies.GetAttachedColliders(body))
@@ -433,6 +433,16 @@ namespace Quanta
 				if (moved.moved)
 					this->colliders[moved.collider].broadPhaseProxy = moved.proxy;
 			}
+		}
+
+		// Calls f(ColliderHandle) for every collider.
+		// Don't modify the collider collection inside the callback.
+		template <typename F>
+		void ForEach(F&& f) const
+		{
+			for (int i = 0; i < (int)colliders.size(); i++)
+				if (ColliderExists(ColliderHandle(i)))
+					f(ColliderHandle(i));
 		}
 
 		void Clear()

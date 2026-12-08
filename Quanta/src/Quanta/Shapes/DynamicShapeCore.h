@@ -8,6 +8,7 @@
 #include <Quanta/Simd/Float4.h>
 #include <Quanta/Simd/Bounds4.h>
 
+#include <cstdint>
 #include <vector>
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,7 @@ namespace Quanta
 		uint8_t attachedVersion = 0;				// The topology version of the body this uses. (If not the same as the body's topology, we should update the shape's topology)
 
 		std::vector<uint32_t> vertices;				// The particle indices, this shape uses.
+		std::vector<uint32_t> pointOfParticle;		// Softbody particle index to this shape's point (index into vertices). UINT32_MAX if unused.
 		std::vector<Math::Vector3> packed;          // Their particle positions packed.
 		std::vector<Math::Vector3> packedPrevious;  // Their positions at the start of the last substep: which side they came from.
 
@@ -43,6 +45,20 @@ namespace Quanta
 		float maxPointMotion = 0.0f;
 
 		static constexpr float kMotionSlack = 0.25f;   // Extra allowance, as a share of each point's predicted motion.
+
+		// Fills pointOfParticle from vertices. Call after vertices changes.
+		void BuildPointOfParticle(uint32_t bodyParticleCount)
+		{
+			pointOfParticle.assign(bodyParticleCount, UINT32_MAX);
+			for (uint32_t v = 0; v < (uint32_t)vertices.size(); v++)
+				pointOfParticle[vertices[v]] = v;
+		}
+
+		// The shape's point of a softbody particle, or UINT32_MAX if the shape doesn't use it.
+		uint32_t PointOfParticle(uint32_t particle) const
+		{
+			return particle < pointOfParticle.size() ? pointOfParticle[particle] : UINT32_MAX;
+		}
 
 		void Pack(const SoftbodyView& view)
 		{

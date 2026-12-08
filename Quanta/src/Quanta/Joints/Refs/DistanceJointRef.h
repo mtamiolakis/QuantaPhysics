@@ -30,25 +30,25 @@ namespace Quanta
 		/// Gets the main end of the joint: a particle or a rigidbody point.
 		/// </summary>
 		/// <returns>The main end. A rigidbody end's anchor is relative to the body's origin.</returns>
-		DistanceJointEnd GetEndA() const;
+		DistanceJointEnd GetEnd() const;
 
 		/// <summary>
 		/// Gets the connected end of the joint: a particle, a rigidbody point or a point in the world.
 		/// </summary>
 		/// <returns>The connected end. A rigidbody end's anchor is relative to the body's origin; a world end's is in world space.</returns>
-		DistanceJointEnd GetEndB() const;
+		DistanceJointEnd GetConnectedEnd() const;
 
 		/// <summary>
 		/// Moves the main end's anchor. Only for a rigidbody end: a particle end has no anchor.
 		/// </summary>
 		/// <param name="anchor">The anchor relative to the body's origin.</param>
-		void SetAnchorA(const Math::Vector3& anchor) const;
+		void SetAnchor(const Math::Vector3& anchor) const;
 
 		/// <summary>
 		/// Moves the connected end's anchor. Only for a rigidbody or world end: a particle end has no anchor.
 		/// </summary>
 		/// <param name="anchor">The anchor relative to the body's origin, or in world space for a world end.</param>
-		void SetAnchorB(const Math::Vector3& anchor) const;
+		void SetConnectedAnchor(const Math::Vector3& anchor) const;
 
 		// ---- Parameters ----
 		float GetMinDistance() const;
@@ -68,7 +68,7 @@ namespace Quanta
 		void SetDamping(float damping) const;
 
 		// false: the two ends' bodies don't collide while joined (the whole softbody, for a particle end).
-		void EnableCollision(bool enabled) const;
+		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- State read-outs ----
 

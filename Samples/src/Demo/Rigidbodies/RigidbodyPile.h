@@ -8,29 +8,17 @@
 namespace QuantaRenderer::Demos
 {
 	// Boxes, spheres and capsules dropped through a grid of static pegs into a walled arena.
-	// A broad phase benchmark: every body stays active and the pegs add many static colliders. Each spawn builds the
-	// same scene (fixed seed) and averages its timings over a fixed number of steps, so runs can be compared.
+	// Every body stays active and the pegs add many static colliders. Each spawn builds the same scene (fixed seed).
 	class RigidbodyPile : public PhysicsDemo
 	{
 	public:
 		RigidbodyPile();
 
-		void PostStep(float dt) override;
 		void Submit(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;
 
 	private:
-		// Timings of a benchmark run: sums while it runs, averages once it's done.
-		struct RunStats
-		{
-			int steps = 0;
-			double stepMilliseconds = 0.0;
-			double broadPhaseMilliseconds = 0.0;
-			double updateCollidersMilliseconds = 0.0;
-			double pairs = 0.0;
-		};
-
 		Quanta::ColliderHandle floor;
 		std::vector<Quanta::ColliderHandle> walls;
 		std::vector<Quanta::ColliderHandle> pegs;
@@ -42,21 +30,11 @@ namespace QuantaRenderer::Demos
 		int bodyCount = 15000;
 		int pegGridSize = 0;                          // pegs per side
 
-		RunStats run;
-		bool measuring = false;
-		RunStats lastRun;
-		bool hasLastRun = false;
-		int lastRunBodies = 0;
-		int lastRunPegs = 0;
-
-		// Smoothed, so it's readable.
-		float broadPhaseMilliseconds = 0.0f;
-
 		bool drawBodies = true;
 
 		void SpawnArena();
 
-		// Removes the bodies and pegs, spawns them again from the settings, and starts a benchmark run.
+		// Removes the bodies and pegs, and spawns them again from the settings.
 		void Respawn();
 
 		void SpawnPegs(int gridSize);

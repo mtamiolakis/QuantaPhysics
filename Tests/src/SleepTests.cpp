@@ -56,7 +56,7 @@ TEST_SUITE("Sleeping")
 		ctx.Simulate(5.0f);
 		REQUIRE(ctx.world.IsSleeping(box));
 
-		ctx.world.Remove(ground);
+		ctx.world.RemoveCollider(ground);
 		ctx.Simulate(0.5f);
 
 		CHECK(ctx.Position(box).y < 0.0f);

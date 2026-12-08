@@ -10,18 +10,18 @@
 
 namespace Quanta
 {
-	// The colours every constraint type shares: colour c is one solver stage for all of them.
-	struct SolverColours
+	// The colors every constraint type shares: color c is one solver stage for all of them.
+	struct SolverColors
 	{
 		static constexpr uint32_t kCount = 64;
-		static constexpr uint32_t kSerial = kCount;   // The bucket for constraints that fit no colour, solved serially before the rest.
+		static constexpr uint32_t kSerial = kCount;   // The bucket for constraints that fit no color, solved serially before the rest.
 	};
 
 	// Where a constraint is located:
-	// its colour, its bundle in that colour, and its lane in that bundle.
+	// its color, its bundle in that color, and its lane in that bundle.
 	struct SolverConstraintLocation
 	{
-		uint32_t colour = 0;
+		uint32_t color = 0;
 		uint32_t bundle = kInvalid;
 		uint32_t lane = 0;
 
@@ -49,20 +49,20 @@ namespace Quanta
 			uint32_t id[W];
 		};
 
-		struct Colour
+		struct Color
 		{
 			std::vector<Bundle> bundles;
 			std::vector<LaneOwners> owners;
 		};
 
-		// Adds a constraint to a colour and returns its solver id.
+		// Adds a constraint to a color and returns its solver id.
 		// Args are forwarded to the bundle's add function.
 		template <typename... Args>
-		uint32_t Add(const uint32_t colour, Args&&... args)
+		uint32_t Add(const uint32_t color, Args&&... args)
 		{
-			QT_ASSERT(colour <= SolverColours::kSerial, "Not a colour");
+			QT_ASSERT(color <= SolverColors::kSerial, "Not a color");
 
-			Colour& c = colours[colour];
+			Color& c = colors[color];
 			if (c.bundles.empty() || c.bundles.back().IsFull())
 			{
 				c.bundles.emplace_back();
@@ -76,7 +76,7 @@ namespace Quanta
 			if (id >= locations.size())
 				locations.resize(id + 1);
 
-			locations[id] = { colour, bundle, (uint32_t)lane };
+			locations[id] = { color, bundle, (uint32_t)lane };
 			c.owners[bundle].id[lane] = id;
 			count++;
 			return id;
@@ -90,7 +90,7 @@ namespace Quanta
 			QT_ASSERT(IsUsed(id), "Updating a solver constraint that doesn't exist");
 
 			const SolverConstraintLocation& location = locations[id];
-			colours[location.colour].bundles[location.bundle].SetLane((int)location.lane, std::forward<Args>(args)...);
+			colors[location.color].bundles[location.bundle].SetLane((int)location.lane, std::forward<Args>(args)...);
 		}
 
 		// Removes a constraint. 
@@ -102,16 +102,16 @@ namespace Quanta
 			
 
 			const SolverConstraintLocation location = locations[id];
-			Colour& c = colours[location.colour];
+			Color& c = colors[location.color];
 			Bundle& bundle = c.bundles[location.bundle];
 			const uint32_t lastBundle = (uint32_t)c.bundles.size() - 1;
 
 			// Inside its own bundle: the bundle's last lane fills the hole.
 			const int moved = bundle.RemoveSwapBack((int)location.lane);
 			if (moved >= 0)
-				Moved(c, location.colour, location.bundle, moved, location.lane);
+				Moved(c, location.color, location.bundle, moved, location.lane);
 
-			// A bundle before the last is now one lane short: the colour's last constraint fills it.
+			// A bundle before the last is now one lane short: the color's last constraint fills it.
 			if (location.bundle != lastBundle)
 			{
 				Bundle& last = c.bundles[lastBundle];
@@ -120,7 +120,7 @@ namespace Quanta
 
 				const int toLane = bundle.AddFrom(last, fromLane);
 				c.owners[location.bundle].id[toLane] = movedId;
-				locations[movedId] = { location.colour, location.bundle, (uint32_t)toLane };
+				locations[movedId] = { location.color, location.bundle, (uint32_t)toLane };
 
 				last.RemoveSwapBack(fromLane);   // Its last lane: nothing else moves
 			}
@@ -147,16 +147,16 @@ namespace Quanta
 			return locations[id];
 		}
 
-		Bundle& GetBundle(const uint32_t colour, const uint32_t bundle) { return colours[colour].bundles[bundle]; }
-		const Bundle& GetBundle(const uint32_t colour, const uint32_t bundle) const { return colours[colour].bundles[bundle]; }
+		Bundle& GetBundle(const uint32_t color, const uint32_t bundle) { return colors[color].bundles[bundle]; }
+		const Bundle& GetBundle(const uint32_t color, const uint32_t bundle) const { return colors[color].bundles[bundle]; }
 
-		uint32_t BundleCount(const uint32_t colour) const { return (uint32_t)colours[colour].bundles.size(); }
+		uint32_t BundleCount(const uint32_t color) const { return (uint32_t)colors[color].bundles.size(); }
 		uint32_t ConstraintCount() const { return count; }
 
 		// Removes every constraint. Solver ids start over.
 		void Clear()
 		{
-			for (Colour& c : colours)
+			for (Color& c : colors)
 			{
 				c.bundles.clear();
 				c.owners.clear();
@@ -167,17 +167,17 @@ namespace Quanta
 		}
 
 	private:
-		Colour colours[SolverColours::kCount + 1];   // The last one is the serial bucket
+		Color colors[SolverColors::kCount + 1];   // The last one is the serial bucket
 		std::vector<SolverConstraintLocation> locations;   // SolverId -> Memorylocation
 		Collections::IdPool ids;
 		uint32_t count = 0;
 
 		// The constraint in 'fromLane' of a bundle moved to 'toLane' of the same bundle.
-		void Moved(Colour& c, const uint32_t colour, const uint32_t bundle, const int fromLane, const uint32_t toLane)
+		void Moved(Color& c, const uint32_t color, const uint32_t bundle, const int fromLane, const uint32_t toLane)
 		{
 			const uint32_t movedId = c.owners[bundle].id[fromLane];
 			c.owners[bundle].id[toLane] = movedId;
-			locations[movedId] = { colour, bundle, toLane };
+			locations[movedId] = { color, bundle, toLane };
 		}
 	};
 }

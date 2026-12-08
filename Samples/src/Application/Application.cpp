@@ -121,7 +121,12 @@ namespace QuantaRenderer
 				demo->DrawDebug();
 
 			if (viewSettings.debugView && context.physicsWorld)
+			{
+				// Joints sit inside the bodies: draw them on top.
+				debugRenderer.SetLinesOnTop(viewSettings.debugDraw.view == Quanta::DebugView::Joints);
 				context.physicsWorld->DebugDraw(debugRenderer, viewSettings.debugDraw);
+				debugRenderer.FlushLinesOnTop();
+			}
 
 			DrawSelection();
 			EndMode3D();
@@ -156,13 +161,12 @@ namespace QuantaRenderer
 
 	void Application::DrawSelection() const
 	{
-		const Quanta::PhysicsWorld* world = context.physicsWorld;
-		if (world == nullptr || !context.hasSelection || !world->colliders.ColliderExists(context.selectedCollider))
+		Quanta::PhysicsWorld* world = context.physicsWorld;
+		if (world == nullptr || !context.hasSelection || !world->ColliderExists(context.selectedCollider))
 			return;
 
 		// The selected collider's broad phase bounds.
-		const Quanta::Collider& collider = world->colliders.colliders[context.selectedCollider];
-		DrawBounds(world->broadPhase.GetBounds(collider.broadPhaseProxy), YELLOW);
+		DrawBounds(world->GetColliderRef(context.selectedCollider).GetBounds(), YELLOW);
 	}
 
 	void Application::LoadDemo(int index)

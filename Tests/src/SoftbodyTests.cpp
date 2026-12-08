@@ -15,7 +15,7 @@ namespace
 		SoftbodyDescription desc;
 		const Vector3 corners[4] = { Vector3(0.0f, 0.0f, 0.0f), Vector3(size, 0.0f, 0.0f), Vector3(0.0f, size, 0.0f), Vector3(0.0f, 0.0f, size) };
 		for (const Vector3& c : corners)
-			desc.particles.push_back({ c, 4.0f / mass });
+			desc.particles.push_back({ c, mass / 4.0f });
 
 		const int edges[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 		for (const auto& e : edges)
@@ -31,7 +31,7 @@ namespace
 		SoftbodyDescription desc;
 		desc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
 		for (int i = 0; i < count; i++)
-			desc.particles.push_back({ Vector3(i * spacing, 0.0f, 0.0f), i == 0 ? 0.0f : 1.0f / particleMass });
+			desc.particles.push_back({ Vector3(i * spacing, 0.0f, 0.0f), particleMass, i == 0 });
 		for (int i = 0; i + 1 < count; i++)
 			desc.distanceConstraints.push_back({ i, i + 1, spacing, 0 });
 		return desc;
@@ -39,21 +39,21 @@ namespace
 
 	Vector3 ParticlePosition(TestContext& ctx, SoftbodyHandle body, int index)
 	{
-		return ctx.world.GetReference(body).GetParticleRef(index).GetPosition();
+		return ctx.world.GetSoftbodyRef(body).GetParticleRef(index).GetPosition();
 	}
 
 	Vector3 Centroid(TestContext& ctx, SoftbodyHandle body)
 	{
-		const SoftbodyRef ref = ctx.world.GetReference(body);
+		const SoftbodyRef ref = ctx.world.GetSoftbodyRef(body);
 		Vector3 sum = Vector3::Zero();
-		for (int i = 0; i < ref.ParticleCount(); i++)
+		for (int i = 0; i < ref.GetParticleCount(); i++)
 			sum = sum + ref.GetParticleRef(i).GetPosition();
-		return sum * (1.0f / ref.ParticleCount());
+		return sum * (1.0f / ref.GetParticleCount());
 	}
 
 	Quanta::ColliderHandle AddParticleCollider(TestContext& ctx, SoftbodyHandle body, float radius)
 	{
-		return ctx.world.Add(ColliderDescription(body, ctx.world.Add(SoftbodyParticlesShapeDescription(body, radius))));
+		return ctx.world.AddCollider(ColliderDescription(body, ctx.world.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(body, radius))));
 	}
 }
 
@@ -65,7 +65,7 @@ TEST_SUITE("Softbodies")
 		SoftbodyDescription desc = Tetrahedron(0.5f, 1.0f);
 		desc.particleDamping = 0.0f;
 		const Vector3 spawn(0.0f, 10.0f, 0.0f);
-		const SoftbodyHandle tet = ctx.world.Add(desc, At(spawn));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(desc, At(spawn));
 
 		ctx.Simulate(1.0f);
 
@@ -88,7 +88,7 @@ TEST_SUITE("Softbodies")
 		TestContext ctx;
 		ctx.AddGround();
 		const SoftbodyDescription desc = Tetrahedron(0.5f, 1.0f);
-		const SoftbodyHandle tet = ctx.world.Add(desc, At(Vector3(0.0f, 1.0f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(desc, At(Vector3(0.0f, 1.0f, 0.0f)));
 		constexpr float kRadius = 0.05f;
 		AddParticleCollider(ctx, tet, kRadius);
 
@@ -111,7 +111,7 @@ TEST_SUITE("Softbodies")
 	{
 		TestContext ctx;
 		ctx.AddGround();
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 0.2f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 0.2f, 0.0f)));
 		AddParticleCollider(ctx, tet, 0.05f);
 
 		ctx.Simulate(5.0f);
@@ -125,7 +125,7 @@ TEST_SUITE("Softbodies")
 		constexpr int kCount = 11;
 		constexpr float kSpacing = 0.2f;
 		const Vector3 pin(0.0f, 5.0f, 0.0f);
-		const SoftbodyHandle rope = ctx.world.Add(PinnedRope(kCount, kSpacing, 0.05f), At(pin));
+		const SoftbodyHandle rope = ctx.world.AddSoftbody(PinnedRope(kCount, kSpacing, 0.05f), At(pin));
 
 		ctx.Simulate(3.0f);
 
@@ -146,8 +146,8 @@ TEST_SUITE("Softbodies")
 	{
 		TestContext ctx;
 		const Vector3 pin(0.0f, 5.0f, 0.0f);   // where particle 0 spawns
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(pin));
-		ctx.world.Add(DistanceJointDescription(tet, 0, pin, 0.0f));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(pin));
+		ctx.world.AddDistanceJoint(DistanceJointDescription(tet, 0, pin, 0.0f));
 
 		ctx.Simulate(2.0f);
 
@@ -158,7 +158,7 @@ TEST_SUITE("Softbodies")
 	TEST_CASE("A ray hits a softbody particle")
 	{
 		TestContext ctx(0, TestContext::ZeroGravity());
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3::Zero()));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3::Zero()));
 		AddParticleCollider(ctx, tet, 0.1f);
 		ctx.Step();
 
@@ -167,26 +167,26 @@ TEST_SUITE("Softbodies")
 		REQUIRE(ctx.world.Raycast(Math::Ray(Vector3(0.0f, 3.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 10.0f), LayerMask::All(), false, hit));
 		CHECK(hit.GetColliderOwnerType() == OwnerType::Softbody);
 		CHECK(hit.GetFeature() == ShapeFeature::SoftParticle);
-		CHECK(hit.GetParticleIndex() == 2);
+		CHECK(hit.GetShapeParticleIndex() == 2);
 		CHECK(hit.distance == doctest::Approx(3.0f - 0.5f - 0.1f).epsilon(1e-3));
 	}
 
 	TEST_CASE("Removing a softbody removes its colliders and joints")
 	{
 		TestContext ctx;
-		const SoftbodyHandle tet = ctx.world.Add(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 5.0f, 0.0f)));
+		const SoftbodyHandle tet = ctx.world.AddSoftbody(Tetrahedron(0.5f, 1.0f), At(Vector3(0.0f, 5.0f, 0.0f)));
 		const ColliderHandle collider = AddParticleCollider(ctx, tet, 0.05f);
-		ctx.world.Add(DistanceJointDescription(tet, 0, Vector3(0.0f, 5.0f, 0.0f), 0.0f));
+		ctx.world.AddDistanceJoint(DistanceJointDescription(tet, 0, Vector3(0.0f, 5.0f, 0.0f), 0.0f));
 		ctx.Step();
 		REQUIRE(ctx.world.GetSoftbodyCount() == 1);
 		REQUIRE(ctx.world.GetJointCount() == 1);
 
-		ctx.world.Remove(tet);
+		ctx.world.RemoveSoftbody(tet);
 		ctx.Step();
 
 		CHECK(ctx.world.GetSoftbodyCount() == 0);
 		CHECK(ctx.world.GetJointCount() == 0);
-		CHECK_FALSE(ctx.world.GetReference(collider).IsValid());
-		CHECK_FALSE(ctx.world.GetReference(tet).IsValid());
+		CHECK_FALSE(ctx.world.GetColliderRef(collider).IsValid());
+		CHECK_FALSE(ctx.world.GetSoftbodyRef(tet).IsValid());
 	}
 }

@@ -25,9 +25,9 @@ namespace QuantaRenderer::Demos
 		// Bucket: a floor and two walls.
 		statics.push_back(Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kBucketWidth, 2.0f));
 
-		const ShapeHandle wall = physicsWorld.Add(BoxDescription(Math::Vector3(0.5f, kWallHeight, 2.0f)));
+		const ShapeHandle wall = physicsWorld.AddBoxShape(BoxDescription(Math::Vector3(0.5f, kWallHeight, 2.0f)));
 		for (const float x : { -0.5f * kBucketWidth, 0.5f * kBucketWidth })
-			statics.push_back(physicsWorld.Add(ColliderDescription(wall, Math::Pose(Math::Vector3(x, 0.5f * kWallHeight, 0.0f), Math::Quaternion::Identity()))));
+			statics.push_back(physicsWorld.AddCollider(ColliderDescription(wall, Math::Pose(Math::Vector3(x, 0.5f * kWallHeight, 0.0f), Math::Quaternion::Identity()))));
 
 		// Shapes in the XY plane: no motion along Z, no turning about X or Y.
 		MotionLocks plane;
@@ -50,7 +50,7 @@ namespace QuantaRenderer::Demos
 				default: body = Utilities::SpawnCapsule(&physicsWorld, pose, 0.25f, 0.6f); break;
 				}
 
-				physicsWorld.GetReference(body).SetMotionLocks(plane);
+				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(plane);
 				planeBodies.push_back(body);
 			}
 		}
@@ -65,7 +65,7 @@ namespace QuantaRenderer::Demos
 			const RigidbodyHandle body = Utilities::SpawnUnitCube(&physicsWorld, pose);
 
 			if (i > 0)
-				physicsWorld.GetReference(body).SetMotionLocks(MotionLocks::FromBits(1u << (i - 1)));
+				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(MotionLocks::FromBits(1u << (i - 1)));
 
 			shelfBodies.push_back(body);
 			shelfLabels.push_back(names[i]);
@@ -84,7 +84,7 @@ namespace QuantaRenderer::Demos
 		{
 			SubmitRigidbodyColliderShapes(list, shelfBodies[i], i == 0 ? SKYBLUE : ORANGE);
 
-			Quanta::Math::Vector3 position = physicsWorld.GetReference(shelfBodies[i]).GetPosition();
+			Quanta::Math::Vector3 position = physicsWorld.GetRigidbodyRef(shelfBodies[i]).GetPosition();
 			position.y += 1.0f;
 			SubmitLabel(list, position, shelfLabels[i], WHITE);
 		}
