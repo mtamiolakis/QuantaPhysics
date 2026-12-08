@@ -633,6 +633,22 @@ namespace Quanta
 		physicsWorld->MarkToWake(handle);
 	}
 
+	void ParticleRef::MovePinned(const Math::Vector3& target, const float dt) const
+	{
+		QT_ASSERT(Validation::IsFinite(target), "The target must be finite");
+		QT_ASSERT(dt > 0.0f, "The time step must be positive");
+		QT_ASSERT(!IsValid() || IsPinned(), "MovePinned needs a pinned particle");
+
+		if (!IsValid() || !IsPinned() || dt <= 0.0f)
+			return;
+
+		Softbody& body = GetParticleBody();
+		body.vel[index] = (target - body.particles[index].pos) * (1.0f / dt);
+		body.collidersDirty = true;
+
+		physicsWorld->MarkToWake(handle);
+	}
+
 	void ParticleRef::ApplyForce(const Math::Vector3& force, bool wake) const
 	{
 		QT_ASSERT(Validation::IsFinite(force), "The force must be finite");
