@@ -46,7 +46,7 @@ namespace Quanta
 
 	bool ForceFieldRef::IsValid() const
 	{
-		return physicsWorld != nullptr && physicsWorld->FieldExists(handle);
+		return physicsWorld != nullptr && physicsWorld->ForceFieldExists(handle);
 	}
 
 	ForceFieldHandle ForceFieldRef::GetHandle() const

@@ -43,7 +43,7 @@ namespace QuantaRenderer::Demos
 
 		// Ball
 		rigidbodies.push_back(Utilities::SpawnSphere(&physicsWorld, qm::Pose({ 0.0f, 1.0f, 0.0f }, qm::Quaternion::Identity()), 0.7f));
-		physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1]).SetMass(5.0f);
+		physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1]).SetMass(5.0f);
 
 		Quanta::Math::Pose spawnPose = kClothSpawnPose;
 
@@ -85,7 +85,7 @@ namespace QuantaRenderer::Demos
 			{
 				Mesh& mesh = surfaceMeshModels[i].meshes[m];
 
-				clothEmbeddings[i][m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), cloths[i], physicsWorld.softbodies);
+				clothEmbeddings[i][m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), physicsWorld.GetSoftbodyRef(cloths[i]));
 				SmoothShade(mesh);
 
 				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -149,13 +149,13 @@ namespace QuantaRenderer::Demos
 			clothDesc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;
 			clothDesc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
 			clothDesc.physicsMaterials[0].tetrahedronVolumeConstraintCompliance = 0.0f;
-			auto cloth = physicsWorld.Add(clothDesc, spawnPose);
+			auto cloth = physicsWorld.AddSoftbody(clothDesc, spawnPose);
 			cloths.push_back(cloth);
 
 			// 4. Collision
-			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, true)); // More stable
-			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.03f, true, true));
-			physicsWorld.Add(ColliderDescription(cloth, clothShape));
+			const ShapeHandle clothShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(cloth, 0.07f, true)); // More stable
+			//const ShapeHandle clothShape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.03f, true, true));
+			physicsWorld.AddCollider(ColliderDescription(cloth, clothShape));
 		}
 
 		UnloadModel(simulationModel);

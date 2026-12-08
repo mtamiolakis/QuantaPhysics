@@ -102,13 +102,13 @@ namespace QuantaRenderer::Demos
 		// Remove whichever body is there now. Removing a softbody also removes its collider.
 		if (hasBox)
 		{
-			physicsWorld.Remove(box);
+			physicsWorld.RemoveRigidbody(box);
 			hasBox = false;
 		}
 
 		if (hasBall)
 		{
-			physicsWorld.Remove(ball);
+			physicsWorld.RemoveSoftbody(ball);
 			hasBall = false;
 		}
 
@@ -135,9 +135,9 @@ namespace QuantaRenderer::Demos
 		desc.SetMass(mass);
 		desc.SetKinematic(true);
 
-		box = physicsWorld.Add(desc, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
-		physicsWorld.Add(ColliderDescription(box, physicsWorld.Add(shape), Math::Pose::Identity()));
-		physicsWorld.GetReference(box).SetAngularVelocity(kBoxAngularVelocity);
+		box = physicsWorld.AddRigidbody(desc, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
+		physicsWorld.AddCollider(ColliderDescription(box, physicsWorld.AddBoxShape(shape), Math::Pose::Identity()));
+		physicsWorld.GetRigidbodyRef(box).SetAngularVelocity(kBoxAngularVelocity);
 
 		hasBox = true;
 	}
@@ -146,11 +146,11 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		ball = physicsWorld.Add(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
+		ball = physicsWorld.AddSoftbody(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
 
-		ballShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(ball, 0.085f));
+		ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, 0.085f));
 
-		ballCollider = physicsWorld.Add(ColliderDescription(ball, ballShape));
+		ballCollider = physicsWorld.AddCollider(ColliderDescription(ball, ballShape));
 
 		hasBall = true;
 	}
@@ -163,33 +163,33 @@ namespace QuantaRenderer::Demos
 			return;
 
 		// A softbody has one collider: replace it with one of the new type.
-		physicsWorld.Remove(ballCollider);
-		physicsWorld.Remove(ballShape);
+		physicsWorld.RemoveCollider(ballCollider);
+		physicsWorld.RemoveShape(ballShape);
 
 		const float particleRadius = 0.085f;
 		const float triangleThickness = 0.01f;
 
 		if (type == 0)
 		{
-			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, particleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, particleRadius));
 		}
 		else if (type == 1)
 		{
-			auto bodyRef = physicsWorld.GetReference(ball);
+			auto bodyRef = physicsWorld.GetSoftbodyRef(ball);
 
 			std::vector<uint32_t> surfTri;
 			bodyRef.ComputeSurfaceTriangles(surfTri);
 			std::vector<uint32_t> surfPart;
 			bodyRef.ComputeTriangleParticles(surfTri, surfPart);
 
-			ballShape = physicsWorld.Add(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart, particleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart, particleRadius));
 		}
 		else if (type == 2)
 		{
-			ballShape = physicsWorld.Add(Quanta::SoftbodyTrianglesShapeDescription(ball, triangleThickness));
+			ballShape = physicsWorld.AddSoftbodyTrianglesShape(Quanta::SoftbodyTrianglesShapeDescription(ball, triangleThickness));
 		}
 
-		ballCollider = physicsWorld.Add(Quanta::ColliderDescription(ball, ballShape));
+		ballCollider = physicsWorld.AddCollider(Quanta::ColliderDescription(ball, ballShape));
 	}
 
 	void Shapecasts::Update()

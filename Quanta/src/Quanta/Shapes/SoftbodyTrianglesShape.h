@@ -140,11 +140,10 @@ namespace Quanta
 
 			// The particles the triangles use, and each one's place among them.
 			core.vertices.clear();
-			Utilities::ComputeTriangleParticles(bodyTriangles, view.positions.size, core.vertices);
+			Utilities::ComputeTriangleParticles(bodyTriangles, view.positions.Size(), core.vertices);
 
-			std::vector<uint32_t> vertexOf(view.positions.size, UINT32_MAX);
-			for (uint32_t v = 0; v < (uint32_t)core.vertices.size(); v++)
-				vertexOf[core.vertices[v]] = v;
+			core.BuildPointOfParticle(view.positions.Size());
+			const std::vector<uint32_t>& vertexOf = core.pointOfParticle;
 
 			triangles.resize(bodyTriangles.size());
 			for (size_t i = 0; i < bodyTriangles.size(); i++)
@@ -190,7 +189,7 @@ namespace Quanta
 			for (size_t i = 0; i + 2 < current.size(); i += 3)
 				existing.insert(TriangleKey(current[i], current[i + 1], current[i + 2]));
 
-			const uint32_t particleCount = (uint32_t)view.positions.size;
+			const uint32_t particleCount = (uint32_t)view.positions.Size();
 			uint32_t added = 0;
 			for (int i = 0; i + 2 < particleTriples.Size(); i += 3)
 			{
@@ -260,6 +259,7 @@ namespace Quanta
 		{
 			core.collider = ColliderHandle();
 			core.vertices.clear();  core.vertices.shrink_to_fit();
+			core.pointOfParticle.clear();  core.pointOfParticle.shrink_to_fit();
 			core.packed.clear();    core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			triangles.clear();      triangles.shrink_to_fit();
@@ -321,7 +321,7 @@ namespace Quanta
 		const Math::Vector3& PointPosition(uint32_t point) const { return core.packed[point]; }
 		// Where the point was at the start of the last substep. Valid after Prepare.
 		const Math::Vector3& PointPreviousPosition(uint32_t point) const { return core.packedPrevious[point]; }
-		uint32_t PointParticle(uint32_t point) const { return core.vertices[point]; }   // The body's particle index
+		uint32_t PointSoftbodyParticle(uint32_t point) const { return core.vertices[point]; }   // The softbody particle index of a shape particle (point)
 
 		// How far a point may move this step, and where it may be without its radius. Valid after Prepare.
 		float PointMotion(uint32_t point) const { return core.pointMotion[point]; }
@@ -355,7 +355,7 @@ namespace Quanta
 		// Triangles.
 		uint32_t TriangleCount() const { return (uint32_t)(triangles.size() / 3); }
 
-		// A triangle's corners, as points (PointPosition / PointParticle).
+		// A triangle's corners, as points (PointPosition / PointSoftbodyParticle).
 		void TriangleCorners(uint32_t triangle, uint32_t& v0, uint32_t& v1, uint32_t& v2) const
 		{
 			v0 = triangles[3 * triangle];
@@ -404,7 +404,7 @@ namespace Quanta
 		}
 
 		// The body's particle indices of a triangle's corners.
-		void TriangleParticles(uint32_t triangle, uint32_t& p0, uint32_t& p1, uint32_t& p2) const
+		void TriangleSoftbodyParticles(uint32_t triangle, uint32_t& p0, uint32_t& p1, uint32_t& p2) const
 		{
 			p0 = core.vertices[triangles[3 * triangle]];
 			p1 = core.vertices[triangles[3 * triangle + 1]];

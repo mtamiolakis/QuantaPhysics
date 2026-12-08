@@ -13,7 +13,7 @@ namespace
 	float SlideDistance(float friction)
 	{
 		TestContext ctx;
-		const SurfaceMaterialHandle material = ctx.world.Add(SurfaceMaterialDescription(friction, friction, 0.0f, 0.0f));
+		const SurfaceMaterialHandle material = ctx.world.AddSurfaceMaterial(SurfaceMaterialDescription(friction, friction, 0.0f, 0.0f));
 
 		const Quaternion tilt = Quaternion::Euler(0.0f, 0.0f, 20.0f);
 		ctx.AddStaticBox(At(Vector3::Zero(), tilt), Vector3(20.0f, 1.0f, 20.0f), material);
@@ -31,7 +31,7 @@ namespace
 	float BounceHeight(float restitution)
 	{
 		TestContext ctx;
-		const SurfaceMaterialHandle material = ctx.world.Add(SurfaceMaterialDescription(0.5f, 0.5f, restitution, 0.0f));
+		const SurfaceMaterialHandle material = ctx.world.AddSurfaceMaterial(SurfaceMaterialDescription(0.5f, 0.5f, restitution, 0.0f));
 		ctx.AddGround(material);
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 3.0f, 0.0f), 0.5f, 1.0f, material);
 

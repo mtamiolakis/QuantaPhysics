@@ -262,8 +262,8 @@ namespace Quanta
 					const ContactConstraintHandle handle = contactCollection.Add(stream.constraints[i]);
 					const ColliderPair pair = stream.pairs[i];
 					
-					const bool events = colliders.GetInternalCollider(pair.First()).GetEnableContactEvents() ||
-						colliders.GetInternalCollider(pair.Second()).GetEnableContactEvents();
+					const bool events = colliders.GetInternalCollider(pair.First()).AreContactEventsEnabled() ||
+						colliders.GetInternalCollider(pair.Second()).AreContactEventsEnabled();
 
 					EnsureHandle(handle);
 					constraintToPair[handle] = pair;
@@ -610,7 +610,7 @@ namespace Quanta
 
 				EnsureHandle(handle);
 				constraintToPair[handle] = pair;
-				constraintToPairFlags[handle] = (a.GetEnableContactEvents() || b.GetEnableContactEvents()) ? EventsEnabled : 0;
+				constraintToPairFlags[handle] = (a.AreContactEventsEnabled() || b.AreContactEventsEnabled()) ? EventsEnabled : 0;
 				pairToConstraint.emplace(pair, handle);
 			}
 

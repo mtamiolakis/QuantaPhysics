@@ -17,6 +17,7 @@ namespace Quanta
 	struct JointHandle;
 	struct BodyActivity;
 	struct FluidFlow;
+	struct RigidbodyForces;
 
 	class QUANTA_API RigidbodyRef
 	{
@@ -30,6 +31,9 @@ namespace Quanta
 		// Recomputes whatever is automatic from the colliders, then writes the mass and inertia into the solver's state.
 		void UpdateMassProperties() const;
 
+		// The forces to add to, or nullptr when the call should be ignored: kinematic, or asleep without 'wake'.
+		RigidbodyForces* GetForcesToAdd(bool wake) const;
+
 	public:
 		RigidbodyRef();
 
@@ -41,7 +45,7 @@ namespace Quanta
 
 		bool IsKinematic() const;
 
-		void SetIsKinematic(bool enabled) const;
+		void SetKinematic(bool enabled) const;
 
 		// Kinematic bodies only: sets the velocities that move the body to the target pose over the next step of dt.
 		// The velocities are kept afterwards, so call it every step while the body should follow a path.
@@ -59,7 +63,7 @@ namespace Quanta
 		// The centre of mass in world space.
 		Math::Vector3 GetWorldCenterOfMass() const;
 
-		bool GetIsAutomaticCenterOfMassEnabled() const;
+		bool IsAutomaticCenterOfMass() const;
 
 		// true: the centre of mass follows the colliders (recomputed now, and whenever they change).
 		// false: the current centre is kept as a custom one; nothing moves.
@@ -74,7 +78,7 @@ namespace Quanta
 		// The inertia about the centre of mass (kg m^2, the mass included), diagonal in the returned rotation (relative to the body's origin).
 		InertiaTensor GetInertiaTensor() const;
 
-		bool GetIsAutomaticInertiaTensorEnabled() const;
+		bool IsAutomaticInertiaTensor() const;
 
 		// true: the inertia follows the colliders and the mass (recomputed now, and whenever they change).
 		// false: the current inertia is kept as a custom one.

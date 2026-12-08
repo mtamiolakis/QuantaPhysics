@@ -33,12 +33,12 @@ namespace Quanta
 			flags = (uint8_t)((flags & ~0b00011111) | (layer & 0b00011111));
 		}
 
-		bool GetIsTrigger() const
+		bool IsTrigger() const
 		{
 			return (bool)(flags & 0b00100000);
 		}
 
-		void SetIsTrigger(bool isTrigger)
+		void SetTrigger(bool isTrigger)
 		{
 			if (isTrigger)
 				flags |= 0b00100000;
@@ -46,12 +46,12 @@ namespace Quanta
 				flags &= ~0b00100000;
 		}
 
-		bool GetEnableTriggerEvents() const
+		bool AreTriggerEventsEnabled() const
 		{
 			return (bool)(flags & 0b01000000);
 		}
 
-		void SetEnableTriggerEvents(bool enable)
+		void SetTriggerEventsEnabled(bool enable)
 		{
 			if (enable)
 				flags |= 0b01000000;
@@ -59,12 +59,12 @@ namespace Quanta
 				flags &= ~0b01000000;
 		}
 
-		bool GetEnableContactEvents() const
+		bool AreContactEventsEnabled() const
 		{
 			return (bool)(flags & 0b10000000);
 		}
 
-		void SetEnableContactEvents(bool enable)
+		void SetContactEventsEnabled(bool enable)
 		{
 			if (enable)
 				flags |= 0b10000000;

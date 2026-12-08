@@ -114,21 +114,20 @@ namespace Quanta::Utilities
 		}
 
 		// Called to update the mesh vertices from the simulation.
-		void Deform(Math::Vector3* vertices, const SoftbodyHandle handle, const SoftbodyCollection& softbodies) const
+		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody) const
 		{
-			const Softbody& body = softbodies.GetInternalSoftbody(handle);
-
+			auto particlesPos = softbody.GetParticlePositions();
 			for (int i = 0; i < bindings.size(); i++)
 			{
 				const TetEmbeddedVertex& binding = bindings[i];
 
-				const Particle& a = body.particles[binding.a];
-				const Particle& b = body.particles[binding.b];
-				const Particle& c = body.particles[binding.c];
-				const Particle& d = body.particles[binding.d];
+				const Quanta::Math::Vector3& a = particlesPos[binding.a];
+				const Quanta::Math::Vector3& b = particlesPos[binding.b];
+				const Quanta::Math::Vector3& c = particlesPos[binding.c];
+				const Quanta::Math::Vector3& d = particlesPos[binding.d];
 
 				// v = wa * a + wb * b + wc * c + wd * d
-				vertices[i] = binding.wa * a.pos + binding.wb * b.pos + binding.wc * c.pos + binding.wd * d.pos;
+				vertices[i] = binding.wa * a + binding.wb * b + binding.wc * c + binding.wd * d;
 			}
 		}
 	};

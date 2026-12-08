@@ -67,7 +67,7 @@ TEST_SUITE("Rigidbody motion")
 	{
 		TestContext ctx;
 		const RigidbodyHandle body = ctx.AddBox(Vector3(0.0f, 5.0f, 0.0f), Vector3::One());
-		ctx.Body(body).SetIsKinematic(true);
+		ctx.Body(body).SetKinematic(true);
 		ctx.Body(body).SetLinearVelocity(Vector3(1.0f, 0.0f, 0.0f));
 
 		ctx.Simulate(1.0f);

@@ -73,7 +73,7 @@ namespace Quanta::SoftKernels
 		const float queryGrow = shapeB.GetRadius() + ctx.margin;
 
 		const Vector3& pB = shapeB.PointPosition(k);
-		const uint32_t particleB = shapeB.PointParticle(k);
+		const uint32_t particleB = shapeB.PointSoftbodyParticle(k);
 
 		Math::Bounds query = shapeB.SweptPathBounds(k);
 		query.min -= queryGrow;
@@ -81,7 +81,7 @@ namespace Quanta::SoftKernels
 
 		shapeA.QueryPoints(query, [&](uint32_t point)
 			{
-				const uint32_t particleA = shapeA.PointParticle(point);
+				const uint32_t particleA = shapeA.PointSoftbodyParticle(point);
 
 				if (self)
 				{
@@ -150,8 +150,8 @@ namespace Quanta::SoftKernels
 
 		const float segmentMotion = std::max(segs.PointMotion(v0), segs.PointMotion(v1));
 
-		const uint32_t particle0 = segs.PointParticle(v0);
-		const uint32_t particle1 = segs.PointParticle(v1);
+		const uint32_t particle0 = segs.PointSoftbodyParticle(v0);
+		const uint32_t particle1 = segs.PointSoftbodyParticle(v1);
 		const float invLengthSqr = 1.0f / lengthSqr;
 
 		points.QueryPoints(query, [&](uint32_t point)
@@ -200,7 +200,7 @@ namespace Quanta::SoftKernels
 					normal = d / length;
 				}
 
-				ctx.writer.WriteParticleSegment(ctx, pointsHandle, points.PointParticle(point), segsHandle, s, particle0, particle1, t, normal, distance);
+				ctx.writer.WriteParticleSegment(ctx, pointsHandle, points.PointSoftbodyParticle(point), segsHandle, s, particle0, particle1, t, normal, distance);
 			});
 	}
 
@@ -251,7 +251,7 @@ namespace Quanta::SoftKernels
 		const float thickness = points.GetRadius() + tris.GetRadius();
 		const float grow = thickness + ctx.margin;
 
-		const uint32_t particle = points.PointParticle(point);
+		const uint32_t particle = points.PointSoftbodyParticle(point);
 		const Vector3& p = points.PointPosition(point);
 		const Vector3& pPrevious = points.PointPreviousPosition(point);
 		const float pointMotion = points.PointMotion(point);
@@ -269,7 +269,7 @@ namespace Quanta::SoftKernels
 				uint32_t v0, v1, v2;
 				tris.TriangleCorners(t, v0, v1, v2);
 
-				const uint32_t i0 = tris.PointParticle(v0), i1 = tris.PointParticle(v1), i2 = tris.PointParticle(v2);
+				const uint32_t i0 = tris.PointSoftbodyParticle(v0), i1 = tris.PointSoftbodyParticle(v1), i2 = tris.PointSoftbodyParticle(v2);
 
 				if (selfNeighbors)
 				{
@@ -373,7 +373,7 @@ namespace Quanta::SoftKernels
 				if (!Collide(ctx.narrowCtx.shapes, rigid.shape, rigidPose, p, radius, ctx.margin + rigidMotion + soft.PointMotion(point), hit))
 					return;
 
-				ctx.writer.WriteParticleRigid(ctx, softHandle, soft.PointParticle(point), radius, rigid, hit);
+				ctx.writer.WriteParticleRigid(ctx, softHandle, soft.PointSoftbodyParticle(point), radius, rigid, hit);
 			});
 	}
 
@@ -466,7 +466,7 @@ namespace Quanta::SoftKernels
 							hits[shallowest] = hit;
 					});
 
-				const uint32_t particle = soft.PointParticle(point);
+				const uint32_t particle = soft.PointSoftbodyParticle(point);
 
 				for (int h = 0; h < hitCount; h++)
 				{
@@ -608,7 +608,7 @@ namespace Quanta::SoftKernels
 						return true;
 					});
 
-				const uint32_t corners[3] = { soft.PointParticle(v0), soft.PointParticle(v1), soft.PointParticle(v2) };
+				const uint32_t corners[3] = { soft.PointSoftbodyParticle(v0), soft.PointSoftbodyParticle(v1), soft.PointSoftbodyParticle(v2) };
 
 				for (int h = 0; h < hitCount; h++)
 				{
@@ -671,7 +671,7 @@ namespace Quanta::SoftKernels
 					if (hit.bar.x > kVertex || hit.bar.y > kVertex || hit.bar.z > kVertex)
 						continue;
 
-					const uint32_t corners[3] = { soft.PointParticle(v0), soft.PointParticle(v1), soft.PointParticle(v2) };
+					const uint32_t corners[3] = { soft.PointSoftbodyParticle(v0), soft.PointSoftbodyParticle(v1), soft.PointSoftbodyParticle(v2) };
 					ctx.writer.WriteTriangleRigid(ctx, softHandle, t, corners, thickness, rigid, hit);
 				}
 
@@ -792,8 +792,8 @@ namespace Quanta::SoftKernels
 						}
 					});
 
-				const uint32_t particle0 = soft.PointParticle(v0);
-				const uint32_t particle1 = soft.PointParticle(v1);
+				const uint32_t particle0 = soft.PointSoftbodyParticle(v0);
+				const uint32_t particle1 = soft.PointSoftbodyParticle(v1);
 				const float invLengthSqr = 1.0f / (length * length);
 
 				for (int h = 0; h < hitCount; h++)
@@ -869,7 +869,7 @@ namespace Quanta::SoftKernels
 					if (t < kEnd || t > 1.0f - kEnd)
 						continue;
 
-					ctx.writer.WriteSegmentRigid(ctx, softHandle, s, soft.PointParticle(v0), soft.PointParticle(v1), t, radius, rigid, hit);
+					ctx.writer.WriteSegmentRigid(ctx, softHandle, s, soft.PointSoftbodyParticle(v0), soft.PointSoftbodyParticle(v1), t, radius, rigid, hit);
 				}
 
 				return true;
@@ -905,8 +905,8 @@ namespace Quanta::SoftKernels
 
 		const float motionA = std::max(shapeA.PointMotion(a0), shapeA.PointMotion(a1));
 
-		const uint32_t particleA0 = shapeA.PointParticle(a0);
-		const uint32_t particleA1 = shapeA.PointParticle(a1);
+		const uint32_t particleA0 = shapeA.PointSoftbodyParticle(a0);
+		const uint32_t particleA1 = shapeA.PointSoftbodyParticle(a1);
 
 		shapeB.QuerySegments(query, [&](uint32_t segmentB)
 			{
@@ -964,7 +964,7 @@ namespace Quanta::SoftKernels
 				}
 
 				ctx.writer.WriteSegmentSegment(ctx, handleA, segmentA, particleA0, particleA1, s,
-					handleB, segmentB, shapeB.PointParticle(b0), shapeB.PointParticle(b1), t, normal, distance);
+					handleB, segmentB, shapeB.PointSoftbodyParticle(b0), shapeB.PointSoftbodyParticle(b1), t, normal, distance);
 				return true;
 			});
 	}
@@ -1031,8 +1031,8 @@ namespace Quanta::SoftKernels
 					if (point == v0 || point == v1)
 						return true;
 
-					const uint32_t particle = shape.PointParticle(point);
-					return neighbors.AreNeighbors(particle, shape.PointParticle(v0)) || neighbors.AreNeighbors(particle, shape.PointParticle(v1));
+					const uint32_t particle = shape.PointSoftbodyParticle(point);
+					return neighbors.AreNeighbors(particle, shape.PointSoftbodyParticle(v0)) || neighbors.AreNeighbors(particle, shape.PointSoftbodyParticle(v1));
 				});
 
 			// Against the other segments: each pair once, and not two that share a particle.

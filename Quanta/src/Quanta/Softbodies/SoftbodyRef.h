@@ -4,6 +4,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Collections/Span.h>
+#include <Quanta/Collections/StridedSpan.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
 #include <Quanta/ActivityManager/BodyActivity.h>
@@ -50,13 +51,36 @@ namespace Quanta
 
 		bool IsValid() const;
 
+		/// <summary>
+		/// Gets if the particle is pinned in place.
+		/// </summary>
+		/// <returns>true if particle is pinned, false otherwise.</returns>
 		bool IsPinned() const;
 
-		// Use 0 for pinning the particle in place.
-		void SetInvMass(float invMass) const;
+		/// <summary>
+		/// Pins/Unpins a particle.
+		/// Pinning stops the particle where it is. 
+		/// Unpinning gives it back its mass and keeps its velocity.
+		/// </summary>
+		/// <param name="pinned">set to true to pin, false to unpin.</param>
+		void SetPinned(bool pinned) const;
 
-		float GetInvMass() const;
+		/// <summary>
+		/// Gets the mass the particle has.
+		/// </summary>
+		/// <returns>the particle's mass.</returns>
+		float GetMass() const;
 
+		/// <summary>
+		/// Changes the mass of the particle.
+		/// </summary>
+		/// <param name="mass">The new mass of the particle.</param>
+		void SetMass(float mass) const;
+
+		/// <summary>
+		/// Gets the particle's position.
+		/// </summary>
+		/// <returns>the particle's position.</returns>
 		Math::Vector3 GetPosition() const;
 
 		// Moves the particle at the given 'position'. Queries see the new position after the next step.
@@ -245,6 +269,8 @@ namespace Quanta
 
 	class QUANTA_API SoftbodyRef
 	{
+		friend class ParticleRef;
+
 	private:
 		SoftbodyHandle handle;
 		PhysicsWorld* physicsWorld;
@@ -252,6 +278,9 @@ namespace Quanta
 		Softbody& GetInternalBody() const;
 
 		BodyActivity& GetInternalActivity() const;
+
+		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
+		bool AcceptsForce(bool wake) const;
 
 	public:
 		SoftbodyRef();
@@ -280,17 +309,17 @@ namespace Quanta
 		// To follow a pose: transform = newPose * oldPose.Inverse().
 		void MovePinnedParticles(Collections::Span<uint32_t> particles, const Math::Pose& transform, float dt) const;
 
-		int ParticleCount() const;
+		int GetParticleCount() const;
 
-		int DistanceConstraintCount() const;
+		int GetDistanceConstraintCount() const;
 
-		int TetrahedronVolumeConstraintCount() const;
+		int GetTetrahedronVolumeConstraintCount() const;
 
-		int DihedralBendConstraintCount() const;
+		int GetDihedralBendConstraintCount() const;
 
-		int SegmentBendConstraintCount() const;
+		int GetSegmentBendConstraintCount() const;
 
-		int TetrahedronElasticityConstraintCount() const;
+		int GetTetrahedronElasticityConstraintCount() const;
 
 		// --- Sleeping ---
 
@@ -312,29 +341,9 @@ namespace Quanta
 		// Sets the time this body's particles must be under the threshold in order to become a sleep candidate.
 		void SetSleepTime(float sleepTime) const;
 
-		// Used to get the internal particle array (current positions and inverse masses).
-		// Particles here may be reordered to increase performance.
-		// Use the GetParticleRef(int) function to get a particle
-		// based on the initial index of it.
-		const Particle* GetInternalParticles() const;
-
-		// Used to get the internal particle positions array.
-		// Particles here may be reordered to increase performance.
-		// Use the GetParticleRef(int) function to get a particle
-		// based on the initial index of it.
-		const Math::Vector3* GetInternalPrevParticlePositions() const;
-
-		// Used to get the internal distance constraint array.
-		// Distance Constraints here may be reordered to increase performance.
-		// Use the GetDistanceConstraintRef(int) function to get a distance constraint
-		// based on the initial index of it.
-		const DistanceConstraint* GetInternalDistanceConstraints() const;
-
-		// Used to get the internal volume constraint array.
-		// Volume Constraints here may be reordered to increase performance.
-		// Use the GetTetrahedronVolumeConstraintRef(int) function to get a volume constraint
-		// based on the initial index of it.
-		const TetrahedronVolumeConstraint* GetInternalTetrahedronVolumeConstraints() const;
+		// The particle positions (world space), in the description's order.
+		// Valid until the next step, or until the body is removed, put to sleep or woken.
+		Collections::StridedSpan<Math::Vector3> GetParticlePositions() const;
 
 		/// <summary>
 		/// Gets a reference to a particle.

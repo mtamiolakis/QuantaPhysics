@@ -50,7 +50,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 2.5f, 5.0f };
 		Application::context.cameraView.target = { 0.0f, 0.8f, 0.0f };
 
-		staticColliders.push_back(physicsWorld.GetReference(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
+		staticColliders.push_back(physicsWorld.GetColliderRef(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
 
 		SpawnSoftbody();
 		SpawnCloth();
@@ -71,7 +71,7 @@ namespace QuantaRenderer::Demos
 		if (Utilities::SpawnSkinnedSoftbody(physicsWorld, kSoftbodyPath, kSoftbodyMeshPath, .5f, 1.0f, qm::Pose({ 0.0f, 1.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, softbody))
 		{
 			softbodies.push_back(softbody);
-			physicsWorld.GetReference(physicsWorld.GetReference(softbody.body).GetAttachedColliders()[0]).SetEnableContactEvents(true);
+			physicsWorld.GetColliderRef(physicsWorld.GetSoftbodyRef(softbody.body).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
 		}
 	}
 
@@ -87,7 +87,7 @@ namespace QuantaRenderer::Demos
 
 		if (Utilities::SpawnSkinnedCloth(physicsWorld, kClothPath, kClothMeshPath, 1.0f, qm::Pose({ 0.0f, 2.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, cloth, options))
 		{
-			physicsWorld.GetReference(cloth.collider).SetEnableContactEvents(true);
+			physicsWorld.GetColliderRef(cloth.collider).SetContactEventsEnabled(true);
 			cloths.push_back(cloth);
 		}
 	}
@@ -96,9 +96,9 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 		
-		rigidbodies.push_back(physicsWorld.GetReference(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
-		physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
-		physicsWorld.GetReference(physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetEnableContactEvents(true);
+		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
+		physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
+		physicsWorld.GetColliderRef(physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
 	}
 
 	void ContactEventsDemo::PostStep(float)
@@ -149,7 +149,7 @@ namespace QuantaRenderer::Demos
 			bool isTouchingBody = false;
 			bool isTouchingStatic = false;
 
-			auto sbRef = physicsWorld.GetReference(sb.body);
+			auto sbRef = physicsWorld.GetSoftbodyRef(sb.body);
 
 			for (auto col : sbRef.GetAttachedColliders())
 			{
@@ -179,7 +179,7 @@ namespace QuantaRenderer::Demos
 			bool isTouchingBody = false;
 			bool isTouchingStatic = false;
 
-			auto sbRef = physicsWorld.GetReference(sb.body);
+			auto sbRef = physicsWorld.GetSoftbodyRef(sb.body);
 
 			for (auto col : sbRef.GetAttachedColliders())
 			{

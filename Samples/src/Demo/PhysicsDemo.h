@@ -212,7 +212,7 @@ namespace QuantaRenderer::Demos
 				return;
 
 			if (GrabStillHeld())
-				physicsWorld.Remove(grabJoint);
+				physicsWorld.RemoveJoint(grabJoint);
 
 			ForgetGrab();
 		}
@@ -238,38 +238,75 @@ namespace QuantaRenderer::Demos
 		mutable std::vector<Quanta::Math::Vector3> softPointNormals;   // Scratch: area-weighted normal per shape point
 
 		// Each face as a fan of triangles with the face's normal, so it's drawn flat shaded.
-		static void BuildHullMesh(const Quanta::ConvexHull& hull, Mesh& mesh)
+		static void BuildHullMesh(const Quanta::ConvexHullShapeRef& hull, Mesh& mesh)
 		{
 			int triangleCount = 0;
-			for (const uint16_t first : hull.faceEdges)
-			{
-				int count = 0;
-				uint16_t e = first;
-				do
-				{
-					count++;
-					e = hull.edges[e].next;
-				} while (e != first);
-
-				triangleCount += count - 2;
-			}
+			for (int f = 0; f < hull.GetFaceCount(); f++)
+				triangleCount += hull.GetFaceVertexCount(f) - 2;
 
 			mesh.triangleCount = triangleCount;
 			mesh.vertexCount = 3 * triangleCount;
-
-			// raylib frees these with its own allocator when the mesh is unloaded.
 			mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 			mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 
+			int face[256];
 			int written = 0;
-			for (int f = 0; f < hull.FaceCount(); f++)
+			for (int f = 0; f < hull.GetFaceCount(); f++)
 			{
-				const Quanta::Math::Vector3& normal = hull.planes[f].normal;
-				const uint16_t first = hull.faceEdges[f];
+				const Quanta::Math::Vector3 normal = hull.GetFaceNormal(f);
+				const int count = hull.GetFaceVertices(f, face, 256);
 
-				for (uint16_t e = hull.edges[first].next; hull.edges[e].next != first; e = hull.edges[e].next)
+				// Fan from the first corner.
+				for (int i = 1; i + 1 < count; i++)
 				{
-					const Quanta::Math::Vector3 corners[3] = { hull.EdgeStart(first), hull.EdgeStart(e), hull.EdgeStart(hull.edges[e].next) };
+					const Quanta::Math::Vector3 corners[3] = { hull.GetVertex(face[0]), hull.GetVertex(face[i]), hull.GetVertex(face[i + 1]) };
+					for (int k = 0; k < 3; k++)
+					{
+						float* v = mesh.vertices + 9 * written + 3 * k;
+						float* n = mesh.normals + 9 * written + 3 * k;
+						v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+						n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
+					}
+					written++;
+				}
+			}
+		}
+
+		// A shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
+		const Mesh& GetColliderMesh(Quanta::ShapeHandle shapeHandle)
+		{
+			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
+			if (found != colliderMeshes.end())
+				return found->second;
+
+			Mesh mesh = {};
+
+			if (shapeHandle.GetShapeType() == Quanta::ShapeType::ConvexHull)
+			{
+				BuildHullMesh(physicsWorld.GetConvexHullShapeRef(shapeHandle), mesh);
+				UploadMesh(&mesh, false);
+				return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
+			}
+
+			if (shapeHandle.GetShapeType() == Quanta::ShapeType::TriangleMesh)
+			{
+				Quanta::TriangleMeshShapeRef shape = physicsWorld.GetTriangleMeshShapeRef(shapeHandle);
+
+				int triangleCount = shape.GetTriangleCount();
+
+				mesh.triangleCount = triangleCount;
+				mesh.vertexCount = 3 * triangleCount;
+
+				// raylib frees these with its own allocator when the mesh is unloaded.
+				mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+				int written = 0;
+				for (int t = 0; t < triangleCount; t++)
+				{
+					Quanta::Math::Vector3 corners[3];
+					shape.GetTriangle(t, corners[0], corners[1], corners[2]);
+					const Quanta::Math::Vector3 normal = shape.GetTriangleNormal(t);
 
 					for (int k = 0; k < 3; k++)
 					{
@@ -282,67 +319,47 @@ namespace QuantaRenderer::Demos
 					written++;
 				}
 			}
-		}
 
-		// A non-convex shape as a raylib mesh: unindexed (no 16-bit index limit) and flat shaded.
-		const Mesh& GetColliderMesh(Quanta::ShapeHandle shapeHandle) const
-		{
-			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
-			if (found != colliderMeshes.end())
-				return found->second;
-
-			Mesh mesh = {};
-
-			if (shapeHandle.GetShapeType() == Quanta::ShapeType::ConvexHull)
+			if (shapeHandle.GetShapeType() == Quanta::ShapeType::HeightField)
 			{
-				BuildHullMesh(physicsWorld.shapes.Get<Quanta::ConvexHull>(shapeHandle), mesh);
-				UploadMesh(&mesh, false);
-				return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
-			}
+				Quanta::HeightFieldShapeRef shape = physicsWorld.GetHeightFieldShapeRef(shapeHandle);
 
-			physicsWorld.shapes.VisitNonConvex(shapeHandle, [&](const auto& shape)
+				int triangleCount = 0;
+				for (int t = 0; t < shape.GetTriangleCount(); t++)
+					triangleCount += shape.HasTriangle(t) ? 1 : 0;
+
+				mesh.triangleCount = triangleCount;
+				mesh.vertexCount = 3 * triangleCount;
+
+				// raylib frees these with its own allocator when the mesh is unloaded.
+				mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+
+				int written = 0;
+				for (int t = 0; t < triangleCount; t++)
 				{
-					int triangleCount = 0;
-					for (uint32_t t = 0; t < shape.TriangleCount(); t++)
-						triangleCount += shape.HasTriangle(t) ? 1 : 0;
+					if (!shape.HasTriangle(t))
+						continue;
 
-					mesh.triangleCount = triangleCount;
-					mesh.vertexCount = 3 * triangleCount;
+					Quanta::Math::Vector3 corners[3];
+					shape.GetTriangle(t, corners[0], corners[1], corners[2]);
+					const Quanta::Math::Vector3 normal = shape.GetTriangleNormal(t);
 
-					// raylib frees these with its own allocator when the mesh is unloaded.
-					mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
-					mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
+					for (int k = 0; k < 3; k++)
 
-					int written = 0;
-					for (uint32_t t = 0; t < shape.TriangleCount(); t++)
 					{
-						if (!shape.HasTriangle(t))
-							continue;
+						float* v = mesh.vertices + 9 * written + 3 * k;
+						float* n = mesh.normals + 9 * written + 3 * k;
 
-						Quanta::Math::Vector3 corners[3];
-						shape.GetTriangle(t, corners[0], corners[1], corners[2]);
-						const Quanta::Math::Vector3 normal = shape.TriangleNormal(t);
-
-						for (int k = 0; k < 3; k++)
-						{
-							float* v = mesh.vertices + 9 * written + 3 * k;
-							float* n = mesh.normals + 9 * written + 3 * k;
-
-							v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
-							n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
-						}
-						written++;
+						v[0] = corners[k].x; v[1] = corners[k].y; v[2] = corners[k].z;
+						n[0] = normal.x;     n[1] = normal.y;     n[2] = normal.z;
 					}
-				});
+					written++;
+				}
+			}
 
 			UploadMesh(&mesh, false);
 			return colliderMeshes.emplace(shapeHandle.GetRawValue(), mesh).first->second;
-		}
-
-		// The current particles of the softbody a collider belongs to.
-		const std::vector<Quanta::Particle>& SoftParticles(const Quanta::Collider& collider) const
-		{
-			return physicsWorld.softbodies.GetInternalSoftbody(collider.owner.GetOwnerHandle()).particles;
 		}
 
 		// A low poly capsule from a to b: the capsule's y axis turned onto the segment.
@@ -365,16 +382,17 @@ namespace QuantaRenderer::Demos
 		// A softbody triangles shape as a flat shaded mesh in world space, rewritten every frame. Built again only when
 		// its triangle count changes. Drawn as the collision surface: each triangle moved out by the thickness along its normal.
 		// Double-sided shapes get each triangle twice: the back one reversed, moved the other way, with a flipped normal.
-		const Mesh& UpdateSoftTriangleMesh(const Quanta::Collider& collider) const
+		const Mesh& UpdateSoftTriangleMesh(const Quanta::ShapeHandle shapeHandle)
 		{
-			const auto& shape = physicsWorld.shapes.Get<Quanta::SoftbodyTrianglesShape>(collider.shape);
-			const std::vector<Quanta::Particle>& particles = SoftParticles(collider);
-			const int triangleCount = (int)shape.TriangleCount();
+			auto shape = physicsWorld.GetSoftbodyTrianglesShapeRef(shapeHandle);
+			auto particlesPos = shape.GetParticlePositions();
+
+			const int triangleCount = (int)shape.GetTriangleCount();
 			const bool doubleSided = shape.IsDoubleSided();
 			const int drawnCount = doubleSided ? 2 * triangleCount : triangleCount;
 			const float thickness = shape.GetRadius();
 
-			Mesh& mesh = softMeshes[collider.shape.GetRawValue()];
+			Mesh& mesh = softMeshes[shapeHandle.GetRawValue()];
 			if (mesh.triangleCount != drawnCount)
 			{
 				if (mesh.vboId != nullptr)
@@ -405,15 +423,15 @@ namespace QuantaRenderer::Demos
 
 			// Each point's normal: the sum of its triangles' area-weighted normals. Moving every corner along its point's
 			// normal keeps neighbouring triangles joined, where moving each triangle along its own normal leaves gaps at folds.
-			softPointNormals.assign(shape.PointCount(), Quanta::Math::Vector3(0.0f, 0.0f, 0.0f));
+			softPointNormals.assign(shape.GetParticleCount(), Quanta::Math::Vector3(0.0f, 0.0f, 0.0f));
 			for (int t = 0; t < triangleCount; t++)
 			{
-				uint32_t v0, v1, v2;
-				shape.TriangleCorners((uint32_t)t, v0, v1, v2);
+				int v0, v1, v2;
+				shape.GetTriangleParticles(t, v0, v1, v2);
 
-				const Quanta::Math::Vector3& a = particles[shape.PointParticle(v0)].pos;
-				const Quanta::Math::Vector3& b = particles[shape.PointParticle(v1)].pos;
-				const Quanta::Math::Vector3& c = particles[shape.PointParticle(v2)].pos;
+				const Quanta::Math::Vector3& a = particlesPos[v0];
+				const Quanta::Math::Vector3& b = particlesPos[v1];
+				const Quanta::Math::Vector3& c = particlesPos[v2];
 
 				const Quanta::Math::Vector3 cross = Quanta::Math::Vector3::Cross(b - a, c - a);
 				softPointNormals[v0] += cross;
@@ -429,12 +447,12 @@ namespace QuantaRenderer::Demos
 
 			for (int t = 0; t < triangleCount; t++)
 			{
-				uint32_t v0, v1, v2;
-				shape.TriangleCorners((uint32_t)t, v0, v1, v2);
+				int v0, v1, v2;
+				shape.GetTriangleParticles(t, v0, v1, v2);
 
 				const Quanta::Math::Vector3 corners[3] =
 				{
-					particles[shape.PointParticle(v0)].pos, particles[shape.PointParticle(v1)].pos, particles[shape.PointParticle(v2)].pos
+					particlesPos[v0], particlesPos[v1], particlesPos[v2]
 				};
 
 				Quanta::Math::Vector3 normal = Quanta::Math::Vector3::Cross(corners[1] - corners[0], corners[2] - corners[0]);
@@ -495,36 +513,37 @@ namespace QuantaRenderer::Demos
 			return MatrixMultiply(MatrixMultiply(s, r), t);
 		}
 
-		void SubmitColliderShape(RenderList& list, Quanta::ColliderHandle colliderHandle , Color color) const
+		void SubmitColliderShape(RenderList& list, Quanta::ColliderHandle colliderHandle , Color color)
 		{
-			const Quanta::Math::Pose& pose = physicsWorld.colliders.worldPose[colliderHandle];
-			const Quanta::Collider& collider = physicsWorld.colliders.colliders[colliderHandle];
+			auto colliderRef = physicsWorld.GetColliderRef(colliderHandle);
+			const Quanta::Math::Pose& pose = colliderRef.GetWorldPose();
+			auto shapeHandle = colliderRef.GetShape();
 
-			switch (collider.shape.GetShapeType())
+			switch (shapeHandle.GetShapeType())
 			{
-			case Quanta::ShapeType::Box:
-			{
-				const Quanta::Box& shape = physicsWorld.shapes.Get<Quanta::Box>(collider.shape);
-
-				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, 2.0f * shape.halfExtents), color });
-				break;
-			}
 			case Quanta::ShapeType::Sphere:
 			{
-				const Quanta::Sphere& shape = physicsWorld.shapes.Get<Quanta::Sphere>(collider.shape);
+				const Quanta::SphereShapeRef shape = physicsWorld.GetSphereShapeRef(shapeHandle);
 
-				list.shapes.push_back({ ShapeKind::Sphere, PoseToMatrix(pose, { shape.radius, shape.radius, shape.radius }), color });
+				list.shapes.push_back({ ShapeKind::Sphere, PoseToMatrix(pose, { shape.GetRadius(), shape.GetRadius(), shape.GetRadius() }), color});
 				break;
 			}
 			case Quanta::ShapeType::Capsule:
 			{
-				const Quanta::Capsule& shape = physicsWorld.shapes.Get<Quanta::Capsule>(collider.shape);
+				const Quanta::CapsuleShapeRef shape = physicsWorld.GetCapsuleShapeRef(shapeHandle);
 
 				// The pose only: the renderer builds the capsule from its radius and length.
 				ShapeItem item = { ShapeKind::Capsule, PoseToMatrix(pose, Quanta::Math::Vector3(1.0f, 1.0f, 1.0f)), color };
-				item.radius = shape.radius;
-				item.halfHeight = shape.halfHeight;
+				item.radius = shape.GetRadius();
+				item.halfHeight = shape.GetHeight() * .5f;
 				list.shapes.push_back(item);
+				break;
+			}
+			case Quanta::ShapeType::Box:
+			{
+				const Quanta::BoxShapeRef shape = physicsWorld.GetBoxShapeRef(shapeHandle);
+
+				list.shapes.push_back({ ShapeKind::Box, PoseToMatrix(pose, shape.GetExtents()), color });
 				break;
 			}
 			case Quanta::ShapeType::ConvexHull:
@@ -532,7 +551,7 @@ namespace QuantaRenderer::Demos
 			case Quanta::ShapeType::HeightField:
 			{
 				// Built and uploaded the first time it's drawn, then reused.
-				const Mesh& mesh = GetColliderMesh(collider.shape);
+				const Mesh& mesh = GetColliderMesh(shapeHandle);
 				list.meshes.push_back({ &mesh, PoseToMatrix(pose, Quanta::Math::Vector3(1.0f, 1.0f, 1.0f)), color });
 				// TODO: If we later remove and re-add triangle shapes on a demo, we must make sure to clear the mesh from the map,
 				// otherwise, the old mesh will be drawn for the new handles.
@@ -540,13 +559,13 @@ namespace QuantaRenderer::Demos
 			}
 			case Quanta::ShapeType::SoftbodyParticles:
 			{
-				const auto& shape = physicsWorld.shapes.Get<Quanta::SoftbodyParticlesShape>(collider.shape);
-				const std::vector<Quanta::Particle>& particles = SoftParticles(collider);
+				const Quanta::SoftbodyParticlesShapeRef shape = physicsWorld.GetSoftbodyParticlesShapeRef(shapeHandle);
+				auto particlesPos = shape.GetParticlePositions();
 				const float r = shape.GetRadius();
 
-				for (uint32_t p = 0; p < shape.PointCount(); p++)
+				for (int p = 0; p < shape.GetParticleCount(); p++)
 				{
-					ShapeItem item = { ShapeKind::Sphere, PoseToMatrix(Quanta::Math::Pose(particles[shape.PointParticle(p)].pos, Quanta::Math::Quaternion::Identity()),{ r, r, r }), color };
+					ShapeItem item = { ShapeKind::Sphere, PoseToMatrix(Quanta::Math::Pose(particlesPos[p], Quanta::Math::Quaternion::Identity()),{ r, r, r }), color };
 					item.lowPoly = true;
 					list.shapes.push_back(item);
 				}
@@ -554,29 +573,29 @@ namespace QuantaRenderer::Demos
 			}
 			case Quanta::ShapeType::SoftbodySegments:
 			{
-				const auto& shape = physicsWorld.shapes.Get<Quanta::SoftbodySegmentsShape>(collider.shape);
-				const std::vector<Quanta::Particle>& particles = SoftParticles(collider);
+				const Quanta::SoftbodySegmentsShapeRef shape = physicsWorld.GetSoftbodySegmentsShapeRef(shapeHandle);
+				auto particlesPos = shape.GetParticlePositions();
 
-				for (uint32_t s = 0; s < shape.SegmentCount(); s++)
+				for (int s = 0; s < shape.GetSegmentCount(); s++)
 				{
-					uint32_t v0, v1;
-					shape.SegmentEnds(s, v0, v1);
-					const Quanta::Math::Vector3 a = particles[shape.PointParticle(v0)].pos;
-					const Quanta::Math::Vector3 b = particles[shape.PointParticle(v1)].pos;
+					int v0, v1;
+					shape.GetSegmentParticles(s, v0, v1);
+					const Quanta::Math::Vector3 b = particlesPos[v1];
+					const Quanta::Math::Vector3 a = particlesPos[v0];
 					list.shapes.push_back(SegmentCapsule(a, b, shape.GetRadius(), color));
 				}
 				break;
 			}
 			case Quanta::ShapeType::SoftbodyTriangles:
 			{
-				const Mesh& mesh = UpdateSoftTriangleMesh(collider);
+				const Mesh& mesh = UpdateSoftTriangleMesh(shapeHandle);
 				list.meshes.push_back({ &mesh, MatrixIdentity(), color });   // Already in world space
 				break;
 			}
 			}
 		}
 
-		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color) const
+		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color)
 		{
 			const auto colliders = physicsWorld.GetAttachedColliders(rbHandle);
 			for (auto collider : colliders)
@@ -585,7 +604,7 @@ namespace QuantaRenderer::Demos
 			}
 		}
 
-		void SubmitSoftbodyColliderShapes(RenderList& list, Quanta::SoftbodyHandle sbHandle, Color color) const
+		void SubmitSoftbodyColliderShapes(RenderList& list, Quanta::SoftbodyHandle sbHandle, Color color)
 		{
 			const auto colliders = physicsWorld.GetAttachedColliders(sbHandle);
 			for (auto collider : colliders)
@@ -642,7 +661,7 @@ namespace QuantaRenderer::Demos
 			{
 				// Kinematic bodies don't respond to joints.
 				const RigidbodyHandle body = hit.GetRigidbody();
-				const RigidbodyRef bodyRef = physicsWorld.GetReference(body);
+				const RigidbodyRef bodyRef = physicsWorld.GetRigidbodyRef(body);
 				if (bodyRef.IsKinematic())
 					return false;
 
@@ -650,7 +669,7 @@ namespace QuantaRenderer::Demos
 
 				DistanceJointDescription desc(body, grabAnchor, point, 0.0f);
 				desc.compliance = grabCompliance;
-				grabJoint = physicsWorld.Add(desc);
+				grabJoint = physicsWorld.AddDistanceJoint(desc);
 				grabbedRigidbody = body;
 			}
 			else if (hit.GetColliderOwnerType() == OwnerType::Softbody)
@@ -662,7 +681,7 @@ namespace QuantaRenderer::Demos
 
 				DistanceJointDescription desc(body, particle, point, 0.0f);
 				desc.compliance = grabCompliance;
-				grabJoint = physicsWorld.Add(desc);
+				grabJoint = physicsWorld.AddDistanceJoint(desc);
 				grabbedSoftbody = body;
 				grabbedParticle = particle;
 			}
@@ -680,17 +699,17 @@ namespace QuantaRenderer::Demos
 		// The particle nearest to 'point' that isn't pinned (inverse mass 0), or -1.
 		int NearestFreeParticle(Quanta::SoftbodyHandle body, const Quanta::Math::Vector3& point)
 		{
-			const Quanta::SoftbodyRef bodyRef = physicsWorld.GetReference(body);
-			const Quanta::Particle* particles = bodyRef.GetInternalParticles();
+			const Quanta::SoftbodyRef bodyRef = physicsWorld.GetSoftbodyRef(body);
+			const Quanta::Collections::StridedSpan particlesPos = bodyRef.GetParticlePositions();
 
 			int nearest = -1;
 			float nearestDistanceSqr = std::numeric_limits<float>::max();
-			for (int i = 0; i < bodyRef.ParticleCount(); i++)
+			for (int i = 0; i < bodyRef.GetParticleCount(); i++)
 			{
-				if (particles[i].invMass == 0.0f)
+				if (bodyRef.GetParticleRef(i).IsPinned())
 					continue;
 
-				const float distanceSqr = (particles[i].pos - point).LengthSqr();
+				const float distanceSqr = (particlesPos[i] - point).LengthSqr();
 				if (distanceSqr < nearestDistanceSqr)
 				{
 					nearestDistanceSqr = distanceSqr;
@@ -702,24 +721,26 @@ namespace QuantaRenderer::Demos
 		}
 
 		// False once the demo removed the held body: removing a body removes its joints, our handle with them.
-		bool GrabStillHeld() const
+		bool GrabStillHeld()
 		{
-			const std::vector<Quanta::JointHandle>* joints = nullptr;
+			Quanta::Collections::Span<Quanta::JointHandle> joints;
 
 			if (grabbedRigidbody.IsValid())
 			{
-				if (!physicsWorld.rigidbodies.RigidbodyExists(grabbedRigidbody))
+				if (!physicsWorld.RigidbodyExists(grabbedRigidbody))
 					return false;
-				joints = &physicsWorld.rigidbodies.GetAttachedJoints(grabbedRigidbody);
+				Quanta::RigidbodyRef rbRef = physicsWorld.GetRigidbodyRef(grabbedRigidbody);
+				joints = rbRef.GetAttachedJoints();
 			}
 			else
 			{
-				if (!physicsWorld.softbodies.SoftbodyExists(grabbedSoftbody))
+				if (!physicsWorld.SoftbodyExists(grabbedSoftbody))
 					return false;
-				joints = &physicsWorld.softbodies.GetAttachedJoints(grabbedSoftbody);
+				Quanta::SoftbodyRef sbRef = physicsWorld.GetSoftbodyRef(grabbedSoftbody);
+				joints = sbRef.GetAttachedJoints();
 			}
 
-			return std::find(joints->begin(), joints->end(), grabJoint) != joints->end();
+			return std::find(joints.begin(), joints.end(), grabJoint) != joints.end();
 		}
 
 		void ForgetGrab()
@@ -747,15 +768,15 @@ namespace QuantaRenderer::Demos
 				ray.position.z + grabDistance * ray.direction.z);
 
 			// The constructor puts the world in end B.
-			physicsWorld.GetJointReference<Quanta::DistanceJointRef>(grabJoint).SetAnchorB(grabTarget);
+			physicsWorld.GetDistanceJointRef(grabJoint).SetConnectedAnchor(grabTarget);
 		}
 
 		Quanta::Math::Vector3 GrabbedPoint()
 		{
 			if (grabbedRigidbody.IsValid())
-				return physicsWorld.GetReference(grabbedRigidbody).GetPose().LocalToWorld(grabAnchor);
+				return physicsWorld.GetRigidbodyRef(grabbedRigidbody).GetPose().LocalToWorld(grabAnchor);
 
-			return physicsWorld.GetReference(grabbedSoftbody).GetInternalParticles()[grabbedParticle].pos;
+			return physicsWorld.GetSoftbodyRef(grabbedSoftbody).GetParticleRef(grabbedParticle).GetPosition();
 		}
 
 		void DrawGrab()

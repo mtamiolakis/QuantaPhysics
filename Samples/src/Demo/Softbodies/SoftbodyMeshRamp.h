@@ -41,13 +41,8 @@ namespace QuantaRenderer::Demos
 
 		std::vector<Instance> instances;
 
-		// Spawn settings.
-		float startX = 14.0f;               // where along the ramp (x): its ends are at +-16 m
-		float startZ = 0.5f;                // across the ramp, 0 to 1
-
 		bool showRamp = true;
 		bool showRenderMesh = true;
-		bool showSimulationMesh = false;
 		bool showActiveEdges = false;
 
 		// Imports the torus's tetrahedral mesh and binds its surface mesh to it.

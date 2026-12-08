@@ -26,7 +26,7 @@ namespace QuantaRenderer::Demos
 		// Floor
 		// Add material first, set Combine Mode to Maximum so that only the ball's value (>0) affects the result
 		const SurfaceMaterialDescription floorMatDesc(0.0f, 0.0f, 0.0f, 0.0f, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum);
-		const SurfaceMaterialHandle floorMatHandle = physicsWorld.Add(floorMatDesc);
+		const SurfaceMaterialHandle floorMatHandle = physicsWorld.AddSurfaceMaterial(floorMatDesc);
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize, 0, floorMatHandle);
 
 		// Balls
@@ -37,12 +37,12 @@ namespace QuantaRenderer::Demos
 		{
 			// Add material first
 			const SurfaceMaterialDescription matDesc(1.0f, 1.0f, 0.0f, rollingResistance);
-			const SurfaceMaterialHandle matHandle = physicsWorld.Add(matDesc);
+			const SurfaceMaterialHandle matHandle = physicsWorld.AddSurfaceMaterial(matDesc);
 
 			RigidbodyHandle ball = Utilities::SpawnSphere(&physicsWorld, Math::Pose(pos, Math::Quaternion::Identity()), kBallRadius, 0, matHandle);
 
 			// Give initial speed.
-			RigidbodyRef ballRef = physicsWorld.GetReference(ball);
+			RigidbodyRef ballRef = physicsWorld.GetRigidbodyRef(ball);
 
 			ballRef.SetAngularVelocity(kInitialAngularVelocity);
 

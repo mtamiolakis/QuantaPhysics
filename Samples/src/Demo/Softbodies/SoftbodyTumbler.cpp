@@ -121,11 +121,11 @@ namespace QuantaRenderer::Demos
 		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
-		drum = physicsWorld.Add(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
+		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
 
 		auto addBox = [&](const qm::Vector3& size, const qm::Pose& localPose, ::Color color, bool drawn)
 			{
-				const ColliderHandle collider = physicsWorld.Add(ColliderDescription(drum, physicsWorld.Add(BoxDescription(size)), localPose));
+				const ColliderHandle collider = physicsWorld.AddCollider(ColliderDescription(drum, physicsWorld.AddBoxShape(BoxDescription(size)), localPose));
 				if (drawn)
 					drumParts.push_back({ collider, color });
 			};
@@ -154,17 +154,17 @@ namespace QuantaRenderer::Demos
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
 		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
-		const qm::Pose drumFrame = physicsWorld.GetReference(drum).GetPose().WorldToLocal(worldFrame);
+		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
-		drumHinge = physicsWorld.Add(hinge);
+		drumHinge = physicsWorld.AddHingeJoint(hinge);
 
 		ApplyMotor();
 	}
 
 	void SoftbodyTumbler::ApplyMotor()
 	{
-		const Quanta::HingeJointRef hinge = physicsWorld.GetJointReference<Quanta::HingeJointRef>(drumHinge);
+		const Quanta::HingeJointRef hinge = physicsWorld.GetHingeJointRef(drumHinge);
 
 		if (motorOn)
 			hinge.SetMotorVelocity(drumSpeed, motorMaxTorque);
@@ -274,32 +274,32 @@ namespace QuantaRenderer::Demos
 
 		Instance instance = {};
 		instance.type = typeIndex;
-		instance.body = physicsWorld.Add(type.desc, qm::Pose(origin, rotation));
+		instance.body = physicsWorld.AddSoftbody(type.desc, qm::Pose(origin, rotation));
 
 		const ShapeType shapeType = collisionType == 0 || collisionType == 1 ? ShapeType::SoftbodyParticles : ShapeType::SoftbodyTriangles;
 		const float radius = contactRadius;
 
 		if (collisionType == 0)
 		{
-			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, radius));
 		}
 		else if (collisionType == 1)
 		{
-			auto bodyRef = physicsWorld.GetReference(instance.body);
+			auto bodyRef = physicsWorld.GetSoftbodyRef(instance.body);
 			std::vector<uint32_t> shapeTris;
 			bodyRef.ComputeSurfaceTriangles(shapeTris);
 
 			std::vector<uint32_t> shapePart;
 			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
 
-			instance.shape = physicsWorld.Add(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
 		}
 		else
 		{
-			instance.shape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, radius));
 		}
 
-		physicsWorld.Add(ColliderDescription(instance.body, instance.shape));
+		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
 		// The vertices are overwritten from the particles every frame, so they aren't scaled here.
@@ -315,8 +315,8 @@ namespace QuantaRenderer::Demos
 		// Removing a softbody also removes its collider.
 		for (Instance& instance : instances)
 		{
-			physicsWorld.Remove(instance.body);
-			physicsWorld.Remove(instance.shape);
+			physicsWorld.RemoveSoftbody(instance.body);
+			physicsWorld.RemoveShape(instance.shape);
 			UnloadModel(instance.model);
 		}
 
@@ -344,7 +344,7 @@ namespace QuantaRenderer::Demos
 			{
 				Mesh& mesh = instance.model.meshes[m];
 
-				type.embeddings[m].Deform(reinterpret_cast<qm::Vector3*>(mesh.vertices), instance.body, physicsWorld.softbodies);
+				type.embeddings[m].Deform(reinterpret_cast<qm::Vector3*>(mesh.vertices), physicsWorld.GetSoftbodyRef(instance.body));
 				SmoothShade(mesh);
 
 				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -352,24 +352,6 @@ namespace QuantaRenderer::Demos
 
 				list.meshes.push_back({ &mesh, MatrixIdentity(), kTypes[instance.type].color });
 			}
-		}
-	}
-
-	void SoftbodyTumbler::DrawDemoDebug()
-	{
-		if (!showSimulationMesh)
-			return;
-
-		for (const Instance& instance : instances)
-		{
-			const Quanta::SoftbodyRef ref = physicsWorld.GetReference(instance.body);
-
-			const Quanta::Particle* particles = ref.GetInternalParticles();
-			const Quanta::DistanceConstraint* edges = ref.GetInternalDistanceConstraints();
-			const int edgeCount = ref.DistanceConstraintCount();
-
-			for (int i = 0; i < edgeCount; i++)
-				DrawLine3D(ToRaylibVector(particles[edges[i].a].pos), ToRaylibVector(particles[edges[i].b].pos), Fade(SKYBLUE, 0.6f));
 		}
 	}
 
@@ -427,7 +409,7 @@ namespace QuantaRenderer::Demos
 		ImGui::SeparatorText("Benchmark");
 		int particles = 0;
 		for (const Instance& instance : instances)
-			particles += physicsWorld.GetReference(instance.body).ParticleCount();
+			particles += physicsWorld.GetSoftbodyRef(instance.body).GetParticleCount();
 		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.GetWorldOptions().solverSubsteps);
 		ImGui::Text("Step: %.2f ms", StepMilliseconds());
 		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
@@ -446,11 +428,10 @@ namespace QuantaRenderer::Demos
 		if (motorChanged)
 			ApplyMotor();
 
-		const Quanta::HingeJointRef hinge = physicsWorld.GetJointReference<Quanta::HingeJointRef>(drumHinge);
+		const Quanta::HingeJointRef hinge = physicsWorld.GetHingeJointRef(drumHinge);
 		ImGui::Text("Drum speed: %.2f rad/s (%.0f rpm)", hinge.GetAngularVelocity(), hinge.GetAngularVelocity() * 60.0f / (2.0f * kPi));
 
 		ImGui::SeparatorText("Visualization Options");
 		ImGui::Checkbox("Show Render Mesh", &showRenderMesh);
-		ImGui::Checkbox("Show Simulation Mesh", &showSimulationMesh);
 	}
 }

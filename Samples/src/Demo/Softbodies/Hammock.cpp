@@ -51,7 +51,7 @@ namespace QuantaRenderer::Demos
 		for (int i = 0; i < 3; i++)
 		{
 			rigidbodies.push_back(Utilities::SpawnSphere(&physicsWorld, qm::Pose(spawnPos, qm::Quaternion::Identity()), 0.3f));
-			physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1]).SetMass(0.5f);
+			physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1]).SetMass(0.5f);
 			spawnPos.y += 0.7f;
 		}
 
@@ -66,7 +66,7 @@ namespace QuantaRenderer::Demos
 		for (int i = 0; i < 3; i++)
 		{
 			rigidbodies.push_back(Utilities::SpawnCube(&physicsWorld, qm::Pose(spawnPos, qm::Quaternion::Identity()), { 0.5f, .5f, .5f }));
-			physicsWorld.GetReference(rigidbodies[rigidbodies.size() - 1]).SetMass(0.5f);
+			physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1]).SetMass(0.5f);
 			spawnPos.y += 0.7f;
 		}
 
@@ -125,7 +125,7 @@ namespace QuantaRenderer::Demos
 			{
 				Mesh& mesh = surfaceMeshModels[i].meshes[m];
 
-				clothEmbeddings[i][m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), cloths[i], physicsWorld.softbodies);
+				clothEmbeddings[i][m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), physicsWorld.GetSoftbodyRef(cloths[i]));
 				SmoothShade(mesh);
 
 				UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -197,13 +197,13 @@ namespace QuantaRenderer::Demos
 			clothDesc.physicsMaterials[0].dihedralBendConstraintCompliance = 250.0f;
 			clothDesc.physicsMaterials[0].distanceConstraintCompliance = 0.0f;
 			clothDesc.physicsMaterials[0].tetrahedronVolumeConstraintCompliance = 0.0f;
-			auto cloth = physicsWorld.Add(clothDesc, spawnPose);
+			auto cloth = physicsWorld.AddSoftbody(clothDesc, spawnPose);
 			cloths.push_back(cloth);
 
 			// 4. Collision
-			//const ShapeHandle clothShape = physicsWorld.Add(SoftbodyParticlesShapeDescription(cloth, 0.07f, false));
-			const ShapeHandle clothShape = physicsWorld.Add(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false, true));
-			physicsWorld.Add(ColliderDescription(cloth, clothShape));
+			//const ShapeHandle clothShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(cloth, 0.07f, false));
+			const ShapeHandle clothShape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(cloth, clothTriangles, 0.02f, false, true));
+			physicsWorld.AddCollider(ColliderDescription(cloth, clothShape));
 		}
 
 		UnloadModel(simulationModel);

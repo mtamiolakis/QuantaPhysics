@@ -13,7 +13,7 @@ namespace QuantaRenderer::UI
 				color = Quanta::Color::FromFloats(v[0], v[1], v[2], v[3]);
 		}
 
-		const char* const kViewNames[] = { "Colliders", "Activity", "Velocity", "Mass", "Bounds", "Material", "Softbody material", "Layer", "Body" };
+		const char* const kViewNames[] = { "Colliders", "Activity", "Velocity", "Mass", "Bounds", "Material", "Softbody material", "Layer", "Body", "Joints" };
 	}
 
 	void ViewPanel::DrawContent(ApplicationContext& context)
@@ -66,6 +66,8 @@ namespace QuantaRenderer::UI
 			ImGui::SliderFloat("Max speed", &s.maxSpeed, 0.1f, 100.0f, "%.1f m/s", ImGuiSliderFlags_Logarithmic);
 		if (s.view == Quanta::DebugView::Mass)
 			ImGui::SliderFloat("Max mass", &s.maxMass, 0.1f, 1000.0f, "%.1f kg", ImGuiSliderFlags_Logarithmic);
+		if (s.view == Quanta::DebugView::Joints)
+			ImGui::SliderFloat("Joint size", &s.jointSize, 0.05f, 2.0f, "%.2f m", ImGuiSliderFlags_Logarithmic);
 
 		if (ImGui::TreeNode("Colors"))
 		{
@@ -83,6 +85,11 @@ namespace QuantaRenderer::UI
 			EditColor("Cold", c.cold);
 			EditColor("Hot", c.hot);
 			EditColor("Neutral", c.neutral);
+			EditColor("Joint link", c.jointLink);
+			EditColor("Joint axis", c.jointAxis);
+			EditColor("Joint limit", c.jointLimit);
+			EditColor("Joint current", c.jointCurrent);
+			EditColor("Joint motor", c.jointMotor);
 
 			if (ImGui::Button("Reset colors"))
 				c = Quanta::DebugColors();

@@ -129,15 +129,15 @@ namespace QuantaRenderer::Demos
 		desc.SetMass(mass);
 		desc.SetKinematic(kinematic);
 
-		const RigidbodyHandle body = physicsWorld.Add(desc, pose);
-		physicsWorld.Add(ColliderDescription(body, physicsWorld.Add(shape), Math::Pose::Identity()));
+		const RigidbodyHandle body = physicsWorld.AddRigidbody(desc, pose);
+		physicsWorld.AddCollider(ColliderDescription(body, Utilities::AddShape(&physicsWorld, shape), Math::Pose::Identity()));
 		bodies.push_back({ body, color });
 		return body;
 	}
 
 	qm::Pose RigidJoints::AnchorOf(Quanta::RigidbodyHandle body, const qm::Pose& worldFrame)
 	{
-		return body.IsValid() ? physicsWorld.GetReference(body).GetPose().WorldToLocal(worldFrame) : worldFrame;
+		return body.IsValid() ? physicsWorld.GetRigidbodyRef(body).GetPose().WorldToLocal(worldFrame) : worldFrame;
 	}
 
 	void RigidJoints::AddDistance(Quanta::RigidbodyHandle a, const qm::Vector3& worldA, Quanta::RigidbodyHandle b, const qm::Vector3& worldB, float minDistance, float maxDistance)
@@ -147,7 +147,7 @@ namespace QuantaRenderer::Demos
 
 		Quanta::DistanceJointDescription desc(a, anchorA, b, anchorB, maxDistance);
 		desc.SetRange(minDistance, maxDistance);
-		physicsWorld.Add(desc);
+		physicsWorld.AddDistanceJoint(desc);
 
 		jointVisuals.push_back({ a, anchorA, b, anchorB, JointKind::Distance });
 	}
@@ -158,7 +158,7 @@ namespace QuantaRenderer::Demos
 		const qm::Pose anchorA = AnchorOf(a, world);
 		const qm::Pose anchorB = AnchorOf(b, world);
 
-		physicsWorld.Add(Quanta::FixedJointDescription(a, anchorA, b, anchorB));
+		physicsWorld.AddFixedJoint(Quanta::FixedJointDescription(a, anchorA, b, anchorB));
 		jointVisuals.push_back({ a, anchorA.position, b, anchorB.position, JointKind::Fixed });
 	}
 
@@ -171,7 +171,7 @@ namespace QuantaRenderer::Demos
 		Quanta::BallJointDescription desc(a, anchorA, b, anchorB);
 		desc.SetSwingLimits(-swingY, swingY, -swingZ, swingZ);
 		desc.SetTwistLimit(-twist, twist);
-		physicsWorld.Add(desc);
+		physicsWorld.AddBallJoint(desc);
 
 		jointVisuals.push_back({ a, anchorA.position, b, anchorB.position, JointKind::Ball });
 	}
@@ -184,7 +184,7 @@ namespace QuantaRenderer::Demos
 
 		Quanta::HingeJointDescription desc(a, anchorA, b, anchorB);
 		desc.SetLimits(minAngle, maxAngle);
-		physicsWorld.Add(desc);
+		physicsWorld.AddHingeJoint(desc);
 
 		jointVisuals.push_back({ a, anchorA.position, b, anchorB.position, JointKind::Hinge, anchorA.rotation });
 	}
@@ -197,7 +197,7 @@ namespace QuantaRenderer::Demos
 
 		Quanta::SliderJointDescription desc(a, anchorA, b, anchorB);
 		desc.SetLimits(minDistance, maxDistance);
-		physicsWorld.Add(desc);
+		physicsWorld.AddSliderJoint(desc);
 
 		jointVisuals.push_back({ a, anchorA.position, b, anchorB.position, JointKind::Slider, anchorA.rotation });
 	}
@@ -248,7 +248,7 @@ namespace QuantaRenderer::Demos
 		AddBall(arm, holder, qm::Pose(socket, qm::Quaternion::Euler(0.0f, 0.0f, -90.0f)), kArmSwing, kArmSwing, kArmTwist);
 
 		// A push and a twist, so it swings into its limits.
-		const RigidbodyRef armRef = physicsWorld.GetReference(arm);
+		const RigidbodyRef armRef = physicsWorld.GetRigidbodyRef(arm);
 		armRef.SetLinearVelocity(kArmVelocity);
 		armRef.SetAngularVelocity(kArmSpin);
 
@@ -272,7 +272,7 @@ namespace QuantaRenderer::Demos
 		AddHinge(door, post, qm::Pose(qm::Vector3(hingeX, postCenter.y, center.z), qm::Quaternion::Euler(0.0f, 0.0f, 90.0f)), -kDoorLimit, kDoorLimit);
 
 		// A push, so it swings open into a limit.
-		physicsWorld.GetReference(door).SetAngularVelocity(kDoorSpin);
+		physicsWorld.GetRigidbodyRef(door).SetAngularVelocity(kDoorSpin);
 
 		labels.push_back({ qm::Vector3(center.x, kLabelHeight, center.z), "Hinge Joint" });
 	}
@@ -380,11 +380,11 @@ namespace QuantaRenderer::Demos
 		// Draw its joints, read back through their references: ball joints, except the hinges at the elbows, knees and ankles.
 		for (const JointHandle handle : ragdoll.joints)
 		{
-			if (const BallJointRef joint = physicsWorld.GetJointReference<BallJointRef>(handle); joint.IsValid())
+			if (const BallJointRef joint = physicsWorld.GetBallJointRef(handle); joint.IsValid())
 			{
 				jointVisuals.push_back({ joint.GetBody(), joint.GetAnchor().position, joint.GetConnectedBody(), joint.GetConnectedAnchor().position, JointKind::Ball });
 			}
-			else if (const HingeJointRef joint = physicsWorld.GetJointReference<HingeJointRef>(handle); joint.IsValid())
+			else if (const HingeJointRef joint = physicsWorld.GetHingeJointRef(handle); joint.IsValid())
 			{
 				const qm::Pose anchor = joint.GetAnchor();
 				jointVisuals.push_back({ joint.GetBody(), anchor.position, joint.GetConnectedBody(), joint.GetConnectedAnchor().position, JointKind::Hinge, anchor.rotation });
@@ -411,7 +411,7 @@ namespace QuantaRenderer::Demos
 	{
 		auto worldAnchor = [&](Quanta::RigidbodyHandle body, const qm::Vector3& anchor)
 			{
-				return body.IsValid() ? physicsWorld.GetReference(body).GetPose().LocalToWorld(anchor) : anchor;
+				return body.IsValid() ? physicsWorld.GetRigidbodyRef(body).GetPose().LocalToWorld(anchor) : anchor;
 			};
 
 		if (showJoints)
@@ -440,7 +440,7 @@ namespace QuantaRenderer::Demos
 				case JointKind::Hinge:
 				{
 					// The hinge axis through the anchor.
-					const qm::Vector3 axis = (physicsWorld.GetReference(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
+					const qm::Vector3 axis = (physicsWorld.GetRigidbodyRef(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
 					DrawLine3D(ToRaylib(a - 0.3f * axis), ToRaylib(a + 0.3f * axis), ORANGE);
 					DrawSphere(ToRaylib(a), 0.03f, ORANGE);
 					DrawLine3D(ToRaylib(a), ToRaylib(b), RED);
@@ -449,7 +449,7 @@ namespace QuantaRenderer::Demos
 				case JointKind::Slider:
 				{
 					// The slide axis through the holder's anchor, and both anchors: they may be apart, but only along the axis.
-					const qm::Vector3 axis = (physicsWorld.GetReference(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
+					const qm::Vector3 axis = (physicsWorld.GetRigidbodyRef(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
 					DrawLine3D(ToRaylib(b - 1.0f * axis), ToRaylib(b + 1.0f * axis), SKYBLUE);
 					DrawSphere(ToRaylib(a), 0.04f, SKYBLUE);
 					DrawSphere(ToRaylib(b), 0.04f, BLUE);

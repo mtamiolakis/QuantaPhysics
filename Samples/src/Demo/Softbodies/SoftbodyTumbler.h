@@ -23,13 +23,12 @@ namespace QuantaRenderer::Demos
 		void PreStep(float dt) override;
 		void Submit(RenderList& list) override;
 		void DrawDescription() override;
-		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
 	private:
 		static constexpr int kTypeCount = 3;
 
-		// A collider and the colour it's drawn with.
+		// A collider and the color it's drawn with.
 		struct DrumPart
 		{
 			Quanta::ColliderHandle collider;
@@ -79,7 +78,6 @@ namespace QuantaRenderer::Demos
 		float motorMaxTorque = 100000.0f;         // N m
 
 		bool showRenderMesh = true;
-		bool showSimulationMesh = false;
 
 		void SpawnDrum();
 

@@ -150,7 +150,7 @@ namespace Quanta
 		physicsWorld->joints.EditJoint<BallJoint>(handle).linearDamping = damping;
 	}
 
-	void BallJointRef::EnableCollision(bool enabled) const
+	void BallJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;
@@ -215,12 +215,12 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	JointLimit BallJointRef::GetSwingYMin() const { return IsValid() ? GetInternalJoint().swingYMin : JointLimit(); }
-	JointLimit BallJointRef::GetSwingYMax() const { return IsValid() ? GetInternalJoint().swingYMax : JointLimit(); }
-	JointLimit BallJointRef::GetSwingZMin() const { return IsValid() ? GetInternalJoint().swingZMin : JointLimit(); }
-	JointLimit BallJointRef::GetSwingZMax() const { return IsValid() ? GetInternalJoint().swingZMax : JointLimit(); }
+	JointLimit BallJointRef::GetMinSwingY() const { return IsValid() ? GetInternalJoint().swingYMin : JointLimit(); }
+	JointLimit BallJointRef::GetMaxSwingY() const { return IsValid() ? GetInternalJoint().swingYMax : JointLimit(); }
+	JointLimit BallJointRef::GetMinSwingZ() const { return IsValid() ? GetInternalJoint().swingZMin : JointLimit(); }
+	JointLimit BallJointRef::GetMaxSwingZ() const { return IsValid() ? GetInternalJoint().swingZMax : JointLimit(); }
 
-	void BallJointRef::SetSwingYMin(const JointLimit& limit) const 
+	void BallJointRef::SetMinSwingY(const JointLimit& limit) const 
 	{ 
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 
@@ -231,7 +231,7 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	void BallJointRef::SetSwingYMax(const JointLimit& limit) const
+	void BallJointRef::SetMaxSwingY(const JointLimit& limit) const
 	{
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 
@@ -242,7 +242,7 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	void BallJointRef::SetSwingZMin(const JointLimit& limit) const 
+	void BallJointRef::SetMinSwingZ(const JointLimit& limit) const 
 	{ 
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 
@@ -253,7 +253,7 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	void BallJointRef::SetSwingZMax(const JointLimit& limit) const
+	void BallJointRef::SetMaxSwingZ(const JointLimit& limit) const
 	{
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 
@@ -291,10 +291,10 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	JointLimit BallJointRef::GetTwistMin() const { return IsValid() ? GetInternalJoint().twistMin : JointLimit(); }
-	JointLimit BallJointRef::GetTwistMax() const { return IsValid() ? GetInternalJoint().twistMax : JointLimit(); }
+	JointLimit BallJointRef::GetMinTwist() const { return IsValid() ? GetInternalJoint().twistMin : JointLimit(); }
+	JointLimit BallJointRef::GetMaxTwist() const { return IsValid() ? GetInternalJoint().twistMax : JointLimit(); }
 
-	void BallJointRef::SetTwistMin(const JointLimit& limit) const
+	void BallJointRef::SetMinTwist(const JointLimit& limit) const
 	{
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 
@@ -304,7 +304,7 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	void BallJointRef::SetTwistMax(const JointLimit& limit) const
+	void BallJointRef::SetMaxTwist(const JointLimit& limit) const
 	{
 		QT_ASSERT(Validation::IsValidLimit(limit), "An enabled limit must be finite, with compliance >= 0 and restitution in [0, 1]");
 

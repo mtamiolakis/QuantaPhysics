@@ -15,7 +15,7 @@ namespace Quanta
 	// One part of a visitor's shape inside a trigger.
 	struct TriggerElement
 	{
-		ShapeFeature feature;	// SoftParticle: particle index. SoftSegment, SoftTriangle: element index, as in contact features
+		ShapeFeature feature;	// SoftParticle, SoftSegment, SoftTriangle: the element's index in the shape (shape particle, segment or triangle)
 		int index;
 	};
 

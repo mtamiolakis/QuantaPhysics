@@ -42,7 +42,7 @@ namespace Quanta
 		void SetLinearDamping(float damping) const;
 
 		// false: the two bodies don't collide while joined.
-		void EnableCollision(bool enabled) const;
+		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- Swing limits ----
 		BallJointDescription::SwingShape GetSwingShape() const;
@@ -56,22 +56,22 @@ namespace Quanta
 		void DisableSwingLimits() const;
 
 		// Each side on its own (e.g. only limit swinging forward).
-		JointLimit GetSwingYMin() const;
-		void SetSwingYMin(const JointLimit& limit) const;
-		JointLimit GetSwingYMax() const;
-		void SetSwingYMax(const JointLimit& limit) const;
-		JointLimit GetSwingZMin() const;
-		void SetSwingZMin(const JointLimit& limit) const;
-		JointLimit GetSwingZMax() const;
-		void SetSwingZMax(const JointLimit& limit) const;
+		JointLimit GetMinSwingY() const;
+		void SetMinSwingY(const JointLimit& limit) const;
+		JointLimit GetMaxSwingY() const;
+		void SetMaxSwingY(const JointLimit& limit) const;
+		JointLimit GetMinSwingZ() const;
+		void SetMinSwingZ(const JointLimit& limit) const;
+		JointLimit GetMaxSwingZ() const;
+		void SetMaxSwingZ(const JointLimit& limit) const;
 
 		// ---- Twist limits ----
 		void SetTwistLimit(float min, float max, float compliance = 0.0f, float restitution = 0.0f) const;
 		void DisableTwistLimit() const;
-		JointLimit GetTwistMin() const;
-		void SetTwistMin(const JointLimit& limit) const;
-		JointLimit GetTwistMax() const;
-		void SetTwistMax(const JointLimit& limit) const;
+		JointLimit GetMinTwist() const;
+		void SetMinTwist(const JointLimit& limit) const;
+		JointLimit GetMaxTwist() const;
+		void SetMaxTwist(const JointLimit& limit) const;
 
 		// ---- State read-outs ----
 		Math::Quaternion GetRelativeRotation() const;        // B's frame in A's frame (= swing * twist)

@@ -240,9 +240,25 @@ namespace Quanta
 			// ---- Description ----
 			outDesc.ClearGeometry();
 
+			// A particle used only by zero-volume tetrahedra has no mass: pin it, with the average mass for if it's unpinned.
+			float totalMass = 0.0f;
+			int massiveCount = 0;
+			for (const float m : particleMass)
+			{
+				if (m > 0.0f)
+				{
+					totalMass += m;
+					massiveCount++;
+				}
+			}
+			const float averageMass = massiveCount > 0 ? totalMass / (float)massiveCount : 1.0f;
+
 			outDesc.particles.reserve(particleCount);
 			for (uint32_t p = 0; p < particleCount; p++)
-				outDesc.particles.push_back(ParticleDescription{ positions[p], particleMass[p] > 0.0f ? 1.0f / particleMass[p] : 0.0f });
+			{
+				const float m = particleMass[p];
+				outDesc.particles.push_back(ParticleDescription{ positions[p], m > 0.0f ? m : averageMass, m <= 0.0f });
+			}
 
 			if (options.edgeConstraints)
 			{

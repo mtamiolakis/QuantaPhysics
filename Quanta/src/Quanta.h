@@ -10,6 +10,9 @@
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
 #include <Quanta/Diagnostics/Assert.h>
+#include <Quanta/Collisions/OwnerType.h>
+#include <Quanta/Collections/Span.h>
+#include <Quanta/Collections/StridedSpan.h>
 
 // Math types
 #include <Quanta/Math/Math.h>
@@ -61,6 +64,7 @@
 #include <Quanta/Shapes/Refs/SphereShapeRef.h>
 #include <Quanta/Shapes/Refs/CapsuleShapeRef.h>
 #include <Quanta/Shapes/Refs/BoxShapeRef.h>
+#include <Quanta/Shapes/Refs/ConvexHullShapeRef.h>
 #include <Quanta/Shapes/Refs/TriangleMeshShapeRef.h>
 #include <Quanta/Shapes/Refs/HeightFieldShapeRef.h>
 #include <Quanta/Shapes/Refs/SoftbodyParticlesShapeRef.h>
@@ -80,7 +84,6 @@
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Handles/ShapeHandle.h>
 #include <Quanta/Handles/SurfaceMaterialHandle.h>
-#include <Quanta/Handles/OwnerHandle.h>
 #include <Quanta/Handles/ForceFieldHandle.h>
 
 // Forces

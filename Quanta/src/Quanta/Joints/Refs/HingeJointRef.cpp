@@ -151,7 +151,7 @@ namespace Quanta
 		physicsWorld->joints.EditJoint<HingeJoint>(handle).angularDamping = damping;
 	}
 
-	void HingeJointRef::EnableCollision(bool enabled) const
+	void HingeJointRef::SetCollisionEnabled(bool enabled) const
 	{
 		if (!IsValid())
 			return;

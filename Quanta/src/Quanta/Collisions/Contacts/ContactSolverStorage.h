@@ -22,7 +22,7 @@ namespace Quanta
 		virtual bool TryUpdateContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) = 0;
 		virtual bool TryUpdateContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) = 0;
 
-		// A contact whose point count changed. Keeps its colour.
+		// A contact whose point count changed. Keeps its color.
 		virtual void MoveContact(ContactConstraintHandle handle, const RigidRigidContactConstraint& contact) = 0;
 		virtual void MoveContact(ContactConstraintHandle handle, const RigidRigidNonConvexContactConstraint& contact) = 0;
 

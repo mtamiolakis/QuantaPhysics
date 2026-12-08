@@ -17,7 +17,7 @@ namespace QuantaRenderer
 		constexpr double kShadowNear = 1.0;
 		constexpr double kShadowFar = 100.0;
 
-		// A framebuffer with only a depth texture: no colour is needed for shadows.
+		// A framebuffer with only a depth texture: no color is needed for shadows.
 		// From raylib's shaders_shadowmap_rendering example.
 		RenderTexture2D LoadShadowMap(int resolution)
 		{
@@ -222,7 +222,7 @@ namespace QuantaRenderer
 
 	void Renderer::DrawShapes(const RenderList& list, Material& material, Material& instancedMaterial)
 	{
-		// One instanced draw per mesh and colour. Everything opaque first, meshes included, then the translucent shapes,
+		// One instanced draw per mesh and color. Everything opaque first, meshes included, then the translucent shapes,
 		// so they blend over all that's behind them.
 		BuildBatches(list);
 

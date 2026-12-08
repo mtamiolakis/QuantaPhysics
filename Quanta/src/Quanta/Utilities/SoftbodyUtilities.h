@@ -32,9 +32,9 @@ namespace Quanta::Utilities
 
 		// Every face of every tetrahedron.
 		std::vector<Face> faces;
-		faces.reserve(view.tetrahedra.size * 4);
+		faces.reserve(view.tetrahedra.Size() * 4);
 
-		for (size_t t = 0; t < view.tetrahedra.size; t++)
+		for (size_t t = 0; t < view.tetrahedra.Size(); t++)
 		{
 			// TODO: when we remove tetrahedra at runtime, we may skip them here, to rebuild the collision from the current ones.
 

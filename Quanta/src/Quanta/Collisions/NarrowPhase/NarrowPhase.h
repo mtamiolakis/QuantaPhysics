@@ -76,7 +76,7 @@ namespace Quanta
 				for (const ColliderHandle handle : body.attachedColliders)
 				{
 					const Collider& col = colliders.colliders[handle];
-					if (col.GetIsTrigger())
+					if (col.IsTrigger())
 						continue;
 
 					bool selfCollision = false;

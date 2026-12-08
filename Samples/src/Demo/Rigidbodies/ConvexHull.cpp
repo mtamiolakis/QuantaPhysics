@@ -45,7 +45,7 @@ namespace QuantaRenderer::Demos
 		if (Succeeded(builder.Build(reinterpret_cast<Math::Vector3*>(m.meshes[0].vertices), m.meshes[0].vertexCount, desc, convexCenter)))
 		{
 			// Add the hull shape to the world
-			convexShape = physicsWorld.Add(desc);
+			convexShape = physicsWorld.AddConvexHullShape(desc);
 		}
 
 		UnloadModel(m);
@@ -83,7 +83,7 @@ namespace QuantaRenderer::Demos
 	{
 		for (int i = bodies.size() - 1; i >= 0; i--)
 		{
-			physicsWorld.Remove(bodies[i]);
+			physicsWorld.RemoveRigidbody(bodies[i]);
 		}
 		bodies.clear();
 	}

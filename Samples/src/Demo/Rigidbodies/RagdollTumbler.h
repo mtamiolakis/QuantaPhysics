@@ -23,7 +23,7 @@ namespace QuantaRenderer::Demos
 		void DrawDemoGUI() override;
 
 	private:
-		// A collider and the colour it's drawn with.
+		// A collider and the color it's drawn with.
 		struct DrumPart
 		{
 			Quanta::ColliderHandle collider;

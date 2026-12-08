@@ -97,7 +97,7 @@ namespace Quanta
 		outDesc.ClearGeometry();
 
 		for (int i = 0; i < particleCount; i++)
-			outDesc.particles.push_back(ParticleDescription{ positions[i], 1.0f / particleMass[i] });
+			outDesc.particles.push_back(ParticleDescription{ positions[i], particleMass[i] });
 
 		for (int s = 0; s < segmentCount; s++)
 		{

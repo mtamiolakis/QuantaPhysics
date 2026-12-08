@@ -116,8 +116,8 @@ namespace QuantaRenderer::Demos::Utilities
 			out.embeddings[m].Bind(desc, vertices, mesh.vertexCount);
 		}
 
-		out.body = world.Add(desc, pose);
-		world.Add(ColliderDescription(out.body, world.Add(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
+		out.body = world.AddSoftbody(desc, pose);
+		world.AddCollider(ColliderDescription(out.body, world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
 		return true;
 	}
 
@@ -173,7 +173,7 @@ namespace QuantaRenderer::Demos::Utilities
 			out.embeddings[m].Bind(desc, triangles, reinterpret_cast<const Math::Vector3*>(mesh.vertices), mesh.vertexCount);
 		}
 
-		out.body = world.Add(desc, pose);
+		out.body = world.AddSoftbody(desc, pose);
 		out.collider = ColliderHandle();
 
 		ShapeHandle shape;
@@ -183,7 +183,7 @@ namespace QuantaRenderer::Demos::Utilities
 			return true;
 
 		case ClothCollider::Particles:
-			shape = world.Add(SoftbodyParticlesShapeDescription(out.body, options.contactRadius, options.selfCollision));
+			shape = world.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(out.body, options.contactRadius, options.selfCollision));
 			break;
 
 		case ClothCollider::Segments:
@@ -196,28 +196,28 @@ namespace QuantaRenderer::Demos::Utilities
 				segments.push_back((uint32_t)edge.particleAIndex);
 				segments.push_back((uint32_t)edge.particleBIndex);
 			}
-			shape = world.Add(SoftbodySegmentsShapeDescription(out.body, segments, options.contactRadius, options.selfCollision));
+			shape = world.AddSoftbodySegmentsShape(SoftbodySegmentsShapeDescription(out.body, segments, options.contactRadius, options.selfCollision));
 			break;
 		}
 
 		case ClothCollider::Triangles:
-			shape = world.Add(SoftbodyTrianglesShapeDescription(out.body, triangles, options.contactRadius, options.selfCollision, true));
+			shape = world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, triangles, options.contactRadius, options.selfCollision, true));
 			break;
 		}
 
-		out.collider = world.Add(ColliderDescription(out.body, shape));
+		out.collider = world.AddCollider(ColliderDescription(out.body, shape));
 		return true;
 	}
 
 	// Moves the surface mesh to the body's particles and adds it to the render list.
 	template <typename TSkinned>
-	inline void SubmitSkinned(TSkinned& skinned, const Quanta::PhysicsWorld& world, RenderList& list, bool doubleSided = false)
+	inline void SubmitSkinned(TSkinned& skinned, Quanta::PhysicsWorld& world, RenderList& list, bool doubleSided = false)
 	{
 		for (int m = 0; m < skinned.model.meshCount; m++)
 		{
 			Mesh& mesh = skinned.model.meshes[m];
 
-			skinned.embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), skinned.body, world.softbodies);
+			skinned.embeddings[m].Deform(reinterpret_cast<Quanta::Math::Vector3*>(mesh.vertices), world.GetSoftbodyRef(skinned.body));
 			SmoothShade(mesh);
 
 			UpdateMeshBuffer(mesh, 0, mesh.vertices, mesh.vertexCount * 3 * sizeof(float), 0);   // positions
@@ -273,8 +273,8 @@ namespace QuantaRenderer::Demos::Utilities
 		out.embeddings.resize(1);
 		out.embeddings[0].Bind(desc, segments, reinterpret_cast<const Math::Vector3*>(out.model.meshes[0].vertices), out.model.meshes[0].vertexCount);
 
-		out.body = world.Add(desc, pose);
-		out.collider = world.Add(ColliderDescription(out.body, world.Add(SoftbodySegmentsShapeDescription(out.body, segments, options.radius, options.selfCollision))));
+		out.body = world.AddSoftbody(desc, pose);
+		out.collider = world.AddCollider(ColliderDescription(out.body, world.AddSoftbodySegmentsShape(SoftbodySegmentsShapeDescription(out.body, segments, options.radius, options.selfCollision))));
 		return true;
 	}
 }

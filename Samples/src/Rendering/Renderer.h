@@ -40,7 +40,7 @@ namespace QuantaRenderer
 			int shadowSoftness = -1;
 		};
 
-		// The shapes of one mesh and colour, drawn with one instanced call.
+		// The shapes of one mesh and color, drawn with one instanced call.
 		struct Batch
 		{
 			const Mesh* mesh;
