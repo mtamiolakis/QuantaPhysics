@@ -7,7 +7,6 @@
 #include <Quanta/Collections/StridedSpan.h>
 #include <Quanta/Handles/SoftbodyHandle.h>
 #include <Quanta/Softbodies/SoftbodyMemoryLocation.h>
-#include <Quanta/ActivityManager/BodyActivity.h>
 #include <Quanta/Handles/ColliderHandle.h>
 
 namespace Quanta
@@ -23,16 +22,11 @@ namespace Quanta
 	struct DihedralBendConstraint;
 	struct SegmentBendConstraint;
 	struct TetrahedronElasticityConstraint;
-
 	struct Sphere;
 	struct Box;
 	struct Capsule;
-
 	struct JointHandle;
-
-	struct BodyActivity;
 	struct FluidFlow;
-
 	class PhysicsWorld;
 
 	class QUANTA_API ParticleRef
@@ -276,8 +270,6 @@ namespace Quanta
 		PhysicsWorld* physicsWorld;
 
 		Softbody& GetInternalBody() const;
-
-		BodyActivity& GetInternalActivity() const;
 
 		// False when the call should be ignored: asleep without 'wake'. Otherwise wakes the body if needed.
 		bool AcceptsForce(bool wake) const;

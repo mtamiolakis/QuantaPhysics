@@ -38,8 +38,8 @@
 #include <Quanta/Shapes/SphereDescription.h>
 #include <Quanta/Shapes/ConvexHullDescription.h>
 
-#include <Quanta/Shapes/TriangleMesh.h>
-#include <Quanta/Shapes/HeightField.h>
+#include <Quanta/Shapes/TriangleMeshDescription.h>
+#include <Quanta/Shapes/HeightFieldDescription.h>
 
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>
