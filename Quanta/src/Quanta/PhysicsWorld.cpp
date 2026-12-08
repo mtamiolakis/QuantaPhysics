@@ -847,6 +847,11 @@ namespace Quanta
 
 	// ------ Softbodies -------
 
+	bool PhysicsWorld::SoftbodyExists(const SoftbodyHandle handle) const
+	{
+		return softbodies.SoftbodyExists(handle);
+	}
+
 	SoftbodyRef PhysicsWorld::GetSoftbodyRef(const SoftbodyHandle handle)
 	{
 		return SoftbodyRef(handle, this);
@@ -857,9 +862,14 @@ namespace Quanta
 		return softbodies.Size();
 	}
 
+	Collections::Span<SoftbodyHandle> PhysicsWorld::GetActiveSoftbodies() const
+	{
+		return softbodies.GetActiveBodyHandles();
+	}
+
 	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const SoftbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
 		return { softbodies.GetAttachedColliders(handle) };
 	}
 
@@ -906,6 +916,11 @@ namespace Quanta
 		rigidbodies.Remove(handle);
 	}
 
+	bool PhysicsWorld::RigidbodyExists(const RigidbodyHandle handle) const
+	{
+		return rigidbodies.RigidbodyExists(handle);
+	}
+
 	RigidbodyRef PhysicsWorld::GetRigidbodyRef(const RigidbodyHandle handle)
 	{
 		return RigidbodyRef(handle, this);
@@ -916,9 +931,14 @@ namespace Quanta
 		return rigidbodies.Size();
 	}
 
+	Collections::Span<RigidbodyHandle> PhysicsWorld::GetActiveRigidbodies() const
+	{
+		return rigidbodies.GetActiveBodyHandles();
+	}
+
 	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const RigidbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
 		return { rigidbodies.GetAttachedColliders(handle) };
 	}
 
@@ -979,6 +999,11 @@ namespace Quanta
 		MarkToWake(desc.GetConnectedBody());
 
 		return joints.Add(desc, rigidbodies, collisionFilter);
+	}
+
+	bool PhysicsWorld::JointExists(const JointHandle handle) const
+	{
+		return joints.JointExists(handle);
 	}
 
 	DistanceJointRef PhysicsWorld::GetDistanceJointRef(const JointHandle handle)
@@ -1101,6 +1126,11 @@ namespace Quanta
 		return shapes.Add(desc);
 	}
 
+	bool PhysicsWorld::ShapeExists(const ShapeHandle handle) const
+	{
+		return shapes.ShapeExists(handle);
+	}
+
 	BoxShapeRef PhysicsWorld::GetBoxShapeRef(const ShapeHandle handle)
 	{
 		const BoxShapeRef ref(handle, this);
@@ -1185,6 +1215,11 @@ namespace Quanta
 		return surfaceMaterials.Add(desc);
 	}
 
+	bool PhysicsWorld::SurfaceMaterialExists(const SurfaceMaterialHandle handle) const
+	{
+		return surfaceMaterials.SurfaceMaterialExists(handle);
+	}
+
 	void PhysicsWorld::UpdateSurfaceMaterial(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 	{
 		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
@@ -1244,6 +1279,11 @@ namespace Quanta
 		}
 
 		return handle;
+	}
+
+	bool PhysicsWorld::ColliderExists(const ColliderHandle handle) const
+	{
+		return colliders.ColliderExists(handle);
 	}
 
 	ColliderRef PhysicsWorld::GetColliderRef(ColliderHandle handle)
@@ -1468,25 +1508,25 @@ namespace Quanta
 
 	bool PhysicsWorld::IsSleeping(RigidbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
 		return rigidbodies.IsRigidbodySleeping(handle);
 	}
 
 	bool PhysicsWorld::IsSleeping(SoftbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
 		return softbodies.IsSoftbodySleeping(handle);
 	}
 
 	bool PhysicsWorld::IsSleepCandidate(RigidbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The rigidbody doesn't exist");
+		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
 		return rigidbodies.IsRigidbodySleepCandidate(handle);
 	}
 
 	bool PhysicsWorld::IsSleepCandidate(SoftbodyHandle handle) const
 	{
-		QT_ASSERT(BodyExists(handle), "The softbody doesn't exist");
+		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
 		return softbodies.IsSoftbodySleepCandidate(handle);
 	}
 
