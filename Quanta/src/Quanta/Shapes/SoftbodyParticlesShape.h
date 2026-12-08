@@ -57,6 +57,7 @@ namespace Quanta
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
 			core.vertices = ResolvedParticles(view);
+			core.BuildPointOfParticle(view.positions.Size());
 
 			core.radius = requestedRadius;
 			core.attachedVersion = topologyVersion;
@@ -114,29 +115,34 @@ namespace Quanta
 			return added;
 		}
 
-		// Removes body particles. Returns how many were removed. Never removes them all: remove the collider instead.
-		uint32_t RemoveParticles(Collections::Span<uint32_t> particles, const SoftbodyView& view)
+		// Removes particles by their index in the shape. Returns how many were removed. Never removes them all: remove the collider instead.
+		uint32_t RemoveParticles(Collections::Span<uint32_t> shapeParticleIndices, const SoftbodyView& view)
 		{
-			std::vector<uint8_t> removed(view.positions.Size(), 0);
-			for (const uint32_t particle : particles)
-				if (particle < removed.size())
-					removed[particle] = 1;
-
 			const std::vector<uint32_t> current = ResolvedParticles(view);
-			std::vector<uint32_t> kept;
-			kept.reserve(current.size());
-			for (const uint32_t particle : current)
-				if (particle >= removed.size() || !removed[particle])
-					kept.push_back(particle);
+			const uint32_t count = (uint32_t)current.size();
 
-			const uint32_t count = (uint32_t)(current.size() - kept.size());
-			QT_ASSERT(count == 0 || !kept.empty(), "Removing every particle of a shape: remove its collider instead");
-			if (count == 0 || kept.empty())
+			std::vector<uint8_t> removed(count, 0);
+			for (const uint32_t p : shapeParticleIndices)
+			{
+				QT_ASSERT(p < count, "Shape particle index out of range");
+				if (p < count)
+					removed[p] = 1;
+			}
+
+			std::vector<uint32_t> kept;
+			kept.reserve(count);
+			for (uint32_t p = 0; p < count; p++)
+				if (!removed[p])
+					kept.push_back(current[p]);
+
+			const uint32_t removedCount = count - (uint32_t)kept.size();
+			QT_ASSERT(removedCount == 0 || !kept.empty(), "Removing every particle of a shape: remove its collider instead");
+			if (removedCount == 0 || kept.empty())
 				return 0;
 
 			requestedParticles = std::move(kept);
 			Rebuild(view);
-			return count;
+			return removedCount;
 		}
 
 		// Called once, from the engine, when the shape's collider is added.
@@ -153,6 +159,7 @@ namespace Quanta
 		{
 			core.collider = ColliderHandle();
 			core.vertices.clear();      core.vertices.shrink_to_fit();
+			core.pointOfParticle.clear();  core.pointOfParticle.shrink_to_fit();
 			core.packed.clear();        core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			core.pointTree.Clear();

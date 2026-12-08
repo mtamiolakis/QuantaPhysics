@@ -20,10 +20,9 @@ namespace Quanta
 		bool AddParticle(int softbodyParticleIndex) const;
 		int AddParticles(Collections::Span<uint32_t> softbodyParticleIndices) const;
 
-		// Removes softbody particles (stable across edits, unlike shape indices). Never removes the last one: remove the collider instead.
-		// Returns how many were removed.
-		bool RemoveParticle(int softbodyParticleIndex) const;
-		int RemoveParticles(Collections::Span<uint32_t> softbodyParticleIndices) const;
+		// Removes particles by their index in the shape. Never removes the last one: remove the collider instead. Returns how many were removed.
+		bool RemoveParticle(int shapeParticleIndex) const;
+		int RemoveParticles(Collections::Span<uint32_t> shapeParticleIndices) const;
 
 	protected:
 		const DynamicShapeCore* GetCore() const override;

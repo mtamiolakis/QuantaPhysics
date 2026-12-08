@@ -35,22 +35,22 @@ namespace Quanta
 		return (int)count;
 	}
 
-	bool SoftbodyParticlesShapeRef::RemoveParticle(int softbodyParticleIndex) const
+	bool SoftbodyParticlesShapeRef::RemoveParticle(int shapeParticleIndex) const
 	{
-		QT_ASSERT(softbodyParticleIndex >= 0, "Softbody particle index out of range");
-		if (softbodyParticleIndex < 0)
+		QT_ASSERT(shapeParticleIndex >= 0, "Shape particle index out of range");
+		if (shapeParticleIndex < 0)
 			return false;
 
-		const uint32_t particle = (uint32_t)softbodyParticleIndex;
+		const uint32_t particle = (uint32_t)shapeParticleIndex;
 		return RemoveParticles({ &particle, 1 }) == 1;
 	}
 
-	int SoftbodyParticlesShapeRef::RemoveParticles(Collections::Span<uint32_t> softbodyParticleIndices) const
+	int SoftbodyParticlesShapeRef::RemoveParticles(Collections::Span<uint32_t> shapeParticleIndices) const
 	{
 		if (!CanEdit())
 			return 0;
 
-		const uint32_t count = physicsWorld->shapes.Get<SoftbodyParticlesShape>(handle).RemoveParticles(softbodyParticleIndices, GetBodyView());
+		const uint32_t count = physicsWorld->shapes.Get<SoftbodyParticlesShape>(handle).RemoveParticles(shapeParticleIndices, GetBodyView());
 		if (count > 0)
 			OnEdited();
 		return (int)count;

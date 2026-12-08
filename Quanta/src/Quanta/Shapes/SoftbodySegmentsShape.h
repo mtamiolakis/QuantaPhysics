@@ -149,7 +149,8 @@ namespace Quanta
 
 			// The particles the segments use, in the order they're first met, and each one's place among them.
 			core.vertices.clear();
-			std::vector<uint32_t> vertexOf(view.positions.Size(), UINT32_MAX);
+			std::vector<uint32_t>& vertexOf = core.pointOfParticle;
+			vertexOf.assign(view.positions.Size(), UINT32_MAX);
 
 			segments.resize(bodySegments.size());
 			for (size_t i = 0; i < bodySegments.size(); i++)
@@ -296,6 +297,7 @@ namespace Quanta
 		{
 			core.collider = ColliderHandle();
 			core.vertices.clear();        core.vertices.shrink_to_fit();
+			core.pointOfParticle.clear(); core.pointOfParticle.shrink_to_fit();
 			core.packed.clear();          core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			segments.clear();             segments.shrink_to_fit();

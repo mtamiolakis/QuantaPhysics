@@ -142,9 +142,8 @@ namespace Quanta
 			core.vertices.clear();
 			Utilities::ComputeTriangleParticles(bodyTriangles, view.positions.Size(), core.vertices);
 
-			std::vector<uint32_t> vertexOf(view.positions.Size(), UINT32_MAX);
-			for (uint32_t v = 0; v < (uint32_t)core.vertices.size(); v++)
-				vertexOf[core.vertices[v]] = v;
+			core.BuildPointOfParticle(view.positions.Size());
+			const std::vector<uint32_t>& vertexOf = core.pointOfParticle;
 
 			triangles.resize(bodyTriangles.size());
 			for (size_t i = 0; i < bodyTriangles.size(); i++)
@@ -260,6 +259,7 @@ namespace Quanta
 		{
 			core.collider = ColliderHandle();
 			core.vertices.clear();  core.vertices.shrink_to_fit();
+			core.pointOfParticle.clear();  core.pointOfParticle.shrink_to_fit();
 			core.packed.clear();    core.packed.shrink_to_fit();
 			core.packedPrevious.clear();  core.packedPrevious.shrink_to_fit();
 			triangles.clear();      triangles.shrink_to_fit();
