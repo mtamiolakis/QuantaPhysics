@@ -232,27 +232,27 @@ namespace QuantaRenderer::UI
 		void DrawDistanceJoint(const Quanta::DistanceJointRef& joint)
 		{
 			Row("Type", "Distance");
-			DrawDistanceEnd("End A", joint.GetEndA());
-			DrawDistanceEnd("End B", joint.GetEndB());
+			DrawDistanceEnd("End", joint.GetEnd());
+			DrawDistanceEnd("Connected end", joint.GetConnectedEnd());
 			Row("Distance", "%.3f m", joint.GetDistance());
 			Row("Range error", "%.4f m", joint.GetRangeError());
 			Row("Holding at", joint.IsAtMinDistance() ? "min" : (joint.IsAtMaxDistance() ? "max" : "-"));
 
 			// Only a rigidbody or world end has an anchor (relative to the body's origin, or in world space).
-			const Quanta::DistanceJointEnd endA = joint.GetEndA();
-			if (endA.kind == Quanta::DistanceJointEnd::Kind::Rigidbody)
+			const Quanta::DistanceJointEnd end = joint.GetEnd();
+			if (end.kind == Quanta::DistanceJointEnd::Kind::Rigidbody)
 			{
-				float anchorA[3] = { endA.anchor.x, endA.anchor.y, endA.anchor.z };
-				if (ImGui::DragFloat3("Anchor A", anchorA, 0.005f, 0.0f, 0.0f, "%.3f"))
-					joint.SetAnchorA(Quanta::Math::Vector3(anchorA[0], anchorA[1], anchorA[2]));
+				float anchor[3] = { end.anchor.x, end.anchor.y, end.anchor.z };
+				if (ImGui::DragFloat3("Anchor", anchor, 0.005f, 0.0f, 0.0f, "%.3f"))
+					joint.SetAnchor(Quanta::Math::Vector3(anchor[0], anchor[1], anchor[2]));
 			}
 
-			const Quanta::DistanceJointEnd endB = joint.GetEndB();
-			if (endB.kind != Quanta::DistanceJointEnd::Kind::Particle)
+			const Quanta::DistanceJointEnd connectedEnd = joint.GetConnectedEnd();
+			if (connectedEnd.kind != Quanta::DistanceJointEnd::Kind::Particle)
 			{
-				float anchorB[3] = { endB.anchor.x, endB.anchor.y, endB.anchor.z };
-				if (ImGui::DragFloat3("Anchor B", anchorB, 0.005f, 0.0f, 0.0f, "%.3f"))
-					joint.SetAnchorB(Quanta::Math::Vector3(anchorB[0], anchorB[1], anchorB[2]));
+				float connectedAnchor[3] = { connectedEnd.anchor.x, connectedEnd.anchor.y, connectedEnd.anchor.z };
+				if (ImGui::DragFloat3("Connected anchor", connectedAnchor, 0.005f, 0.0f, 0.0f, "%.3f"))
+					joint.SetConnectedAnchor(Quanta::Math::Vector3(connectedAnchor[0], connectedAnchor[1], connectedAnchor[2]));
 			}
 
 			// The reference keeps min <= max.
@@ -435,7 +435,7 @@ namespace QuantaRenderer::UI
 				if (const DistanceJointRef joint = world.GetDistanceJointRef(handle); joint.IsValid())
 				{
 					// Soft-rigid distance joints show on the softbody, their main body.
-					if (joint.GetType() == JointType::DistanceRigidRigid && joint.GetEndA().rigidbody == body)
+					if (joint.GetType() == JointType::DistanceRigidRigid && joint.GetEnd().rigidbody == body)
 						JointNode(handle, shown, [&]() { DrawDistanceJoint(joint); });
 				}
 				else if (const FixedJointRef joint = world.GetFixedJointRef(handle); joint.IsValid())
@@ -479,10 +479,10 @@ namespace QuantaRenderer::UI
 			{
 				ImGui::PushID((int)handle);
 
-				// End A is always a particle for the soft distance joints: the joint shows on that particle's softbody.
+				// The main end is always a particle for the soft distance joints: the joint shows on that particle's softbody.
 				if (const DistanceJointRef joint = world.GetDistanceJointRef(handle); joint.IsValid())
 				{
-					if (joint.GetType() != JointType::DistanceRigidRigid && joint.GetEndA().softbody == body)
+					if (joint.GetType() != JointType::DistanceRigidRigid && joint.GetEnd().softbody == body)
 						JointNode(handle, shown, [&]() { DrawDistanceJoint(joint); });
 				}
 

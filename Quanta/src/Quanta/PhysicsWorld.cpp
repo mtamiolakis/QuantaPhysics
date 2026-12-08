@@ -905,8 +905,8 @@ namespace Quanta
 		WarnIfJointCantMove(desc);
 
 		// Awake joint bodies.
-		DistanceJointEnd endA = desc.GetEndA();
-		DistanceJointEnd endB = desc.GetEndB();
+		DistanceJointEnd endA = desc.GetEnd();
+		DistanceJointEnd endB = desc.GetConnectedEnd();
 
 		MarkToWake(endA.softbody);
 		MarkToWake(endB.softbody);

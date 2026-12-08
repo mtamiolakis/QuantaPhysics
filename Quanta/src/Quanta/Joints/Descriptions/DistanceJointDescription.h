@@ -54,8 +54,8 @@ namespace Quanta
 	struct DistanceJointDescription
 	{
 	private:
-		DistanceJointEnd endA;
-		DistanceJointEnd endB;
+		DistanceJointEnd end;
+		DistanceJointEnd connectedEnd;
 
 	public:
 		float minDistance = 1.0f;
@@ -68,17 +68,17 @@ namespace Quanta
 		float breakForce = FLT_MAX;
 		float breakTorque = FLT_MAX;
 
-		// Any two ends at 'length' apart. End A is the main body: if A is the world, or A is a rigidbody and B a particle,
-		// the ends are swapped (a particle or a body is always the main end).
-		DistanceJointDescription(const DistanceJointEnd& a, const DistanceJointEnd& b, float length)
-			: endA(a), endB(b), minDistance(length), maxDistance(length)
+		// Any two ends at 'length' apart. If 'end' is the world, or a rigidbody joined to a particle, the ends are swapped:
+		// a body (a particle's softbody before a rigidbody) is always the main end.
+		DistanceJointDescription(const DistanceJointEnd& end, const DistanceJointEnd& connectedEnd, float length)
+			: end(end), connectedEnd(connectedEnd), minDistance(length), maxDistance(length)
 		{
-			QT_ASSERT(a.kind != DistanceJointEnd::Kind::World || b.kind != DistanceJointEnd::Kind::World, "A distance joint needs at least one body end");
+			QT_ASSERT(end.kind != DistanceJointEnd::Kind::World || connectedEnd.kind != DistanceJointEnd::Kind::World, "A distance joint needs at least one body end");
 
-			const bool swap = a.kind == DistanceJointEnd::Kind::World
-				|| (a.kind == DistanceJointEnd::Kind::Rigidbody && b.kind == DistanceJointEnd::Kind::Particle);
+			const bool swap = end.kind == DistanceJointEnd::Kind::World
+				|| (end.kind == DistanceJointEnd::Kind::Rigidbody && connectedEnd.kind == DistanceJointEnd::Kind::Particle);
 			if (swap)
-				std::swap(endA, endB);
+				std::swap(this->end, this->connectedEnd);
 		}
 
 		// A rigidbody and a world point. 'anchor' is relative to the body's origin.
@@ -121,7 +121,7 @@ namespace Quanta
 			maxDistance = max;
 		}
 
-		const DistanceJointEnd& GetEndA() const { return endA; }
-		const DistanceJointEnd& GetEndB() const { return endB; }
+		const DistanceJointEnd& GetEnd() const { return end; }
+		const DistanceJointEnd& GetConnectedEnd() const { return connectedEnd; }
 	};
 }
