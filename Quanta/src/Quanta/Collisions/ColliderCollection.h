@@ -39,6 +39,56 @@ namespace Quanta
 			Simd::Bounds4 bounds;
 		};
 
+		// How a body moves during the next step, for growing its colliders' bounds.
+		struct BodySweep
+		{
+			Math::Vector3 displacement;
+			float turn;
+			bool speculative;
+		};
+
+		static BodySweep ComputeSweep(const RigidbodyVelocity& velocity, const CollisionDetectionMode mode, const float dt)
+		{
+			const float turnSqr = dt * dt * velocity.angularVel.LengthSqr();
+			return { dt * velocity.linearVel, turnSqr > 1e-8f ? std::min(std::sqrt(turnSqr), 2.0f) : 0.0f, mode == CollisionDetectionMode::Speculative };
+		}
+
+		static Math::Pose ColliderWorldPose(const RigidbodyState& state, const Collider& collider)
+		{
+			const Math::Pose& local = collider.localPose;
+			return Math::Pose(state.position + state.rotation.Rotate(local.position), state.rotation * local.rotation);
+		}
+
+		// A rigid collider's broad phase bounds for the next step, at its world pose, swept by the body's motion when speculative.
+		static Math::Bounds SweptBounds(const ShapeCollection& shapes, const Collider& collider, const Math::Pose& world, const BodySweep& sweep, const float speculativeDistance)
+		{
+			Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
+
+			if (sweep.speculative && sweep.turn > 0.0f)
+			{
+				// The shape turning about its origin, and its origin turning about the centre of mass.
+				shapes.ExpandBoundsForAngularVelocity(collider.shape, bounds, sweep.turn);
+				ExpandBounds(bounds, sweep.turn * collider.localPose.position.Length());
+			}
+
+			bounds.min -= speculativeDistance;
+			bounds.max += speculativeDistance;
+
+			if (sweep.speculative)
+			{
+				// Cover where the collider will be at the end of the step: grow only on the side it moves towards.
+				bounds.min.x += std::min(sweep.displacement.x, 0.0f);
+				bounds.min.y += std::min(sweep.displacement.y, 0.0f);
+				bounds.min.z += std::min(sweep.displacement.z, 0.0f);
+
+				bounds.max.x += std::max(sweep.displacement.x, 0.0f);
+				bounds.max.y += std::max(sweep.displacement.y, 0.0f);
+				bounds.max.z += std::max(sweep.displacement.z, 0.0f);
+			}
+
+			return bounds;
+		}
+
 		Collections::IdPool idPool;
 
 		// Temporary thread data.
@@ -208,53 +258,17 @@ namespace Quanta
 
 					for (int i = start; i < end; i++)
 					{
-						const std::vector<ColliderHandle>& bodyColliderHandles = activeSet.attachedColliders[i];
 						const RigidbodyState& state = activeSet.currState[i];
-						const RigidbodyVelocity& velocity = activeSet.vel[i];
-						const CollisionDetectionMode collisionMode = activeSet.collisionDetectionMode[i];
-						const Math::Vector3 displacement = dt * velocity.linearVel; // How far the body will move during the next step.
-						const float turnSqr = dt * dt * velocity.angularVel.LengthSqr();
-						const float turn = turnSqr > 1e-8f ? std::min(std::sqrt(turnSqr), 2.0f) : 0.0f;
+						const BodySweep sweep = ComputeSweep(activeSet.vel[i], activeSet.collisionDetectionMode[i], dt);
 
-						for (const ColliderHandle handle : bodyColliderHandles)
+						for (const ColliderHandle handle : activeSet.attachedColliders[i])
 						{
 							const Collider& collider = colliders[handle];
-
-							// World pose
-							const Math::Pose& local = collider.localPose;   // Relative to the mass frame
-							const Math::Pose world(
-								state.position + state.rotation.Rotate(local.position),
-								state.rotation * local.rotation);
-
+							const Math::Pose world = ColliderWorldPose(state, collider);
 							worldPose[handle] = world;
 
-							// Bounds
-							Math::Bounds bounds = shapes.ComputeBounds(collider.shape, world);
-
-							if (collisionMode == CollisionDetectionMode::Speculative && turn > 0.0f)
-							{
-								// The shape turning about its origin, and its origin turning about the centre of mass.
-								shapes.ExpandBoundsForAngularVelocity(collider.shape, bounds, turn);
-								ExpandBounds(bounds, turn * local.position.Length());
-							}
-
-							bounds.min -= speculativeDistance;
-							bounds.max += speculativeDistance;
-
-							if (collisionMode == CollisionDetectionMode::Speculative)
-							{
-								// Cover where the collider will be at the end of the step: grow only on the side it moves towards.
-								bounds.min.x += std::min(displacement.x, 0.0f);
-								bounds.min.y += std::min(displacement.y, 0.0f);
-								bounds.min.z += std::min(displacement.z, 0.0f);
-
-								bounds.max.x += std::max(displacement.x, 0.0f);
-								bounds.max.y += std::max(displacement.y, 0.0f);
-								bounds.max.z += std::max(displacement.z, 0.0f);
-							}
-
 							Simd::Bounds4 enlarged;
-							if (broadPhase.NeedsMove(collider.broadPhaseProxy, bounds, broadPhaseMargin, enlarged))
+							if (broadPhase.NeedsMove(collider.broadPhaseProxy, SweptBounds(shapes, collider, world, sweep, speculativeDistance), broadPhaseMargin, enlarged))
 								moves.push_back({ collider.broadPhaseProxy, enlarged });
 						}
 					}
