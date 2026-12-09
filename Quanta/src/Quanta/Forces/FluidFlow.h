@@ -7,7 +7,7 @@ namespace Quanta
 	/** @brief A fluid moving at a velocity, like wind or a water current, that pushes on what it flows past. Defaults to still air. */
 	struct FluidFlow
 	{
-		Math::Vector3 velocity = Math::Vector3::Zero();	///< The fluid's velocity, in world space. Zero for a still fluid, which only resists motion.
+		Math::Vector3 velocity = Math::Vector3::Zero();	///< The fluid's velocity: in world space when applied directly, in the region's frame when used with a fluid field. Zero for a still fluid, which only resists motion.
 		float density = 1.225f;							///< The fluid's density.
 		float drag = 1.0f;								///< The drag coefficient: the push along the flow.
 		float lift = 0.5f;								///< The lift coefficient: the push across the flow, from surfaces at an angle to it.
