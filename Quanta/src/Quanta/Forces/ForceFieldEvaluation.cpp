@@ -44,15 +44,16 @@ namespace Quanta
 			const FieldRegion& region = field.region;
 
 			float ratio;   // 0 at the center, 1 at the edge
-			switch (region.type)
+			switch (region.GetType())
 			{
 			case FieldRegion::Type::Sphere:
-				ratio = (point - region.pose.position).Length() / region.radius;
+				ratio = (point - region.GetPose().position).Length() / region.GetRadius();
 				break;
 			case FieldRegion::Type::Box:
 			{
-				const Vector3 local = region.pose.rotation.Conjugate().Rotate(point - region.pose.position);
-				ratio = std::max({ std::abs(local.x) / region.halfExtents.x, std::abs(local.y) / region.halfExtents.y, std::abs(local.z) / region.halfExtents.z });
+				const Vector3 halfExtents = 0.5f * region.GetExtents();
+				const Vector3 local = region.GetPose().rotation.Conjugate().Rotate(point - region.GetPose().position);
+				ratio = std::max({ std::abs(local.x) / halfExtents.x, std::abs(local.y) / halfExtents.y, std::abs(local.z) / halfExtents.z });
 				break;
 			}
 			default:
@@ -70,9 +71,9 @@ namespace Quanta
 		{
 			const FieldEffect& effect = field.effect;
 			if (IsDirectional(effect))
-				return field.region.pose.rotation.Rotate(effect.vector);
+				return field.region.GetPose().rotation.Rotate(effect.vector);
 
-			const Vector3 offset = point - field.region.pose.position;
+			const Vector3 offset = point - field.region.GetPose().position;
 			const float length = offset.Length();
 			return length > 1e-6f ? (effect.strength / length) * offset : Vector3::Zero();
 		}
@@ -212,11 +213,11 @@ namespace Quanta
 		// Box regions have a surface: their top face. Other regions are full of the fluid.
 		static bool GetSurface(const FieldRegion& region, Vector3& point, Vector3& normal)
 		{
-			if (region.type != FieldRegion::Type::Box)
+			if (region.GetType() != FieldRegion::Type::Box)
 				return false;
 
-			normal = region.pose.rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
-			point = region.pose.position + region.halfExtents.y * normal;
+			normal = region.GetPose().rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+			point = region.GetPose().position + 0.5f * region.GetExtents().y * normal;
 			return true;
 		}
 
@@ -338,7 +339,7 @@ namespace Quanta
 		{
 			const Collider& col = world.colliders.GetInternalCollider(collider);
 			const Math::Bounds bounds = world.broadPhase.GetBounds(col.broadPhaseProxy);
-			const Vector3& c = field.region.pose.position;
+			const Vector3& c = field.region.GetPose().position;
 			const Vector3 nearest(std::clamp(c.x, bounds.min.x, bounds.max.x), std::clamp(c.y, bounds.min.y, bounds.max.y), std::clamp(c.z, bounds.min.z, bounds.max.z));
 
 			const float scale = Scale(field, nearest);
@@ -346,7 +347,7 @@ namespace Quanta
 				return;
 
 			FluidFlow flow = field.effect.flow;
-			flow.velocity = scale * field.region.pose.rotation.Rotate(flow.velocity);
+			flow.velocity = scale * field.region.GetPose().rotation.Rotate(flow.velocity);
 
 			Vector3 surfacePoint, surfaceNormal;
 			const bool hasSurface = GetSurface(field.region, surfacePoint, surfaceNormal);

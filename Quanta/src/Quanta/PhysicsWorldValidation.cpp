@@ -222,6 +222,7 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
+		QT_ASSERT(IsNonNegative(desc.linearDamping), "A ball joint's damping can't be negative");
 		ValidateLimits(desc.swingYMin, desc.swingYMax);
 		ValidateLimits(desc.swingZMin, desc.swingZMax);
 		ValidateLimits(desc.twistMin, desc.twistMax);
@@ -381,10 +382,10 @@ namespace Quanta
 	void PhysicsWorld::Validate(const ForceFieldDescription& desc) const
 	{
 		const FieldRegion& region = desc.region;
-		QT_ASSERT(region.type <= FieldRegion::Type::Box, "Unknown force field region");
-		QT_ASSERT(IsValidPose(region.pose), "The force field's pose must be finite, with a non-zero rotation");
-		QT_ASSERT(region.type != FieldRegion::Type::Sphere || IsPositive(region.radius), "A sphere force field needs a radius > 0");
-		QT_ASSERT(region.type != FieldRegion::Type::Box || IsPositive(region.halfExtents), "A box force field needs half extents > 0");
+		QT_ASSERT(region.GetType() <= FieldRegion::Type::Box, "Unknown force field region");
+		QT_ASSERT(IsValidPose(region.GetPose()), "The force field's pose must be finite, with a non-zero rotation");
+		QT_ASSERT(region.GetType() != FieldRegion::Type::Sphere || IsPositive(region.GetRadius()), "A sphere force field needs a radius > 0");
+		QT_ASSERT(region.GetType() != FieldRegion::Type::Box || IsPositive(region.GetExtents()), "A box force field needs a size > 0");
 
 		const FieldEffect& effect = desc.effect;
 		QT_ASSERT(effect.type <= FieldEffect::Type::Fluid, "Unknown force field effect");

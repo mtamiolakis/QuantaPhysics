@@ -65,15 +65,15 @@ namespace QuantaRenderer::Demos
 	void Fluids::SpawnPool()
 	{
 		// A basin around the water region.
-		const qm::Vector3 center = pool.pose.position;
-		const qm::Vector3 half = pool.halfExtents;
+		const qm::Vector3 center = pool.GetPose().position;
+		const qm::Vector3 extents = pool.GetExtents();
 		const float thickness = 0.2f;
 
-		const Quanta::ShapeHandle sideX = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(thickness, 2.0f * half.y + .1f, 2.0f * half.z + 2.0f * thickness)));
-		const Quanta::ShapeHandle sideZ = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(2.0f * half.x, 2.0f * half.y + .1f, thickness)));
+		const Quanta::ShapeHandle sideX = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(thickness, extents.y + .1f, extents.z + 2.0f * thickness)));
+		const Quanta::ShapeHandle sideZ = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(extents.x, extents.y + .1f, thickness)));
 
-		const float x = half.x + 0.5f * thickness;
-		const float z = half.z + 0.5f * thickness;
+		const float x = 0.5f * extents.x + 0.5f * thickness;
+		const float z = 0.5f * extents.z + 0.5f * thickness;
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, z), qm::Quaternion::Identity()), 0, 0, false)));
@@ -121,22 +121,22 @@ namespace QuantaRenderer::Demos
 
 		Utilities::SubmitSkinned(flag, physicsWorld, list, true);
 
-		SubmitLabel(list, qm::Vector3(tunnel.pose.position.x, 5.0f, 0.0f), "Wind field", WHITE);
-		SubmitLabel(list, qm::Vector3(pool.pose.position.x, 5.0f, 0.0f), "Water field", WHITE);
+		SubmitLabel(list, qm::Vector3(tunnel.GetPose().position.x, 5.0f, 0.0f), "Wind field", WHITE);
+		SubmitLabel(list, qm::Vector3(pool.GetPose().position.x, 5.0f, 0.0f), "Water field", WHITE);
 	}
 
 	void Fluids::DrawDemoDebug()
 	{
 		for (const Quanta::FieldRegion* region : { &tunnel, &pool })
 		{
-			const qm::Vector3& c = region->pose.position;
-			const qm::Vector3 size = 2.0f * region->halfExtents;
+			const qm::Vector3& c = region->GetPose().position;
+			const qm::Vector3 size = region->GetExtents();
 			DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, region == &tunnel ? SKYBLUE : BLUE);
 		}
 
 		// The water: drawn after the lit scene, so what's inside shows through it and it casts no shadow.
-		const qm::Vector3& c = pool.pose.position;
-		const qm::Vector3 size = 2.0f * pool.halfExtents;
+		const qm::Vector3& c = pool.GetPose().position;
+		const qm::Vector3 size = pool.GetExtents();
 		DrawCube({ c.x, c.y, c.z }, size.x, size.y, size.z, Color{ 40, 120, 220, 80 });
 	}
 

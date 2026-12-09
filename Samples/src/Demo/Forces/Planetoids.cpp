@@ -76,8 +76,8 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		// A ceiling to land on, and gravity pointing up. Priority 1 wins wherever it overlaps a planet.
-		const qm::Vector3 top = flipRoom.pose.position + qm::Vector3(0.0f, flipRoom.halfExtents.y + 0.1f, 0.0f);
-		const ShapeHandle ceiling = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(2.0f * flipRoom.halfExtents.x, 0.2f, 2.0f * flipRoom.halfExtents.z)));
+		const qm::Vector3 top = flipRoom.GetPose().position + qm::Vector3(0.0f, 0.5f * flipRoom.GetExtents().y + 0.1f, 0.0f);
+		const ShapeHandle ceiling = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(flipRoom.GetExtents().x, 0.2f, flipRoom.GetExtents().z)));
 		staticColliders.push_back(physicsWorld.AddCollider(ColliderDescription(ceiling, qm::Pose(top, qm::Quaternion::Identity()), 0, 0, false)));
 
 		physicsWorld.AddForceField(ForceFieldDescription(flipRoom, FieldEffect::Gravity(qm::Vector3(0.0f, gravity, 0.0f), 1)));
@@ -116,12 +116,12 @@ namespace QuantaRenderer::Demos
 		for (const Planet& planet : planets)
 		{
 			const Quanta::FieldRegion region = planet.field.GetRegion();
-			const qm::Vector3& c = region.pose.position;
-			DrawSphereWires({ c.x, c.y, c.z }, region.radius, 8, 12, Fade(SKYBLUE, 0.3f));
+			const qm::Vector3& c = region.GetPose().position;
+			DrawSphereWires({ c.x, c.y, c.z }, region.GetRadius(), 8, 12, Fade(SKYBLUE, 0.3f));
 		}
 
-		const qm::Vector3& c = flipRoom.pose.position;
-		const qm::Vector3 size = 2.0f * flipRoom.halfExtents;
+		const qm::Vector3& c = flipRoom.GetPose().position;
+		const qm::Vector3 size = flipRoom.GetExtents();
 		DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, Fade(ORANGE, 0.5f));
 	}
 
