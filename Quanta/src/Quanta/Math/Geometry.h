@@ -12,7 +12,7 @@ namespace Quanta::Math
 {
 #pragma region Ray
 	/**
-	 * @brief A ray for raycasts and shape casts: a start point, a direction and a maximum distance.
+	 * @brief A ray with a distance.
 	 * @ingroup Math
 	 */
 	struct Ray
