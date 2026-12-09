@@ -750,24 +750,50 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Forces
-		// Pushes every body within the explosion's radius and falloff away from its centre, once, waking them.
+		/**
+		 * @brief Performs an explosion, pushing the bodies in the explosion's reach away.
+		 *
+		 * Applied as an impulse, so velocities change at once. Wakes the bodies it pushes.
+		 *
+		 * @param explosion The explosion's centre, reach, strength and layers.
+		 */
 		void Explode(const Explosion& explosion);
 
-		// Adds a region that pushes or pulls the bodies inside it every step, waking the sleeping ones it covers.
+		/**
+		 * @brief Adds a force field: a region that pushes or pulls the bodies inside it every step.
+		 *
+		 * Wakes the sleeping bodies it covers.
+		 *
+		 * @param desc The field's description.
+		 * @return The handle of the new field.
+		 */
 		ForceFieldHandle AddForceField(const ForceFieldDescription& desc);
 
-		/// <summary>
-		/// Gets whether the force field exists in the world.
-		/// </summary>
-		/// <param name="handle">The force field's handle.</param>
-		/// <returns>True if the force field exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a force field with this handle exists in the world.
+		 * @param handle The field's handle.
+		 */
 		bool ForceFieldExists(ForceFieldHandle handle) const;
-		
+
+		/**
+		 * @brief Gets a ref for reading and modifying the force field.
+		 * @param handle The field's handle. The ref is invalid if the field doesn't exist.
+		 */
 		ForceFieldRef GetForceFieldRef(ForceFieldHandle handle);
 
+		/**
+		 * @brief Gets the field's current values.
+		 * @param handle The field's handle.
+		 * @return A copy of the field's description.
+		 * @pre The field exists.
+		 */
 		ForceFieldDescription GetForceFieldDescription(ForceFieldHandle handle) const;
 
-		// Removes a field, waking the sleeping bodies it covered.
+		/**
+		 * @brief Removes the force field and wakes the sleeping bodies it covered.
+		 * @param handle The field to remove.
+		 * @pre The field exists.
+		 */
 		void RemoveForceField(ForceFieldHandle handle);
 #pragma endregion
 
