@@ -627,61 +627,125 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Colliders
+		/**
+		 * @brief Adds a collider: a shape attached to a body, or to the world when it has no body.
+		 *
+		 * Wakes its body, or the bodies around a world collider. On a rigidbody, the automatic mass,
+		 * centre of mass and inertia are recomputed.
+		 *
+		 * @param desc The collider's description.
+		 * @return The handle of the new collider.
+		 */
 		ColliderHandle AddCollider(const ColliderDescription& desc);
 
-		/// <summary>
-		/// Gets whether the collider exists in the world.
-		/// </summary>
-		/// <param name="handle">The collider's handle.</param>
-		/// <returns>True if the collider exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a collider with this handle exists in the world.
+		 * @param handle The collider's handle.
+		 */
 		bool ColliderExists(const ColliderHandle handle) const;
 
+		/**
+		 * @brief Gets a ref for reading and changing the collider.
+		 * @param handle The collider's handle. The ref is invalid if the collider doesn't exist.
+		 */
 		ColliderRef GetColliderRef(ColliderHandle handle);
 
-		/// <summary>
-		/// Calls f(ColliderHandle) for every collider.
-		/// Don't add or remove colliders inside f.
-		/// </summary>
-		/// <typeparam name="F">A callable taking a ColliderHandle.</typeparam>
-		/// <param name="f">The function to call for each collider.</param>
+		/**
+		 * @brief Calls `f` for every collider.
+		 * @tparam F A callable taking a ColliderHandle.
+		 * @param f The function to call. It must not add or remove colliders.
+		 */
 		template <typename F>
 		void ForEachCollider(F&& f) const
 		{
 			colliders.ForEach(f);
 		}
 
+		/**
+		 * @brief Turns collisions between two colliders off or back on. Wakes both owners.
+		 * @param a The first collider.
+		 * @param b The second collider.
+		 * @param ignore `true` to stop them colliding, `false` to let them collide again.
+		 * @pre Both colliders exist.
+		 */
 		void IgnoreCollision(const ColliderHandle a, const ColliderHandle b, bool ignore = true);
 
+		/**
+		 * @brief Removes the collider. Its shape is kept.
+		 *
+		 * Wakes its body, or the bodies around a world collider. On a rigidbody, the automatic mass,
+		 * centre of mass and inertia are recomputed.
+		 *
+		 * @param handle The collider to remove.
+		 * @pre The collider exists.
+		 */
 		void RemoveCollider(const ColliderHandle handle);
 
-		// The contact that begun/ended during the last step.
-		// Valid until next step starts.
+		/**
+		 * @brief Gets the contacts that began or ended in the last step.
+		 * @return The events, valid until the next step.
+		 */
 		ContactEvents GetContactEvents() const;
 
-		// The number of points of the contact between two colliders at the end of the last step: 0 if they have no contact.
+		/**
+		 * @brief Gets the number of contact points between two colliders at the end of the last step.
+		 * @param a The first collider.
+		 * @param b The second collider.
+		 * @return The number of points, or 0 if they aren't touching or a collider doesn't exist.
+		 */
 		int GetContactPointCount(ColliderHandle a, ColliderHandle b) const;
 
-		// Fills up to 'capacity' points of their contact as it was at the end of the last step.
-		// Returns the number written.
+		/**
+		 * @brief Gets the contact points between two colliders at the end of the last step.
+		 * @param a The first collider.
+		 * @param b The second collider.
+		 * @param[out] outPoints The array to fill.
+		 * @param capacity How many contact points to place into 'outPoints'. Use GetContactPointCount to size the 'outPoints' so that all points are returned.
+		 * @return The number of points written, or 0 if they aren't touching or a collider doesn't exist.
+		 */
 		int GetContactPoints(ColliderHandle a, ColliderHandle b, ContactPointInfo* outPoints, int capacity) const;
 
-		// Gets the trigger events of the last step.
-		// Valid until next step starts.
+		/**
+		 * @brief Gets the colliders that entered or left a trigger in the last step.
+		 * @return The events, valid until the next step.
+		 */
 		TriggerEvents GetTriggerEvents() const;
-		
-		// The colliders inside the trigger after the last step, sorted by handle.
-		// Valid until the next step.
+
+		/**
+		 * @brief Gets the colliders that were inside the given trigger collider at the end of the last step, sorted by handle.
+		 * @param trigger The trigger collider.
+		 * @return The colliders, valid until the next step.
+		 * @pre The collider exists and is a trigger.
+		 */
 		Collections::Span<ColliderHandle> GetTriggerOverlaps(ColliderHandle trigger) const;
 
-		// The number of the visitor's elements inside the trigger now. Runs the same test as GetTriggerElements:
-		// to get the elements, call GetTriggerElements with a large enough capacity instead.
+		/**
+		 * @brief Gets the number of the visitor's elements inside the trigger now.
+		 *
+		 * Runs the same test as GetTriggerElements, so call that directly if you need the elements.
+		 *
+		 * @param trigger The trigger collider.
+		 * @param visitor The collider inside it. Only softbody colliders have elements for now.
+		 * @return The number of elements, or 0 if a collider doesn't exist or the visitor isn't a softbody collider.
+		 */
 		int GetTriggerElementCount(ColliderHandle trigger, ColliderHandle visitor) const;
 
-		// Fills up to 'capacity' of the visitor's elements inside the trigger now, computed on request. Softbody visitors only for now.
-		// Returns the number written.
+		/**
+		 * @brief Gets the visitor's elements (particles, segments or triangles) inside the trigger now.
+		 * @param trigger The trigger collider.
+		 * @param visitor The collider inside it. Only softbody colliders have elements for now.
+		 * @param[out] outElements The array to fill. Indices are the shape's own.
+		 * @param capacity The size of `outElements`.
+		 * @return The number of elements written.
+		 */
 		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, TriggerElement* outElements, int capacity) const;
 
-		// The visitor's elements inside the trigger now, computed on request. Clears 'outElements' first.
+		/**
+		 * @brief Gets the visitor's elements (particles, segments or triangles) inside the trigger now.
+		 * @param trigger The trigger collider.
+		 * @param visitor The collider inside it. Only softbody colliders have elements for now.
+		 * @param[out] outElements Cleared, then filled with the elements. Indices are the shape's own.
+		 */
 		void GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
 #pragma endregion
 
