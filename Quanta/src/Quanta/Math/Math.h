@@ -9,6 +9,10 @@ namespace Quanta::Math
 	constexpr float kRadToDeg = 180.0f / kPi;
 
 #pragma region Vector3
+	/**
+	 * @brief A 3D vector of floats, for positions, directions and velocities.
+	 * @ingroup Math
+	 */
 	struct Vector3
 	{
 	public:
@@ -232,6 +236,10 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Quaternion
+	/**
+	 * @brief A rotation stored as a unit quaternion (x, y, z, w). The default is the identity.
+	 * @ingroup Math
+	 */
 	struct Quaternion
 	{
 	public:
@@ -370,6 +378,10 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Matrix3x3
+	/**
+	 * @brief A 3x3 matrix of floats, stored by columns. Used for rotations and inertia tensors.
+	 * @ingroup Math
+	 */
 	struct Matrix3x3
 	{
 		Vector3 col[3]; // Columns
@@ -621,6 +633,10 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Pose
+	/**
+	 * @brief A position and a rotation: where something is and how it's turned.
+	 * @ingroup Math
+	 */
 	struct Pose
 	{
 	public:
@@ -690,17 +706,32 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Bounds
+	/**
+	 * @brief An axis-aligned box, stored as its `min` and `max` corners.
+	 * @ingroup Math
+	 */
 	struct Bounds
 	{
-		Vector3 min;
-		Vector3 max;
+		Vector3 min;	///< The corner with the smallest coordinates.
+		Vector3 max;	///< The corner with the largest coordinates.
 
+		/** @brief Creates bounds with uninitialized corners. */
 		Bounds() = default;
 
+		/**
+		 * @brief Creates bounds from their center and half extents.
+		 * @param center The center.
+		 * @param halfExtents Half the size along each axis.
+		 */
 		Bounds(const Vector3& center, const Vector3& halfExtents)
 			: min(center - halfExtents), max(center + halfExtents) {}
 
-		// Creates a bounding box that encapsulates both given bounds.
+		/**
+		 * @brief Returns the smallest bounds that contain both bounds.
+		 * @param a The first bounds.
+		 * @param b The second bounds.
+		 * @return The combined bounds.
+		 */
 		static Bounds Combine(const Bounds& a, const Bounds& b)
 		{
 			return
@@ -710,6 +741,12 @@ namespace Quanta::Math
 			};
 		}
 
+		/**
+		 * @brief Creates bounds from their two corners.
+		 * @param min The corner with the smallest coordinates.
+		 * @param max The corner with the largest coordinates.
+		 * @return The bounds.
+		 */
 		static Bounds FromMinMax(const Vector3& min, const Vector3& max)
 		{
 			Bounds b;
@@ -718,6 +755,7 @@ namespace Quanta::Math
 			return b;
 		}
 
+		/** @brief Returns empty bounds at the origin. */
 		static Bounds Zero()
 		{
 			Bounds b;
@@ -727,17 +765,23 @@ namespace Quanta::Math
 			return b;
 		}
 
+		/** @brief Gets the center. */
 		Vector3 Center() const
 		{
 			return Vector3((min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f);
 		}
 
+		/** @brief Gets half the size along each axis. */
 		Vector3 HalfExtents() const
 		{
 			return (max - min) / 2.0f;
 		}
 
-		// Is the point inside the bounds? Points on the surface count as inside.
+		/**
+		 * @brief Tests whether a point is inside the bounds.
+		 * @param point The point.
+		 * @return `true` if the point is inside the bounds or on their surface, `false` otherwise.
+		 */
 		bool Contains(const Vector3& point) const
 		{
 			return point.x >= min.x && point.x <= max.x &&
@@ -745,7 +789,11 @@ namespace Quanta::Math
 				point.z >= min.z && point.z <= max.z;
 		}
 
-		// Are the other bounds completely inside these? Bounds that touch from inside count as inside.
+		/**
+		 * @brief Tests whether other bounds are completely inside these.
+		 * @param other The other bounds.
+		 * @return `true` if `other` is inside these bounds, touching their surface from inside included, `false` otherwise.
+		 */
 		bool Contains(const Bounds& other) const
 		{
 			return other.min.x >= min.x && other.max.x <= max.x &&
@@ -753,7 +801,11 @@ namespace Quanta::Math
 				other.min.z >= min.z && other.max.z <= max.z;
 		}
 
-		// The point of the bounds closest to 'point'. A point inside the bounds is returned unchanged.
+		/**
+		 * @brief Gets the point of the bounds closest to a point.
+		 * @param point The point.
+		 * @return The closest point. A point inside the bounds is returned unchanged.
+		 */
 		Vector3 ClosestPointOnBounds(const Vector3& point) const
 		{
 			return Vector3(
@@ -762,16 +814,11 @@ namespace Quanta::Math
 				std::clamp(point.z, min.z, max.z));
 		}
 
-		/// <summary>
-		/// Grow to encapsulate another bounds.
-		/// </summary>
-		/// <param name="b">The bounds to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
-		/// <summary>
-		/// Grow to encapsulate another bounds.
-		/// </summary>
-		/// <param name="b">The bounds to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
+		/**
+		 * @brief Grows the bounds to contain other bounds.
+		 * @param b The bounds to contain.
+		 * @return `true` if the bounds grew, `false` otherwise.
+		 */
 		bool Encapsulate(const Bounds& b)
 		{
 			bool changed = false;
@@ -814,16 +861,11 @@ namespace Quanta::Math
 			return changed;
 		}
 
-		/// <summary>
-		/// Grow to encapsulate a point.
-		/// </summary>
-		/// <param name="p">The point to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
-		/// <summary>
-		/// Grow to encapsulate a point.
-		/// </summary>
-		/// <param name="p">The point to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
+		/**
+		 * @brief Grows the bounds to contain a point.
+		 * @param p The point to contain.
+		 * @return `true` if the bounds grew, `false` otherwise.
+		 */
 		bool Encapsulate(const Vector3& p)
 		{
 			bool changed = false;
@@ -866,11 +908,11 @@ namespace Quanta::Math
 			return changed;
 		}
 	
-		/// <summary>
-		/// Clamps a point in the bounds.
-		/// </summary>
-		/// <param name="point">The point</param>
-		/// <returns>The clamped point.</returns>
+		/**
+		 * @brief Clamps a point into the bounds. Same as ClosestPointOnBounds.
+		 * @param point The point.
+		 * @return The clamped point.
+		 */
 		Vector3 Clamp(const Vector3& point) const
 		{
 			return Vector3(
@@ -879,21 +921,18 @@ namespace Quanta::Math
 				std::clamp(point.z, min.z, max.z));
 		}
 
-		/// <summary>
-		/// The surface area of the box's six faces.
-		/// </summary>
-		/// <returns>The surface area of the box's six faces.</returns>
+		/** @brief Gets the total area of the six faces. */
 		float SurfaceArea() const
 		{
 			const Vector3 d = max - min;
 			return 2.0f * (d.x * d.y + d.y * d.z + d.z * d.x);
 		}
 
-		/// <summary>
-		/// Checks if the bounding box overlaps with another bounding box.
-		/// </summary>
-		/// <param name="other">The other bounding box to test against</param>
-		/// <returns>True if it overlaps</returns>
+		/**
+		 * @brief Tests whether the bounds overlap other bounds.
+		 * @param other The other bounds.
+		 * @return `true` if the bounds overlap or touch, `false` otherwise.
+		 */
 		bool Overlaps(const Bounds& other) const
 		{
 			return min.x <= other.max.x && max.x >= other.min.x &&
@@ -901,13 +940,13 @@ namespace Quanta::Math
 				min.z <= other.max.z && max.z >= other.min.z;
 		}
 
-		/// <summary>
-		/// Gets if a ray hits this bounding box.
-		/// </summary>
-		/// <param name="origin"></param>
-		/// <param name="direction"></param>
-		/// <param name="maxDistance"></param>
-		/// <returns></returns>
+		/**
+		 * @brief Tests whether a ray hits the bounds. A ray that starts inside hits.
+		 * @param origin Where the ray starts.
+		 * @param direction The ray's direction, normalized.
+		 * @param maxDistance How far the ray reaches.
+		 * @return `true` if the ray hits within `maxDistance`, `false` otherwise.
+		 */
 		bool Raycast(const Math::Vector3& origin, const Math::Vector3 direction, float maxDistance) const
 		{
 			float tMin = 0.0f;
