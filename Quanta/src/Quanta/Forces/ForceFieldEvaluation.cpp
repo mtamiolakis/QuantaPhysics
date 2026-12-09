@@ -539,7 +539,7 @@ namespace Quanta
 			world.broadPhase.QueryActive(field.region.ComputeBounds(), [&](const ColliderHandle handle)
 				{
 					const Collider& col = world.colliders.GetInternalCollider(handle);
-					if (col.IsTrigger() || !field.layerMask.CheckLayer(col.GetLayer()))
+					if (col.IsTrigger() || !field.layerMask.Contains(col.GetLayer()))
 						return true;
 
 					if (fluid)

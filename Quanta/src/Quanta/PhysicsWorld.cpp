@@ -1545,7 +1545,7 @@ namespace Quanta
 		broadPhase.QueryStatic(desc.region.ComputeBounds(), [&](const ColliderHandle handle)
 			{
 				const Collider& col = colliders.GetInternalCollider(handle);
-				if (!col.IsTrigger() && desc.layerMask.CheckLayer(col.GetLayer()))
+				if (!col.IsTrigger() && desc.layerMask.Contains(col.GetLayer()))
 					MarkToWake(col.owner);
 
 				return true;

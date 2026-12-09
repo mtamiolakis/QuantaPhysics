@@ -45,8 +45,8 @@ TEST_SUITE("Raycasts")
 
 		const Math::Ray down(Vector3(0.0f, 5.0f, 0.0f), Vector3(0.0f, -1.0f, 0.0f), 10.0f);
 		RaycastResult hit;
-		CHECK_FALSE(ctx.world.Raycast(down, LayerMask(~(1u << 3)), false, hit));
-		CHECK(ctx.world.Raycast(down, LayerMask(1u << 3), false, hit));
+		CHECK_FALSE(ctx.world.Raycast(down, LayerMask::AllExcept(3), false, hit));
+		CHECK(ctx.world.Raycast(down, LayerMask::Only(3), false, hit));
 	}
 
 	TEST_CASE("Triggers are hit only when asked")
