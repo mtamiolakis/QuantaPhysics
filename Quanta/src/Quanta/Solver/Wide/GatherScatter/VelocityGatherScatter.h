@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Quanta/Solver/Wide/GatherScatter/RigidbodyGatherScatter.h>
+#include <Quanta/Rigidbodies/MotionLockBits.h>
 #include <Quanta/Solver/Wide/SolverContext.h>
 #include <Quanta/Simd/Vector3Wide.h>
 
@@ -103,7 +104,7 @@ namespace Quanta
 		Simd::LoadColumns(inertiaB, b.invInertia[1].y, b.invInertia[1].z, b.invInertia[2].x, b.invInertia[2].y);
 		Simd::LoadColumns(inertiaC, unusedX, unusedY, unusedZ, b.invInertia[2].z);
 
-		b.locked = (anyLocks & MotionLocks::kLinearBits) != 0;
+		b.locked = (anyLocks & MotionLockBits::kLinear) != 0;
 		if (b.locked)
 			b.freeLinear = GatherFreeLinearAxes<F>(lanes);
 
