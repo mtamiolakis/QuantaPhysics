@@ -512,54 +512,6 @@ namespace Quanta
 		QT_STEP_END();
 	}
 
-	// --- Softbodies ---
-	SoftbodyHandle PhysicsWorld::AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
-	{
-		Validate(desc, spawnPose);
-
-		const SoftbodyHandle handle = softbodies.Add(desc, spawnPose);
-		solver.AddSoftbodyConstraints(handle);
-		return handle;
-	}
-
-	void PhysicsWorld::RemoveSoftbody(const SoftbodyHandle handle)
-	{
-		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
-
-		// Before removing the body, remove all attached joints, if any.
-		std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
-
-		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
-		{
-			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
-		}
-
-		// Remove body colliders if any.
-		std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
-		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
-		{
-			const ColliderHandle col = attachedColliders[c];
-
-			// Remove from triggers
-			triggers.OnColliderRemoved(col);
-
-			// Remove contacts
-			contactCache.RemovePairsOf(col, contactConstraints);
-
-			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
-		}
-
-		// Wake island
-		MarkToWake(handle);
-
-		// Out of the solver before its particles are freed.
-		solver.RemoveSoftbodyConstraints(handle);
-
-		// Remove the body itself.
-		softbodies.Remove(handle);
-	}
-
 	// --- Contacts ---
 	int PhysicsWorld::ReadContactPoints(const ContactConstraintHandle handle, const ColliderHandle a, const ColliderHandle b, ContactPointInfo* outPoints, const int capacity) const
 	{
@@ -847,6 +799,53 @@ namespace Quanta
 
 	// ------ Softbodies -------
 
+	SoftbodyHandle PhysicsWorld::AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose)
+	{
+		Validate(desc, spawnPose);
+
+		const SoftbodyHandle handle = softbodies.Add(desc, spawnPose);
+		solver.AddSoftbodyConstraints(handle);
+		return handle;
+	}
+
+	void PhysicsWorld::RemoveSoftbody(const SoftbodyHandle handle)
+	{
+		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
+
+		// Before removing the body, remove all attached joints, if any.
+		std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
+
+		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
+		{
+			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
+				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
+		}
+
+		// Remove body colliders if any.
+		std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
+		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
+		{
+			const ColliderHandle col = attachedColliders[c];
+
+			// Remove from triggers
+			triggers.OnColliderRemoved(col);
+
+			// Remove contacts
+			contactCache.RemovePairsOf(col, contactConstraints);
+
+			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+		}
+
+		// Wake island
+		MarkToWake(handle);
+
+		// Out of the solver before its particles are freed.
+		solver.RemoveSoftbodyConstraints(handle);
+
+		// Remove the body itself.
+		softbodies.Remove(handle);
+	}
+
 	bool PhysicsWorld::SoftbodyExists(const SoftbodyHandle handle) const
 	{
 		return softbodies.SoftbodyExists(handle);
@@ -867,12 +866,6 @@ namespace Quanta
 		return softbodies.GetActiveBodyHandles();
 	}
 
-	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const SoftbodyHandle handle) const
-	{
-		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
-		return { softbodies.GetAttachedColliders(handle) };
-	}
-
 	// ------ Rigidbodies -------
 
 	RigidbodyHandle PhysicsWorld::AddRigidbody(const RigidbodyDescription& desc, const Math::Pose& spawnPose)
@@ -888,7 +881,7 @@ namespace Quanta
 		// Before removing the body, remove all attached joints, if any.
 		std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
 
-		for (int j = attachedJoints.size() - 1; j >= 0; j--)
+		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
 		{
 			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
 				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
@@ -934,12 +927,6 @@ namespace Quanta
 	Collections::Span<RigidbodyHandle> PhysicsWorld::GetActiveRigidbodies() const
 	{
 		return rigidbodies.GetActiveBodyHandles();
-	}
-
-	Collections::Span<ColliderHandle> PhysicsWorld::GetAttachedColliders(const RigidbodyHandle handle) const
-	{
-		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
-		return { rigidbodies.GetAttachedColliders(handle) };
 	}
 
 	// ------ Joints -------
@@ -1222,7 +1209,7 @@ namespace Quanta
 
 	void PhysicsWorld::UpdateSurfaceMaterial(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc)
 	{
-		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Updating a surface material that doesn't exist");
+		QT_ASSERT(surfaceMaterials.SurfaceMaterialExists(handle), "Updating a surface material that doesn't exist");
 		Validate(desc);
 		surfaceMaterials.Update(handle, desc);
 
@@ -1232,14 +1219,14 @@ namespace Quanta
 
 	void PhysicsWorld::RemoveSurfaceMaterial(const SurfaceMaterialHandle handle)
 	{
-		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "Removing a surface material that doesn't exist");
+		QT_ASSERT(surfaceMaterials.SurfaceMaterialExists(handle), "Removing a surface material that doesn't exist");
 		ErrorIfInUse(handle);
 		surfaceMaterials.Remove(handle);
 	}
 
 	SurfaceMaterialDescription PhysicsWorld::GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle)
 	{
-		QT_ASSERT(surfaceMaterials.MaterialExists(handle), "The surface material doesn't exist");
+		QT_ASSERT(surfaceMaterials.SurfaceMaterialExists(handle), "The surface material doesn't exist");
 		return surfaceMaterials.GetDescription(handle);
 	}
 

@@ -325,13 +325,13 @@ namespace Quanta
 
 	void ColliderRef::SetSurfaceMaterial(SurfaceMaterialHandle material) const
 	{
-		QT_ASSERT(!IsValid() || physicsWorld->surfaceMaterials.MaterialExists(material), "The surface material doesn't exist");
+		QT_ASSERT(!IsValid() || physicsWorld->SurfaceMaterialExists(material), "The surface material doesn't exist");
 
 		if (!IsValid())
 			return;
 
 		// Check material exists
-		if (!physicsWorld->surfaceMaterials.SurfaceMaterialExists(material))
+		if (!physicsWorld->SurfaceMaterialExists(material))
 			return;
 
 		physicsWorld->colliders.GetInternalCollider(handle).surfaceMaterial = material;

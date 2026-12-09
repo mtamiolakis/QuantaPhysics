@@ -4,7 +4,78 @@ PROJECT_NUMBER         = 1.0
 OUTPUT_DIRECTORY       = build/docs
 
 # Sources: the pages and the public headers
-INPUT                  = docs/pages Quanta/src/Quanta.h Quanta/src/Quanta
+INPUT                  = docs/pages \
+                         Quanta/src/Quanta.h \
+                         Quanta/src/Quanta/PhysicsWorld.h \
+                         Quanta/src/Quanta/PhysicsWorldConfiguration.h \
+                         Quanta/src/Quanta/PhysicsWorldOptions.h \
+                         Quanta/src/Quanta/JobSystem.h \
+                         Quanta/src/Quanta/Solver/SolverDescription.h \
+                         Quanta/src/Quanta/Solver/SolverColorStats.h \
+                         Quanta/src/Quanta/Collisions/Contacts/ContactPairCacheStats.h \
+                         Quanta/src/Quanta/Collisions/Contacts/ContactEvents.h \
+                         Quanta/src/Quanta/Collisions/Contacts/ContactPoint.h \
+                         Quanta/src/Quanta/Collisions/ColliderDescription.h \
+                         Quanta/src/Quanta/Collisions/ColliderRef.h \
+                         Quanta/src/Quanta/Collisions/LayerMask.h \
+                         Quanta/src/Quanta/Collisions/CollisionMatrix.h \
+                         Quanta/src/Quanta/Collisions/OwnerType.h \
+                         Quanta/src/Quanta/Collisions/ShapeFeature.h \
+                         Quanta/src/Quanta/Collisions/TriggerEvents.h \
+                         Quanta/src/Quanta/Handles/ColliderHandle.h \
+                         Quanta/src/Quanta/Handles/ForceFieldHandle.h \
+                         Quanta/src/Quanta/Handles/JointHandle.h \
+                         Quanta/src/Quanta/Handles/RigidbodyHandle.h \
+                         Quanta/src/Quanta/Handles/ShapeHandle.h \
+                         Quanta/src/Quanta/Handles/SoftbodyHandle.h \
+                         Quanta/src/Quanta/Handles/SurfaceMaterialHandle.h \
+                         Quanta/src/Quanta/Rigidbodies/RigidbodyDescription.h \
+                         Quanta/src/Quanta/Rigidbodies/RigidbodyRef.h \
+                         Quanta/src/Quanta/Rigidbodies/MotionLocks.h \
+                         Quanta/src/Quanta/Rigidbodies/InertiaTensor.h \
+                         Quanta/src/Quanta/Rigidbodies/CollisionDetectionMode.h \
+                         Quanta/src/Quanta/Softbodies/SoftbodyDescription.h \
+                         Quanta/src/Quanta/Softbodies/SoftbodyRef.h \
+                         Quanta/src/Quanta/Shapes/ShapeType.h \
+                         Quanta/src/Quanta/Shapes/BoxDescription.h \
+                         Quanta/src/Quanta/Shapes/SphereDescription.h \
+                         Quanta/src/Quanta/Shapes/CapsuleDescription.h \
+                         Quanta/src/Quanta/Shapes/ConvexHullDescription.h \
+                         Quanta/src/Quanta/Shapes/ConvexHullBuilder.h \
+                         Quanta/src/Quanta/Shapes/TriangleMeshDescription.h \
+                         Quanta/src/Quanta/Shapes/HeightFieldDescription.h \
+                         Quanta/src/Quanta/Shapes/SoftbodyParticlesShapeDescription.h \
+                         Quanta/src/Quanta/Shapes/SoftbodySegmentsShapeDescription.h \
+                         Quanta/src/Quanta/Shapes/SoftbodyTrianglesShapeDescription.h \
+                         Quanta/src/Quanta/Shapes/Refs \
+                         Quanta/src/Quanta/Joints/JointCommon.h \
+                         Quanta/src/Quanta/Joints/JointEvents.h \
+                         Quanta/src/Quanta/Joints/Descriptions \
+                         Quanta/src/Quanta/Joints/Refs \
+                         Quanta/src/Quanta/SurfaceMaterials/SurfaceMaterialDescription.h \
+                         Quanta/src/Quanta/Queries/QueryResult.h \
+                         Quanta/src/Quanta/Queries/RaycastResult.h \
+                         Quanta/src/Quanta/Queries/ShapecastResult.h \
+                         Quanta/src/Quanta/Forces/Explosion.h \
+                         Quanta/src/Quanta/Forces/FluidFlow.h \
+                         Quanta/src/Quanta/Forces/ForceFieldDescription.h \
+                         Quanta/src/Quanta/Forces/ForceFieldRef.h \
+                         Quanta/src/Quanta/Softbodies/Builder/SoftbodyBuild.h \
+                         Quanta/src/Quanta/Softbodies/Builder/ParticleSelection.h \
+                         Quanta/src/Quanta/Softbodies/Builder/RopeBuilder.h \
+                         Quanta/src/Quanta/Softbodies/Builder/ClothBuilder.h \
+                         Quanta/src/Quanta/Softbodies/Builder/VolumetricSoftbodyBuilder.h \
+                         Quanta/src/Quanta/Utilities/TetrahedralMesh.h \
+                         Quanta/src/Quanta/Utilities/TetrahedralMeshEmbedding.h \
+                         Quanta/src/Quanta/Utilities/SegmentMeshEmbedding.h \
+                         Quanta/src/Quanta/Utilities/TriangleMeshEmbedding.h \
+                         Quanta/src/Quanta/DebugDraw \
+                         Quanta/src/Quanta/Math/Math.h \
+                         Quanta/src/Quanta/Math/Geometry.h \
+                         Quanta/src/Quanta/Collections/Span.h \
+                         Quanta/src/Quanta/Collections/StridedSpan.h \
+                         Quanta/src/Quanta/Diagnostics/Log.h
+
 FILE_PATTERNS          = *.h *.md
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = docs/pages/index.md

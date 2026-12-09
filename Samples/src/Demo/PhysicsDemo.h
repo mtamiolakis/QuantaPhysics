@@ -597,7 +597,7 @@ namespace QuantaRenderer::Demos
 
 		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color)
 		{
-			const auto colliders = physicsWorld.GetAttachedColliders(rbHandle);
+			const auto colliders = physicsWorld.GetRigidbodyRef(rbHandle).GetAttachedColliders();
 			for (auto collider : colliders)
 			{
 				SubmitColliderShape(list, collider, color);
@@ -606,7 +606,7 @@ namespace QuantaRenderer::Demos
 
 		void SubmitSoftbodyColliderShapes(RenderList& list, Quanta::SoftbodyHandle sbHandle, Color color)
 		{
-			const auto colliders = physicsWorld.GetAttachedColliders(sbHandle);
+			const auto colliders = physicsWorld.GetSoftbodyRef(sbHandle).GetAttachedColliders();
 			for (auto collider : colliders)
 			{
 				SubmitColliderShape(list, collider, color);

@@ -134,103 +134,176 @@ namespace Quanta
 		friend void ApplyFluidForce(PhysicsWorld& world, ColliderHandle collider, const FluidFlow& flow, bool wake);
 
 	public:
+		/**
+		 * @brief Creates a world with the default configuration and options.
+		 *
+		 * Same as `PhysicsWorld(PhysicsWorldConfiguration::Default(), PhysicsWorldOptions::Default())`.
+		 *
+		 * @see PhysicsWorldConfiguration::Default
+		 * @see PhysicsWorldOptions::Default
+		 */
 		PhysicsWorld();
+
+		/**
+		 * @brief Creates a world with the given configuration and options.
+		 * @param config The configuration (initialization) options for the world.
+		 * @param options The world (simulation) options.
+		 */
 		PhysicsWorld(const PhysicsWorldConfiguration& config, const PhysicsWorldOptions& options);
 
-		// Step the simulation forward.
+		/**
+		 * @brief Advances the simulation by `dt` seconds.
+		 *
+		 * The step is split into `PhysicsWorldOptions::solverSubsteps` substeps.
+		 * Use a fixed `dt` (for example 1/60 s) for stable, repeatable results.
+		 *
+		 * @param dt The time to advance, in seconds.
+		 *
+		 * @note The contact, trigger and joint events of the previous step are cleared at its start:
+		 *       read them between steps.
+		 * @warning Don't read or change the world from another thread while this runs. Doing so will lead to undefined behaviour.
+		 * @see GetContactEvents, GetTriggerEvents, GetJointEvents
+		 */
 		void TimeStep(float dt);
 
 #pragma region World Options & Config
-		/// <summary>
-		/// Gets the world options.
-		/// </summary>
-		/// <returns>The world options.</returns>
+		/**
+		 * @brief Gets the world options.
+		 * @return The current options.
+		 * @see SetWorldOptions
+		 */
 		const PhysicsWorldOptions& GetWorldOptions() const;
 
+		/**
+		 * @brief Replaces the world options. They take effect from the next step.
+		 *
+		 * Wakes every body if the gravity, the collision matrix or a softbody constraint toggle changes,
+		 * or if sleeping is turned off. A new collision matrix also finds the collider pairs again.
+		 *
+		 * To change one option, copy the current ones and edit the copy:
+		 * @code
+		 * PhysicsWorldOptions options = world.GetWorldOptions();
+		 * options.gravity = Math::Vector3(0.0f, -1.62f, 0.0f);
+		 * world.SetWorldOptions(options);
+		 * @endcode
+		 *
+		 * @param worldOptions The new options. Invalid values assert.
+		 * @see GetWorldOptions
+		 */
 		void SetWorldOptions(const PhysicsWorldOptions& worldOptions);
 
+		/**
+		 * @brief Gets the initial configuration of the world.
+		 *
+		 * The configuration is fixed for the world's lifetime.
+		 */
 		const PhysicsWorldConfiguration& GetConfiguration() const;
 
 #pragma endregion
 
 #pragma region Softbodies
+		/**
+		 * @brief Adds a softbody built from the description.
+		 * @param desc The body's description. Particle positions are relative to the body.
+		 * @param spawnPose Where the body is placed in the world.
+		 * @return The handle of the new softbody.
+		 */
 		SoftbodyHandle AddSoftbody(const SoftbodyDescription& desc, const Math::Pose& spawnPose);
 
+		/**
+		 * @brief Removes the softbody, with its joints and colliders. 
+		 * 
+		 * Does not remove the shapes of it.
+		 * 
+		 * @param handle The softbody to remove.
+		 * @pre The softbody exists.
+		 */
 		void RemoveSoftbody(const SoftbodyHandle handle);
 
-		/// <summary>
-		/// Gets whether the softbody exists in the world.
-		/// </summary>
-		/// <param name="handle">The body's handle.</param>
-		/// <returns>True if the body exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a softbody with this handle exists in the world.
+		 * @param handle The softbody's handle.
+		 */
 		bool SoftbodyExists(const SoftbodyHandle handle) const;
 
+		/**
+		 * @brief Gets a ref for reading and modifying the softbody.
+		 * @param handle The softbody's handle. The returned ref is invalid if the softbody doesn't exist.
+		 */
 		SoftbodyRef GetSoftbodyRef(const SoftbodyHandle handle);
 
+		/**
+		* @brief Gets the number of softbodies in the world.
+		*/
 		int GetSoftbodyCount() const;
 
-		/// <summary>
-		/// Gets the awake softbodies.
-		/// Valid until the next step, or until a softbody is added, removed, put to sleep or woken.
-		/// </summary>
-		/// <returns>A span of the handles of the awake softbodies.</returns>
+		/**
+		 * @brief Gets the awake softbodies.
+		 * @return The handles are valid until the next step or until a softbody is added, removed, put to sleep or woken.
+		 */
 		Collections::Span<SoftbodyHandle> GetActiveSoftbodies() const;
 
-		/// <summary>
-		/// Calls f(SoftbodyHandle) for every softbody.
-		/// Don't add or remove softbodies inside f.
-		/// </summary>
-		/// <typeparam name="F">A callable taking a SoftbodyHandle.</typeparam>
-		/// <param name="f">The function to call for each softbody.</param>
+		/**
+		 * @brief Calls `f` for every softbody, awake and asleep.
+		 * @tparam F A callable taking a SoftbodyHandle as argument.
+		 * @param f The function to call. It must not add or remove softbodies.
+		 */
 		template <typename F>
 		void ForEachSoftbody(F&& f) const
 		{
 			softbodies.ForEach(f);
 		}
-
-		// Gets the colliders of the given softbody.
-		// Valid until a collider is added to or removed from the body.
-		Collections::Span<ColliderHandle> GetAttachedColliders(const SoftbodyHandle handle) const;
 #pragma endregion
 
 #pragma region Rigidbodies
+		/**
+		 * @brief Adds a rigidbody built from the description.
+		 * @param desc The body's description.
+		 * @param spawnPose Where the body is placed in the world.
+		 * @return The handle of the new rigidbody.
+		 */
 		RigidbodyHandle AddRigidbody(const RigidbodyDescription& desc, const Math::Pose& spawnPose);
 
+		/**
+		 * @brief Removes the rigidbody, with its joints and colliders. Its shapes are kept.
+		 * @param handle The rigidbody to remove.
+		 * @pre The rigidbody exists.
+		 */
 		void RemoveRigidbody(const RigidbodyHandle handle);
 
-		/// <summary>
-		/// Gets whether the rigidbody exists in the world.
-		/// </summary>
-		/// <param name="handle">The body's handle.</param>
-		/// <returns>True if the body exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a rigidbody with this handle exists in the world.
+		 * @param handle The rigidbody's handle.
+		 */
 		bool RigidbodyExists(const RigidbodyHandle handle) const;
 
+		/**
+		 * @brief Gets a ref for reading and modifying the rigidbody.
+		 * @param handle The rigidbody's handle. The returned ref is invalid if the rigidbody doesn't exist.
+		 */
 		RigidbodyRef GetRigidbodyRef(const RigidbodyHandle handle);
 
+		/**
+		 * @brief Gets the number of rigidbodies in the world.
+		 */
 		int GetRigidbodyCount() const;
 
-		/// <summary>
-		/// Gets the awake rigidbodies.
-		/// Valid until the next step, or until a rigidbody is added, removed, put to sleep or woken.
-		/// </summary>
-		/// <returns>A span of the handles of the awake rigidbodies.</returns>
+		/**
+		 * @brief Gets the awake rigidbodies.
+		 * @return The handles are valid until the next step or until a rigidbody is added, removed, put to sleep or woken.
+		 */
 		Collections::Span<RigidbodyHandle> GetActiveRigidbodies() const;
 
-		/// <summary>
-		/// Calls f(RigidbodyHandle) for every rigidbody.
-		/// Don't add or remove rigidbodies inside f.
-		/// </summary>
-		/// <typeparam name="F">A callable taking a RigidbodyHandle.</typeparam>
-		/// <param name="f">The function to call for each rigidbody.</param>
+		/**
+		 * @brief Calls `f` for every rigidbody, awake and asleep.
+		 * @tparam F A callable taking a RigidbodyHandle as argument.
+		 * @param f The function to call. It must not add or remove rigidbodies.
+		 */
 		template <typename F>
 		void ForEachRigidbody(F&& f) const
 		{
 			rigidbodies.ForEach(f);
 		}
-
-		// Gets the colliders of the given rigidbody.
-		// Valid until a collider is added to or removed from the body.
-		Collections::Span<ColliderHandle> GetAttachedColliders(const RigidbodyHandle handle) const;
 #pragma endregion
 
 #pragma region Joints

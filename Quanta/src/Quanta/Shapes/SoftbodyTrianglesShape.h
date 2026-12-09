@@ -148,7 +148,7 @@ namespace Quanta
 			triangles.resize(bodyTriangles.size());
 			for (size_t i = 0; i < bodyTriangles.size(); i++)
 			{
-				QT_ASSERT(bodyTriangles[i] < view.positions.size, "Triangle corner out of range");
+				QT_ASSERT(bodyTriangles[i] < view.positions.Size(), "Triangle corner out of range");
 				triangles[i] = vertexOf[bodyTriangles[i]];
 			}
 
