@@ -10,6 +10,7 @@ namespace Quanta
 	 * @brief Describes a fixed joint: the frames are held together in position and rotation, gluing the bodies.
 	 *
 	 * Pass it to PhysicsWorld::AddFixedJoint.
+	 * @ingroup JointDescriptions
 	 */
 	struct FixedJointDescription
 	{

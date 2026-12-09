@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief A raycast hit. See PhysicsWorld::Raycast. */
+	/**
+	 * @brief A raycast hit. See PhysicsWorld::Raycast.
+	 * @ingroup Queries
+	 */
 	struct RaycastResult : QueryResult
 	{};
 }

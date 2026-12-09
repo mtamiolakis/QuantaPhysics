@@ -11,6 +11,7 @@ namespace Quanta
 	 *
 	 * The frames' x axis is the slide axis, and the position along it is 0 where the anchors meet.
 	 * Pass it to PhysicsWorld::AddSliderJoint.
+	 * @ingroup JointDescriptions
 	 */
 	struct SliderJointDescription
 	{

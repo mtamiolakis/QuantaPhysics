@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief A sphere shape, centered on its pose.*/
+	/**
+	 * @brief A sphere shape, centered on its pose.
+	 * @ingroup Shapes
+	 */
 	struct SphereDescription
 	{
 		static constexpr ShapeType Type = ShapeType::Sphere;

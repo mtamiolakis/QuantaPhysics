@@ -5,7 +5,10 @@
 
 namespace Quanta
 {
-	/** @brief A box shape, centered on its pose.*/
+	/**
+	 * @brief A box shape, centered on its pose.
+	 * @ingroup Shapes
+	 */
 	struct BoxDescription
 	{
 		static constexpr ShapeType Type = ShapeType::Box;

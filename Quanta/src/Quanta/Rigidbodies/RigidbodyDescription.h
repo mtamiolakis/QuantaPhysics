@@ -16,6 +16,7 @@ namespace Quanta
 	 * @brief The settings a rigidbody is created with. Pass it to PhysicsWorld::AddRigidbody.
 	 *
 	 * By default the body is dynamic with a mass of 1, and its center of mass and inertia are computed from its colliders.
+	 * @ingroup Rigidbodies
 	 */
 	struct QUANTA_API RigidbodyDescription
 	{

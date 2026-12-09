@@ -16,6 +16,7 @@ namespace Quanta
 	 *
 	 * Triangles collide one-sided: the front face is counter-clockwise seen from outside.
 	 * The mesh has no volume, so it adds no mass. Use it on static and kinematic bodies.
+	 * @ingroup Shapes
 	 */
 	struct TriangleMeshDescription
 	{

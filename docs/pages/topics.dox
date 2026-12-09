@@ -1,0 +1,40 @@
+/**
+ * @defgroup World World
+ * @brief The physics world: create it, configure it and step it.
+ *
+ * @defgroup Rigidbodies Rigidbodies
+ * @brief Bodies that move and rotate as a whole.
+ *
+ * Add them with PhysicsWorld::AddRigidbody and change them through a RigidbodyRef.
+ *
+ * @defgroup Shapes Shapes
+ * @brief The geometry colliders are made of.
+ *
+ * Add them with PhysicsWorld::AddBoxShape and the other `Add...Shape` functions, then attach them with colliders.
+ *
+ * @defgroup Colliders Colliders and materials
+ * @brief Shapes attached to bodies or the world, their layers and their surface materials.
+ *
+ * @defgroup Joints Joints
+ * @brief Constraints between two bodies, or between a body and the world.
+ *
+ * Add them with PhysicsWorld::AddDistanceJoint, PhysicsWorld::AddFixedJoint, PhysicsWorld::AddBallJoint,
+ * PhysicsWorld::AddHingeJoint or PhysicsWorld::AddSliderJoint, and remove them with PhysicsWorld::RemoveJoint.
+ *
+ * @defgroup JointDescriptions Joint descriptions
+ * @ingroup Joints
+ * @brief Describe a joint before adding it to the world.
+ *
+ * @defgroup JointRefs Joint refs
+ * @ingroup Joints
+ * @brief Read and change a joint after it's added.
+ *
+ * @defgroup Forces Forces and fields
+ * @brief Explosions, fluid forces and force fields.
+ *
+ * @defgroup Queries Queries
+ * @brief Raycasts, shape casts and overlap tests against the world's colliders.
+ *
+ * @defgroup Events Events
+ * @brief What happened in the last step: contacts, triggers and broken joints.
+ */

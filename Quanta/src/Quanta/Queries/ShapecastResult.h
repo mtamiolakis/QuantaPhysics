@@ -8,6 +8,7 @@ namespace Quanta
 	 * @brief A shape cast hit. See PhysicsWorld::Spherecast, PhysicsWorld::Capsulecast and PhysicsWorld::Boxcast.
 	 *
 	 * `worldPosition` is on the hit collider's surface, and `worldNormal` points out of it towards the cast shape.
+	 * @ingroup Queries
 	 */
 	struct ShapecastResult : QueryResult
 	{

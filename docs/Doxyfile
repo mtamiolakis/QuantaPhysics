@@ -76,7 +76,7 @@ INPUT                  = docs/pages \
                          Quanta/src/Quanta/Collections/StridedSpan.h \
                          Quanta/src/Quanta/Diagnostics/Log.h
 
-FILE_PATTERNS          = *.h *.md
+FILE_PATTERNS          = *.h *.md *.dox
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = docs/pages/index.md
 EXAMPLE_PATH           = docs/examples

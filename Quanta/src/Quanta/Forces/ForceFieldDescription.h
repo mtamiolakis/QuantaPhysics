@@ -11,7 +11,10 @@
 
 namespace Quanta
 {
-	/** @brief The region where a force field acts. Create one with Infinite, Sphere or Box. */
+	/**
+	 * @brief The region where a force field acts. Create one with Infinite, Sphere or Box.
+	 * @ingroup Forces
+	 */
 	struct FieldRegion
 	{
 		/** @brief The region's shape. */
@@ -121,7 +124,10 @@ namespace Quanta
 		}
 	};
 
-	/** @brief What a force field does to the bodies inside it. */
+	/**
+	 * @brief What a force field does to the bodies inside it.
+	 * @ingroup Forces
+	 */
 	struct FieldEffect
 	{
 		/** @brief The kind of effect. */
@@ -243,14 +249,20 @@ namespace Quanta
 		}
 	};
 
-	/** @brief How a force field's strength fades towards its region's edge. */
+	/**
+	 * @brief How a force field's strength fades towards its region's edge.
+	 * @ingroup Forces
+	 */
 	enum class FieldFalloff
 	{
 		None,	///< Full strength everywhere inside.
 		Linear	///< Full at the center, zero at the edge. For a box, by the largest ratio of offset to half extent.
 	};
 
-	/** @brief Describes a force field: a region that pushes or pulls the bodies inside it. Pass it to PhysicsWorld::AddForceField. */
+	/**
+	 * @brief Describes a force field: a region that pushes or pulls the bodies inside it. Pass it to PhysicsWorld::AddForceField.
+	 * @ingroup Forces
+	 */
 	struct ForceFieldDescription
 	{
 		FieldRegion region;							///< Where the field acts.

@@ -14,6 +14,7 @@ namespace Quanta
 	 * The joint holds the two frames together, in position and rotation.
 	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
 	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
 	 */
 	class QUANTA_API FixedJointRef : public JointRefBase
 	{

@@ -15,6 +15,7 @@ namespace Quanta
 	 * Works with every variant: rigidbody, particle or world on either end.
 	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
 	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
 	 */
 	class QUANTA_API DistanceJointRef : public JointRefBase
 	{

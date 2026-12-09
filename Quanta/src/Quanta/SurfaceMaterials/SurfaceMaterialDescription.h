@@ -8,6 +8,7 @@ namespace Quanta
 	 * @brief How the values of two touching materials combine into the contact's value.
 	 *
 	 * When the two materials ask for different modes, the one later in this list is used.
+	 * @ingroup Colliders
 	 */
 	enum class CombineMode : uint8_t
 	{
@@ -21,6 +22,7 @@ namespace Quanta
 	/**
 	 * @brief How a collider's surface behaves in contacts: friction, bounciness and rolling resistance.
 	 *        Pass it to PhysicsWorld::AddSurfaceMaterial.
+	 * @ingroup Colliders
 	 */
 	struct SurfaceMaterialDescription
 	{

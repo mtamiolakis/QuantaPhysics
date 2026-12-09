@@ -12,14 +12,20 @@ namespace Quanta
 	class PhysicsWorld;
 	class TriggerSystem;
 
-	/** @brief One element of a visitor's shape inside a trigger. */
+	/**
+	 * @brief One element of a visitor's shape inside a trigger.
+	 * @ingroup Events
+	 */
 	struct TriggerElement
 	{
 		ShapeFeature feature;	///< The kind of element: SoftParticle, SoftSegment or SoftTriangle.
 		int index;				///< The element's index in the visitor's shape.
 	};
 
-	/** @brief A collider that entered a trigger during the last step. */
+	/**
+	 * @brief A collider that entered a trigger during the last step.
+	 * @ingroup Events
+	 */
 	class QUANTA_API TriggerBeginEvent
 	{
 	public:
@@ -59,7 +65,10 @@ namespace Quanta
 		ColliderHandle visitor;
 	};
 
-	/** @brief A collider that left a trigger during the last step. */
+	/**
+	 * @brief A collider that left a trigger during the last step.
+	 * @ingroup Events
+	 */
 	class TriggerEndEvent
 	{
 	public:
@@ -80,7 +89,10 @@ namespace Quanta
 		ColliderHandle visitor;
 	};
 
-	/** @brief The trigger events of the last step. Valid until the next step. */
+	/**
+	 * @brief The trigger events of the last step. Valid until the next step.
+	 * @ingroup Events
+	 */
 	struct TriggerEvents
 	{
 		Collections::Span<TriggerBeginEvent> begin;	///< The colliders that entered a trigger.

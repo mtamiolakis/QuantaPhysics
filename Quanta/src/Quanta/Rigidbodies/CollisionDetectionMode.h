@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief How a rigidbody's contacts are found. */
+	/**
+	 * @brief How a rigidbody's contacts are found.
+	 * @ingroup Rigidbodies
+	 */
 	enum class CollisionDetectionMode : uint8_t
 	{
 		Discrete,		///< Only at the body's current position. Cheaper, but fast bodies can pass through thin colliders.

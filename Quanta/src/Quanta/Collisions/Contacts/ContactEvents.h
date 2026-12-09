@@ -12,7 +12,10 @@ namespace Quanta
 	class PhysicsWorld;
 	class ContactPairCache;
 
-	/** @brief Two colliders that started touching during the last step. */
+	/**
+	 * @brief Two colliders that started touching during the last step.
+	 * @ingroup Events
+	 */
 	class QUANTA_API ContactBeginEvent
 	{
 	public:
@@ -51,6 +54,7 @@ namespace Quanta
 	 * @brief Two colliders that stopped touching during the last step.
 	 *
 	 * Removing a touching collider also ends its contacts, so either collider may no longer exist.
+	 * @ingroup Events
 	 */
 	class ContactEndEvent
 	{
@@ -74,7 +78,10 @@ namespace Quanta
 		ColliderPair pair;
 	};
 
-	/** @brief The contacts that began and ended during the last step. Valid until the next step. */
+	/**
+	 * @brief The contacts that began and ended during the last step. Valid until the next step.
+	 * @ingroup Events
+	 */
 	struct ContactEvents
 	{
 		Collections::Span<ContactBeginEvent> begin;	///< The pairs that started touching.

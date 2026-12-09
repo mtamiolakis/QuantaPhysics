@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief A rigidbody's inertia: how hard it is to rotate around each axis. */
+	/**
+	 * @brief A rigidbody's inertia: how hard it is to rotate around each axis.
+	 * @ingroup Rigidbodies
+	 */
 	struct InertiaTensor
 	{
 		Math::Vector3 inertiaTensor;				///< The moments of inertia around the center of mass, with the mass included.

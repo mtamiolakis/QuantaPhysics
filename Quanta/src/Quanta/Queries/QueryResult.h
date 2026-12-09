@@ -23,6 +23,7 @@ namespace Quanta
 	 * The base of RaycastResult and ShapecastResult. The fields are a snapshot from the query. The helpers
 	 * (GetPointVelocity, GetSurfaceMaterial, GetTriangle) read the world when called, so call them before the
 	 * collider is removed or its shape changes: they assert and return a default value otherwise.
+	 * @ingroup Queries
 	 */
 	struct QUANTA_API QueryResult
 	{

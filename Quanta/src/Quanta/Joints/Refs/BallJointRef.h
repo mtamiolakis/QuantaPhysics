@@ -16,6 +16,7 @@ namespace Quanta
 	 * The frames' x axis is the twist axis: twist turns about it, and swing tilts it. Angles are in radians, the connected frame's relative to the main frame.
 	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
 	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
 	 */
 	class QUANTA_API BallJointRef : public JointRefBase
 	{

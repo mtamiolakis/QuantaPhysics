@@ -17,6 +17,7 @@ namespace Quanta
 	 * The frames' x axis is the slide axis, and the position along it is 0 where the anchors meet. Positions are the connected anchor's along the main frame's axis.
 	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
 	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
 	 */
 	class QUANTA_API SliderJointRef : public JointRefBase
 	{

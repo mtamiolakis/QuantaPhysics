@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief The type of a shape. */
+	/**
+	 * @brief The type of a shape.
+	 * @ingroup Shapes
+	 */
 	enum class ShapeType : uint16_t
 	{
 		// Convex Shapes

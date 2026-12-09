@@ -5,7 +5,10 @@
 
 namespace Quanta
 {
-	/** @brief One side of a joint's range: a stop the joint can't move past. */
+	/**
+	 * @brief One side of a joint's range: a stop the joint can't move past.
+	 * @ingroup Joints
+	 */
 	struct JointLimit
 	{
 		bool enabled = false;		///< Whether the limit acts.
@@ -14,14 +17,20 @@ namespace Quanta
 		float compliance = 0.0f;	///< The stop's inverse stiffness. 0 is a hard stop while higher values make it softer.
 	};
 
-	/** @brief The force and torque at which a joint reports a break. Never by default. */
+	/**
+	 * @brief The force and torque at which a joint reports a break. Never by default.
+	 * @ingroup Joints
+	 */
 	struct JointBreakLimits
 	{
 		float force = FLT_MAX;		///< The force above which the joint reports a break.
 		float torque = FLT_MAX;		///< The torque above which the joint reports a break.
 	};
 
-	/** @brief Drives a hinge or slider joint along its axis. */
+	/**
+	 * @brief Drives a hinge or slider joint along its axis.
+	 * @ingroup Joints
+	 */
 	struct JointMotor
 	{
 		/** @brief What the motor drives. */
