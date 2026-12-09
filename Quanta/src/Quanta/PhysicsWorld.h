@@ -1064,18 +1064,19 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Sleeping
+		/**
+		 * @brief Gets the number of sleeping islands: groups of touching or joined bodies that sleep together.
+		 */
 		int GetSleepingIslandCount() const;
 
+		/**
+		 * @brief Gets the number of sleeping rigidbodies and softbodies.
+		 */
 		int GetSleepingBodyCount() const;
 
-		bool IsSleeping(RigidbodyHandle handle) const;
-
-		bool IsSleeping(SoftbodyHandle handle) const;
-
-		bool IsSleepCandidate(RigidbodyHandle handle) const;
-
-		bool IsSleepCandidate(SoftbodyHandle handle) const;
-
+		/**
+		 * @brief Wakes every sleeping body.
+		 */
 		void WakeAll();
 #pragma endregion
 

@@ -527,7 +527,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleepCandidate(handle);
+		return physicsWorld->rigidbodies.IsRigidbodySleepCandidate(handle);
 	}
 
 	bool RigidbodyRef::IsSleeping() const
@@ -535,7 +535,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleeping(handle);
+		return physicsWorld->rigidbodies.IsRigidbodySleeping(handle);
 	}
 
 	void RigidbodyRef::WakeUp() const

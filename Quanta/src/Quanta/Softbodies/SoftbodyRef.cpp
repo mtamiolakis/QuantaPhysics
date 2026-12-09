@@ -218,7 +218,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleepCandidate(handle);
+		return physicsWorld->softbodies.IsSoftbodySleepCandidate(handle);
 	}
 
 	bool SoftbodyRef::IsSleeping() const
@@ -226,7 +226,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleeping(handle);
+		return physicsWorld->softbodies.IsSoftbodySleeping(handle);
 	}
 
 	void SoftbodyRef::WakeUp() const
