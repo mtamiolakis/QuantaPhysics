@@ -5,7 +5,7 @@
 
 namespace Quanta
 {
-	/** @brief A box shape, centered on its pose. Pass it to PhysicsWorld::AddBoxShape. */
+	/** @brief A box shape, centered on its pose.*/
 	struct BoxDescription
 	{
 		static constexpr ShapeType Type = ShapeType::Box;
