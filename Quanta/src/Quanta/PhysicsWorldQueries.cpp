@@ -34,7 +34,7 @@ namespace Quanta
 		broadPhase.Raycast(ray, [&](ColliderHandle c, float& maxDistance)
 			{
 				const Collider& col = colliders.colliders[c];
-				if (!layerMask.CheckLayer(col.GetLayer()))
+				if (!layerMask.Contains(col.GetLayer()))
 					return true;
 
 				// Ignore trigger colliders
@@ -63,7 +63,7 @@ namespace Quanta
 		broadPhase.SweepBox(shape.ComputeBounds(start), path.direction, path.distance, [&](ColliderHandle c, float& maxDistance)
 			{
 				const Collider& col = colliders.colliders[c];
-				if (!layerMask.CheckLayer(col.GetLayer()))
+				if (!layerMask.Contains(col.GetLayer()))
 					return true;
 
 				// Ignore trigger colliders
@@ -114,7 +114,7 @@ namespace Quanta
 			{
 				// TODO: Store collider information within the broad phase so that we avoid dual search in arrays.
 				const Collider& col = colliders.colliders[c];
-				if (!layerMask.CheckLayer(col.GetLayer()))
+				if (!layerMask.Contains(col.GetLayer()))
 					return true;
 
 				if (!hitTriggers && col.IsTrigger())

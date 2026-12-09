@@ -231,7 +231,7 @@ namespace Quanta
 			[&](ColliderHandle collider) { hits.push_back(collider); return true; });
 
 		for (const ColliderHandle handle : hits)
-			if (explosion.layerMask.CheckLayer(colliders.GetInternalCollider(handle).GetLayer()))
+			if (explosion.layerMask.Contains(colliders.GetInternalCollider(handle).GetLayer()))
 				ApplyExplosion(*this, handle, explosion);
 	}
 }

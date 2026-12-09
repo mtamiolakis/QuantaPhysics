@@ -165,7 +165,7 @@ namespace QuantaRenderer::Demos
 						Quanta::FieldRegion::Sphere(magnetRef.GetPosition(), 2.5f),
 						Quanta::FieldEffect::RadialAcceleration(-40.0f),
 						Quanta::FieldFalloff::Linear,
-						Quanta::LayerMask(1u << 2));
+						Quanta::LayerMask::Only(2));
 
 					forceField = physicsWorld.GetForceFieldRef(physicsWorld.AddForceField(magnetField));
 				}
