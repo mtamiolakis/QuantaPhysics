@@ -1,5 +1,5 @@
 PROJECT_NAME           = "Quanta"
-PROJECT_BRIEF          = "A fast multi-body physics engine for games, written in C++"
+PROJECT_BRIEF          = "A fast multi-body physics engine for games"
 PROJECT_NUMBER         = 1.0
 OUTPUT_DIRECTORY       = build/docs
 
