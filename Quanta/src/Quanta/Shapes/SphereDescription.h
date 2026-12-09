@@ -7,7 +7,7 @@ namespace Quanta
 	/** @brief A sphere shape, centered on its pose.*/
 	struct SphereDescription
 	{
-		static constexpr ShapeType Type = ShapeType::Sphere;	///< The shape type this description makes.
+		static constexpr ShapeType Type = ShapeType::Sphere;
 
 		float radius;	///< The radius. Must be positive.
 
