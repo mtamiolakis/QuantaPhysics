@@ -552,11 +552,11 @@ namespace Quanta
 		const uint32_t users = shapes.GetUserCount(shape);
 
 		static const char* const kNames[] = { "sphere", "box", "capsule", "convex hull", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
-		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
+		static_assert(sizeof(kNames) / sizeof(kNames[0]) == kShapeTypeCount, "A name for each shape type");
 
 		if (users > 0)
 			QT_LOG_ERROR("Can't remove a %s shape (index %d): %u collider(s) still use it. Remove the colliders first",
-				shape.GetShapeTypeIndex() < (int)ShapeType::Count ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
+				shape.GetShapeTypeIndex() < (int)kShapeTypeCount ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
 #endif
 	}
 
