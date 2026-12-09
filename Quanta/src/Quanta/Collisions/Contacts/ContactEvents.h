@@ -12,21 +12,28 @@ namespace Quanta
 	class PhysicsWorld;
 	class ContactPairCache;
 
-	// Two colliders that started touching during the last step
+	/** @brief Two colliders that started touching during the last step. */
 	class QUANTA_API ContactBeginEvent
 	{
 	public:
+		/** @brief Gets the first collider of the pair. */
 		ColliderHandle GetColliderA() const { return pair.First(); }
+
+		/** @brief Gets the second collider of the pair. */
 		ColliderHandle GetColliderB() const { return pair.Second(); }
 
-		// The other collider of the pair, given one of them.
+		/** @brief Gets the other collider of the pair, given one of them. */
 		ColliderHandle GetOther(const ColliderHandle self) const { return pair.Other(self); }
 
-		// The number of points of the contact now: 0 if the contact is gone.
+		/** @brief Gets the number of points the contact has now. 0 if the contact is gone. */
 		int GetContactPointCount() const;
 
-		// Fills up to 'capacity' points of the contact now, with normals from A towards B.
-		// Returns the number written: 0 if the contact is gone.
+		/**
+		 * @brief Writes the points the contact has now, with normals from collider A towards collider B.
+		 * @param outPoints The buffer to write to.
+		 * @param capacity The most points to write. Use GetContactPointCount to size the buffer.
+		 * @return The number of points written. 0 if the contact is gone.
+		 */
 		int GetContactPoints(ContactPointInfo* outPoints, int capacity) const;
 
 	private:
@@ -40,14 +47,21 @@ namespace Quanta
 		ColliderPair pair;
 	};
 
-	// Two colliders that stopped touching during the last step.
+	/**
+	 * @brief Two colliders that stopped touching during the last step.
+	 *
+	 * Removing a touching collider also ends its contacts, so either collider may no longer exist.
+	 */
 	class ContactEndEvent
 	{
 	public:
+		/** @brief Gets the first collider of the pair. */
 		ColliderHandle GetColliderA() const { return pair.First(); }
+
+		/** @brief Gets the second collider of the pair. */
 		ColliderHandle GetColliderB() const { return pair.Second(); }
 
-		// The other collider of the pair, given one of them.
+		/** @brief Gets the other collider of the pair, given one of them. */
 		ColliderHandle GetOther(const ColliderHandle self) const { return pair.Other(self); }
 
 	private:
@@ -60,10 +74,10 @@ namespace Quanta
 		ColliderPair pair;
 	};
 
-	// The contacts that started/ended during the last step, valid until the next step.
+	/** @brief The contacts that began and ended during the last step. Valid until the next step. */
 	struct ContactEvents
 	{
-		Collections::Span<ContactBeginEvent> begin;
-		Collections::Span<ContactEndEvent> end;
+		Collections::Span<ContactBeginEvent> begin;	///< The pairs that started touching.
+		Collections::Span<ContactEndEvent> end;		///< The pairs that stopped touching.
 	};
 }
