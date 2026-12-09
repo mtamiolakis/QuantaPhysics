@@ -86,7 +86,7 @@ namespace QuantaRenderer::Demos
 		SliderJointDescription jointDesc(bodyA, anchorA, bodyB, anchorB);
 		jointDesc.SetLimits(0.0f, .5f);
 		jointDesc.SetMotorPosition(0.0f, 13.0f); // Just so that it keeps the capsule from falling hard and breaking the joint
-		jointDesc.motor.damping = 5.0f;
+		jointDesc.freeDamping = 5.0f;
 		jointDesc.breakForce = 300.0f;
 		joints.insert(std::pair<int, bool>(sliderJoint = physicsWorld.AddSliderJoint(jointDesc), false));
 	}
@@ -121,7 +121,7 @@ namespace QuantaRenderer::Demos
 		jointDesc.SetLimits(-1.7f, 1.7f);
 
 		jointDesc.SetMotorPosition(0.0f, 5.0f);
-		jointDesc.motor.damping = 15.0f;
+		jointDesc.freeDamping = 15.0f;
 
 		jointDesc.breakForce = 250.0f;
 		jointDesc.breakTorque = 220.0f;

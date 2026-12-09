@@ -23,8 +23,8 @@ namespace Quanta
 		float compliance = 0.0f;
 
 	public:
-		float linearDamping = 0.02f;	///< Damps the sideways motion the slider forbids, not the sliding along its axis.
-		float angularDamping = 0.02f;	///< Damps the bodies' relative rotation.
+		float damping = 0.02f;			///< Damps the motion the joint forbids: sideways motion and all rotation. Works with `compliance`.
+		float freeDamping = 0.0f;		///< Damps the sliding along the axis, including at the limits.
 		bool enableCollision = false;	///< Whether the two bodies collide with each other while joined.
 
 		float breakForce = FLT_MAX;		///< The force above which the joint reports a break. Never by default.

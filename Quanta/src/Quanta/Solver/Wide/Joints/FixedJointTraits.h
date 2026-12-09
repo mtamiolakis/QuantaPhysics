@@ -31,8 +31,7 @@ namespace Quanta
 			PoseLanes<W> localAnchorA;
 			PoseLanes<W> localAnchorB;
 			float compliance[W];
-			float linearDamping[W];
-			float angularDamping[W];
+			float damping[W];
 			float breakForce[W];
 			float breakTorque[W];
 		};
@@ -45,8 +44,7 @@ namespace Quanta
 			data.localAnchorA.Set(lane, joint.localAnchorA);
 			data.localAnchorB.Set(lane, joint.localAnchorB);
 			data.compliance[lane] = joint.compliance;
-			data.linearDamping[lane] = joint.linearDamping;
-			data.angularDamping[lane] = joint.angularDamping;
+			data.damping[lane] = joint.damping;
 			data.breakForce[lane] = joint.breakLimits.force;
 			data.breakTorque[lane] = joint.breakLimits.torque;
 		}
@@ -60,8 +58,7 @@ namespace Quanta
 			joint.localAnchorA = data.localAnchorA.Get(lane);
 			joint.localAnchorB = data.localAnchorB.Get(lane);
 			joint.compliance = data.compliance[lane];
-			joint.linearDamping = data.linearDamping[lane];
-			joint.angularDamping = data.angularDamping[lane];
+			joint.damping = data.damping[lane];
 			joint.breakLimits = { data.breakForce[lane], data.breakTorque[lane] };
 			return joint;
 		}

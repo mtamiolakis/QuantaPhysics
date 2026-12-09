@@ -200,7 +200,6 @@ namespace QuantaRenderer::UI
 					changed |= ImGui::SliderAngle("Target angle", &motor.target, -180.0f, 180.0f);
 				else
 					changed |= ImGui::DragFloat("Target position", &motor.target, 0.01f, -100.0f, 100.0f, "%.3f m");
-				changed |= ImGui::SliderFloat("Motor damping", &motor.damping, 0.0f, 100.0f, "%.1f");
 			}
 			else if (angular)
 				changed |= ImGui::DragFloat("Target speed", &motor.target, 0.05f, -50.0f, 50.0f, "%.2f rad/s");
@@ -282,13 +281,9 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
-
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 		}
 
 		void DrawBallJoint(const Quanta::BallJointRef& joint)
@@ -308,9 +303,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
+
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			int shape = (int)joint.GetSwingShape();
 			if (ImGui::Combo("Swing shape", &shape, kSwingShapeNames, IM_ARRAYSIZE(kSwingShapeNames)))
@@ -350,13 +349,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			ImGui::TextDisabled("Limits (the angle about the hinge axis)");
 			JointLimit limit = joint.GetMinLimit();
@@ -386,13 +385,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			ImGui::TextDisabled("Limits (the distance along the slide axis)");
 			JointLimit limit = joint.GetMinLimit();

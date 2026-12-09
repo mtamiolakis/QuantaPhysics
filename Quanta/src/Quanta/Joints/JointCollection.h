@@ -265,7 +265,7 @@ namespace Quanta
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
-			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
+			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.damping };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			// Add joint
@@ -299,7 +299,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax, desc.linearDamping };
+				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax, desc.damping, desc.freeDamping };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<BallJoint>().Add(joint, handle);
@@ -331,7 +331,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+				desc.damping, desc.freeDamping, desc.minLimit, desc.maxLimit, desc.motor };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<HingeJoint>().Add(joint, handle);
@@ -362,7 +362,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			SliderJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+				desc.damping, desc.freeDamping, desc.minLimit, desc.maxLimit, desc.motor };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<SliderJoint>().Add(joint, handle);

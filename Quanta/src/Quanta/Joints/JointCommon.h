@@ -35,7 +35,6 @@ namespace Quanta
 		Mode mode = Mode::Off;		///< What the motor drives.
 		float target = 0.0f;		///< The target speed (radians or distance per second), or the target angle (radians) or position.
 		float maxForce = FLT_MAX;	///< The most force, or torque for a hinge, the motor applies. A weaker motor gives way under load.
-		float compliance = 0.0f;	///< Position mode: the inverse stiffness. 0 holds the target exactly while higher values act like a spring.
-		float damping = 0.0f;		///< Position mode: damps the motion along the axis.
+		float compliance = 0.0f;	///< Position mode: the inverse stiffness. 0 holds the target exactly while higher values act like a spring, damped by the joint's `freeDamping`.
 	};
 }
