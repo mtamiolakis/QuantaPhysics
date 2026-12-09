@@ -307,43 +307,130 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Joints
+		/**
+		 * @brief Adds a distance joint based on the given joint description. Wakes the joined bodies.
+		 * 
+		 * A distance joint keeps two bodies at a certain distance.
+		 * 
+		 * @param desc The joint's description.
+		 * @return The handle of the new joint.
+		 */
 		JointHandle AddDistanceJoint(const DistanceJointDescription& desc);
+
+		/**
+		 * @brief Adds a fixed jointbased on the given joint description. Wakes the joined bodies.
+		 * 
+		 * A fixed joint locks two bodies together.
+		 * 
+		 * @param desc The joint's description.
+		 * @return The handle of the new joint.
+		 */
 		JointHandle AddFixedJoint(const FixedJointDescription& desc);
+
+		/**
+		 * @brief Adds a ball joint based on the given joint description. Wakes the joined bodies.
+		 * 
+		 * A ball joint lets two bodies rotate freely around a shared point.
+		 * 
+		 * @param desc The joint's description.
+		 * @return The handle of the new joint.
+		 */
 		JointHandle AddBallJoint(const BallJointDescription& desc);
+
+		/**
+		 * @brief Adds a hinge joint based on the given joint description. Wakes the joined bodies.
+		 * 
+		 * A hinge joint lets two bodies rotate around a shared axis.
+		 * 
+		 * @param desc The joint's description.
+		 * @return The handle of the new joint.
+		 */
 		JointHandle AddHingeJoint(const HingeJointDescription& desc);
+
+		/**
+		 * @brief Adds a slider joint based on the given joint description. Wakes the joined bodies.
+		 * 
+		 * A slider joint lets two bodies move along a shared axis.
+		 * 
+		 * @param desc The joint's description.
+		 * @return The handle of the new joint.
+		 */
 		JointHandle AddSliderJoint(const SliderJointDescription& desc);
 
-		/// <summary>
-		/// Gets whether the joint exists in the world.
-		/// </summary>
-		/// <param name="handle">The joint's handle.</param>
-		/// <returns>True if the joint exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a joint with this handle exists in the world.
+		 * @param handle The joint's handle.
+		 */
 		bool JointExists(const JointHandle handle) const;
 
+		/**
+		 * @brief Gets a ref for reading and modifying the distance joint.
+		 * @param handle The joint's handle.
+		 * @pre The joint exists and is a distance joint.
+		 */
 		DistanceJointRef GetDistanceJointRef(const JointHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the fixed joint.
+		 * @param handle The joint's handle.
+		 * @pre The joint exists and is a fixed joint.
+		 */
 		FixedJointRef GetFixedJointRef(const JointHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the ball joint.
+		 * @param handle The joint's handle.
+		 * @pre The joint exists and is a ball joint.
+		 */
 		BallJointRef GetBallJointRef(const JointHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the hinge joint.
+		 * @param handle The joint's handle.
+		 * @pre The joint exists and is a hinge joint.
+		 */
 		HingeJointRef GetHingeJointRef(const JointHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the slider joint.
+		 * @param handle The joint's handle.
+		 * @pre The joint exists and is a slider joint.
+		 */
 		SliderJointRef GetSliderJointRef(const JointHandle handle);
 
+		/**
+		 * @brief Removes the joint and wakes the bodies it joined.
+		 *
+		 * If the joint turned off collisions between its bodies, they collide again.
+		 *
+		 * @param handle The joint to remove.
+		 * @pre The joint exists.
+		 */
 		void RemoveJoint(const JointHandle handle);
 
+		/**
+		 * @brief Gets the number of joints in the world.
+		 */
 		int GetJointCount() const;
 
-		/// <summary>
-		/// Calls f(JointHandle) for every joint.
-		/// Don't add or remove joints inside f.
-		/// </summary>
-		/// <typeparam name="F">A callable taking a JointHandle.</typeparam>
-		/// <param name="f">The function to call for each joint.</param>
+		/**
+		 * @brief Calls `f` for every joint.
+		 * @tparam F A callable taking a JointHandle as argument.
+		 * @param f The function to call. It must not add or remove joints.
+		 */
 		template <typename F>
 		void ForEachJoint(F&& f) const
 		{
 			joints.ForEach(f);
 		}
 
-		// The joints that reached their break limit in the last step.
-		// Note that they are not removed. This is left for the user to do if needed.
+		/**
+		 * @brief Gets the joints that broke in the last step.
+		 *
+		 * Broken joints aren't removed. Remove them with `RemoveJoint` if needed.
+		 *
+		 * @return The events, valid until the next step.
+		 */
 		JointEvents GetJointEvents() const;
 #pragma endregion
 
