@@ -20,7 +20,6 @@
 
 #include <Quanta/Collisions/Overlap/Overlap.h>
 
-#include <Quanta/Utilities/SoftbodyUtilities.h>
 #include <Quanta/Forces/FluidForce.h>
 
 namespace Quanta
@@ -388,30 +387,6 @@ namespace Quanta
 		Softbody& body = GetInternalBody();
 
 		return body.ComputeBounds();
-	}
-
-	void SoftbodyRef::ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const
-	{
-		if (!IsValid())
-			return;
-
-		Utilities::ComputeSurfaceTriangles(GetInternalBody().GetView(), outTriangles);
-	}
-
-	void SoftbodyRef::ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const
-	{
-		if (!IsValid())
-			return;
-
-		Utilities::ComputeTriangleParticles(triangles, GetInternalBody().particles.size(), outParticles);
-	}
-
-	float SoftbodyRef::ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
-	{
-		if (!IsValid())
-			return 0.0f;
-
-		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
 	}
 
 	// --- Forces ---

@@ -7,6 +7,11 @@
  *
  * Add them with PhysicsWorld::AddRigidbody and change them through a RigidbodyRef.
  *
+ * @defgroup Softbodies Softbodies
+ * @brief Deformable bodies made of particles and constraints: ropes, cloth and volumes.
+ *
+ * Add them with PhysicsWorld::AddSoftbody and change them through a SoftbodyRef.
+ *
  * @defgroup Shapes Shapes
  * @brief The geometry colliders are made of.
  *
@@ -37,4 +42,7 @@
  *
  * @defgroup Events Events
  * @brief What happened in the last step: contacts, triggers and broken joints.
+ *
+ * @defgroup Math Math
+ * @brief Vectors, rotations, poses and bounds used throughout the API.
  */

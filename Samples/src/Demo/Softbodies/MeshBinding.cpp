@@ -35,7 +35,8 @@ namespace QuantaRenderer::Demos
 
 		// Tet Mesh
 		SoftbodyDescription softbodyDesc;
-		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, kSoftbodyScale, 1.0f, softbodyDesc);
+		SoftbodyBuildOutput build;
+		QuantaRenderer::Demos::Utilities::ImportSoftbody(kTetMeshPath, kSoftbodyScale, 1.0f, softbodyDesc, &build);
 
 		softbodyDesc.physicsMaterials[0].distanceConstraintCompliance = 0.1f;
 		softbodyDesc.physicsMaterials[0].tetrahedronVolumeConstraintCompliance = 0.0f;
@@ -61,7 +62,7 @@ namespace QuantaRenderer::Demos
 		softbody = physicsWorld.AddSoftbody(softbodyDesc, kSoftbodySpawnPose);
 
 		//auto descPart = SoftbodyParticlesShapeDescription(softbody, 0.05f, false);
-		auto descPart = SoftbodyTrianglesShapeDescription(softbody, 0.02f, false);
+		auto descPart = SoftbodyTrianglesShapeDescription(softbody, build.shapeIndices, 0.02f, false);
 
 		ShapeHandle shape = physicsWorld.AddSoftbodyTrianglesShape(descPart);
 

@@ -7,7 +7,6 @@
 namespace Quanta
 {
 	// Triangle indices are the ones contacts and queries report.
-	// The first edit turns the default (the surface) into a list: it's no longer extracted again when the topology changes.
 	class QUANTA_API SoftbodyTrianglesShapeRef : public SoftShapeRefBase
 	{
 	public:

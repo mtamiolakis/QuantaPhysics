@@ -37,6 +37,7 @@ namespace QuantaRenderer::Demos
 		// The torus, loaded once: the description every spawn is added from, and its surface mesh's embedding (one per mesh).
 		bool torusValid = false;
 		Quanta::SoftbodyDescription torusDesc;
+		Quanta::SoftbodyBuildOutput torusBuild;   // The surface triangles in shapeIndices
 		std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> torusEmbeddings;
 
 		std::vector<Instance> instances;

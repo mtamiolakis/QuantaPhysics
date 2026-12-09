@@ -82,7 +82,7 @@ namespace QuantaRenderer::Demos
 	void SoftbodyMeshRamp::LoadTorus()
 	{
 		torusValid = false;
-		if (!Utilities::ImportSoftbody(kTorusTetMeshPath, kTorusScale, kTorusMass, torusDesc))
+		if (!Utilities::ImportSoftbody(kTorusTetMeshPath, kTorusScale, kTorusMass, torusDesc, &torusBuild))
 			return;
 
 		for (Quanta::SoftPhysicsMaterialDescription& material : torusDesc.physicsMaterials)
@@ -124,7 +124,7 @@ namespace QuantaRenderer::Demos
 		instance.body = physicsWorld.AddSoftbody(torusDesc, qm::Pose(kSpawnPosition, qm::Quaternion::Identity()));
 
 		// Its surface triangles collide: the mesh against their corners.
-		instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, 0.01f));
+		instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, torusBuild.shapeIndices, 0.01f));
 		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.

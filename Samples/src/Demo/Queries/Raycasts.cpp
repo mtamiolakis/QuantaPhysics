@@ -83,7 +83,7 @@ namespace QuantaRenderer::Demos
 		if (largest <= 0.0f)
 			return false;
 
-		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, nullptr, &size);
+		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, &ballBuild, &size);
 		ballDescription.gravityScale = 0;
 		return success;
 	}
@@ -169,18 +169,11 @@ namespace QuantaRenderer::Demos
 		}
 		else if (type == 1)
 		{
-			auto bodyRef = physicsWorld.GetSoftbodyRef(ball);
-
-			std::vector<uint32_t> surfTri;
-			bodyRef.ComputeSurfaceTriangles(surfTri);
-			std::vector<uint32_t> surfPart;
-			bodyRef.ComputeTriangleParticles(surfTri, surfPart);
-
-			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart, particleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, ballBuild.surfaceParticles, particleRadius));
 		}
 		else if (type == 2)
 		{
-			ballShape = physicsWorld.AddSoftbodyTrianglesShape(Quanta::SoftbodyTrianglesShapeDescription(ball, triangleThickness));
+			ballShape = physicsWorld.AddSoftbodyTrianglesShape(Quanta::SoftbodyTrianglesShapeDescription(ball, ballBuild.shapeIndices, triangleThickness));
 		}
 
 		ballCollider = physicsWorld.AddCollider(Quanta::ColliderDescription(ball, ballShape));

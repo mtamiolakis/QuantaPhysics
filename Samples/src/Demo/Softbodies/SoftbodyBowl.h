@@ -33,6 +33,7 @@ namespace QuantaRenderer::Demos
 		{
 			bool valid = false;
 			Quanta::SoftbodyDescription desc;
+			Quanta::SoftbodyBuildOutput build;   // The surface triangles (shapeIndices) and surface particles
 			std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> embeddings;
 		};
 

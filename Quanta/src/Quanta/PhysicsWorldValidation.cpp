@@ -304,14 +304,12 @@ namespace Quanta
 	{
 		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The segment radius must be positive");
-		QT_ASSERT(desc.segments.size() % 2 == 0, "Segments need 2 particle indices each");
+		QT_ASSERT(!desc.segments.empty() && desc.segments.size() % 2 == 0, "A segments shape needs 2 particle indices per segment and at least one segment");
 
 		if (!SoftbodyExists(desc.body))
 			return;
 
 		const size_t particleCount = (size_t)softbodies.GetInternalSoftbody(desc.body).ParticleCount();
-		QT_ASSERT(!desc.segments.empty() || particleCount >= 2, "Automatic segments need at least 2 particles");
-
 		for (size_t s = 0; s + 1 < desc.segments.size(); s += 2)
 		{
 			QT_ASSERT(IsIndex(desc.segments[s], particleCount) && IsIndex(desc.segments[s + 1], particleCount), "A segment particle index is out of range");
@@ -323,7 +321,7 @@ namespace Quanta
 	{
 		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The triangle thickness must be positive");
-		QT_ASSERT(desc.triangles.size() % 3 == 0, "Triangles need 3 particle indices each");
+		QT_ASSERT(!desc.triangles.empty() && desc.triangles.size() % 3 == 0, "A triangles shape needs 3 particle indices per triangle and at least one triangle");
 
 		if (!SoftbodyExists(desc.body))
 			return;

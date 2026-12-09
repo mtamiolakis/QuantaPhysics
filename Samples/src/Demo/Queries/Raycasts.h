@@ -45,6 +45,7 @@ namespace QuantaRenderer::Demos
 		Quanta::ColliderHandle ballCollider = {};
 		int ballCollisionType = 0; // 0=Particles, 1=SurfaceParticles, 2=Surface Triangles
 		Quanta::SoftbodyDescription ballDescription = {};
+		Quanta::SoftbodyBuildOutput ballBuild;           // The surface triangles (shapeIndices) and surface particles
 		bool ballLoaded = false;
 
 		// Rays go round the body when sweeping, so they cross its faces, edges and corners.
