@@ -20,9 +20,9 @@ namespace Quanta
 		Math::Pose connectedAnchor = Math::Pose::Identity();
 
 		float compliance = 0.0f;
-		float linearDamping = 1000.0f;
-		float angularDamping = 1000.0f;
+
 	public:
+		float damping = 1000.0f;		///< Damps the motion the joint forbids: the anchors' relative motion and rotation. Works with `compliance`.
 		bool enableCollision = false;	///< Whether the two bodies collide with each other while joined.
 
 		float breakForce = FLT_MAX;		///< The force above which the joint reports a break. Never by default.
@@ -34,11 +34,9 @@ namespace Quanta
 		 * @param anchor The body's frame, relative to its origin.
 		 * @param connectedAnchor The frame in the world, in world space.
 		 * @param compliance The inverse stiffness. 0 is rigid.
-		 * @param linearDamping Damps the anchors' relative motion.
-		 * @param angularDamping Damps the bodies' relative rotation.
 		 */
-		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
-			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
+		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const Math::Pose& connectedAnchor, float compliance = 0.0f)
+			: body(body), anchor(anchor), connectedAnchor(connectedAnchor), compliance(compliance)
 		{}
 
 		/**
@@ -48,11 +46,9 @@ namespace Quanta
 		 * @param connectedBody The connected body.
 		 * @param connectedAnchor The connected body's frame, relative to its origin.
 		 * @param compliance The inverse stiffness. 0 is rigid.
-		 * @param linearDamping Damps the anchors' relative motion.
-		 * @param angularDamping Damps the bodies' relative rotation.
 		 */
-		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const RigidbodyHandle connectedBody, const Math::Pose& connectedAnchor, float compliance = 0.0f, float linearDamping = 1000.0f, float angularDamping = 1000.0f)
-			: body(body), anchor(anchor), connectedBody(connectedBody), connectedAnchor(connectedAnchor), compliance(compliance), linearDamping(linearDamping), angularDamping(angularDamping)
+		FixedJointDescription(const RigidbodyHandle body, const Math::Pose& anchor, const RigidbodyHandle connectedBody, const Math::Pose& connectedAnchor, float compliance = 0.0f)
+			: body(body), anchor(anchor), connectedBody(connectedBody), connectedAnchor(connectedAnchor), compliance(compliance)
 		{}
 
 		/** @brief Gets the main body. */
@@ -83,18 +79,6 @@ namespace Quanta
 		float GetCompliance() const
 		{
 			return compliance;
-		}
-
-		/** @brief Gets the damping of the anchors' relative motion. */
-		float GetLinearDamping() const
-		{
-			return linearDamping;
-		}
-
-		/** @brief Gets the damping of the bodies' relative rotation. */
-		float GetAngularDamping() const
-		{
-			return angularDamping;
 		}
 	};
 }

@@ -36,6 +36,6 @@ namespace Quanta::Validation
 
 	inline bool IsValidMotor(const JointMotor& motor)
 	{
-		return IsFinite(motor.target) && motor.maxForce >= 0.0f && IsNonNegative(motor.compliance) && IsNonNegative(motor.damping);
+		return IsFinite(motor.target) && motor.maxForce >= 0.0f && IsNonNegative(motor.compliance);
 	}
 }

@@ -68,17 +68,14 @@ namespace Quanta
 		 */
 		void SetCompliance(float compliance) const;
 
-		/** @brief Gets the damping of the anchors' relative motion. */
-		float GetLinearDamping() const;
+		/** @brief Gets the damping of the motion the joint forbids. */
+		float GetDamping() const;
 
-		/** @brief Sets the damping of the anchors' relative motion. */
-		void SetLinearDamping(float damping) const;
-
-		/** @brief Gets the damping of the bodies' relative rotation. */
-		float GetAngularDamping() const;
-
-		/** @brief Sets the damping of the bodies' relative rotation. */
-		void SetAngularDamping(float damping) const;
+		/**
+		 * @brief Sets the damping of the motion the joint forbids: the anchors' relative motion and rotation.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetDamping(float damping) const;
 
 		/** @brief Sets whether the two bodies collide with each other while joined. */
 		void SetCollisionEnabled(bool enabled) const;

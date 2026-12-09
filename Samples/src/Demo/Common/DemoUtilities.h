@@ -380,6 +380,7 @@ namespace QuantaRenderer::Demos::Utilities
 				BallJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetSwingLimit(swing);
 				desc.SetTwistLimit(-twist, twist);
+				desc.freeDamping = 2.0f;   // Settles swinging limbs and the head
 				ragdoll.joints[id] = physicsWorld->AddBallJoint(desc);
 			};
 
@@ -388,6 +389,7 @@ namespace QuantaRenderer::Demos::Utilities
 			{
 				HingeJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetLimits(minAngle, maxAngle);
+				desc.freeDamping = 2.0f;
 				ragdoll.joints[id] = physicsWorld->AddHingeJoint(desc);
 			};
 

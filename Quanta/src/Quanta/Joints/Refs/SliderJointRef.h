@@ -71,17 +71,23 @@ namespace Quanta
 		 */
 		void SetCompliance(float compliance) const;
 
-		/** @brief Gets the damping of the sideways motion the slider forbids, not the sliding along its axis. */
-		float GetLinearDamping() const;
+		/** @brief Gets the damping of the motion the joint forbids. */
+		float GetDamping() const;
 
-		/** @brief Sets the damping of the sideways motion the slider forbids, not the sliding along its axis. */
-		void SetLinearDamping(float damping) const;
+		/**
+		 * @brief Sets the damping of the motion the joint forbids: sideways motion and all rotation.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetDamping(float damping) const;
 
-		/** @brief Gets the damping of the bodies' relative rotation. */
-		float GetAngularDamping() const;
+		/** @brief Gets the damping of the motion the joint allows. */
+		float GetFreeDamping() const;
 
-		/** @brief Sets the damping of the bodies' relative rotation. */
-		void SetAngularDamping(float damping) const;
+		/**
+		 * @brief Sets the damping of the sliding along the axis, including at the limits.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetFreeDamping(float damping) const;
 
 		/** @brief Sets whether the two bodies collide with each other while joined. */
 		void SetCollisionEnabled(bool enabled) const;

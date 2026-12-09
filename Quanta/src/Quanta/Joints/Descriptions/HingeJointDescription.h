@@ -23,8 +23,8 @@ namespace Quanta
 		float compliance = 0.0f;
 
 	public:
-		float linearDamping = 0.02f;	///< Damps the anchors' relative motion.
-		float angularDamping = 0.02f;	///< Damps the rotation the hinge forbids, not the turning about its axis.
+		float damping = 0.02f;			///< Damps the motion the joint forbids: the anchors coming apart and rotation off the axis. Works with `compliance`.
+		float freeDamping = 0.0f;		///< Damps the turning about the axis, including at the limits.
 		bool enableCollision = false;	///< Whether the two bodies collide with each other while joined.
 
 		float breakForce = FLT_MAX;		///< The force above which the joint reports a break. Never by default.

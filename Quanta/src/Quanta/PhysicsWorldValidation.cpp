@@ -34,7 +34,6 @@ namespace Quanta
 			QT_ASSERT(IsFinite(motor.target), "A joint motor's target must be finite");
 			QT_ASSERT(motor.maxForce >= 0.0f, "A joint motor's max force can't be negative");
 			QT_ASSERT(IsNonNegative(motor.compliance), "A joint motor's compliance can't be negative");
-			QT_ASSERT(IsNonNegative(motor.damping), "A joint motor's damping can't be negative");
 		}
 	}
 
@@ -215,14 +214,14 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.GetLinearDamping()) && IsNonNegative(desc.GetAngularDamping()), "A fixed joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping), "A fixed joint's damping can't be negative");
 	}
 
 	void PhysicsWorld::Validate(const BallJointDescription& desc) const
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.linearDamping), "A ball joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A ball joint's damping can't be negative");
 		ValidateLimits(desc.swingYMin, desc.swingYMax);
 		ValidateLimits(desc.swingZMin, desc.swingZMax);
 		ValidateLimits(desc.twistMin, desc.twistMax);
@@ -232,7 +231,7 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A hinge joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A hinge joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
 		ValidateMotor(desc.motor);
 	}
@@ -241,7 +240,7 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A slider joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A slider joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
 		ValidateMotor(desc.motor);
 	}

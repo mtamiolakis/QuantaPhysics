@@ -76,9 +76,7 @@ namespace Quanta
 		Math::Pose localAnchorB;  // Local, in body's mass frame
 
 		float compliance;
-
-		float linearDamping;
-		float angularDamping;
+		float damping;		// Of the anchors' relative motion and rotation
 
 		JointBreakLimits breakLimits;
 	};
@@ -97,7 +95,8 @@ namespace Quanta
 		JointLimit swingYMin, swingYMax, swingZMin, swingZMax;
 		JointLimit twistMin, twistMax;
 
-		float linearDamping = 0.0f;
+		float damping = 0.0f;		// Of the anchors' relative motion
+		float freeDamping = 0.0f;	// Of the relative rotation
 
 		JointBreakLimits breakLimits;
 
@@ -135,8 +134,8 @@ namespace Quanta
 		Math::Pose localAnchorB;  // Local, in body's mass frame
 
 		float compliance;
-		float linearDamping;
-		float angularDamping;
+		float damping;			// Of the anchors' relative motion and the rotation off the axis
+		float freeDamping;		// Of the turning about the axis
 
 		JointLimit minLimit, maxLimit;
 		JointMotor motor;
@@ -164,8 +163,8 @@ namespace Quanta
 		Math::Pose localAnchorB;  // Local, in body's mass frame
 
 		float compliance;
-		float linearDamping;
-		float angularDamping;
+		float damping;			// Of the sideways motion and the rotation
+		float freeDamping;		// Of the sliding along the axis
 
 		JointLimit minLimit, maxLimit;
 		JointMotor motor;

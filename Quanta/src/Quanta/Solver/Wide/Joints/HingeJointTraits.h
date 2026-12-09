@@ -30,8 +30,8 @@ namespace Quanta
 			PoseLanes<W> localAnchorA;
 			PoseLanes<W> localAnchorB;
 			float compliance[W];
-			float linearDamping[W];
-			float angularDamping[W];
+			float damping[W];
+			float freeDamping[W];
 			JointLimitLanes<W> minLimit;
 			JointLimitLanes<W> maxLimit;
 			JointMotorLanes<W> motor;
@@ -47,8 +47,8 @@ namespace Quanta
 			data.localAnchorA.Set(lane, joint.localAnchorA);
 			data.localAnchorB.Set(lane, joint.localAnchorB);
 			data.compliance[lane] = joint.compliance;
-			data.linearDamping[lane] = joint.linearDamping;
-			data.angularDamping[lane] = joint.angularDamping;
+			data.damping[lane] = joint.damping;
+			data.freeDamping[lane] = joint.freeDamping;
 			data.minLimit.Set(lane, joint.minLimit);
 			data.maxLimit.Set(lane, joint.maxLimit);
 			data.motor.Set(lane, joint.motor);
@@ -65,8 +65,8 @@ namespace Quanta
 			joint.localAnchorA = data.localAnchorA.Get(lane);
 			joint.localAnchorB = data.localAnchorB.Get(lane);
 			joint.compliance = data.compliance[lane];
-			joint.linearDamping = data.linearDamping[lane];
-			joint.angularDamping = data.angularDamping[lane];
+			joint.damping = data.damping[lane];
+			joint.freeDamping = data.freeDamping[lane];
 			joint.minLimit = data.minLimit.Get(lane);
 			joint.maxLimit = data.maxLimit.Get(lane);
 			joint.motor = data.motor.Get(lane);
