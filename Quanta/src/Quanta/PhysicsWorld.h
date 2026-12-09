@@ -168,6 +168,14 @@ namespace Quanta
 		 */
 		void TimeStep(float dt);
 
+		/**
+		 * @brief Removes everything from the world: bodies, colliders, shapes, joints, force fields and surface materials.
+		 *
+		 * The configuration and options are kept, and the default surface material is added back.
+		 * Every handle and ref from before is invalid afterwards.
+		 */
+		void Clear();
+
 #pragma region World Options & Config
 		/**
 		 * @brief Gets the world options.
@@ -1081,19 +1089,31 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Debug & Statistics
-		// ------ Debug view & Statistics -------
+		/**
+		 * @brief Gets the number of rigidbodies and softbodies in the world, awake and asleep.
+		 */
 		int GetBodyCount() const;
 
+		/**
+		 * @brief Gets how the rigid contacts were found and updated in the last step: added, removed, updated and reused.
+		 * @return The stats, updated by every step.
+		 */
 		const ContactPairCacheStats& GetContactCacheStats() const;
 
+		/**
+		 * @brief Gets how the awake rigid contacts were grouped for the parallel solve in the last step.
+		 * @return The stats, updated by every step.
+		 */
 		const SolverColorStats& GetSolverColorStats() const;
 
-		// Draws the world as 'settings' says. Call between steps not during them.
+		/**
+		 * @brief Draws the world through the renderer, as the settings say.
+		 * @param renderer Receives the lines, shapes and points to draw.
+		 * @param settings What to draw and in which colors.
+		 * @warning Call it between steps, not during one.
+		 */
 		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;
 #pragma endregion
-
-		// Clears the simulation of all bodies.
-		void Clear();
 
 	private:
 		PhysicsWorldConfiguration config;

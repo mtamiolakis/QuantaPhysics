@@ -729,7 +729,7 @@ namespace Quanta
 	}
 
 	// --- Generic ---
-	void Quanta::PhysicsWorld::Clear()
+	void PhysicsWorld::Clear()
 	{
 		// Solver constraints first: they point into the bodies' particles.
 		solver.ClearConstraints();
