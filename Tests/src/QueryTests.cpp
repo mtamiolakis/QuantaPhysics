@@ -110,7 +110,7 @@ TEST_SUITE("Overlaps")
 		ctx.Step();
 
 		std::vector<ColliderHandle> found;
-		const int count = ctx.world.OverlapSphere(Sphere(SphereDescription(1.0f)), At(Vector3(0.75f, 0.0f, 0.0f)), LayerMask::All(), false, found);
+		const int count = ctx.world.OverlapSphere(SphereDescription(1.0f), At(Vector3(0.75f, 0.0f, 0.0f)), LayerMask::All(), false, found);
 
 		auto has = [&](ColliderHandle c) { return std::find(found.begin(), found.end(), c) != found.end(); };
 		CHECK(count == 2);

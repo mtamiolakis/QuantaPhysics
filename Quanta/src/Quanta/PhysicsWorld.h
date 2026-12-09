@@ -1010,7 +1010,7 @@ namespace Quanta
 		 * @param[out] outResult The colliders are appended. It isn't cleared first.
 		 * @return The number of colliders appended.
 		 */
-		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
+		int OverlapSphere(const SphereDescription& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
 		/**
 		 * @brief Finds the colliders overlapping the sphere, up to `capacity` of them, in no particular order.
@@ -1022,7 +1022,7 @@ namespace Quanta
 		 * @param capacity The size of `outColliders`. The search stops once it's full.
 		 * @return The number of colliders written.
 		 */
-		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
+		int OverlapSphere(const SphereDescription& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 
 		/**
 		 * @brief Finds every collider overlapping the capsule.
@@ -1033,7 +1033,7 @@ namespace Quanta
 		 * @param[out] outResult The colliders are appended. It isn't cleared first.
 		 * @return The number of colliders appended.
 		 */
-		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
+		int OverlapCapsule(const CapsuleDescription& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
 		/**
 		 * @brief Finds the colliders overlapping the capsule, up to `capacity` of them, in no particular order.
@@ -1045,7 +1045,7 @@ namespace Quanta
 		 * @param capacity The size of `outColliders`. The search stops once it's full.
 		 * @return The number of colliders written.
 		 */
-		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
+		int OverlapCapsule(const CapsuleDescription& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 
 		/**
 		 * @brief Finds every collider overlapping the box.
@@ -1056,7 +1056,7 @@ namespace Quanta
 		 * @param[out] outResult The colliders are appended. It isn't cleared first.
 		 * @return The number of colliders appended.
 		 */
-		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
+		int OverlapBox(const BoxDescription& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
 		/**
 		 * @brief Finds the colliders overlapping the box, up to `capacity` of them, in no particular order.
@@ -1068,7 +1068,7 @@ namespace Quanta
 		 * @param capacity The size of `outColliders`. The search stops once it's full.
 		 * @return The number of colliders written.
 		 */
-		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
+		int OverlapBox(const BoxDescription& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 #pragma endregion
 
 #pragma region Sleeping

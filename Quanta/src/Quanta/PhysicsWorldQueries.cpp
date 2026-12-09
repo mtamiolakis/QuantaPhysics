@@ -386,39 +386,39 @@ namespace Quanta
 		return ShapecastAllHits(Box(box), rotation, path, layerMask, hitTriggers, outHits, capacity);
 	}
 
-	int PhysicsWorld::OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+	int PhysicsWorld::OverlapSphere(const SphereDescription& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 	{
 		QT_PROFILE_SCOPE("Overlap Sphere");
-		return OverlapAll(sphere, worldPose, layerMask, hitTriggers, outResult);
+		return OverlapAll(Sphere(sphere), worldPose, layerMask, hitTriggers, outResult);
 	}
 
-	int PhysicsWorld::OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+	int PhysicsWorld::OverlapSphere(const SphereDescription& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
 	{
 		QT_PROFILE_SCOPE("Overlap Sphere");
-		return OverlapAll(sphere, worldPose, layerMask, hitTriggers, outColliders, capacity);
+		return OverlapAll(Sphere(sphere), worldPose, layerMask, hitTriggers, outColliders, capacity);
 	}
 
-	int PhysicsWorld::OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+	int PhysicsWorld::OverlapCapsule(const CapsuleDescription& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 	{
 		QT_PROFILE_SCOPE("Overlap Capsule");
-		return OverlapAll(capsule, worldPose, layerMask, hitTriggers, outResult);
+		return OverlapAll(Capsule(capsule), worldPose, layerMask, hitTriggers, outResult);
 	}
 
-	int PhysicsWorld::OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+	int PhysicsWorld::OverlapCapsule(const CapsuleDescription& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
 	{
 		QT_PROFILE_SCOPE("Overlap Capsule");
-		return OverlapAll(capsule, worldPose, layerMask, hitTriggers, outColliders, capacity);
+		return OverlapAll(Capsule(capsule), worldPose, layerMask, hitTriggers, outColliders, capacity);
 	}
 
-	int PhysicsWorld::OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
+	int PhysicsWorld::OverlapBox(const BoxDescription& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult)
 	{
 		QT_PROFILE_SCOPE("Overlap Box");
-		return OverlapAll(box, worldPose, layerMask, hitTriggers, outResult);
+		return OverlapAll(Box(box), worldPose, layerMask, hitTriggers, outResult);
 	}
 
-	int PhysicsWorld::OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
+	int PhysicsWorld::OverlapBox(const BoxDescription& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity)
 	{
 		QT_PROFILE_SCOPE("Overlap Box");
-		return OverlapAll(box, worldPose, layerMask, hitTriggers, outColliders, capacity);
+		return OverlapAll(Box(box), worldPose, layerMask, hitTriggers, outColliders, capacity);
 	}
 }

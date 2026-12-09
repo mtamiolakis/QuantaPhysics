@@ -303,21 +303,21 @@ namespace QuantaRenderer::Demos
 		{
 		case ProbeType::Sphere:
 		{
-			const Sphere shape{ SphereDescription(probeRadius) };   // Braces: with parentheses this declares a function
+			const SphereDescription shape(probeRadius);
 			physicsWorld.OverlapSphere(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
 		}
 		case ProbeType::Box:
 		{
-			const Box shape{ BoxDescription(2.0f * probeHalfExtents) };   // The description takes the full size
+			const BoxDescription shape(2.0f * probeHalfExtents);   // The description takes the full size
 			physicsWorld.OverlapBox(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
 		}
 		case ProbeType::Capsule:
 		{
-			const Capsule shape{ CapsuleDescription(probeRadius, probeHeight) };
+			const CapsuleDescription shape(probeRadius, probeHeight);
 			physicsWorld.OverlapCapsule(shape, pose, mask, hitTriggers, hits);
 			queryBall(shape);
 			break;
