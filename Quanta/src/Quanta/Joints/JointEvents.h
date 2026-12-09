@@ -5,16 +5,19 @@
 
 namespace Quanta
 {
-	// A joint whose force or torque reached its break limit in the last step.
-	// Note that the joint is not removed automatically (the user must remove it manually, upon receiving the event, if needed).
+	/**
+	 * @brief A joint whose force or torque went over its break limit in the last step.
+	 *
+	 * The joint isn't removed. Remove it with PhysicsWorld::RemoveJoint if needed.
+	 */
 	struct JointBreakEvent
 	{
-		JointHandle joint;
+		JointHandle joint;	///< The joint that broke.
 	};
 
-	// The joint events of the last step.
+	/** @brief The joint events of the last step. Valid until the next step. */
 	struct JointEvents
 	{
-		Collections::Span<JointBreakEvent> breaks;
+		Collections::Span<JointBreakEvent> breaks;	///< The joints that broke.
 	};
 }
