@@ -65,7 +65,12 @@ namespace QuantaRenderer::Demos
 			const RigidbodyHandle body = Utilities::SpawnUnitCube(&physicsWorld, pose);
 
 			if (i > 0)
-				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(MotionLocks::FromBits(1u << (i - 1)));
+			{
+				MotionLocks locks;
+				bool* axes[] = { &locks.linearX, &locks.linearY, &locks.linearZ, &locks.angularX, &locks.angularY, &locks.angularZ };
+				*axes[i - 1] = true;
+				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(locks);
+			}
 
 			shelfBodies.push_back(body);
 			shelfLabels.push_back(names[i]);
