@@ -240,12 +240,12 @@ namespace Quanta {
 		/** @brief Computes the bounding box containing the particles' positions, relative to the body's spawn pose. */
 		Math::Bounds ComputeBounds() const
 		{
-			Math::Bounds b = {};
+			if (particles.empty())
+				return Math::Bounds::Zero();
 
-			for(int i=0; i<particles.size(); i++)
-			{
+			Math::Bounds b = Math::Bounds::FromMinMax(particles[0].position, particles[0].position);
+			for (size_t i = 1; i < particles.size(); i++)
 				b.Encapsulate(particles[i].position);
-			}
 
 			return b;
 		}
