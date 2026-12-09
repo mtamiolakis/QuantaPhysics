@@ -98,12 +98,19 @@ namespace Quanta
 	{
 		QT_ASSERT(Validation::IsFinite(position), "The force field's position must be finite");
 
-		if (!IsValid())
-			return;
+		SetPose(Math::Pose(position, GetRotation()));
+	}
 
-		WakeRegion();
-		GetField().region.pose.position = position;
-		WakeRegion();
+	Math::Quaternion ForceFieldRef::GetRotation() const
+	{
+		return IsValid() ? GetField().region.GetPose().rotation : Math::Quaternion::Identity();
+	}
+
+	void ForceFieldRef::SetRotation(const Math::Quaternion& rotation) const
+	{
+		QT_ASSERT(Validation::IsFinite(rotation) && rotation.LengthSqr() > 0.0f, "The force field's rotation must be finite and non-zero");
+
+		SetPose(Math::Pose(GetPosition(), rotation));
 	}
 
 	FieldRegion ForceFieldRef::GetRegion() const
@@ -113,7 +120,7 @@ namespace Quanta
 
 	void ForceFieldRef::SetRegion(const FieldRegion& region) const
 	{
-		QT_ASSERT(IsValidRegion(region), "Invalid force field region: a sphere needs a radius > 0, a box half extents > 0");
+		QT_ASSERT(IsValidRegion(region), "Invalid force field region: a sphere needs a radius > 0, a box a size > 0");
 
 		if (!IsValid())
 			return;
