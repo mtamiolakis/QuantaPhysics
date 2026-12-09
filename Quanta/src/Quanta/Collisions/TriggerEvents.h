@@ -12,23 +12,39 @@ namespace Quanta
 	class PhysicsWorld;
 	class TriggerSystem;
 
-	// One part of a visitor's shape inside a trigger.
+	/** @brief One element of a visitor's shape inside a trigger. */
 	struct TriggerElement
 	{
-		ShapeFeature feature;	// SoftParticle, SoftSegment, SoftTriangle: the element's index in the shape (shape particle, segment or triangle)
-		int index;
+		ShapeFeature feature;	///< The kind of element: SoftParticle, SoftSegment or SoftTriangle.
+		int index;				///< The element's index in the visitor's shape.
 	};
 
-	// A collider that entered a trigger during the last step.
+	/** @brief A collider that entered a trigger during the last step. */
 	class QUANTA_API TriggerBeginEvent
 	{
 	public:
+		/** @brief Gets the trigger. */
 		ColliderHandle GetTrigger() const { return trigger; }
+
+		/** @brief Gets the collider that entered the trigger. */
 		ColliderHandle GetVisitor() const { return visitor; }
 
-		// Same as the PhysicsWorld calls, for this pair.
+		/** @brief Gets the number of the visitor's elements inside the trigger now. Same as PhysicsWorld::GetTriggerElementCount. */
 		int GetElementCount() const;
+
+		/**
+		 * @brief Writes the visitor's elements inside the trigger now. Same as PhysicsWorld::GetTriggerElements.
+		 * @param outElements The buffer to write to.
+		 * @param capacity The most elements to write.
+		 * @return The number of elements written.
+		 */
 		int GetElements(TriggerElement* outElements, int capacity) const;
+
+		/**
+		 * @brief Appends the visitor's elements inside the trigger now. Same as PhysicsWorld::GetTriggerElements.
+		 * @param outElements The vector to append to. It isn't cleared.
+		 * @return The number of elements added.
+		 */
 		int GetElements(std::vector<TriggerElement>& outElements) const;
 
 	private:
@@ -43,12 +59,15 @@ namespace Quanta
 		ColliderHandle visitor;
 	};
 
-	// A collider that left a trigger during the last step.
+	/** @brief A collider that left a trigger during the last step. */
 	class TriggerEndEvent
 	{
 	public:
+		/** @brief Gets the trigger. */
 		ColliderHandle GetTrigger() const { return trigger; }
-		ColliderHandle GetVisitor() const { return visitor; }	// May be invalid: the visitor was removed
+
+		/** @brief Gets the collider that left the trigger. It may no longer exist, if it was removed. */
+		ColliderHandle GetVisitor() const { return visitor; }
 
 	private:
 		friend class TriggerSystem;
@@ -61,10 +80,10 @@ namespace Quanta
 		ColliderHandle visitor;
 	};
 
-	// The trigger events of the last step, valid until the next step.
+	/** @brief The trigger events of the last step. Valid until the next step. */
 	struct TriggerEvents
 	{
-		Collections::Span<TriggerBeginEvent> begin;
-		Collections::Span<TriggerEndEvent> end;
+		Collections::Span<TriggerBeginEvent> begin;	///< The colliders that entered a trigger.
+		Collections::Span<TriggerEndEvent> end;		///< The colliders that left a trigger.
 	};
 }
