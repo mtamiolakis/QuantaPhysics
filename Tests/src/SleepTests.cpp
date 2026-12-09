@@ -17,7 +17,7 @@ TEST_SUITE("Sleeping")
 
 		ctx.Simulate(5.0f);
 
-		CHECK(ctx.world.IsSleeping(box));
+		CHECK(ctx.Body(box).IsSleeping());
 	}
 
 	TEST_CASE("With sleeping disabled nothing sleeps")
@@ -30,7 +30,7 @@ TEST_SUITE("Sleeping")
 
 		ctx.Simulate(5.0f);
 
-		CHECK_FALSE(ctx.world.IsSleeping(box));
+		CHECK_FALSE(ctx.Body(box).IsSleeping());
 	}
 
 	TEST_CASE("An impulse wakes a sleeping body")
@@ -39,12 +39,12 @@ TEST_SUITE("Sleeping")
 		ctx.AddGround();
 		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 0.6f, 0.0f), Vector3::One());
 		ctx.Simulate(5.0f);
-		REQUIRE(ctx.world.IsSleeping(box));
+		REQUIRE(ctx.Body(box).IsSleeping());
 
 		ctx.Body(box).ApplyLinearImpulse(Vector3(0.0f, 5.0f, 0.0f));
 		ctx.Simulate(0.1f);
 
-		CHECK_FALSE(ctx.world.IsSleeping(box));
+		CHECK_FALSE(ctx.Body(box).IsSleeping());
 		CHECK(ctx.Position(box).y > 0.6f);
 	}
 
@@ -54,7 +54,7 @@ TEST_SUITE("Sleeping")
 		const ColliderHandle ground = ctx.AddGround();
 		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 0.6f, 0.0f), Vector3::One());
 		ctx.Simulate(5.0f);
-		REQUIRE(ctx.world.IsSleeping(box));
+		REQUIRE(ctx.Body(box).IsSleeping());
 
 		ctx.world.RemoveCollider(ground);
 		ctx.Simulate(0.5f);
@@ -68,10 +68,10 @@ TEST_SUITE("Sleeping")
 		ctx.AddGround();
 		const RigidbodyHandle box = ctx.AddBox(Vector3(0.0f, 0.6f, 0.0f), Vector3::One());
 		ctx.Simulate(5.0f);
-		REQUIRE(ctx.world.IsSleeping(box));
+		REQUIRE(ctx.Body(box).IsSleeping());
 
 		const RigidbodyHandle ball = ctx.AddSphere(Vector3(0.0f, 3.0f, 0.0f), 0.5f);
-		const bool woke = ctx.SimulateUntil(2.0f, [&] { return !ctx.world.IsSleeping(box); });
+		const bool woke = ctx.SimulateUntil(2.0f, [&] { return !ctx.Body(box).IsSleeping(); });
 		ctx.Simulate(3.0f);
 
 		CHECK(woke);

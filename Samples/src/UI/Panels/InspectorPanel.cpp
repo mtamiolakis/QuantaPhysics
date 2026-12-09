@@ -697,7 +697,7 @@ namespace QuantaRenderer::UI
 				body.SetSleepTime(sleepTime);
 			ImGui::SetItemTooltip("How long the body must stay under the sleep velocity to become a sleep candidate.");
 
-			Row("Sleep Candidate: ", world.IsSleepCandidate(RigidbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleep Candidate: ", body.IsSleepCandidate() ? "yes" : "no");
 			Row("Sleeping: ", body.IsSleeping() ? "yes" : "no");
 
 			if (ImGui::Button("Wake Up"))
@@ -828,7 +828,7 @@ namespace QuantaRenderer::UI
 				ref.SetSleepTime(sleepTime);
 			ImGui::SetItemTooltip("How long the particles must stay under the sleep velocity to become a sleep candidate.");
 
-			Row("Sleep Candidate: ", world.IsSleepCandidate(SoftbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleep Candidate: ", ref.IsSleepCandidate() ? "yes" : "no");
 			Row("Sleeping: ", ref.IsSleeping() ? "yes" : "no");
 
 			if (ImGui::Button("Wake Up"))

@@ -1494,30 +1494,6 @@ namespace Quanta
 		return cnt;
 	}
 
-	bool PhysicsWorld::IsSleeping(RigidbodyHandle handle) const
-	{
-		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
-		return rigidbodies.IsRigidbodySleeping(handle);
-	}
-
-	bool PhysicsWorld::IsSleeping(SoftbodyHandle handle) const
-	{
-		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
-		return softbodies.IsSoftbodySleeping(handle);
-	}
-
-	bool PhysicsWorld::IsSleepCandidate(RigidbodyHandle handle) const
-	{
-		QT_ASSERT(RigidbodyExists(handle), "The rigidbody doesn't exist");
-		return rigidbodies.IsRigidbodySleepCandidate(handle);
-	}
-
-	bool PhysicsWorld::IsSleepCandidate(SoftbodyHandle handle) const
-	{
-		QT_ASSERT(SoftbodyExists(handle), "The softbody doesn't exist");
-		return softbodies.IsSoftbodySleepCandidate(handle);
-	}
-
 	void PhysicsWorld::WakeAll()
 	{
 		activityManager.WakeAll(rigidbodies, softbodies, joints, colliders, broadPhase, contactConstraints);
