@@ -22,6 +22,7 @@ namespace Quanta
 	 *
 	 * A ref pairs the body's handle with its world. It's cheap to copy and doesn't own the body.
 	 * When the body doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup Rigidbodies
 	 */
 	class QUANTA_API RigidbodyRef
 	{

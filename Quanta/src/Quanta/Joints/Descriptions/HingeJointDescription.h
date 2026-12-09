@@ -11,6 +11,7 @@ namespace Quanta
 	 *
 	 * The frames' x axis is the hinge axis, and their y axes mark angle 0.
 	 * Pass it to PhysicsWorld::AddHingeJoint.
+	 * @ingroup JointDescriptions
 	 */
 	struct HingeJointDescription
 	{

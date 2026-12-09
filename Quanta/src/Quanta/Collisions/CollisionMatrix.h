@@ -11,6 +11,7 @@ namespace Quanta
 	 * @brief Which collision layers collide with each other. Set it in PhysicsWorldOptions::collisionMatrix.
 	 *
 	 * Colliders on layers that don't collide pass through each other and make no contacts or trigger events.
+	 * @ingroup Colliders
 	 */
 	struct CollisionMatrix
 	{
@@ -61,7 +62,10 @@ namespace Quanta
 		friend bool operator==(const CollisionMatrix& lhs, const CollisionMatrix& rhs);
 	};
 
-	/** @brief Returns whether two matrices have the same layer pairs. */
+	/**
+	 * @brief Returns whether two matrices have the same layer pairs.
+	 * @ingroup Colliders
+	 */
 	inline bool operator==(const CollisionMatrix& lhs, const CollisionMatrix& rhs)
 	{
 		for (int i = 0; i < 32; i++)
@@ -73,7 +77,10 @@ namespace Quanta
 		return true;
 	}
 
-	/** @brief Returns whether two matrices differ in any layer pair. */
+	/**
+	 * @brief Returns whether two matrices differ in any layer pair.
+	 * @ingroup Colliders
+	 */
 	inline bool operator!=(const CollisionMatrix& lhs, const CollisionMatrix& rhs)
 	{
 		return !(lhs == rhs);

@@ -15,6 +15,7 @@ namespace Quanta
 	 * The limits are off by default. Angles are in radians, with the min sides negative.
 	 * The frames' x axis is the twist axis: twist turns about it, and swing tilts it. Swing about y tilts the x axis
 	 * toward z, and swing about z tilts it toward y. Pass it to PhysicsWorld::AddBallJoint.
+	 * @ingroup JointDescriptions
 	 */
 	struct BallJointDescription
 	{

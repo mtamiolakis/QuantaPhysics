@@ -19,6 +19,7 @@ namespace Quanta
 	 * @brief The parts every joint ref shares: the handle, breaking and the reaction force.
 	 *
 	 * Changing a joint through a ref wakes its bodies, except for its damping and break limits.
+	 * @ingroup JointRefs
 	 */
 	class QUANTA_API JointRefBase
 	{

@@ -95,6 +95,7 @@ namespace Quanta
 
 	/**
 	 * @brief The physics simulation world. Holds all the bodies, shapes, colliders, joints and force fields, and steps the simulation forward.
+	 * @ingroup World
 	 */
 	class QUANTA_API PhysicsWorld
 	{
@@ -177,6 +178,8 @@ namespace Quanta
 		void Clear();
 
 #pragma region World Options & Config
+		/** @name Options and configuration */
+		///@{
 		/**
 		 * @brief Gets the world options.
 		 * @return The current options.
@@ -209,9 +212,12 @@ namespace Quanta
 		 */
 		const PhysicsWorldConfiguration& GetConfiguration() const;
 
+		///@}
 #pragma endregion
 
 #pragma region Softbodies
+		/** @name Softbodies */
+		///@{
 		/**
 		 * @brief Adds a softbody built from the description.
 		 * @param desc The body's description. Particle positions are relative to the body.
@@ -263,9 +269,12 @@ namespace Quanta
 		{
 			softbodies.ForEach(f);
 		}
+		///@}
 #pragma endregion
 
 #pragma region Rigidbodies
+		/** @name Rigidbodies */
+		///@{
 		/**
 		 * @brief Adds a rigidbody built from the description.
 		 * @param desc The body's description.
@@ -314,9 +323,12 @@ namespace Quanta
 		{
 			rigidbodies.ForEach(f);
 		}
+		///@}
 #pragma endregion
 
 #pragma region Joints
+		/** @name Joints */
+		///@{
 		/**
 		 * @brief Adds a distance joint based on the given joint description. Wakes the joined bodies.
 		 * 
@@ -442,9 +454,12 @@ namespace Quanta
 		 * @return The events, valid until the next step.
 		 */
 		JointEvents GetJointEvents() const;
+		///@}
 #pragma endregion
 
 #pragma region Shapes
+		/** @name Shapes */
+		///@{
 		/**
 		 * @brief Adds a box shape. Attach it to bodies or the world with AddCollider.
 		 * @param desc The shape's description.
@@ -590,9 +605,12 @@ namespace Quanta
 		 * @pre The shape exists.
 		 */
 		void RemoveShape(const ShapeHandle handle);
+		///@}
 #pragma endregion
 
 #pragma region Surface Materials
+		/** @name Surface materials */
+		///@{
 		/**
 		 * @brief Adds a surface material. Assign it to colliders through their description or ref.
 		 * @param desc The material's description.
@@ -632,9 +650,12 @@ namespace Quanta
 		 * @pre The material exists.
 		 */
 		SurfaceMaterialDescription GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle);
+		///@}
 #pragma endregion
 
 #pragma region Colliders
+		/** @name Colliders, contacts and triggers */
+		///@{
 		/**
 		 * @brief Adds a collider: a shape attached to a body, or to the world when it has no body.
 		 *
@@ -756,9 +777,12 @@ namespace Quanta
 		 * @return The number of elements appended.
 		 */
 		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
+		///@}
 #pragma endregion
 
 #pragma region Forces
+		/** @name Forces */
+		///@{
 		/**
 		 * @brief Performs an explosion, pushing the bodies in the explosion's reach away.
 		 *
@@ -804,9 +828,12 @@ namespace Quanta
 		 * @pre The field exists.
 		 */
 		void RemoveForceField(ForceFieldHandle handle);
+		///@}
 #pragma endregion
 
 #pragma region Queries
+		/** @name Queries */
+		///@{
 		/**
 		 * @brief Finds the nearest collider hit by the ray.
 		 * @param ray The ray, in world space. Hits are found up to its distance.
@@ -1069,9 +1096,12 @@ namespace Quanta
 		 * @return The number of colliders written.
 		 */
 		int OverlapBox(const BoxDescription& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
+		///@}
 #pragma endregion
 
 #pragma region Sleeping
+		/** @name Sleeping */
+		///@{
 		/**
 		 * @brief Gets the number of sleeping islands: groups of touching or joined bodies that sleep together.
 		 */
@@ -1086,9 +1116,12 @@ namespace Quanta
 		 * @brief Wakes every sleeping body.
 		 */
 		void WakeAll();
+		///@}
 #pragma endregion
 
 #pragma region Debug & Statistics
+		/** @name Debug and statistics */
+		///@{
 		/**
 		 * @brief Gets the number of rigidbodies and softbodies in the world, awake and asleep.
 		 */
@@ -1113,6 +1146,7 @@ namespace Quanta
 		 * @warning Call it between steps, not during one.
 		 */
 		void DebugDraw(DebugRenderer& renderer, const DebugDrawSettings& settings) const;
+		///@}
 #pragma endregion
 
 	private:

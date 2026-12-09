@@ -16,6 +16,7 @@ namespace Quanta
 	 * Setters wake the bodies in the field's region.
 	 * A ref pairs the field's handle with its world. It's cheap to copy and doesn't own the field.
 	 * When the field doesn't exist, getters return a default value and setters do nothing.
+	 * @ingroup Forces
 	 */
 	class QUANTA_API ForceFieldRef
 	{

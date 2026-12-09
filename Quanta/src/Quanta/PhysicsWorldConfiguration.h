@@ -11,6 +11,7 @@ namespace Quanta
 	 * @brief The settings a world is created with. They can't change afterwards. See PhysicsWorld::PhysicsWorld.
 	 *
 	 * Use PhysicsWorldConfiguration::Default() for the recommended default options.
+	 * @ingroup World
 	 */
 	struct PhysicsWorldConfiguration
 	{

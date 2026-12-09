@@ -16,6 +16,7 @@ namespace Quanta
 	 *
 	 * A collider attaches a shape to a rigidbody, a softbody, or the world (a static collider).
 	 * Unless set otherwise, it uses the default surface material, is on layer 0 and doesn't report contact events.
+	 * @ingroup Colliders
 	 */
 	struct ColliderDescription
 	{

@@ -10,6 +10,7 @@ namespace Quanta
 	 *
 	 * Quanta is tuned to work best in SI units (metres, kilograms, seconds), and the default tolerances are tuned for objects
 	 * from about 0.1 to 10 metres. Use PhysicsWorldOptions::Default() for the recommended options, tuned to work best with generic simulations.
+	 * @ingroup World
 	 */
 	struct PhysicsWorldOptions
 	{

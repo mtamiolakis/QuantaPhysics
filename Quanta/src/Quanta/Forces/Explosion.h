@@ -5,7 +5,10 @@
 
 namespace Quanta
 {
-	/** @brief A blast that pushes everything around it away from its center, once. Pass it to PhysicsWorld::Explode. */
+	/**
+	 * @brief A blast that pushes everything around it away from its center, once. Pass it to PhysicsWorld::Explode.
+	 * @ingroup Forces
+	 */
 	struct Explosion
 	{
 		Math::Vector3 position = Math::Vector3::Zero();	///< The center, in world space.

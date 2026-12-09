@@ -23,6 +23,7 @@ namespace Quanta
 	 *
 	 * A ref pairs the collider's handle with its world. It's cheap to copy and doesn't own the collider.
 	 * When the collider doesn't exist, getters return a default value and setters do nothing.
+	 * @ingroup Colliders
 	 */
 	class QUANTA_API ColliderRef
 	{

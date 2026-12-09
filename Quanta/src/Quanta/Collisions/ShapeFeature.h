@@ -4,7 +4,10 @@
 
 namespace Quanta
 {
-	/** @brief The part of a collider's shape that a query hit, a contact touched or a trigger holds. */
+	/**
+	 * @brief The part of a collider's shape that a query hit, a contact touched or a trigger holds.
+	 * @ingroup Events
+	 */
 	enum class ShapeFeature : uint8_t
 	{
 		Convex,			///< A convex shape, which has no elements.

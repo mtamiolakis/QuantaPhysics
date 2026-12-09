@@ -6,7 +6,10 @@
 
 namespace Quanta
 {
-	/** @brief One side of a contact point: the part of the collider that touched. */
+	/**
+	 * @brief One side of a contact point: the part of the collider that touched.
+	 * @ingroup Events
+	 */
 	struct ContactFeature
 	{
 		ShapeFeature feature = ShapeFeature::Convex;		///< The kind of part that touched.
@@ -14,7 +17,10 @@ namespace Quanta
 		Math::Vector3 barycentric = Math::Vector3::Zero();	///< Where on the element: (1, 0, 0) for a particle, (1 - t, t, 0) for a segment.
 	};
 
-	/** @brief One point of a contact, in world space. */
+	/**
+	 * @brief One point of a contact, in world space.
+	 * @ingroup Events
+	 */
 	struct ContactPointInfo
 	{
 		/**

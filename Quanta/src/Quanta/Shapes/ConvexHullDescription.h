@@ -12,6 +12,7 @@ namespace Quanta
 	 * @brief Describes a convex hull shape.
 	 *
 	 * The vertices must be relative to the hull's center of mass. ConvexHullBuilder builds one from a point cloud this way.
+	 * @ingroup Shapes
 	 */
 	struct ConvexHullDescription
 	{

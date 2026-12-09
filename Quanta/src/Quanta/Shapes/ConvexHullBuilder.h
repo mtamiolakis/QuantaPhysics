@@ -12,7 +12,10 @@
 
 namespace Quanta
 {
-	/** @brief The outcome of building a convex hull. */
+	/**
+	 * @brief The outcome of building a convex hull.
+	 * @ingroup Shapes
+	 */
 	enum class ConvexHullResult : uint8_t
 	{
 		Success,				///< The hull was built.
@@ -25,6 +28,7 @@ namespace Quanta
 	* @brief Gets if the result is a success.
 	*
 	* @return `true` if the result is a usable hull, `false` otherwise
+	 * @ingroup Shapes
 	*/
 	inline bool Succeeded(ConvexHullResult result)
 	{
@@ -36,6 +40,7 @@ namespace Quanta
 	 *
 	 * At the vertex limit the hull is cut short instead of failing, with the farthest points added first.
 	 * Keep one builder around to reuse its buffers across many hulls.
+	 * @ingroup Shapes
 	 */
 	class ConvexHullBuilder
 	{

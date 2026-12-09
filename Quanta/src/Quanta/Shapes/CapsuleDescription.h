@@ -8,6 +8,7 @@ namespace Quanta
 	 * @brief A capsule shape along its local Y axis, centered on its pose.
 	 *
 	 * The capsule is a cylinder of `height` with a half sphere of `radius` on each end, so its total height is `height + 2 * radius`.
+	 * @ingroup Shapes
 	 */
 	struct CapsuleDescription
 	{

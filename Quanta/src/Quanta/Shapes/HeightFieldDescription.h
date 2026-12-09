@@ -14,6 +14,7 @@ namespace Quanta
 	 *
 	 * Sample (x, z) sits at (x * scale.x, height * scale.y, z * scale.z) relative to the collider, so the grid starts at its origin.
 	 * It collides from above only (+y). It has no volume, so it adds no mass. Use it on static and kinematic bodies.
+	 * @ingroup Shapes
 	 */
 	struct HeightFieldDescription
 	{

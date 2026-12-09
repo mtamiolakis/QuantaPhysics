@@ -11,7 +11,10 @@
 
 namespace Quanta
 {
-	/** @brief One end of a distance joint: a point in the world, a point on a rigidbody, or a softbody particle. */
+	/**
+	 * @brief One end of a distance joint: a point in the world, a point on a rigidbody, or a softbody particle.
+	 * @ingroup JointDescriptions
+	 */
 	struct DistanceJointEnd
 	{
 		/** @brief What the end is attached to. */
@@ -75,6 +78,7 @@ namespace Quanta
 	 * It makes a rod (min = max), a spring (min = max, with compliance), a rope (min = 0) or a pin (min = max = 0).
 	 * Either end can be a rigidbody point, a particle or a point in the world, but not both ends the world.
 	 * Pass it to PhysicsWorld::AddDistanceJoint.
+	 * @ingroup JointDescriptions
 	 */
 	struct DistanceJointDescription
 	{

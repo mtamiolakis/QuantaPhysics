@@ -10,6 +10,7 @@ namespace Quanta
 	 * @brief A set of collision layers, one bit per layer from 0 to 31. Used to filter queries, explosions and force fields.
 	 *
 	 * For example, `LayerMask::None().Add(2).Add(5)` holds layers 2 and 5.
+	 * @ingroup Colliders
 	 */
 	struct LayerMask
 	{
