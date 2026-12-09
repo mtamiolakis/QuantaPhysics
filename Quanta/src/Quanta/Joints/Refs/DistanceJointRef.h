@@ -9,93 +9,107 @@ namespace Quanta
 {
 	struct DistanceJointSettings;
 
-	// Reads and changes a distance joint while it's in the world: any of its variants, rigid or soft on either end.
-	// Each end is described by a DistanceJointEnd. Distances in metres.
+	/**
+	 * @brief Reads and changes a distance joint in a world. Get one from PhysicsWorld::GetDistanceJointRef.
+	 *
+	 * Works with every variant: rigidbody, particle or world on either end.
+	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
+	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 */
 	class QUANTA_API DistanceJointRef : public JointRefBase
 	{
 	public:
+		/** @brief Creates an invalid ref. */
 		DistanceJointRef();
 
+		/**
+		 * @brief Creates a ref to the joint. Prefer PhysicsWorld::GetDistanceJointRef.
+		 * @param handle The joint's handle.
+		 * @param physicsWorld The world the joint is in.
+		 */
 		DistanceJointRef(JointHandle handle, PhysicsWorld* physicsWorld);
 
-		// Is the handle valid (the joint exists and is a distance joint)?
+		/** @brief Returns whether the ref points to an existing distance joint. */
 		bool IsValid() const override;
 
-		// The internal variant: DistanceRigidRigid, DistanceParticleRigid or DistanceParticleParticle.
+		/** @brief Gets the joint's variant: DistanceRigidRigid, DistanceParticleRigid or DistanceParticleParticle. */
 		JointType GetType() const override;
 
 		// ---- Connection ----
 
-		/// <summary>
-		/// Gets the main end of the joint: a particle or a rigidbody point.
-		/// </summary>
-		/// <returns>The main end. A rigidbody end's anchor is relative to the body's origin.</returns>
+		/** @brief Gets the main end: a rigidbody point or a particle. */
 		DistanceJointEnd GetEnd() const;
 
-		/// <summary>
-		/// Gets the connected end of the joint: a particle, a rigidbody point or a point in the world.
-		/// </summary>
-		/// <returns>The connected end. A rigidbody end's anchor is relative to the body's origin; a world end's is in world space.</returns>
+		/** @brief Gets the connected end: a rigidbody point, a particle or a point in the world. */
 		DistanceJointEnd GetConnectedEnd() const;
 
-		/// <summary>
-		/// Moves the main end's anchor. Only for a rigidbody end: a particle end has no anchor.
-		/// </summary>
-		/// <param name="anchor">The anchor relative to the body's origin.</param>
+		/**
+		 * @brief Moves the main end's point. Only for a rigidbody end: a particle end has no anchor.
+		 * @param anchor The point, relative to the body's origin.
+		 */
 		void SetAnchor(const Math::Vector3& anchor) const;
 
-		/// <summary>
-		/// Moves the connected end's anchor. Only for a rigidbody or world end: a particle end has no anchor.
-		/// </summary>
-		/// <param name="anchor">The anchor relative to the body's origin, or in world space for a world end.</param>
+		/**
+		 * @brief Moves the connected end's point. Only for a rigidbody or world end: a particle end has no anchor.
+		 * @param anchor The point, relative to the body's origin, or in world space for a world end.
+		 */
 		void SetConnectedAnchor(const Math::Vector3& anchor) const;
 
 		// ---- Parameters ----
+
+		/** @brief Gets the shortest distance allowed. */
 		float GetMinDistance() const;
+
+		/** @brief Sets the shortest distance allowed. */
 		void SetMinDistance(float distance) const;
+
+		/** @brief Gets the longest distance allowed. */
 		float GetMaxDistance() const;
+
+		/** @brief Sets the longest distance allowed. */
 		void SetMaxDistance(float distance) const;
 
-		// A rod or a spring of this length (min = max).
+		/** @brief Makes the joint a rod, or a spring with compliance, of this length. Sets both min and max. */
 		void SetLength(float length) const;
 
-		// Free between min and max: a rope is SetRange(0, length).
+		/**
+		 * @brief Lets the distance move freely between min and max. A rope is `SetRange(0, length)`.
+		 * @pre `min <= max`.
+		 */
 		void SetRange(float min, float max) const;
 
+		/** @brief Gets the inverse stiffness. */
 		float GetCompliance() const;
+
+		/**
+		 * @brief Sets the inverse stiffness.
+		 * @param compliance The compliance. Must be non-negative. 0 is rigid; higher values act like a spring.
+		 */
 		void SetCompliance(float compliance) const;
-		float GetDamping() const;                    // along the joint, while it's holding
+
+		/** @brief Gets the damping along the joint. */
+		float GetDamping() const;
+
+		/** @brief Sets the damping along the joint. It acts while the joint holds, not while a rope hangs slack. */
 		void SetDamping(float damping) const;
 
-		// false: the two ends' bodies don't collide while joined (the whole softbody, for a particle end).
+		/** @brief Sets whether the two ends' bodies collide with each other while joined. A particle end counts as its whole softbody. */
 		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- State read-outs ----
 
-		/// <summary>
-		/// Gets the current distance between the two ends.
-		/// </summary>
-		/// <returns>The distance in metres.</returns>
+		/** @brief Gets the distance between the two ends. */
 		float GetDistance() const;
 
-		/// <summary>
-		/// Gets how far the distance is outside [min, max].
-		/// </summary>
-		/// <returns>The distance in metres beyond the nearest end of the range: 0 when the joint holds.</returns>
+		/** @brief Gets how far the distance is outside [min, max]. 0 when the joint holds. */
 		float GetRangeError() const;
 
 		// ---- Limit status ----
 
-		/// <summary>
-		/// Gets if the joint is holding at its min distance (pushed together as far as allowed).
-		/// </summary>
-		/// <returns>true if the distance is at or below the min distance.</returns>
+		/** @brief Returns `true` if the distance is at or below the min distance, `false` otherwise. */
 		bool IsAtMinDistance() const;
 
-		/// <summary>
-		/// Gets if the joint is holding at its max distance (pulled apart as far as allowed, e.g. a taut rope).
-		/// </summary>
-		/// <returns>true if the distance is at or above the max distance.</returns>
+		/** @brief Returns `true` if the distance is at or above the max distance, like a taut rope, `false` otherwise. */
 		bool IsAtMaxDistance() const;
 
 	private:

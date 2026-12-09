@@ -299,7 +299,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax };
+				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax, desc.linearDamping };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<BallJoint>().Add(joint, handle);
