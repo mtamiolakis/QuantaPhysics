@@ -7,22 +7,25 @@
 
 namespace Quanta
 {
-	// Configuration for a physics world, set once when the world is created.
+	/**
+	 * @brief The settings a world is created with. They can't change afterwards. See PhysicsWorld::PhysicsWorld.
+	 *
+	 * Use PhysicsWorldConfiguration::Default() for the recommended default options.
+	 */
 	struct PhysicsWorldConfiguration
 	{
 		// RigidbodyOptions
-		int initialRigidbodyAllocationSize;
+		int initialRigidbodyAllocationSize;	///< How many rigidbodies to reserve room for. The world grows past it as needed.
 
 		// Softbody Options
-		int initialSoftbodyAllocationSize;
+		int initialSoftbodyAllocationSize;	///< How many softbodies to reserve room for. The world grows past it as needed.
 
 		// Multithreading
-		int	workerCount;
+		int	workerCount;					///< How many threads run the step, including the one calling TimeStep.
 
-		// User specified job-system for multithreaded tasks
-		// If not set the default internal job system will be used.
-		JobSystem jobSystem;
+		JobSystem jobSystem;				///< Your application's job system, to run the step's parallel work on. Leave it unset to use Quanta's own job system.
 
+		/** @brief Gets the recommended configuration: room for 2048 rigidbodies and 16 softbodies, and one worker per hardware thread but one. */
 		static PhysicsWorldConfiguration Default()
 		{
 			PhysicsWorldConfiguration config;
@@ -30,7 +33,6 @@ namespace Quanta
 
 			config.initialSoftbodyAllocationSize = 16;
 
-			// More than one CCD's cores slows the color solve. Set workerCount, or use a custom job system, to tune this.
 			config.workerCount = (int)std::thread::hardware_concurrency() - 1;
 
 			return config;
