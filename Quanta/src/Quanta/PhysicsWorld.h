@@ -93,7 +93,9 @@ namespace Quanta
 	class SoftbodySegmentsShapeRef;
 	class SoftbodyTrianglesShapeRef;
 
-	// Holds all the physics data
+	/**
+	 * @brief The physics simulation world. Holds all the bodies, shapes, colliders, joints and force fields, and steps the simulation forward.
+	 */
 	class QUANTA_API PhysicsWorld
 	{
 		// Engine internals that work on the world's data. Users go through the refs and the public functions.
@@ -435,54 +437,192 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Shapes
+		/**
+		 * @brief Adds a box shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddBoxShape(const BoxDescription& desc);
+
+		/**
+		 * @brief Adds a sphere shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddSphereShape(const SphereDescription& desc);
+
+		/**
+		 * @brief Adds a capsule shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddCapsuleShape(const CapsuleDescription& desc);
+
+		/**
+		 * @brief Adds a convex hull shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddConvexHullShape(const ConvexHullDescription& desc);
+
+		/**
+		 * @brief Adds a triangle mesh shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddTriangleMeshShape(const TriangleMeshDescription& desc);
+
+		/**
+		 * @brief Adds a height field shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddHeightFieldShape(const HeightFieldDescription& desc);
+
+		/**
+		 * @brief Adds a softbody particles shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddSoftbodyParticlesShape(const SoftbodyParticlesShapeDescription& desc);
+
+		/**
+		 * @brief Adds a softbody segments shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddSoftbodySegmentsShape(const SoftbodySegmentsShapeDescription& desc);
+
+		/**
+		 * @brief Adds a softbody triangles shape. Attach it to bodies or the world with AddCollider.
+		 * @param desc The shape's description.
+		 * @return The handle of the new shape.
+		 */
 		ShapeHandle AddSoftbodyTrianglesShape(const SoftbodyTrianglesShapeDescription& desc);
 
-		/// <summary>
-		/// Gets whether the shape exists in the world, whatever its type.
-		/// Slower than the other Exists checks, so avoid calling it frequently.
-		/// </summary>
-		/// <param name="handle">The shape's handle.</param>
-		/// <returns>True if the shape exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a shape with this handle exists in the world, whatever its type.
+		 *
+		 * Slower than the other exists checks, so avoid calling it often.
+		 *
+		 * @param handle The shape's handle.
+		 */
 		bool ShapeExists(const ShapeHandle handle) const;
 
+		/**
+		 * @brief Gets a ref for reading and modifying the box shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a box shape.
+		 */
 		BoxShapeRef GetBoxShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the sphere shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a sphere shape.
+		 */
 		SphereShapeRef GetSphereShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the capsule shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a capsule shape.
+		 */
 		CapsuleShapeRef GetCapsuleShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the convex hull shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a convex hull shape.
+		 */
 		ConvexHullShapeRef GetConvexHullShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the triangle mesh shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a triangle mesh shape.
+		 */
 		TriangleMeshShapeRef GetTriangleMeshShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the height field shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a height field shape.
+		 */
 		HeightFieldShapeRef GetHeightFieldShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the softbody particles shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a softbody particles shape.
+		 */
 		SoftbodyParticlesShapeRef GetSoftbodyParticlesShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the softbody segments shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a softbody segments shape.
+		 */
 		SoftbodySegmentsShapeRef GetSoftbodySegmentsShapeRef(const ShapeHandle handle);
+
+		/**
+		 * @brief Gets a ref for reading and modifying the softbody triangles shape.
+		 * @param handle The shape's handle.
+		 * @pre The shape exists and is a softbody triangles shape.
+		 */
 		SoftbodyTrianglesShapeRef GetSoftbodyTrianglesShapeRef(const ShapeHandle handle);
 
+		/**
+		 * @brief Removes the shape.
+		 *
+		 * A shape still used by a collider isn't removed and reports an error.
+		 * To remove it, remove the colliders using it first.
+		 *
+		 * @param handle The shape to remove.
+		 * @pre The shape exists.
+		 */
 		void RemoveShape(const ShapeHandle handle);
 #pragma endregion
 
 #pragma region Surface Materials
+		/**
+		 * @brief Adds a surface material. Assign it to colliders through their description or ref.
+		 * @param desc The material's description.
+		 * @return The handle of the new material.
+		 */
 		SurfaceMaterialHandle AddSurfaceMaterial(const SurfaceMaterialDescription& desc);
 
-		/// <summary>
-		/// Gets whether the surface material exists in the world.
-		/// Slower than the other Exists checks, so avoid calling it frequently.
-		/// </summary>
-		/// <param name="handle">The material's handle.</param>
-		/// <returns>True if the material exists, false otherwise.</returns>
+		/**
+		 * @brief Returns whether a surface material with this handle exists in the world.
+		 *
+		 * Slower than the other exists checks, so avoid calling it often.
+		 *
+		 * @param handle The material's handle.
+		 */
 		bool SurfaceMaterialExists(const SurfaceMaterialHandle handle) const;
 
-		// Updates the material
-		// Warning: Updating the material on sleeping colliders takes effect when they wake up.
+		/**
+		 * @brief Replaces the material's values. Every collider using it is affected from the next step.
+		 * @param handle The material to change.
+		 * @param desc The new description.
+		 * @pre The material exists.
+		 * @note Sleeping colliders use the new values once they wake up.
+		 */
 		void UpdateSurfaceMaterial(const SurfaceMaterialHandle handle, const SurfaceMaterialDescription& desc);
 
+		/**
+		 * @brief Removes the surface material.
+		 * @param handle The material to remove.
+		 * @pre The material exists, isn't the default material and no collider uses it.
+		 */
 		void RemoveSurfaceMaterial(const SurfaceMaterialHandle handle);
 
+		/**
+		 * @brief Gets the material's current values.
+		 * @param handle The material's handle.
+		 * @return A copy of the material's description.
+		 * @pre The material exists.
+		 */
 		SurfaceMaterialDescription GetSurfaceMaterialDescription(const SurfaceMaterialHandle handle);
 #pragma endregion
 
