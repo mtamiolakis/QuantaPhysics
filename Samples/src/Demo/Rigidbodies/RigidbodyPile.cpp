@@ -134,7 +134,7 @@ namespace QuantaRenderer::Demos
 				kFirstLayerHeight + layer * kBodySpacing,
 				(cell / kLayerSide) * kBodySpacing - layerOffset + jitter(random));
 
-			const qm::Quaternion rotation = qm::Quaternion::Euler(degrees(random), degrees(random), degrees(random));
+			const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(degrees(random), degrees(random), degrees(random));
 
 			RigidbodyDescription desc = {};
 			desc.SetMass(kBodyMass);

@@ -359,8 +359,8 @@ namespace QuantaRenderer::Demos::Utilities
 		constexpr float kThighMass = 0.10f, kShinMass = 0.0465f, kFootMass = 0.0145f;
 
 		const Quaternion upright = Quaternion::Identity();          // a capsule along y
-		const Quaternion sideways = Quaternion::Euler(0.0f, 0.0f, 90.0f);   // a capsule along x; also a joint frame with x pointing up
-		const Quaternion down = Quaternion::Euler(0.0f, 0.0f, -90.0f);      // a joint frame with x pointing down
+		const Quaternion sideways = Quaternion::FromEulerDegrees(0.0f, 0.0f, 90.0f);   // a capsule along x; also a joint frame with x pointing up
+		const Quaternion down = Quaternion::FromEulerDegrees(0.0f, 0.0f, -90.0f);      // a joint frame with x pointing down
 
 		// Sizes and positions below are for scale 1, in the ragdoll's frame (feet at the origin).
 		auto part = [&](Ragdoll::Part id, const auto& shape, const Vector3& center, const Quaternion& rotation, float massFraction)

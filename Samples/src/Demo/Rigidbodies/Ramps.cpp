@@ -97,7 +97,7 @@ namespace QuantaRenderer::Demos
 		// The ramp: tilted around z so its +x end is the high one, with its low end on the floor.
 		const Math::Pose rampLocal(
 			Math::Vector3(0.0f, halfLength * sinf(angle) + halfThickness * cosf(angle), 0.0f),
-			Math::Quaternion::Euler(0.0f, 0.0f, rampAngle));
+			Math::Quaternion::FromEulerDegrees(0.0f, 0.0f, rampAngle));
 		const Math::Pose rampPose = spawnPose * rampLocal;
 
 		const ShapeHandle rampShape = physicsWorld.AddBoxShape(BoxDescription(kRampSize));

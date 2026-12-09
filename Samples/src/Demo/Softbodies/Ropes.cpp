@@ -57,7 +57,7 @@ namespace QuantaRenderer::Demos
 		// A loop on a bar
 		{
 			bar = physicsWorld.AddCollider(ColliderDescription(physicsWorld.AddCapsuleShape(CapsuleDescription(0.08f, 1.0f)),
-				qm::Pose(qm::Vector3(1.0f, 2.9f, 0.0f), qm::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
+				qm::Pose(qm::Vector3(1.0f, 2.9f, 0.0f), qm::Quaternion::FromEulerDegrees(90.0f, 0.0f, 0.0f)), 0, 0, false));
 
 			std::vector<qm::Vector3> points;
 			for (int i = 0; i < 48; i++)

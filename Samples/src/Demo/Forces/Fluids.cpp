@@ -9,7 +9,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kFloorSize = 30.0f;
 
 		// The softbody files are z-up: stood up so z points up the world's y.
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 	}
 
 	Fluids::Fluids()

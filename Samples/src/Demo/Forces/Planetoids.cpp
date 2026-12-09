@@ -8,7 +8,7 @@ namespace QuantaRenderer::Demos
 
 	namespace
 	{
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 	}
 
 	Planetoids::Planetoids()

@@ -100,7 +100,7 @@ namespace QuantaRenderer::Demos
 		auto addStatic = [&](const auto& shape, const Math::Vector3& position, const Math::Vector3& euler, bool isTrigger)
 		{
 			const ShapeHandle handle = Utilities::AddShape(&physicsWorld, shape);
-			const Math::Pose pose(position, Math::Quaternion::Euler(euler.x, euler.y, euler.z));
+			const Math::Pose pose(position, Math::Quaternion::FromEulerDegrees(euler.x, euler.y, euler.z));
 			sceneColliders.push_back({ physicsWorld.AddCollider(ColliderDescription(handle, pose, 0, 0, isTrigger)), isTrigger, isTrigger? kTriggerColor : kSceneColor });
 		};
 
@@ -260,7 +260,7 @@ namespace QuantaRenderer::Demos
 
 	qm::Pose Overlaps::ProbePose() const
 	{
-		return qm::Pose(probePosition, qm::Quaternion::Euler(probeEuler.x, probeEuler.y, probeEuler.z));
+		return qm::Pose(probePosition, qm::Quaternion::FromEulerDegrees(probeEuler.x, probeEuler.y, probeEuler.z));
 	}
 
 	void Overlaps::RunQueries()

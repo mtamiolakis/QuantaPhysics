@@ -40,7 +40,7 @@ namespace QuantaRenderer::Demos
 			for (int column = 0; column < kColumns; column++)
 			{
 				const float x = -0.5f * kBucketWidth + 1.0f + column * (kBucketWidth - 2.0f) / (kColumns - 1);
-				const Math::Pose pose(Math::Vector3(x, 2.0f + row * 1.2f, 0.0f), Math::Quaternion::Euler(0.0f, 0.0f, 25.0f * (row + column)));
+				const Math::Pose pose(Math::Vector3(x, 2.0f + row * 1.2f, 0.0f), Math::Quaternion::FromEulerDegrees(0.0f, 0.0f, 25.0f * (row + column)));
 
 				RigidbodyHandle body;
 				switch ((row + column) % 3)

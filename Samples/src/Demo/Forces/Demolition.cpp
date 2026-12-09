@@ -7,7 +7,7 @@ namespace QuantaRenderer::Demos
 	namespace
 	{
 		constexpr float kFloorSize = 40.0f;
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 		const qm::Vector3 kBrickSize(0.8f, 0.4f, 0.4f);
 	}
 
