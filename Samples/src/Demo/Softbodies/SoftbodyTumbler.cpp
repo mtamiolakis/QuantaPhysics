@@ -74,7 +74,7 @@ namespace QuantaRenderer::Demos
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
-			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::Euler(0.0f, 0.0f, degrees - 90.0f));
+			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, degrees - 90.0f));
 		}
 
 		::Vector3 ToRaylibVector(const qm::Vector3& v)
@@ -153,7 +153,7 @@ namespace QuantaRenderer::Demos
 		}
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
-		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
+		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::FromEulerDegrees(0.0f, -90.0f, 0.0f));
 		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
@@ -265,9 +265,9 @@ namespace QuantaRenderer::Demos
 		// Stood up (the file's z onto the world's y), then tipped and turned at random, so they don't land in neat stacks.
 		std::uniform_real_distribution<float> yawDegrees(0.0f, 360.0f);
 		std::uniform_real_distribution<float> tiltDegrees(0.0f, 60.0f);
-		const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, yawDegrees(random), 0.0f)
-			* qm::Quaternion::Euler(tiltDegrees(random), 0.0f, 0.0f)
-			* qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, yawDegrees(random), 0.0f)
+			* qm::Quaternion::FromEulerDegrees(tiltDegrees(random), 0.0f, 0.0f)
+			* qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 
 		// The pose is the file's origin: move it so the mesh's middle lands on the spot.
 		const qm::Vector3 origin = center - rotation.Rotate(info.scale * info.center);

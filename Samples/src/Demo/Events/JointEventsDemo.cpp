@@ -79,7 +79,7 @@ namespace QuantaRenderer::Demos
 		rigidbodies.push_back(bodyARef);
 		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(bodyB));
 
-		const qm::Quaternion slideDown = qm::Quaternion::Euler(0.0f, 0.0f, -90.0f);
+		const qm::Quaternion slideDown = qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, -90.0f);
 		const qm::Pose anchorA(qm::Vector3::Zero(), slideDown);
 		const qm::Pose anchorB(cubePosition - capsulePosition, slideDown);
 
@@ -113,7 +113,7 @@ namespace QuantaRenderer::Demos
 		rigidbodies.push_back(postRef);
 		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(door));
 
-		const qm::Quaternion upright = qm::Quaternion::Euler(0.0f, 0.0f, 90.0f);
+		const qm::Quaternion upright = qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, 90.0f);
 		const qm::Pose postAnchor(hinge - postCenter, upright);
 		const qm::Pose doorAnchor(hinge - doorCenter, upright);
 

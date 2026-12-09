@@ -7,7 +7,7 @@ namespace QuantaRenderer::Demos
 	namespace
 	{
 		// The box size used for towers.
-		const Quanta::Math::Pose kSpawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 5.0f, 0.0f), Quanta::Math::Quaternion::Euler(0.0f, -90.0f, 0.0f));
+		const Quanta::Math::Pose kSpawnPose = Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 5.0f, 0.0f), Quanta::Math::Quaternion::FromEulerDegrees(0.0f, -90.0f, 0.0f));
 		constexpr float kMass = 1.0f;
 
 		constexpr float kBigCapsuleRadius = 1.0f;
@@ -53,7 +53,7 @@ namespace QuantaRenderer::Demos
 
 		// Add colliders
 		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddCapsuleShape(bigCapsule), Quanta::Math::Pose::Identity(), 0, 0, false));
-		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddCapsuleShape(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
+		physicsWorld.AddCollider(ColliderDescription(body, physicsWorld.AddCapsuleShape(smallCapsule), Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 0.0f, -kSmallCapsuleRadius-kSmallCapsuleHeight/2.0f), Quanta::Math::Quaternion::FromEulerDegrees(90.0f, 0.0f, 0.0f)), 0, 0, false));
 	
 		// Add initial velocity
 		RigidbodyRef ref = physicsWorld.GetRigidbodyRef(body);

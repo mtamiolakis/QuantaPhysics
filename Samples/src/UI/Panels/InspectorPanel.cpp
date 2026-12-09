@@ -131,14 +131,14 @@ namespace QuantaRenderer::UI
 			float position[3] = { anchor.position.x, anchor.position.y, anchor.position.z };
 			const bool moved = ImGui::DragFloat3("Position", position, 0.005f, 0.0f, 0.0f, "%.3f");
 
-			const Quanta::Math::Vector3 euler = anchor.rotation.ToEuler();
+			const Quanta::Math::Vector3 euler = anchor.rotation.ToEulerDegrees();
 			float angles[3] = { euler.x, euler.y, euler.z };
 			const bool turned = ImGui::DragFloat3("Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg");
 
 			if (moved)
 				anchor.position = Quanta::Math::Vector3(position[0], position[1], position[2]);
 			if (turned)
-				anchor.rotation = Quanta::Math::Quaternion::Euler(angles[0], angles[1], angles[2]);
+				anchor.rotation = Quanta::Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2]);
 
 			ImGui::PopID();
 			return moved || turned;
@@ -586,7 +586,7 @@ namespace QuantaRenderer::UI
 
 		const InertiaTensor inertia = body.GetInertiaTensor();
 		float moments[3] = { inertia.inertiaTensor.x, inertia.inertiaTensor.y, inertia.inertiaTensor.z };
-		const Math::Vector3 inertiaEuler = inertia.inertiaTensorRotation.ToEuler();
+		const Math::Vector3 inertiaEuler = inertia.inertiaTensorRotation.ToEulerDegrees();
 		float inertiaAngles[3] = { inertiaEuler.x, inertiaEuler.y, inertiaEuler.z };
 
 		bool inertiaChanged = ImGui::DragFloat3("Inertia", moments, 0.001f, 0.0001f, 10000.0f, "%.4f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
@@ -595,7 +595,7 @@ namespace QuantaRenderer::UI
 		ImGui::SetItemTooltip("The principal axes, relative to the body's origin.");
 
 		if (inertiaChanged)
-			body.SetInertiaTensor(Math::Vector3(moments[0], moments[1], moments[2]), Math::Quaternion::Euler(inertiaAngles[0], inertiaAngles[1], inertiaAngles[2]));
+			body.SetInertiaTensor(Math::Vector3(moments[0], moments[1], moments[2]), Math::Quaternion::FromEulerDegrees(inertiaAngles[0], inertiaAngles[1], inertiaAngles[2]));
 
 		// --- Motion Locks ---
 
@@ -637,10 +637,10 @@ namespace QuantaRenderer::UI
 		if (ImGui::DragFloat3("Position", position, 0.01f, 0.0f, 0.0f, "%.3f"))
 			body.SetPose(Math::Pose(Math::Vector3(position[0], position[1], position[2]), pose.rotation));
 
-		const Math::Vector3 euler = pose.rotation.ToEuler();
+		const Math::Vector3 euler = pose.rotation.ToEulerDegrees();
 		float angles[3] = { euler.x, euler.y, euler.z };
 		if (ImGui::DragFloat3("Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg"))
-			body.SetPose(Math::Pose(pose.position, Math::Quaternion::Euler(angles[0], angles[1], angles[2])));
+			body.SetPose(Math::Pose(pose.position, Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2])));
 		ImGui::SetItemTooltip("Drag to turn the body around the world axes.");
 
 		Row("Rotation (quat)", "%.3f %.3f %.3f %.3f", pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w);
@@ -883,10 +883,10 @@ namespace QuantaRenderer::UI
 				collider.SetLocalPose(Math::Pose(Math::Vector3(position[0], position[1], position[2]), pose.rotation));
 			ImGui::SetItemTooltip("Local position of the collider, relative to the body origin.");
 
-			const Math::Vector3 euler = pose.rotation.ToEuler();
+			const Math::Vector3 euler = pose.rotation.ToEulerDegrees();
 			float angles[3] = { euler.x, euler.y, euler.z };
 			if (ImGui::DragFloat3("Collider Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg"))
-				collider.SetLocalPose(Math::Pose(pose.position, Math::Quaternion::Euler(angles[0], angles[1], angles[2])));
+				collider.SetLocalPose(Math::Pose(pose.position, Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2])));
 			ImGui::SetItemTooltip("Local roation of the collider, relative to the body origin.");
 
 			switch (colShapeHandle.GetShapeType())

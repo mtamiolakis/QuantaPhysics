@@ -53,7 +53,7 @@ namespace QuantaRenderer::Demos
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
-			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::Euler(0.0f, 0.0f, degrees - 90.0f));
+			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, degrees - 90.0f));
 		}
 	}
 
@@ -115,7 +115,7 @@ namespace QuantaRenderer::Demos
 		}
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
-		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
+		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::FromEulerDegrees(0.0f, -90.0f, 0.0f));
 		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
@@ -186,7 +186,7 @@ namespace QuantaRenderer::Demos
 
 			// Lying on its back along x (stood up along y, tipped back, turned side on), heads alternating left and right.
 			const float yaw = ((i / 2) % 2 == 0) ? 90.0f : -90.0f;
-			const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, yaw, 0.0f) * qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+			const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, yaw, 0.0f) * qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 			const qm::Pose root(center - rotation.Rotate(qm::Vector3(0.0f, kRagdollCenterHeight, 0.0f)), rotation);
 
 			ragdolls.push_back(Utilities::SpawnRagdoll(&physicsWorld, root, 1.0f, kRagdollMass, 0, 0));

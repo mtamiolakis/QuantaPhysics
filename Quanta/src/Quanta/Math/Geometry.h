@@ -61,7 +61,7 @@ namespace Quanta::Math
 		 * @param point A point on the plane.
 		 */
 		Plane(Vector3 normal, Vector3 point)
-			: normal(normal.Normalized()), distance(Vector3::Dot(normal, point))
+			: normal(normal.Normalized()), distance(Vector3::Dot(this->normal, point))
 		{}
 
 		/**

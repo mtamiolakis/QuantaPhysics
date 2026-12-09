@@ -104,14 +104,14 @@ namespace QuantaRenderer::Demos
 
 		// The wall on the +x side: its local x up the slope, its local y the inner surface's normal.
 		// Its inner lower edge is on the floor, at the edge of the bottom square.
-		const qm::Quaternion tilt = qm::Quaternion::Euler(0.0f, 0.0f, kWallAngle);
+		const qm::Quaternion tilt = qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, kWallAngle);
 		const qm::Vector3 center(0.5f * kBowlBottom + 0.5f * kWallLength * c + 0.5f * kWallThickness * s,
 			0.5f * kWallLength * s - 0.5f * kWallThickness * c -.1f, 0.0f);
 
 		// The other three: the same wall turned about the bowl's axis.
 		for (int i = 0; i < 4; i++)
 		{
-			const qm::Quaternion yaw = qm::Quaternion::Euler(0.0f, 90.0f * i, 0.0f);
+			const qm::Quaternion yaw = qm::Quaternion::FromEulerDegrees(0.0f, 90.0f * i, 0.0f);
 			const qm::Pose pose(yaw.Rotate(center), yaw * tilt);
 
 			bowlWalls.push_back(physicsWorld.AddCollider(ColliderDescription(wallShape, pose, 0, 0, false)));
@@ -210,9 +210,9 @@ namespace QuantaRenderer::Demos
 		// Stood up (the file's z onto the world's y), then tipped and turned at random, so they don't land in neat stacks.
 		std::uniform_real_distribution<float> yawDegrees(0.0f, 360.0f);
 		std::uniform_real_distribution<float> tiltDegrees(0.0f, 60.0f);
-		const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, yawDegrees(random), 0.0f)
-			* qm::Quaternion::Euler(tiltDegrees(random), 0.0f, 0.0f)
-			* qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, yawDegrees(random), 0.0f)
+			* qm::Quaternion::FromEulerDegrees(tiltDegrees(random), 0.0f, 0.0f)
+			* qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 
 		// The pose is the file's origin: move it so the mesh's middle lands on the spot.
 		const qm::Vector3 origin = center - rotation.Rotate(info.scale * info.center);

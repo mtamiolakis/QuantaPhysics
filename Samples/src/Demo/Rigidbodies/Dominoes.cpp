@@ -55,7 +55,7 @@ namespace QuantaRenderer::Demos
 				halfThickness * sinf(tilt) + halfHeight * cosf(tilt) + kGap,
 				0.0f);
 
-			dominoes.push_back(Utilities::SpawnCube(&physicsWorld, Math::Pose(center, Math::Quaternion::Euler(0.0f, 0.0f, -kFirstTilt)), kDominoSize));
+			dominoes.push_back(Utilities::SpawnCube(&physicsWorld, Math::Pose(center, Math::Quaternion::FromEulerDegrees(0.0f, 0.0f, -kFirstTilt)), kDominoSize));
 		}
 
 		// The rest stand upright.

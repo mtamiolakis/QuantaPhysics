@@ -15,7 +15,7 @@ namespace
 		TestContext ctx;
 		const SurfaceMaterialHandle material = ctx.world.AddSurfaceMaterial(SurfaceMaterialDescription(friction, friction, 0.0f, 0.0f));
 
-		const Quaternion tilt = Quaternion::Euler(0.0f, 0.0f, 20.0f);
+		const Quaternion tilt = Quaternion::FromEulerDegrees(0.0f, 0.0f, 20.0f);
 		ctx.AddStaticBox(At(Vector3::Zero(), tilt), Vector3(20.0f, 1.0f, 20.0f), material);
 
 		// On the slope's top face: half the slope's thickness plus half the box, along its normal.
