@@ -18,7 +18,7 @@ namespace Quanta
 		int GetFaceCount() const;
 		int GetEdgeCount() const;
 
-		// Local space, around the centre of mass.
+		// Local space, around the center of mass.
 		Math::Vector3 GetVertex(int index) const;
 
 		// The number of vertices (same as number of edges) around the face.

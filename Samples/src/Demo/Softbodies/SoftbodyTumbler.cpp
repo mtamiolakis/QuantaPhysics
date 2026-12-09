@@ -17,7 +17,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kFloorSize = 30.0f;
 		constexpr float kPi = 3.14159265358979323846f;
 
-		// ---- The drum: the ragdoll tumbler's, its axis along z, through its centre ----
+		// ---- The drum: the ragdoll tumbler's, its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 5.0f, 0.0f);
 		constexpr float kDrumRadius = 3.0f;          // inside
 		constexpr float kDrumDepth = 3.0f;           // inside, along the axis
@@ -64,13 +64,13 @@ namespace QuantaRenderer::Demos
 		constexpr int kSpotCount = 4;
 		constexpr float kSpotX = 0.75f;              // either side of the axis, across the drum
 		constexpr float kSpotZ = 0.7f;               // either side of the drum's middle, along the axis
-		constexpr float kSpotY = 1.2f;               // above the drum's centre
+		constexpr float kSpotY = 1.2f;               // above the drum's center
 		constexpr float kSpawnInterval = 0.6f;       // s of simulation between tries, so each batch falls clear of the spots
 		const qm::Vector3 kSpotSize(1.3f, 1.3f, 1.3f); // fits the largest type, turned any way
 
 		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
 
-		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centred 'radius' out.
+		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centered 'radius' out.
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
@@ -118,7 +118,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
+		// One dynamic body: its colliders below give it its center of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));

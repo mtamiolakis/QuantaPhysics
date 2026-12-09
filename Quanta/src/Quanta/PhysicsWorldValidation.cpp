@@ -472,7 +472,7 @@ namespace Quanta
 
 		QT_ASSERT(closed, "A convex hull must be closed: each edge shared by two faces, in opposite directions");
 
-		// The body takes the shape's origin as its centre of mass.
+		// The body takes the shape's origin as its center of mass.
 		Math::Vector3 center;
 		const bool solid = ConvexHullBuilder::ComputeCenterOfMass(desc, center);
 		QT_ASSERT(solid, "A convex hull needs a positive volume, with faces counter-clockwise seen from outside");
@@ -482,7 +482,7 @@ namespace Quanta
 			bounds.Encapsulate(v);
 
 		QT_ASSERT(!solid || center.Length() <= 1e-3f * (bounds.max - bounds.min).Length(),
-			"A convex hull's vertices must be relative to its centre of mass: build it with ConvexHullBuilder, or use ComputeCenterOfMass");
+			"A convex hull's vertices must be relative to its center of mass: build it with ConvexHullBuilder, or use ComputeCenterOfMass");
 #endif
 	}
 

@@ -54,7 +54,7 @@ namespace QuantaRenderer::Demos
 
 		for (int i = 0; i < towerHeight; i++)
 		{
-			// In the tower's own frame: standing on y = 0, centred on its axis.
+			// In the tower's own frame: standing on y = 0, centered on its axis.
 			const Math::Vector3 local(0.0f, 0.5f * kTowerBoxSize.y + gapY + i * stepY, 0.0f);
 
 			const Math::Pose pose(spawnPose.LocalToWorld(local), spawnPose.rotation);

@@ -32,8 +32,8 @@ namespace Quanta
 	class ConvexHullBuilder
 	{
 	public:
-		// Builds the hull of the points, with at most maxVertices (4 to 255) vertices, into 'outDesc' relative to its centre of mass.
-		// 'outCenter' is that centre in the points' space: use it as the collider's local position to keep the hull where the points were.
+		// Builds the hull of the points, with at most maxVertices (4 to 255) vertices, into 'outDesc' relative to its center of mass.
+		// 'outCenter' is that center in the points' space: use it as the collider's local position to keep the hull where the points were.
 		// Points within 'tolerance' of the hull are left out, and faces flatter than it are merged.
 		ConvexHullResult Build(const Math::Vector3* input, int count, ConvexHullDescription& outDesc, Math::Vector3& outCenter,
 			int maxVertices = 64, float tolerance = 1e-3f)
@@ -109,7 +109,7 @@ namespace Quanta
 			return Build(input.data(), (int)input.size(), outDesc, outCenter, maxVertices, tolerance);
 		}
 
-		// The solid's centre, from tetrahedra between the first vertex and each face's triangle fan.
+		// The solid's center, from tetrahedra between the first vertex and each face's triangle fan.
 		static bool ComputeCenterOfMass(const ConvexHullDescription& hull, Math::Vector3& outCenter)
 		{
 			using Math::Vector3;

@@ -37,7 +37,7 @@ namespace QuantaRenderer::Demos
 		// Floor
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
-		// The row, centred on the origin.
+		// The row, centered on the origin.
 		const float startX = -0.5f * (kDominoCount - 1) * kDominoSpacing;
 
 		// The first domino leans towards the row, resting on its front bottom edge.
@@ -49,7 +49,7 @@ namespace QuantaRenderer::Demos
 			// It turns around the bottom edge on the row's side.
 			const float pivotX = startX + halfThickness;
 
-			// Its centre, (-halfThickness, halfHeight) from the pivot, turned by the tilt.
+			// Its center, (-halfThickness, halfHeight) from the pivot, turned by the tilt.
 			const Math::Vector3 center(
 				pivotX - halfThickness * cosf(tilt) + halfHeight * sinf(tilt),
 				halfThickness * sinf(tilt) + halfHeight * cosf(tilt) + kGap,

@@ -43,7 +43,7 @@ namespace Quanta
 		{
 			const FieldRegion& region = field.region;
 
-			float ratio;   // 0 at the centre, 1 at the edge
+			float ratio;   // 0 at the center, 1 at the edge
 			switch (region.type)
 			{
 			case FieldRegion::Type::Sphere:
@@ -83,7 +83,7 @@ namespace Quanta
 	class ForceFieldEvaluator
 	{
 	public:
-		// Rigid bodies are inside by their centre of mass.
+		// Rigid bodies are inside by their center of mass.
 		static void ApplyToRigidbody(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle)
 		{
 			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
@@ -333,7 +333,7 @@ namespace Quanta
 			return AddPointBuoyancy(shape, body, top, up, cut, weight, forces);
 		}
 
-		// Colliders are inside if any part of their bounds is: measured at the bounds' point nearest the region's centre.
+		// Colliders are inside if any part of their bounds is: measured at the bounds' point nearest the region's center.
 		static void ApplyFluid(PhysicsWorld& world, const ForceFieldDescription& field, ColliderHandle collider)
 		{
 			const Collider& col = world.colliders.GetInternalCollider(collider);
@@ -367,7 +367,7 @@ namespace Quanta
 				if (wet.volume <= 0.0f)
 					return;
 
-				// Archimedes: the weight of the fluid it displaces, at the displaced fluid's centre.
+				// Archimedes: the weight of the fluid it displaces, at the displaced fluid's center.
 				const Vector3 gravity = state.gravityScale * world.GetWorldOptions().gravity;
 				Vector3 buoyancy = (-flow.density * wet.volume) * gravity;
 
@@ -389,7 +389,7 @@ namespace Quanta
 					const float rising = (Vector3::Dot(pointVelocity, surfaceNormal) + h * (lift / m + Vector3::Dot(gravity, surfaceNormal))) / (1.0f + k * h * h / m);
 					buoyancy = buoyancy + (std::max(lift - k * h * rising, 0.0f) - lift) * surfaceNormal;
 
-					// Tipped, the centre of buoyancy moves under the low side: an angular spring of k = rho |g| A^2 / 12 (a square
+					// Tipped, the center of buoyancy moves under the low side: an angular spring of k = rho |g| A^2 / 12 (a square
 					// waterline), about the axes lying in the surface. Damped at the end of the step too, so the body doesn't rock.
 					const float kTip = flow.density * gravity.Length() * area * area / 12.0f;
 
@@ -437,7 +437,7 @@ namespace Quanta
 				const float weight = flow.density * gravity.Length();   // Pressure per metre of depth
 				if (weight > 0.0f)
 				{
-					// Fully under (or without a surface), depth is measured from the body's centre: a closed surface ignores pressure
+					// Fully under (or without a surface), depth is measured from the body's center: a closed surface ignores pressure
 					// that's the same all round, so the net push is unchanged without the squeeze of the water above it.
 					Vector3 center = Vector3::Zero();
 					float highest = -FLT_MAX, lowest = FLT_MAX;

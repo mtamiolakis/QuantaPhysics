@@ -174,7 +174,7 @@ namespace Quanta
 			// Stored relative to the body's mass frame.
 			col.localPose = BodyToMass(body, normalized);
 
-			// The collider moved, recalculate automatic centre of mass and inertia if needed.
+			// The collider moved, recalculate automatic center of mass and inertia if needed.
 			// Mass first: collider poses are kept in the mass frame.
 			const Math::Pose massPose = physicsWorld->rigidbodies.GetInternalLocalMassPose(body);
 			physicsWorld->rigidbodies.UpdateAutomaticMassProperties(body, physicsWorld->colliders, physicsWorld->joints, physicsWorld->shapes);

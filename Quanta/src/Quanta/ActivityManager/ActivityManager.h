@@ -85,7 +85,7 @@ namespace Quanta
 			activity.sleepCandidate = activity.stillTime >= activity.sleepTime;
 		}
 
-		// A rigidbody: how far its centre of mass moved since the reference, plus how far its rotation moved a point at its radius of gyration.
+		// A rigidbody: how far its center of mass moved since the reference, plus how far its rotation moved a point at its radius of gyration.
 		static void UpdateActivity(BodyActivity& activity, const RigidbodyState& state, const RigidbodyVelocity& velocity, const float dt)
 		{
 			const float allowed = activity.sleepVelocityThreshold * activity.sleepTime;
@@ -109,7 +109,7 @@ namespace Quanta
 				return;
 			}
 
-			// The largest principal moment over the mass: a point that far from the centre moves angle * radius.
+			// The largest principal moment over the mass: a point that far from the center moves angle * radius.
 			const float minInvInertia = std::min(state.invInertia.x, std::min(state.invInertia.y, state.invInertia.z));
 			const float radiusSqr = minInvInertia > 0.0f ? state.invMass / minInvInertia : 0.0f;
 

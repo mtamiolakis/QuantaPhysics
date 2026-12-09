@@ -67,7 +67,7 @@ namespace Quanta
 
 			if (sweep.speculative && sweep.turn > 0.0f)
 			{
-				// The shape turning about its origin, and its origin turning about the centre of mass.
+				// The shape turning about its origin, and its origin turning about the center of mass.
 				shapes.ExpandBoundsForAngularVelocity(collider.shape, bounds, sweep.turn);
 				ExpandBounds(bounds, sweep.turn * collider.localPose.position.Length());
 			}

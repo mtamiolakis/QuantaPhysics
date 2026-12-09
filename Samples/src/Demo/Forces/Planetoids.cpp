@@ -48,7 +48,7 @@ namespace QuantaRenderer::Demos
 		const ShapeHandle shape = physicsWorld.AddSphereShape(SphereDescription(radius));
 		planet.collider = physicsWorld.AddCollider(ColliderDescription(shape, qm::Pose(center, qm::Quaternion::Identity()), 0, 0, false));
 
-		// Replaces world gravity near the planet with a pull towards its centre.
+		// Replaces world gravity near the planet with a pull towards its center.
 		const ForceFieldHandle field = physicsWorld.AddForceField(ForceFieldDescription(FieldRegion::Sphere(center, reach), FieldEffect::RadialGravity(-gravity)));
 		planet.field = physicsWorld.GetForceFieldRef(field);
 

@@ -29,7 +29,7 @@ namespace Quanta
 		ForceFieldDescription GetDescription() const;
 		void SetDescription(const ForceFieldDescription& desc) const;
 
-		// The region's pose: its centre, and the frame of directional effects.
+		// The region's pose: its center, and the frame of directional effects.
 		Math::Pose GetPose() const;
 		void SetPose(const Math::Pose& pose) const;
 

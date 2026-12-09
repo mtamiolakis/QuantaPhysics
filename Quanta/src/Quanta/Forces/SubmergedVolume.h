@@ -12,10 +12,10 @@ namespace Quanta
 	{
 		float volume = 0.0f;                              // m^3
 		float fraction = 0.0f;                            // Of the whole shape, 0..1
-		Math::Vector3 center = Math::Vector3::Zero();     // Centre of buoyancy, world space
+		Math::Vector3 center = Math::Vector3::Zero();     // Center of buoyancy, world space
 	};
 
-	// Exact: a spherical cap and its centre.
+	// Exact: a spherical cap and its center.
 	SubmergedVolume ComputeSubmergedSphere(float radius, const Math::Vector3& center, const Math::Vector3& surfacePoint, const Math::Vector3& surfaceNormal);
 
 	// Exact for spheres and boxes. Other convex shapes use their bounds turned with them, scaled to the shape's volume.

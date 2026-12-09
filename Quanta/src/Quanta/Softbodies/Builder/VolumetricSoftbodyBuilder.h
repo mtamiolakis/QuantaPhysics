@@ -66,7 +66,7 @@ namespace Quanta
 		// vertex set i is group max(1, mesh.subMeshes.size()) + i, with every Glue copy of its vertices.
 		static VolumetricBuildResult Build(const Utilities::TetrahedralMesh& mesh, const VolumetricBuildOptions& options, SoftbodyDescription& outDesc, SoftbodyBuildOutput* output = nullptr);
 
-		// A box of 'size' (m) centred on the origin, of resolutionX * resolutionY * resolutionZ cubes of 5 tetrahedra each.
+		// A box of 'size' (m) centered on the origin, of resolutionX * resolutionY * resolutionZ cubes of 5 tetrahedra each.
 		// Vertex (x, y, z) is index (z * (resolutionY + 1) + y) * (resolutionX + 1) + x.
 		static VolumetricBuildResult BuildBox(const Math::Vector3& size, int resolutionX, int resolutionY, int resolutionZ,
 			const VolumetricBuildOptions& options, SoftbodyDescription& outDesc, SoftbodyBuildOutput* output = nullptr);

@@ -33,7 +33,7 @@ namespace Quanta
 		static ClothResult Build(Collections::Span<Math::Vector3> vertices, Collections::Span<uint32_t> indices, const ClothOptions& options,
 			SoftbodyDescription& outDesc, SoftbodyBuildOutput* output = nullptr);
 
-		// A flat grid in the XZ plane centred on the origin, 'width' along X and 'length' along Z, facing +Y.
+		// A flat grid in the XZ plane centered on the origin, 'width' along X and 'length' along Z, facing +Y.
 		// Vertex (column, row) is particle row * (columns + 1) + column. Two triangles per cell, row by row, for triangleMaterials.
 		static ClothResult BuildGrid(float width, float length, int columns, int rows, const ClothOptions& options,
 			SoftbodyDescription& outDesc, SoftbodyBuildOutput* output = nullptr);

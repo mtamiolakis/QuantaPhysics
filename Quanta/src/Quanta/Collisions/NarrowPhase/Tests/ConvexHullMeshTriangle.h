@@ -114,7 +114,7 @@ namespace Quanta
 		const Vector3 v[3] = { pose.WorldToLocal(a), pose.WorldToLocal(b), pose.WorldToLocal(c) };
 		const Vector3 n = pose.DirectionWorldToLocal(faceNormal);
 
-		// We use one-sided triangles, so check that the hull's centre is above the triangle.
+		// We use one-sided triangles, so check that the hull's center is above the triangle.
 		if (Vector3::Dot(v[0], n) > 0.0f)
 			return false;
 

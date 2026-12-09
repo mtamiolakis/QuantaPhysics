@@ -5,7 +5,7 @@ namespace Quanta
 	/**
 	 * @brief The world axes a rigidbody can't move along or rotate around, for example to keep a body in a 2D plane.
 	 *
-	 * Locks apply at the centre of mass.
+	 * Locks apply at the center of mass.
 	 */
 	struct MotionLocks
 	{

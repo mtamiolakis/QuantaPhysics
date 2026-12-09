@@ -285,7 +285,7 @@ namespace QuantaRenderer
 		if (ImGui::DockBuilderGetNode(dockId) == nullptr)
 			BuildDefaultLayout(dockId);
 
-		// Passthrough: the centre stays empty and shows the 3D scene behind it.
+		// Passthrough: the center stays empty and shows the 3D scene behind it.
 		ImGui::DockSpaceOverViewport(dockId, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 	}
 

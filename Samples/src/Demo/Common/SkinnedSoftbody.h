@@ -257,14 +257,14 @@ namespace QuantaRenderer::Demos::Utilities
 		desc.physicsMaterials[0].segmentBendConstraintCompliance = options.bendCompliance;
 
 		const std::vector<uint32_t>& segments = build.shapeIndices;
-		std::vector<Math::Vector3> centreline;
-		centreline.reserve(segments.size() / 2 + 1);
+		std::vector<Math::Vector3> centerline;
+		centerline.reserve(segments.size() / 2 + 1);
 		for (size_t s = 0; s < segments.size(); s += 2)
-			centreline.push_back(desc.particles[segments[s]].position);
+			centerline.push_back(desc.particles[segments[s]].position);
 		if (!options.closed)
-			centreline.push_back(desc.particles[segments.back()].position);
+			centerline.push_back(desc.particles[segments.back()].position);
 
-		Mesh tube = GenMeshTube(centreline.data(), (int)centreline.size(), options.closed, options.radius, options.sides, options.ringsPerSegment);
+		Mesh tube = GenMeshTube(centerline.data(), (int)centerline.size(), options.closed, options.radius, options.sides, options.ringsPerSegment);
 		if (tube.vertexCount == 0)
 			return false;
 

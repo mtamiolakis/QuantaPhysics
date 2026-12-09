@@ -165,7 +165,7 @@ namespace QuantaRenderer
 		const float r = shape.radius;
 		const float h = shape.halfHeight;
 
-		// raymath applies the left matrix first. The cylinder mesh spans y = 0..1: centre it, then
+		// raymath applies the left matrix first. The cylinder mesh spans y = 0..1: center it, then
 		// scale it to the radius and the full straight length, then place it.
 		outTransforms[0] = MatrixMultiply(
 			MatrixMultiply(MatrixTranslate(0.0f, -0.5f, 0.0f), MatrixScale(r, 2.0f * h, r)),

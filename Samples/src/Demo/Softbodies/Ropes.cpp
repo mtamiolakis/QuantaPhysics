@@ -74,13 +74,13 @@ namespace QuantaRenderer::Demos
 
 		// Soft noodles dropped upright into a box, leaning a little so they fall over and tangle
 		{
-			const qm::Vector3 centre(4.0f, 0.3f, 0.0f);
+			const qm::Vector3 center(4.0f, 0.3f, 0.0f);
 			const ShapeHandle sideX = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(0.1f, 0.6f, 1.8f)));
 			const ShapeHandle sideZ = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(1.6f, 0.6f, 0.1f)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(center + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
 
 			Utilities::SkinnedRopeOptions options;
 			options.selfCollision = true;
@@ -88,7 +88,7 @@ namespace QuantaRenderer::Demos
 
 			for (int n = 0; n < 25; n++)
 			{
-				const qm::Vector3 base = centre + qm::Vector3(-0.5f + 0.25f * (n % 5), 0.5f + 0.15f * (n % 3), -0.5f + 0.25f * (n / 5));
+				const qm::Vector3 base = center + qm::Vector3(-0.5f + 0.25f * (n % 5), 0.5f + 0.15f * (n % 3), -0.5f + 0.25f * (n / 5));
 				const qm::Vector3 lean(0.08f * std::cos(2.4f * n), 0.0f, 0.08f * std::sin(2.4f * n));
 
 				std::vector<qm::Vector3> points;
@@ -106,8 +106,8 @@ namespace QuantaRenderer::Demos
 
 		// A spinning crate hung by four ropes near the middle of its lid. The joints turn off collision between each rope and the crate.
 		{
-			const qm::Vector3 centre(7.0f, 1.6f, 0.0f);
-			crate = Utilities::SpawnCube(&physicsWorld, qm::Pose(centre, qm::Quaternion::Identity()), qm::Vector3(1.5f, 0.54f, 1.5f));
+			const qm::Vector3 center(7.0f, 1.6f, 0.0f);
+			crate = Utilities::SpawnCube(&physicsWorld, qm::Pose(center, qm::Quaternion::Identity()), qm::Vector3(1.5f, 0.54f, 1.5f));
 			physicsWorld.GetRigidbodyRef(crate).SetSleepVelocityThreshold(0.05f);
 			physicsWorld.GetRigidbodyRef(crate).SetSleepTime(2.0f);
 			physicsWorld.GetRigidbodyRef(crate).SetMass(5.0f);
@@ -120,7 +120,7 @@ namespace QuantaRenderer::Demos
 
 				std::vector<qm::Vector3> points;
 				for (int i = 0; i < 26; i++)
-					points.push_back(centre + anchor + qm::Vector3(0.0f, 2.5f - 0.1f * i, 0.0f));
+					points.push_back(center + anchor + qm::Vector3(0.0f, 2.5f - 0.1f * i, 0.0f));
 
 				const uint32_t pinned[] = { 0 };
 				Utilities::SkinnedRopeOptions options;

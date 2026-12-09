@@ -77,7 +77,7 @@ namespace Quanta
 
 		Type type = Type::Force;
 		Math::Vector3 vector = Math::Vector3::Zero();   // Directional: N or m/s^2, in the region's frame
-		float strength = 0.0f;                          // Radial: N or m/s^2 away from the region's centre, negative pulls in
+		float strength = 0.0f;                          // Radial: N or m/s^2 away from the region's center, negative pulls in
 
 		// For gravity effects only. When two or more effect areas overlap, the one with the highest priority will win.
 		// Fields with the same priority add up.
@@ -129,7 +129,7 @@ namespace Quanta
 			return effect;
 		}
 
-		// Gravity away from the region's centre, negative pulls in.
+		// Gravity away from the region's center, negative pulls in.
 		static FieldEffect RadialGravity(float strength, int priority = 0)
 		{
 			FieldEffect effect;
@@ -155,7 +155,7 @@ namespace Quanta
 	enum class FieldFalloff
 	{
 		None,     // Full strength everywhere inside
-		Linear    // Full at the centre, zero at the edge (for a box, by the largest ratio of offset to half extent)
+		Linear    // Full at the center, zero at the edge (for a box, by the largest ratio of offset to half extent)
 	};
 
 	// A region that pushes or pulls the bodies inside it

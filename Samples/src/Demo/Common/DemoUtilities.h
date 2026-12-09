@@ -147,7 +147,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 		UnloadModel(model);
 
-		// The hull is centred on its centre of mass: 'center' puts it back where the model has it.
+		// The hull is centered on its center of mass: 'center' puts it back where the model has it.
 		ConvexHullBuilder builder;
 		ConvexHullDescription desc;
 		Math::Vector3 center;
@@ -278,8 +278,8 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
-	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centred on 'origin' in x and z,
-	// rising from it in y. 'spacing' is the distance between neighbours' centres on each axis. 'center' is the collider's local position.
+	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centered on 'origin' in x and z,
+	// rising from it in y. 'spacing' is the distance between neighbours' centers on each axis. 'center' is the collider's local position.
 	inline std::vector<Quanta::RigidbodyHandle> SpawnGrid(Quanta::PhysicsWorld* physicsWorld, Quanta::ShapeHandle shape, const Quanta::Math::Vector3& center,
 		const Quanta::Math::Vector3& origin, int countX, int countY, int countZ, const Quanta::Math::Vector3& spacing,
 		float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
@@ -289,7 +289,7 @@ namespace QuantaRenderer::Demos::Utilities
 		std::vector<RigidbodyHandle> bodies;
 		bodies.reserve((size_t)countX * countY * countZ);
 
-		// Offsets so the grid is centred in x and z.
+		// Offsets so the grid is centered in x and z.
 		const float startX = origin.x - 0.5f * spacing.x * (float)(countX - 1);
 		const float startZ = origin.z - 0.5f * spacing.z * (float)(countZ - 1);
 

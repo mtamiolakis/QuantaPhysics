@@ -129,7 +129,7 @@ namespace QuantaRenderer::Demos
 		{
 			for (int z = 0; z < kBoxGridSize; z++)
 			{
-				// In the grid's own frame: centred on the origin in x and z, standing on y = 0.
+				// In the grid's own frame: centered on the origin in x and z, standing on y = 0.
 				const Math::Vector3 local(
 					(x - 0.5f * (kBoxGridSize - 1)) * stepX,
 					0.5f * kBoxSize.y + gapY,
