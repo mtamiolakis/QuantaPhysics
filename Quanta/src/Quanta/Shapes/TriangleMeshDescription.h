@@ -11,35 +11,49 @@
 
 namespace Quanta
 {
-	// A static mesh of triangles, for level geometry. Collides one-sided: front faces are counter-clockwise seen from outside.
+	/**
+	 * @brief Describes a triangle mesh shape, for level geometry.
+	 *
+	 * Triangles collide one-sided: the front face is counter-clockwise seen from outside.
+	 * The mesh has no volume, so it adds no mass. Use it on static and kinematic bodies.
+	 */
 	struct TriangleMeshDescription
 	{
 		static constexpr ShapeType Type = ShapeType::TriangleMesh;
 
-		// The mesh vertices.
-		std::vector<Math::Vector3> vertices;
+		std::vector<Math::Vector3> vertices;	///< The vertices, relative to the collider.
+		std::vector<uint32_t> indices;			///< Three vertex indices per triangle, counter-clockwise seen from the front.
 
-		// Triangle indices, counter-clockwise winding.
-		std::vector<uint32_t> indices;
-
-		// Edges that bend more than this angle between their two triangles are active, meaning that they push along their own normal.
-		// Flatter or concave edges push along the face instead, so bodies slide over them without catching.
+		/**
+		 * @brief The angle, in radians, above which an edge between two triangles is active.
+		 *
+		 * Active edges push along their own normal. Flatter or concave edges push along the face instead,
+		 * so bodies slide over them without catching.
+		 */
 		float activeEdgeAngle = 8.0f * Math::kDegToRad;
 
+		/** @brief Creates an empty description. */
 		TriangleMeshDescription() = default;
 
-		// Creates a mesh description with the given vertices and indices.
-		// Optionally welds vertices closer than the weldDistance, if weldVertices is true.
-		TriangleMeshDescription(std::vector<Math::Vector3> vertices, std::vector<uint32_t> indices,
-			bool weldVertices = true, float weldDistance = 1e-5f)
+		/**
+		 * @brief Creates a description from vertices and indices.
+		 * @param vertices The vertices, relative to the collider.
+		 * @param indices Three vertex indices per triangle, counter-clockwise seen from the front.
+		 * @param weldVertices Whether to merge vertices closer than `weldDistance`, so neighbouring triangles share edges.
+		 * @param weldDistance The distance below which vertices are merged.
+		 */
+		TriangleMeshDescription(std::vector<Math::Vector3> vertices, std::vector<uint32_t> indices, bool weldVertices = true, float weldDistance = 1e-5f)
 			: vertices(std::move(vertices)), indices(std::move(indices))
 		{
 			if (weldVertices)
 				Weld(weldDistance);
 		}
 
-		// Merges vertices closer than 'distance'.
-		// Returns how many were merged.
+		/**
+		 * @brief Merges vertices closer than a distance and updates the indices.
+		 * @param distance The distance below which vertices are merged.
+		 * @return The number of vertices removed.
+		 */
 		int Weld(float distance = 1e-5)
 		{
 			using Math::Vector3;
