@@ -17,7 +17,7 @@
 
 namespace Quanta
 {
-	// A convex polyhedron around its centre of mass. Edges are half-edges in twin pairs: edge e's twin is e ^ 1.
+	// A convex polyhedron around its center of mass. Edges are half-edges in twin pairs: edge e's twin is e ^ 1.
 	struct ConvexHull
 	{
 		static constexpr ShapeType Type = ShapeType::ConvexHull;
@@ -38,13 +38,13 @@ namespace Quanta
 			float offset;           // dot(normal, p) == offset on the face
 		};
 
-		std::vector<Math::Vector3> vertices;    // Local space, around the centre of mass
+		std::vector<Math::Vector3> vertices;    // Local space, around the center of mass
 		std::vector<HalfEdge> edges;
 		std::vector<uint16_t> vertexEdges;      // Per vertex: a half-edge starting there
 		std::vector<uint16_t> faceEdges;        // Per face: its first half-edge
 		std::vector<Plane> planes;              // Per face
 		Math::Bounds localBounds = Math::Bounds::Zero();
-		Math::Matrix3x3 unitInertia = Math::Matrix3x3::Diagonal(Math::Vector3::Zero());   // For a mass of 1, about the centre of mass
+		Math::Matrix3x3 unitInertia = Math::Matrix3x3::Diagonal(Math::Vector3::Zero());   // For a mass of 1, about the center of mass
 		float volume = 0.0f;
 		float maxRadius = 0.0f;     // The farthest vertex from the origin
 		float innerRadius = 0.0f;   // The nearest face plane to the origin
@@ -334,7 +334,7 @@ namespace Quanta
 			}
 		}
 
-		// Volume and inertia from tetrahedra between the origin (the centre of mass) and each face's triangle fan.
+		// Volume and inertia from tetrahedra between the origin (the center of mass) and each face's triangle fan.
 		// A tetrahedron (0, a, b, c) has covariance det/120 * (aa^T + bb^T + cc^T + ss^T), with s = a + b + c.
 		void ComputeMassProperties()
 		{

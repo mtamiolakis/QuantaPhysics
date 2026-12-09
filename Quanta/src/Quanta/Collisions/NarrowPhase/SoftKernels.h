@@ -653,7 +653,7 @@ namespace Quanta::SoftKernels
 					return true;   // Collapsed triangle
 				Vector3 outward = cross / area2;
 
-				// Double-sided: the side the rigid shape's centre is on is this triangle's front.
+				// Double-sided: the side the rigid shape's center is on is this triangle's front.
 				if (soft.IsDoubleSided() && Vector3::Dot(rigidPose.position - a, outward) < 0.0f)
 					outward = -outward;
 

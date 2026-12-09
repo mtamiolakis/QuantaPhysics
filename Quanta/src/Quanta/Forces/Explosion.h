@@ -5,11 +5,11 @@
 
 namespace Quanta
 {
-	// A blast that pushes everything around it away from its centre, once.
+	// A blast that pushes everything around it away from its center, once.
 	struct Explosion
 	{
-		Math::Vector3 position = Math::Vector3::Zero();   // The centre, world space
-		float radius = 1.0f;                              // Full strength up to this distance from the centre (m)
+		Math::Vector3 position = Math::Vector3::Zero();   // The center, world space
+		float radius = 1.0f;                              // Full strength up to this distance from the center (m)
 		float falloff = 0.0f;                             // Beyond the radius, the strength fades to zero over this distance (m)
 		float impulsePerArea = 1.0f;                      // N*s per sq meter of area facing the blast
 		LayerMask layerMask = LayerMask::All();           // The layers it affects

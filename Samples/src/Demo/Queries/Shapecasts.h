@@ -53,7 +53,7 @@ namespace QuantaRenderer::Demos
 		float sweepSpeed = 0.3f;    // radians per second
 		float sweepAngle = 0.0f;
 
-		// How far above or below the body's centre the rays aim, to hit off-centre and miss.
+		// How far above or below the body's center the rays aim, to hit off-center and miss.
 		float aimOffset = 0.0f;
 
 		// Cast while drawing, so the rays always match the body as it's drawn this frame.

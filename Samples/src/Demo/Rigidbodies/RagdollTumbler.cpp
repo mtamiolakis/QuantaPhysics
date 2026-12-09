@@ -14,7 +14,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kFloorSize = 30.0f;
 		constexpr float kPi = 3.14159265358979323846f;
 
-		// ---- The drum: its axis along z, through its centre ----
+		// ---- The drum: its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 10.0f, 0.0f);
 		constexpr float kDrumRadius = 5.0f;          // inside
 		constexpr float kDrumDepth = 6.0f;           // inside, along the axis
@@ -36,7 +36,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kRagdollMass = 70.0f;
 		constexpr float kRagdollCenterHeight = 0.9f;  // standing, its middle above its feet
 		constexpr float kRowZ = 0.65f;                // the two rows either side of the drum's middle
-		constexpr float kTopLevel = 4.0f;             // above the drum's centre; the levels go down from here
+		constexpr float kTopLevel = 4.0f;             // above the drum's center; the levels go down from here
 		constexpr float kLevelSpacing = 0.5f;
 		const qm::Vector3 kSpotSize(1.9f, 0.4f, 0.7f); // a lying ragdoll's bounds: length, thickness, width
 
@@ -49,7 +49,7 @@ namespace QuantaRenderer::Demos
 			{ 180, 140, 220, 255 }, { 120, 210, 200, 255 }, { 240, 160, 200, 255 },
 		};
 
-		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centred 'radius' out.
+		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centered 'radius' out.
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
@@ -80,7 +80,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
+		// One dynamic body: its colliders below give it its center of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));

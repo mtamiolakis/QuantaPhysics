@@ -39,9 +39,9 @@ namespace QuantaRenderer::Demos
 		// A ring of rays around the body, and a few from above and below.
 		constexpr int kRingRays = 24;
 		constexpr float kRingRadius = 6.0f;
-		constexpr float kRingHeightSpread = 0.8f;   // ring rays alternate this far above and below the centre
+		constexpr float kRingHeightSpread = 0.8f;   // ring rays alternate this far above and below the center
 		constexpr int kVerticalRays = 4;
-		constexpr float kVerticalDistance = 4.0f;   // rays from above and below start this far from the centre
+		constexpr float kVerticalDistance = 4.0f;   // rays from above and below start this far from the center
 		constexpr float kVerticalSpread = 0.6f;     // and this far to the side of the axis
 
 		// Long enough to pass the body, so a miss shows where the ray went.
@@ -223,7 +223,7 @@ namespace QuantaRenderer::Demos
 				casts.push_back(entry);
 			};
 
-		// The ring: all around the body, alternating above and below its centre so the rays come in at angles.
+		// The ring: all around the body, alternating above and below its center so the rays come in at angles.
 		for (int i = 0; i < kRingRays; i++)
 		{
 			const float angle = sweepAngle + 2.0f * kPi * i / kRingRays;
@@ -338,7 +338,7 @@ namespace QuantaRenderer::Demos
 		ImGui::Checkbox("Sweep around the body", &sweep);
 		ImGui::SliderFloat("Sweep speed", &sweepSpeed, 0.0f, 2.0f, "%.2f rad/s");
 		ImGui::SliderFloat("Aim offset", &aimOffset, -2.0f, 2.0f, "%.2f m");
-		ImGui::SetItemTooltip("How far above or below the body's centre the rays aim. Beyond about 1 m most rays miss.");
+		ImGui::SetItemTooltip("How far above or below the body's center the rays aim. Beyond about 1 m most rays miss.");
 
 		ImGui::Text("Hits: %d of %d rays", hitCount, (int)casts.size());
 

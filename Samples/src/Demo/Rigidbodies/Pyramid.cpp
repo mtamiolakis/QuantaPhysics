@@ -55,14 +55,14 @@ namespace QuantaRenderer::Demos
 		const float stepX = kPyramidBoxSize.x + gapX;
 		const float stepY = kPyramidBoxSize.y + gapY;
 
-		// Row 0 is the base; each row above has one box less and sits centred on the row below.
+		// Row 0 is the base; each row above has one box less and sits centered on the row below.
 		for (int row = 0; row < baseSize; row++)
 		{
 			const int count = baseSize - row;
 
 			for (int i = 0; i < count; i++)
 			{
-				// In the pyramid's own frame: centred on x = 0, standing on y = 0.
+				// In the pyramid's own frame: centered on x = 0, standing on y = 0.
 				const Math::Vector3 local(
 					(i - 0.5f * (count - 1)) * stepX,
 					0.5f * kPyramidBoxSize.y + gapY + row * stepY,

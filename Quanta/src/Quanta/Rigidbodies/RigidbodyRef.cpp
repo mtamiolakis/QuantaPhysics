@@ -152,7 +152,7 @@ namespace Quanta
 		WakeUp();
 	}
 
-	// ---- Centre of mass ----
+	// ---- Center of mass ----
 
 	Math::Vector3 RigidbodyRef::GetCenterOfMass() const
 	{
@@ -190,7 +190,7 @@ namespace Quanta
 		properties.automaticCenterOfMassEnabled = enabled;
 
 		if (enabled)
-			UpdateMassProperties();   // moves the centre, and recomputes an automatic inertia about it
+			UpdateMassProperties();   // moves the center, and recomputes an automatic inertia about it
 		else
 			properties.centerOfMass = GetCenterOfMass();
 
@@ -212,7 +212,7 @@ namespace Quanta
 		const Math::Quaternion axes = physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).rotation;
 		physicsWorld->rigidbodies.SetMassFrame(handle, Math::Pose(pos, axes), physicsWorld->colliders, physicsWorld->joints);
 
-		// An automatic inertia is taken about the centre: recompute it about the new one.
+		// An automatic inertia is taken about the center: recompute it about the new one.
 		if (properties.automaticInertiaTensorEnabled)
 			UpdateMassProperties();
 
@@ -279,7 +279,7 @@ namespace Quanta
 		properties.automaticInertiaTensorEnabled = false;
 		properties.inertia = { moments, rotation.Normalized() };
 
-		// The mass frame's axes become the tensor's; the centre stays where it is.
+		// The mass frame's axes become the tensor's; the center stays where it is.
 		physicsWorld->rigidbodies.SetMassFrame(handle, Math::Pose(GetCenterOfMass(), properties.inertia.inertiaTensorRotation), physicsWorld->colliders, physicsWorld->joints);
 		physicsWorld->rigidbodies.ApplyMassProperties(handle, kinematic);
 	

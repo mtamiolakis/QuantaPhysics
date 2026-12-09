@@ -82,7 +82,7 @@ namespace Quanta
 
 		// ---- Rigid shapes ----
 
-		// Sums forces and torques about the body's centre of mass, and where they push.
+		// Sums forces and torques about the body's center of mass, and where they push.
 		struct RigidPush
 		{
 			Vector3 center;

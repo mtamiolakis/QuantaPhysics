@@ -466,7 +466,7 @@ namespace Quanta::Math
 		return best;
 	}
 
-	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	// Squared distance from a point to an axis-aligned box centered at the origin (0 inside it)
 	inline float PointBoxDistanceSqLocal(const Vector3& p, const Vector3& boxHalfExtents)
 	{
 		const float dx = std::max(std::abs(p.x) - boxHalfExtents.x, 0.0f);
@@ -475,7 +475,7 @@ namespace Quanta::Math
 		return dx * dx + dy * dy + dz * dz;
 	}
 
-	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	// Squared distance from a point to an axis-aligned box centered at the origin (0 inside it)
 	inline float PointBoxDistanceSq(const Vector3& p, const Pose& boxPose, const Vector3& boxHalfExtents)
 	{
 		const Vector3 localP = boxPose.WorldToLocal(p);
@@ -568,7 +568,7 @@ namespace Quanta::Math
 			}
 		}
 
-		// B's centre in A's frame.
+		// B's center in A's frame.
 		const Vector3 t = boxAPose.WorldToLocal(boxBPose.position);
 
 		float ra, rb;
@@ -644,7 +644,7 @@ namespace Quanta::Math
 	{
 		// Partly from: Real - Time Collision Detection, Christer Ericson
 
-		// In the box's frame the box is axis-aligned and centred at the origin.
+		// In the box's frame the box is axis-aligned and centered at the origin.
 		const Vector3 a = boxPose.WorldToLocal(capsuleSegA);
 		const Vector3 ab = boxPose.WorldToLocal(capsuleSegB) - a;
 		const float radiusSqr = capsuleRadius * capsuleRadius;

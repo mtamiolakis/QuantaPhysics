@@ -472,7 +472,7 @@ namespace QuantaRenderer::Demos
 			if (!useColliderRadius)
 			{
 				ImGui::SliderFloat("Particle radius", &particleRadius, 0.0f, 0.3f, "%.3f m");
-				ImGui::SetItemTooltip("0 tests the particle centres only.");
+				ImGui::SetItemTooltip("0 tests the particle centers only.");
 			}
 			ImGui::Checkbox("Surface only", &surfaceOnly);
 			ImGui::Text("Particles inside: %d", (int)overlappedParticles.size());

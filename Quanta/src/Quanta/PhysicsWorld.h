@@ -639,7 +639,7 @@ namespace Quanta
 		 * @brief Adds a collider: a shape attached to a body, or to the world when it has no body.
 		 *
 		 * Wakes its body, or the bodies around a world collider. On a rigidbody, the automatic mass,
-		 * centre of mass and inertia are recomputed.
+		 * center of mass and inertia are recomputed.
 		 *
 		 * @param desc The collider's description.
 		 * @return The handle of the new collider.
@@ -682,7 +682,7 @@ namespace Quanta
 		 * @brief Removes the collider. Its shape is kept.
 		 *
 		 * Wakes its body, or the bodies around a world collider. On a rigidbody, the automatic mass,
-		 * centre of mass and inertia are recomputed.
+		 * center of mass and inertia are recomputed.
 		 *
 		 * @param handle The collider to remove.
 		 * @pre The collider exists.
@@ -764,7 +764,7 @@ namespace Quanta
 		 *
 		 * Applied as an impulse, so velocities change at once. Wakes the bodies it pushes.
 		 *
-		 * @param explosion The explosion's centre, reach, strength and layers.
+		 * @param explosion The explosion's center, reach, strength and layers.
 		 */
 		void Explode(const Explosion& explosion);
 
@@ -853,7 +853,7 @@ namespace Quanta
 		/**
 		 * @brief Moves a sphere along the path and finds the nearest collider it hits.
 		 * @param sphere The sphere to move.
-		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the sphere's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The nearest hit. Only written if there is one.
@@ -866,7 +866,7 @@ namespace Quanta
 		 *
 		 * Faster than Spherecast, but the hit isn't necessarily the nearest.
 		 * @param sphere The sphere to move.
-		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the sphere's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The first hit found. Only written if there is one.
@@ -877,7 +877,7 @@ namespace Quanta
 		/**
 		 * @brief Moves a sphere along the path and finds every hit, sorted nearest first.
 		 * @param sphere The sphere to move.
-		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the sphere's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hits The hits are appended. It isn't cleared first.
@@ -888,7 +888,7 @@ namespace Quanta
 		/**
 		 * @brief Moves a sphere along the path and finds the nearest hits, sorted nearest first.
 		 * @param sphere The sphere to move.
-		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the sphere's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] outHits The array to fill.
@@ -901,7 +901,7 @@ namespace Quanta
 		 * @brief Moves a capsule along the path and finds the nearest collider it hits.
 		 * @param capsule The capsule to move.
 		 * @param rotation The capsule's rotation while it moves.
-		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the capsule's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The nearest hit. Only written if there is one.
@@ -915,7 +915,7 @@ namespace Quanta
 		 * Faster than Capsulecast, but the hit isn't necessarily the nearest.
 		 * @param capsule The capsule to move.
 		 * @param rotation The capsule's rotation while it moves.
-		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the capsule's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The first hit found. Only written if there is one.
@@ -927,7 +927,7 @@ namespace Quanta
 		 * @brief Moves a capsule along the path and finds every hit, sorted nearest first.
 		 * @param capsule The capsule to move.
 		 * @param rotation The capsule's rotation while it moves.
-		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the capsule's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hits The hits are appended. It isn't cleared first.
@@ -939,7 +939,7 @@ namespace Quanta
 		 * @brief Moves a capsule along the path and finds the nearest hits, sorted nearest first.
 		 * @param capsule The capsule to move.
 		 * @param rotation The capsule's rotation while it moves.
-		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the capsule's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] outHits The array to fill.
@@ -953,7 +953,7 @@ namespace Quanta
 		 * @brief Moves a box along the path and finds the nearest collider it hits.
 		 * @param box The box to move.
 		 * @param rotation The box's rotation while it moves.
-		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the box's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The nearest hit. Only written if there is one.
@@ -967,7 +967,7 @@ namespace Quanta
 		 * Faster than Boxcast, but the hit isn't necessarily the nearest.
 		 * @param box The box to move.
 		 * @param rotation The box's rotation while it moves.
-		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the box's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hit The first hit found. Only written if there is one.
@@ -979,7 +979,7 @@ namespace Quanta
 		 * @brief Moves a box along the path and finds every hit, sorted nearest first.
 		 * @param box The box to move.
 		 * @param rotation The box's rotation while it moves.
-		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the box's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] hits The hits are appended. It isn't cleared first.
@@ -991,7 +991,7 @@ namespace Quanta
 		 * @brief Moves a box along the path and finds the nearest hits, sorted nearest first.
 		 * @param box The box to move.
 		 * @param rotation The box's rotation while it moves.
-		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param path Where the box's center starts, its direction and how far it moves, in world space.
 		 * @param layerMask The layers to test against.
 		 * @param hitTriggers Whether trigger colliders are hit.
 		 * @param[out] outHits The array to fill.
