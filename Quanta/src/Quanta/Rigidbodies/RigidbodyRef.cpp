@@ -5,6 +5,7 @@
 
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Rigidbodies/RigidbodyCollection.h>
+#include <Quanta/Rigidbodies/MotionLockBits.h>
 #include <Quanta/Handles/JointHandle.h>
 
 #include <Quanta/ActivityManager/BodyActivity.h>
@@ -502,7 +503,7 @@ namespace Quanta
 		if (!IsValid())
 			return MotionLocks();
 
-		return MotionLocks::FromBits(physicsWorld->rigidbodies.GetInternalState(handle).motionLocks);
+		return MotionLockBits::Unpack(physicsWorld->rigidbodies.GetInternalState(handle).motionLocks);
 	}
 
 	void RigidbodyRef::SetMotionLocks(const MotionLocks& locks) const
@@ -510,7 +511,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		physicsWorld->rigidbodies.GetInternalState(handle).motionLocks = locks.ToBits();
+		physicsWorld->rigidbodies.GetInternalState(handle).motionLocks = MotionLockBits::Pack(locks);
 
 		// Locked axes stop the movement on them.
 		RigidbodyVelocity& velocity = physicsWorld->rigidbodies.GetInternalVelocity(handle);
