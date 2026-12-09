@@ -4,7 +4,7 @@
 
 namespace Quanta
 {
-	// Stores information about a raycast result.
+	/** @brief A raycast hit. See PhysicsWorld::Raycast. */
 	struct RaycastResult : QueryResult
 	{};
 }
