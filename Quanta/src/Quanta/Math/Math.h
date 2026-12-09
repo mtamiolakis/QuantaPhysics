@@ -690,10 +690,6 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Bounds
-	
-	/// <summary>
-	/// An Axis Aligned Bounding Box
-	/// </summary>
 	struct Bounds
 	{
 		Vector3 min;
