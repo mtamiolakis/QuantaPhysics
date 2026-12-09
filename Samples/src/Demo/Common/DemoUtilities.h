@@ -455,9 +455,9 @@ namespace QuantaRenderer::Demos::Utilities
 	// ------ Softbodies ------
 
 	// Imports a .msh file at a scale and builds a softbody description from it, as positioned in the file.
-	// 'outSurface', if given, gets its outward surface triangles, and 'outSize' the size of its bounds.
+	// 'outBuild', if given, gets the builder's output (surface triangles in shapeIndices, and surfaceParticles), and 'outSize' the size of its bounds.
 	inline bool ImportSoftbody(const char* path, float scale, const Quanta::VolumetricBuildOptions& buildOptions, Quanta::SoftbodyDescription& outDesc,
-		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+		Quanta::SoftbodyBuildOutput* outBuild = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::Utilities::MshImportOptions importOptions = {};
 		importOptions.scaleFactor = scale;
@@ -478,8 +478,8 @@ namespace QuantaRenderer::Demos::Utilities
 			return false;
 		}
 
-		if (outSurface != nullptr)
-			*outSurface = std::move(build.shapeIndices);
+		if (outBuild != nullptr)
+			*outBuild = std::move(build);
 
 		if (outSize != nullptr)
 		{
@@ -499,11 +499,29 @@ namespace QuantaRenderer::Demos::Utilities
 	}
 
 	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
-		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+		Quanta::SoftbodyBuildOutput* outBuild = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::VolumetricBuildOptions buildOptions;
 		buildOptions.mass = mass;
-		return ImportSoftbody(path, scale, buildOptions, outDesc, outSurface, outSize);
+		return ImportSoftbody(path, scale, buildOptions, outDesc, outBuild, outSize);
+	}
+
+	// The average edge length of the triangles (3 particle indices each), at the description's rest positions.
+	inline float AverageEdgeLength(const Quanta::SoftbodyDescription& desc, const std::vector<uint32_t>& triangles)
+	{
+		if (triangles.empty())
+			return 0.0f;
+
+		float sum = 0.0f;
+		for (size_t t = 0; t + 2 < triangles.size(); t += 3)
+		{
+			const Quanta::Math::Vector3& a = desc.particles[triangles[t]].position;
+			const Quanta::Math::Vector3& b = desc.particles[triangles[t + 1]].position;
+			const Quanta::Math::Vector3& c = desc.particles[triangles[t + 2]].position;
+			sum += Quanta::Math::Vector3::Distance(a, b) + Quanta::Math::Vector3::Distance(b, c) + Quanta::Math::Vector3::Distance(c, a);
+		}
+
+		return sum / (float)triangles.size();
 	}
 
 	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:
@@ -516,8 +534,8 @@ namespace QuantaRenderer::Demos::Utilities
 		using namespace Quanta;
 
 		SoftbodyDescription desc;
-		std::vector<uint32_t> surface;
-		if (!ImportSoftbody(path, scale, mass, desc, &surface))
+		SoftbodyBuildOutput build;
+		if (!ImportSoftbody(path, scale, mass, desc, &build))
 			return {};
 
 		const SoftbodyHandle body = physicsWorld->AddSoftbody(desc, pose);
@@ -529,7 +547,7 @@ namespace QuantaRenderer::Demos::Utilities
 			shape = physicsWorld->AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
 			break;
 		case ShapeType::SoftbodyTriangles:
-			shape = physicsWorld->AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
+			shape = physicsWorld->AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(body, build.shapeIndices, contactRadius, selfCollision));
 			break;
 		default:
 			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);

@@ -88,8 +88,8 @@ namespace QuantaRenderer::Demos::Utilities
 		buildOptions.mass = mass;
 
 		SoftbodyDescription desc;
-		std::vector<uint32_t> surface;
-		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &surface))
+		SoftbodyBuildOutput build;
+		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &build))
 			return false;
 
 		for (SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
@@ -117,7 +117,7 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		out.body = world.AddSoftbody(desc, pose);
-		world.AddCollider(ColliderDescription(out.body, world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
+		world.AddCollider(ColliderDescription(out.body, world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, build.shapeIndices, options.contactRadius))));
 		return true;
 	}
 

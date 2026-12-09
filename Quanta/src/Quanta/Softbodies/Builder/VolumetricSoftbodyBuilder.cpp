@@ -3,6 +3,7 @@
 
 #include <Quanta/Math/Geometry.h>
 #include <Quanta/Utilities/TetrahedralMesh.h>
+#include <Quanta/Utilities/SoftbodyUtilities.h>
 
 #include <algorithm>
 #include <array>
@@ -364,6 +365,7 @@ namespace Quanta
 			if (output != nullptr)
 			{
 				output->shapeIndices.clear();
+				output->surfaceParticles.clear();
 
 				if (options.surfaceTriangles)
 				{
@@ -402,6 +404,8 @@ namespace Quanta
 
 						first = last;
 					}
+
+					Utilities::ComputeTriangleParticles(output->shapeIndices, outDesc.particles.size(), output->surfaceParticles);
 				}
 
 				output->particleOfVertex = std::move(particleOfVertex);

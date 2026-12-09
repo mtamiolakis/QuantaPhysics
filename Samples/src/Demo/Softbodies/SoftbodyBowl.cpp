@@ -124,7 +124,7 @@ namespace QuantaRenderer::Demos
 		SoftbodyType& type = types[typeIndex];
 
 		type.valid = false;
-		if (!Utilities::ImportSoftbody(info.tetMeshPath, info.scale, info.mass, type.desc))
+		if (!Utilities::ImportSoftbody(info.tetMeshPath, info.scale, info.mass, type.desc, &type.build))
 			return;
 
 		for (Quanta::SoftPhysicsMaterialDescription& material : type.desc.physicsMaterials)
@@ -230,18 +230,11 @@ namespace QuantaRenderer::Demos
 		}
 		else if (collisionType == 1)
 		{
-			auto bodyRef = physicsWorld.GetSoftbodyRef(instance.body);
-			std::vector<uint32_t> shapeTris;
-			bodyRef.ComputeSurfaceTriangles(shapeTris);
-
-			std::vector<uint32_t> shapePart;
-			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
-
-			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, type.build.surfaceParticles, radius));
 		}
 		else if (collisionType == 2)
 		{
-			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, type.build.shapeIndices, radius));
 		}
 
 		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));

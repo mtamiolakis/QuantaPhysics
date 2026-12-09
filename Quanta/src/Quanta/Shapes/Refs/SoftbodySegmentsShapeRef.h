@@ -7,7 +7,6 @@
 namespace Quanta
 {
 	// Segment indices are the ones contacts and queries report.
-	// The first edit turns the default (consecutive particles) into a list.
 	class QUANTA_API SoftbodySegmentsShapeRef : public SoftShapeRefBase
 	{
 	public:

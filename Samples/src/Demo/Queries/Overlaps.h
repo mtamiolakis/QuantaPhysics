@@ -42,8 +42,8 @@ namespace QuantaRenderer::Demos
 		Quanta::ShapeHandle ballShape = {};
 		BallCollider ballColliderType = BallCollider::SurfaceParticles;
 		float ballParticleRadius = 0.0f;                 // The particle colliders': half the average surface edge
-		std::vector<uint32_t> ballSurfaceParticles;      // Sorted
 		Quanta::SoftbodyDescription ballDescription = {};
+		Quanta::SoftbodyBuildOutput ballBuild;           // The surface triangles (shapeIndices) and surface particles (sorted)
 
 		// The probe.
 		ProbeType probeType = ProbeType::Sphere;

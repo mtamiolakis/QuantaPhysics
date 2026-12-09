@@ -49,7 +49,7 @@ namespace Quanta
 		SubMeshConnection connection = SubMeshConnection::Weld;
 		int glueMaterialIndex = 0;                                  // The material of the Glue constraints
 
-		bool surfaceTriangles = true;                               // Fill the output's shapeIndices with the outward surface triangles
+		bool surfaceTriangles = true;                               // Fill the output's shapeIndices with the outward surface triangles, and surfaceParticles with their particles
 	};
 
 	// Builds volumetric softbodies from tetrahedral meshes.

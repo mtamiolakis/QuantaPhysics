@@ -8,33 +8,29 @@
 
 namespace Quanta
 {
-	// A shape with softbody segments (capsules between two particles)
+	/**
+	 * @brief Describes a shape made of capsules between pairs of a softbody's particles, for ropes and rods.
+	 *
+	 * Add it with PhysicsWorld::AddSoftbodySegmentsShape, then attach it to the same softbody with a collider.
+	 * RopeBuilder writes the segments to SoftbodyBuildOutput::shapeIndices.
+	 * @ingroup Shapes
+	 */
 	struct SoftbodySegmentsShapeDescription
 	{
 		static constexpr ShapeType Type = ShapeType::SoftbodySegments;
 
-		SoftbodyHandle body;
-		float contactRadius = 0.0f;         // The capsules' radius, in metres (positive)
-		bool selfCollision = false;
-		std::vector<uint32_t> segments;     // 2 particle indices each, at least the diameter long (self collision only skips neighbouring segments). If left empty consecutive particles (0-1, 1-2, ...) will be used.
+		SoftbodyHandle body;				///< The softbody the particles belong to.
+		float contactRadius = 0.0f;			///< The capsules' radius. Must be positive.
+		bool selfCollision = false;			///< Whether the segments collide with each other. Neighboring segments never do.
+		std::vector<uint32_t> segments;		///< 2 particle indices per segment. Must not be empty. With self collision, make segments at least as long as the diameter.
 
-		/// <summary>
-		/// A tube through the softbody's particles, in order.
-		/// </summary>
-		/// <param name="body">The softbody to get particles from.</param>
-		/// <param name="contactRadius">The capsules' radius, in metres (positive).</param>
-		/// <param name="selfCollision">Whether the body should collide with itself.</param>
-		SoftbodySegmentsShapeDescription(SoftbodyHandle body, float contactRadius, bool selfCollision = false)
-			: body(body), contactRadius(contactRadius), selfCollision(selfCollision)
-		{}
-
-		/// <summary>
-		/// A tube along the given segments of the softbody.
-		/// </summary>
-		/// <param name="body">The softbody to get particles from.</param>
-		/// <param name="segments">2 particle indices per segment.</param>
-		/// <param name="contactRadius">The capsules' radius, in metres (positive).</param>
-		/// <param name="selfCollision">Whether the body should collide with itself.</param>
+		/**
+		 * @brief Describes a tube along the given segments of the softbody.
+		 * @param body The softbody.
+		 * @param segments 2 particle indices per segment.
+		 * @param contactRadius The capsules' radius. Must be positive.
+		 * @param selfCollision Whether the segments collide with each other.
+		 */
 		SoftbodySegmentsShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& segments, float contactRadius, bool selfCollision = false)
 			: body(body), contactRadius(contactRadius), selfCollision(selfCollision), segments(segments)
 		{}

@@ -8,6 +8,12 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief Describes a shape made of a softbody's particles, each a sphere of `particleRadius`.
+	 *
+	 * Add it with PhysicsWorld::AddSoftbodyParticlesShape, then attach it to the same softbody with a collider.
+	 * @ingroup Shapes
+	 */
 	struct SoftbodyParticlesShapeDescription
 	{
 		static constexpr ShapeType Type = ShapeType::SoftbodyParticles;

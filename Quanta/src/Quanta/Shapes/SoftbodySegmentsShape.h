@@ -38,7 +38,7 @@ namespace Quanta
 
 	private:
 		float requestedRadius = 0.0f;
-		std::vector<uint32_t> requestedSegments;   // The description's, in body particles. Empty: consecutive particles
+		std::vector<uint32_t> requestedSegments;   // The description's, in body particles
 
 		std::vector<uint32_t> segments;            // 2 per segment: indices into core.vertices / core.packed
 
@@ -114,21 +114,6 @@ namespace Quanta
 			}
 		}
 
-		// The description's segments, or consecutive particles.
-		std::vector<uint32_t> ResolvedSegments(const SoftbodyView& view) const
-		{
-			if (!requestedSegments.empty())
-				return requestedSegments;
-
-			std::vector<uint32_t> chain;
-			for (uint32_t i = 0; i + 1 < (uint32_t)view.positions.Size(); i++)
-			{
-				chain.push_back(i);
-				chain.push_back(i + 1);
-			}
-			return chain;
-		}
-
 		// After an edit. Not attached yet: OnAttach builds from the new request.
 		void Rebuild(const SoftbodyView& view)
 		{
@@ -143,7 +128,7 @@ namespace Quanta
 
 		void BuildPrimitives(const SoftbodyView& view, uint32_t topologyVersion)
 		{
-			const std::vector<uint32_t> bodySegments = ResolvedSegments(view);
+			const std::vector<uint32_t>& bodySegments = requestedSegments;
 
 			QT_ASSERT(bodySegments.size() % 2 == 0, "Segments need 2 particle indices each");
 
@@ -192,14 +177,13 @@ namespace Quanta
 		}
 
 		// ------ Editing (through SoftbodySegmentsShapeRef) ------
-		// The first edit turns the default (consecutive particles) into a list.
 
 		// Adds segments, 2 body particles each, skipping ones already in the shape. Returns how many were added.
 		uint32_t AddSegments(Collections::Span<uint32_t> particlePairs, const SoftbodyView& view)
 		{
 			QT_ASSERT(particlePairs.Size() % 2 == 0, "Segments need 2 particle indices each");
 
-			std::vector<uint32_t> current = ResolvedSegments(view);
+			std::vector<uint32_t> current = requestedSegments;
 			std::unordered_set<uint64_t> existing;
 			for (size_t i = 0; i + 1 < current.size(); i += 2)
 				existing.insert(SegmentKey(current[i], current[i + 1]));
@@ -229,7 +213,7 @@ namespace Quanta
 		// Removes segments by their index in the shape. Returns how many were removed. Never removes them all: remove the collider instead.
 		uint32_t RemoveSegments(Collections::Span<uint32_t> segmentIndices, const SoftbodyView& view)
 		{
-			const std::vector<uint32_t> current = ResolvedSegments(view);
+			const std::vector<uint32_t>& current = requestedSegments;
 			const uint32_t count = (uint32_t)(current.size() / 2);
 
 			std::vector<uint8_t> removed(count, 0);

@@ -83,12 +83,8 @@ namespace QuantaRenderer::Demos
 		{
 			ball = physicsWorld.AddSoftbody(ballDescription, Math::Pose(kBallCenter, Math::Quaternion::Identity()));
 
-			// The surface, for the surface collider and the 'surface only' filter, and the particles' radius from its edges.
-			const SoftbodyRef ref = physicsWorld.GetSoftbodyRef(ball);
-			std::vector<uint32_t> surfaceTriangles;
-			ref.ComputeSurfaceTriangles(surfaceTriangles);
-			ref.ComputeTriangleParticles(surfaceTriangles, ballSurfaceParticles);   // In index order: sorted
-			ballParticleRadius = 0.5f * ref.ComputeAverageEdgeLength(surfaceTriangles);
+			// The particles' radius from the surface's edges.
+			ballParticleRadius = 0.5f * Utilities::AverageEdgeLength(ballDescription, ballBuild.shapeIndices);
 
 			SetBallCollider(ballColliderType);
 		}
@@ -179,7 +175,7 @@ namespace QuantaRenderer::Demos
 		if (largest <= 0.0f)
 			return false;
 
-		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, nullptr, &size);
+		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, &ballBuild, &size);
 		ballDescription.gravityScale = 0;
 		return success;
 	}
@@ -206,10 +202,10 @@ namespace QuantaRenderer::Demos
 			ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, ballParticleRadius));
 			break;
 		case BallCollider::SurfaceParticles:
-			ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, ballSurfaceParticles, ballParticleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, ballBuild.surfaceParticles, ballParticleRadius));
 			break;
 		case BallCollider::SurfaceTriangles:
-			ballShape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(ball, ballParticleRadius));
+			ballShape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(ball, ballBuild.shapeIndices, ballParticleRadius));
 			break;
 		}
 
@@ -293,7 +289,7 @@ namespace QuantaRenderer::Demos
 			if (surfaceOnly)
 			{
 				overlappedParticles.erase(std::remove_if(overlappedParticles.begin(), overlappedParticles.end(),
-					[&](uint32_t p) { return !std::binary_search(ballSurfaceParticles.begin(), ballSurfaceParticles.end(), p); }),
+					[&](uint32_t p) { return !std::binary_search(ballBuild.surfaceParticles.begin(), ballBuild.surfaceParticles.end(), p); }),
 					overlappedParticles.end());
 			}
 		};
