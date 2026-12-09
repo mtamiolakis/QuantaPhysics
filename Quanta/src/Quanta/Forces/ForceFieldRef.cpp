@@ -10,9 +10,10 @@ namespace Quanta
 	{
 		bool IsValidRegion(const FieldRegion& region)
 		{
-			return region.type <= FieldRegion::Type::Box && Validation::IsValidPose(region.pose) &&
-				(region.type != FieldRegion::Type::Sphere || Validation::IsPositive(region.radius)) &&
-				(region.type != FieldRegion::Type::Box || Validation::IsPositive(region.halfExtents));
+			const FieldRegion::Type type = region.GetType();
+			return type <= FieldRegion::Type::Box && Validation::IsValidPose(region.GetPose()) &&
+				(type != FieldRegion::Type::Sphere || Validation::IsPositive(region.GetRadius())) &&
+				(type != FieldRegion::Type::Box || Validation::IsPositive(region.GetExtents()));
 		}
 
 		bool IsValidEffect(const FieldEffect& effect)
@@ -73,7 +74,7 @@ namespace Quanta
 
 	Math::Pose ForceFieldRef::GetPose() const
 	{
-		return IsValid() ? GetField().region.pose : Math::Pose::Identity();
+		return IsValid() ? GetField().region.GetPose() : Math::Pose::Identity();
 	}
 
 	void ForceFieldRef::SetPose(const Math::Pose& pose) const
@@ -90,7 +91,7 @@ namespace Quanta
 
 	Math::Vector3 ForceFieldRef::GetPosition() const
 	{
-		return IsValid() ? GetField().region.pose.position : Math::Vector3::Zero();
+		return IsValid() ? GetField().region.GetPose().position : Math::Vector3::Zero();
 	}
 
 	void ForceFieldRef::SetPosition(const Math::Vector3& position) const

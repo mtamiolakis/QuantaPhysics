@@ -35,7 +35,7 @@ namespace QuantaRenderer::Demos
 		std::vector<Quanta::RigidbodyHandle> flippedBodies;
 		std::vector<Utilities::SkinnedSoftbody> softbodies;
 
-		Quanta::FieldRegion flipRoom = Quanta::FieldRegion::Box(Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 1.5f, 0.0f), Quanta::Math::Quaternion::Identity()), Quanta::Math::Vector3(1.5f, 1.5f, 1.5f));
+		Quanta::FieldRegion flipRoom = Quanta::FieldRegion::Box(Quanta::Math::Pose(Quanta::Math::Vector3(0.0f, 1.5f, 0.0f), Quanta::Math::Quaternion::Identity()), Quanta::BoxDescription(3.0f, 3.0f, 3.0f));
 		float gravity = 9.81f;   // m/s^2 at every planet's surface
 
 		void SpawnPlanet(const Quanta::Math::Vector3& center, float radius, float reach);
