@@ -12,29 +12,47 @@
 
 namespace Quanta
 {
+	/** @brief The outcome of building a convex hull. */
 	enum class ConvexHullResult : uint8_t
 	{
-		Success,
-		MaxVerticesReached,     // Built, but some points further out than the tolerance were left out
-		TooFewPoints,           // Fewer than 4 points
-		Degenerate,             // The points lie on a plane, a line or a point
+		Success,				///< The hull was built.
+		MaxVerticesReached,		///< The hull was built, but some points further out than the tolerance were left out.
+		TooFewPoints,			///< There were fewer than 4 points.
+		Degenerate,				///< The points lie on a plane, a line or a point.
 	};
 
-	// True when the result is a usable hull.
+	/** 
+	* @brief Gets if the result is a success.
+	*
+	* @return `true` if the result is a usable hull, `false` otherwise
+	*/
 	inline bool Succeeded(ConvexHullResult result)
 	{
 		return result == ConvexHullResult::Success || result == ConvexHullResult::MaxVerticesReached;
 	}
 
-	// Quickhull with triangle faces, merged into polygons at the end. At the vertex limit the hull is cut short
-	// instead of failing, and the farthest points are always added first.
-	// Keep one builder around to reuse its buffers across many hulls.
+	/**
+	 * @brief Builds convex hull descriptions from point clouds.
+	 *
+	 * At the vertex limit the hull is cut short instead of failing, with the farthest points added first.
+	 * Keep one builder around to reuse its buffers across many hulls.
+	 */
 	class ConvexHullBuilder
 	{
 	public:
-		// Builds the hull of the points, with at most maxVertices (4 to 255) vertices, into 'outDesc' relative to its center of mass.
-		// 'outCenter' is that center in the points' space: use it as the collider's local position to keep the hull where the points were.
-		// Points within 'tolerance' of the hull are left out, and faces flatter than it are merged.
+		/**
+		 * @brief Builds the convex hull of the points, relative to its center of mass.
+		 *
+		 * Points within `tolerance` of the hull are left out, and faces flatter than it are merged.
+		 *
+		 * @param input The points.
+		 * @param count The number of points.
+		 * @param outDesc The hull, with its vertices relative to its center of mass.
+		 * @param outCenter The center of mass, in the points' space. Use it as the collider's local position to keep the hull where the points were.
+		 * @param maxVertices The most vertices the hull may have, from 4 to 255.
+		 * @param tolerance The distance below which points and faces are merged into the hull.
+		 * @return The outcome. Check it with Succeeded.
+		 */
 		ConvexHullResult Build(const Math::Vector3* input, int count, ConvexHullDescription& outDesc, Math::Vector3& outCenter,
 			int maxVertices = 64, float tolerance = 1e-3f)
 		{
@@ -103,13 +121,23 @@ namespace Quanta
 			return truncated ? ConvexHullResult::MaxVerticesReached : ConvexHullResult::Success;
 		}
 
+		/**
+		 * @brief Builds the convex hull of the points, relative to its center of mass.
+		 *
+		 * Same as the pointer overload.
+		 */
 		ConvexHullResult Build(const std::vector<Math::Vector3>& input, ConvexHullDescription& outDesc, Math::Vector3& outCenter,
 			int maxVertices = 64, float tolerance = 1e-3f)
 		{
 			return Build(input.data(), (int)input.size(), outDesc, outCenter, maxVertices, tolerance);
 		}
 
-		// The solid's center, from tetrahedra between the first vertex and each face's triangle fan.
+		/**
+		 * @brief Computes the center of mass of a hull with uniform density.
+		 * @param hull The hull.
+		 * @param outCenter The center of mass, in the hull's space.
+		 * @return `true` if the hull has a positive volume, `false` otherwise.
+		 */
 		static bool ComputeCenterOfMass(const ConvexHullDescription& hull, Math::Vector3& outCenter)
 		{
 			using Math::Vector3;
