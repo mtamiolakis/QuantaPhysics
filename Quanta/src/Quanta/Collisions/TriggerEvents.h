@@ -29,7 +29,7 @@ namespace Quanta
 		// Same as the PhysicsWorld calls, for this pair.
 		int GetElementCount() const;
 		int GetElements(TriggerElement* outElements, int capacity) const;
-		void GetElements(std::vector<TriggerElement>& outElements) const;
+		int GetElements(std::vector<TriggerElement>& outElements) const;
 
 	private:
 		friend class TriggerSystem;
