@@ -744,9 +744,10 @@ namespace Quanta
 		 * @brief Gets the visitor's elements (particles, segments or triangles) inside the trigger now.
 		 * @param trigger The trigger collider.
 		 * @param visitor The collider inside it. Only softbody colliders have elements for now.
-		 * @param[out] outElements Cleared, then filled with the elements. Indices are the shape's own.
+		 * @param[out] outElements The elements are appended. It isn't cleared first. Indices are the shape's own.
+		 * @return The number of elements appended.
 		 */
-		void GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
+		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
 #pragma endregion
 
 #pragma region Forces
@@ -798,83 +799,267 @@ namespace Quanta
 #pragma endregion
 
 #pragma region Queries
-
-		// Closest hit.
+		/**
+		 * @brief Finds the nearest collider hit by the ray.
+		 * @param ray The ray, in world space. Hits are found up to its distance.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The nearest hit. Only written if there is one.
+		 * @return `true` if the ray hit a collider.
+		 */
 		bool Raycast(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit);
 
-		// Any hit: stop at the first.
+		/**
+		 * @brief Finds whether the ray hits any collider, stopping at the first hit found.
+		 *
+		 * Faster than Raycast, but the hit isn't necessarily the nearest.
+		 * @param ray The ray, in world space. Hits are found up to its distance.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The first hit found. Only written if there is one.
+		 * @return `true` if the ray hit a collider.
+		 */
 		bool RaycastAny(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult& hit);
 
-		// Every hit up to capacity results, nearest first.
-		// Returns the number of hits added to 'outHits'.
+		/**
+		 * @brief Finds the nearest hits along the ray, sorted nearest first.
+		 * @param ray The ray, in world space. Hits are found up to its distance.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outHits The array to fill.
+		 * @param capacity The size of `outHits`. With more hits than this, only the nearest are kept.
+		 * @return The number of hits written.
+		 */
 		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, RaycastResult* outHits, const int capacity);
 
-		// Every hit, nearest first. Does not clear the given vector, just appends to it.
-		// Returns the number of hits.
+		/**
+		 * @brief Finds every hit along the ray, sorted nearest first.
+		 * @param ray The ray, in world space. Hits are found up to its distance.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hits The hits are appended. It isn't cleared first.
+		 * @return The number of hits appended.
+		 */
 		int RaycastAll(const Math::Ray& ray, const LayerMask layerMask, bool hitTriggers, std::vector<RaycastResult>& hits);
 
-		// Closest hit.
+		/**
+		 * @brief Moves a sphere along the path and finds the nearest collider it hits.
+		 * @param sphere The sphere to move.
+		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The nearest hit. Only written if there is one.
+		 * @return `true` if the sphere hit a collider.
+		 */
 		bool Spherecast(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
-		// Any hit: stop at the first.
+		/**
+		 * @brief Moves a sphere along the path and finds whether it hits any collider, stopping at the first hit found.
+		 *
+		 * Faster than Spherecast, but the hit isn't necessarily the nearest.
+		 * @param sphere The sphere to move.
+		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The first hit found. Only written if there is one.
+		 * @return `true` if the sphere hit a collider.
+		 */
 		bool SpherecastAny(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
-		// Every hit, nearest first. Does not clear the given vector, just appends to it.
-		// Returns the number of hits.
+		/**
+		 * @brief Moves a sphere along the path and finds every hit, sorted nearest first.
+		 * @param sphere The sphere to move.
+		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hits The hits are appended. It isn't cleared first.
+		 * @return The number of hits appended.
+		 */
 		int SpherecastAll(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits);
 
-		// Writes up to 'capacity' hits, nearest first.
-		// Returns the number written.
+		/**
+		 * @brief Moves a sphere along the path and finds the nearest hits, sorted nearest first.
+		 * @param sphere The sphere to move.
+		 * @param path Where the sphere's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outHits The array to fill.
+		 * @param capacity The size of `outHits`. With more hits than this, only the nearest are kept.
+		 * @return The number of hits written.
+		 */
 		int SpherecastAll(const SphereDescription& sphere, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult* outHits, const int capacity);
 
+		/**
+		 * @brief Moves a capsule along the path and finds the nearest collider it hits.
+		 * @param capsule The capsule to move.
+		 * @param rotation The capsule's rotation while it moves.
+		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The nearest hit. Only written if there is one.
+		 * @return `true` if the capsule hit a collider.
+		 */
 		bool Capsulecast(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
+		/**
+		 * @brief Moves a capsule along the path and finds whether it hits any collider, stopping at the first hit found.
+		 *
+		 * Faster than Capsulecast, but the hit isn't necessarily the nearest.
+		 * @param capsule The capsule to move.
+		 * @param rotation The capsule's rotation while it moves.
+		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The first hit found. Only written if there is one.
+		 * @return `true` if the capsule hit a collider.
+		 */
 		bool CapsulecastAny(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
-		// Every hit, nearest first. Does not clear the given vector, just appends to it.
-		// Returns the number of hits.
+		/**
+		 * @brief Moves a capsule along the path and finds every hit, sorted nearest first.
+		 * @param capsule The capsule to move.
+		 * @param rotation The capsule's rotation while it moves.
+		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hits The hits are appended. It isn't cleared first.
+		 * @return The number of hits appended.
+		 */
 		int CapsulecastAll(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits);
 
-		// Writes up to 'capacity' hits, nearest first.
-		// Returns the number written.
+		/**
+		 * @brief Moves a capsule along the path and finds the nearest hits, sorted nearest first.
+		 * @param capsule The capsule to move.
+		 * @param rotation The capsule's rotation while it moves.
+		 * @param path Where the capsule's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outHits The array to fill.
+		 * @param capacity The size of `outHits`. With more hits than this, only the nearest are kept.
+		 * @return The number of hits written.
+		 */
 		int CapsulecastAll(const CapsuleDescription& capsule, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
 			ShapecastResult* outHits, const int capacity);
 
+		/**
+		 * @brief Moves a box along the path and finds the nearest collider it hits.
+		 * @param box The box to move.
+		 * @param rotation The box's rotation while it moves.
+		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The nearest hit. Only written if there is one.
+		 * @return `true` if the box hit a collider.
+		 */
 		bool Boxcast(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
+		/**
+		 * @brief Moves a box along the path and finds whether it hits any collider, stopping at the first hit found.
+		 *
+		 * Faster than Boxcast, but the hit isn't necessarily the nearest.
+		 * @param box The box to move.
+		 * @param rotation The box's rotation while it moves.
+		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hit The first hit found. Only written if there is one.
+		 * @return `true` if the box hit a collider.
+		 */
 		bool BoxcastAny(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, ShapecastResult& hit);
 
-		// Every hit, nearest first. Does not clear the given vector, just appends to it.
-		// Returns the number of hits.
+		/**
+		 * @brief Moves a box along the path and finds every hit, sorted nearest first.
+		 * @param box The box to move.
+		 * @param rotation The box's rotation while it moves.
+		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] hits The hits are appended. It isn't cleared first.
+		 * @return The number of hits appended.
+		 */
 		int BoxcastAll(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers, std::vector<ShapecastResult>& hits);
 
-		// Writes up to 'capacity' hits, nearest first.
-		// Returns the number written.
+		/**
+		 * @brief Moves a box along the path and finds the nearest hits, sorted nearest first.
+		 * @param box The box to move.
+		 * @param rotation The box's rotation while it moves.
+		 * @param path Where the box's centre starts, its direction and how far it moves, in world space.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outHits The array to fill.
+		 * @param capacity The size of `outHits`. With more hits than this, only the nearest are kept.
+		 * @return The number of hits written.
+		 */
 		int BoxcastAll(const BoxDescription& box, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
 			ShapecastResult* outHits, const int capacity);
 
-		// Appends every collider overlapping the sphere.
-		// Returns the number added.
+		/**
+		 * @brief Finds every collider overlapping the sphere.
+		 * @param sphere The sphere.
+		 * @param worldPose Where the sphere is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outResult The colliders are appended. It isn't cleared first.
+		 * @return The number of colliders appended.
+		 */
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
-		// Writes up to 'capacity' colliders overlapping the sphere.
-		// Returns the number written.
+		/**
+		 * @brief Finds the colliders overlapping the sphere, up to `capacity` of them, in no particular order.
+		 * @param sphere The sphere.
+		 * @param worldPose Where the sphere is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outColliders The array to fill.
+		 * @param capacity The size of `outColliders`. The search stops once it's full.
+		 * @return The number of colliders written.
+		 */
 		int OverlapSphere(const Sphere& sphere, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 
-		// Appends every collider overlapping the capsule.
-		// Returns the number added.
+		/**
+		 * @brief Finds every collider overlapping the capsule.
+		 * @param capsule The capsule.
+		 * @param worldPose Where the capsule is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outResult The colliders are appended. It isn't cleared first.
+		 * @return The number of colliders appended.
+		 */
 		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
-		// Writes up to 'capacity' colliders overlapping the capsule.
-		// Returns the number written.
+		/**
+		 * @brief Finds the colliders overlapping the capsule, up to `capacity` of them, in no particular order.
+		 * @param capsule The capsule.
+		 * @param worldPose Where the capsule is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outColliders The array to fill.
+		 * @param capacity The size of `outColliders`. The search stops once it's full.
+		 * @return The number of colliders written.
+		 */
 		int OverlapCapsule(const Capsule& capsule, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 
-		// Appends every collider overlapping the box.
-		// Returns the number added.
+		/**
+		 * @brief Finds every collider overlapping the box.
+		 * @param box The box.
+		 * @param worldPose Where the box is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outResult The colliders are appended. It isn't cleared first.
+		 * @return The number of colliders appended.
+		 */
 		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, std::vector<ColliderHandle>& outResult);
 
-		// Writes up to 'capacity' colliders overlapping the box.
-		// Returns the number written.
+		/**
+		 * @brief Finds the colliders overlapping the box, up to `capacity` of them, in no particular order.
+		 * @param box The box.
+		 * @param worldPose Where the box is in the world.
+		 * @param layerMask The layers to test against.
+		 * @param hitTriggers Whether trigger colliders are hit.
+		 * @param[out] outColliders The array to fill.
+		 * @param capacity The size of `outColliders`. The search stops once it's full.
+		 * @return The number of colliders written.
+		 */
 		int OverlapBox(const Box& box, const Math::Pose& worldPose, const LayerMask layerMask, bool hitTriggers, ColliderHandle* outColliders, const int capacity);
 #pragma endregion
 

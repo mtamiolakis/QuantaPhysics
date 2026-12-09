@@ -14,8 +14,8 @@ namespace Quanta
 		return world->GetTriggerElements(trigger, visitor, outElements, capacity);
 	}
 
-	void TriggerBeginEvent::GetElements(std::vector<TriggerElement>& outElements) const
+	int TriggerBeginEvent::GetElements(std::vector<TriggerElement>& outElements) const
 	{
-		world->GetTriggerElements(trigger, visitor, outElements);
+		return world->GetTriggerElements(trigger, visitor, outElements);
 	}
 }

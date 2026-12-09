@@ -721,10 +721,11 @@ namespace Quanta
 		return count;
 	}
 
-	void PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements) const
+	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements) const
 	{
-		outElements.clear();
+		const size_t startSize = outElements.size();
 		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e) { outElements.push_back(e); return true; });
+		return (int)(outElements.size() - startSize);
 	}
 
 	// --- Generic ---
