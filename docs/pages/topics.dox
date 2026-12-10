@@ -45,4 +45,9 @@
  *
  * @defgroup Math Math
  * @brief Vectors, rotations, poses and bounds used throughout the API.
+ *
+ * @defgroup Debugging Debugging
+ * @brief Debug drawing, logging and solver stats.
+ *
+ * Draw the world with PhysicsWorld::DebugDraw and your own DebugRenderer.
  */

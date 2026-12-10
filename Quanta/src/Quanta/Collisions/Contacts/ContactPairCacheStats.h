@@ -2,17 +2,21 @@
 
 namespace Quanta
 {
-	// How the last rigid flush went.
+	/**
+	 * @brief How the rigid contacts were found and updated in the last step. See PhysicsWorld::GetContactCacheStats.
+	 * @ingroup Debugging
+	 */
 	struct ContactPairCacheStats
 	{
-		int contacts = 0;           // Rigid contacts after the flush
-		int updatedContacts = 0;    // Found in the cache and updated in place
-		int addedContacts = 0;      // New pairs
-		int removedContacts = 0;    // Pairs gone, or no manifold
-		int updatedPoints = 0;      // Points of the updated contacts
-		int carriedAnchors = 0;     // Of those, points that kept their anchors
-		int reusedContacts = 0;     // Kept as they were, without the narrow phase: the pair barely moved
+		int contacts = 0;           ///< The number of rigid contacts after the step.
+		int updatedContacts = 0;    ///< The contacts that were already there and were updated.
+		int addedContacts = 0;      ///< The new contacts.
+		int removedContacts = 0;    ///< The contacts that ended: the colliders separated, or stopped touching.
+		int updatedPoints = 0;      ///< The points of the updated contacts.
+		int carriedAnchors = 0;     ///< The updated points that kept their anchors, which keeps friction steady.
+		int reusedContacts = 0;     ///< The contacts kept as they were, without running the narrow phase, because the pair barely moved.
 
+		/** @brief Adds two stats field by field. */
 		ContactPairCacheStats operator+(const ContactPairCacheStats& rhs)
 		{
 			ContactPairCacheStats res = {};

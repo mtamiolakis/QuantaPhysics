@@ -4,20 +4,34 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief How important a log message is.
+	 * @ingroup Debugging
+	 */
 	enum class LogLevel
 	{
-		Info,
-		Warning,
-		Error
+		Info,		///< Information.
+		Warning,	///< Something likely wrong that the engine can work around.
+		Error		///< Something wrong that the engine can't work around.
 	};
 
-	// Receives each message the engine logs, already formatted. To filter by level, check it here.
+	/**
+	 * @brief Receives each message the engine logs, already formatted. Filter by level here.
+	 * @ingroup Debugging
+	 */
 	using LogFunction = void (*)(LogLevel level, const char* message);
 
-	// Replaces the log output (default: Info to stdout, Warning and Error to stderr). nullptr restores the default.
+	/**
+	 * @brief Sends the engine's log messages to your function.
+	 *
+	 * By default, Info goes to stdout, and Warning and Error to stderr.
+	 *
+	 * @param function The function, or `nullptr` to restore the default.
+	 * @ingroup Debugging
+	 */
 	QUANTA_API void SetLogFunction(LogFunction function);
 
-	// printf-style. Messages longer than 1023 characters are cut. Pass handles and vectors as numbers: (int)handle, v.x.
+	// Does logging. Used from the Engine
 	QUANTA_API void Log(LogLevel level, const char* format, ...);
 }
 

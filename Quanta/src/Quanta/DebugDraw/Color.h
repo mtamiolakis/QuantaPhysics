@@ -5,14 +5,24 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief An 8-bit RGBA color, for debug drawing.
+	 * @ingroup Debugging
+	 */
 	struct Color
 	{
-		uint8_t r, g, b, a; // 0 - 255 values
+		uint8_t r;	///< The red channel, 0 to 255.
+		uint8_t g;	///< The green channel, 0 to 255.
+		uint8_t b;	///< The blue channel, 0 to 255.
+		uint8_t a;	///< The alpha channel, 0 to 255. 255 is opaque.
 
+		/** @brief Creates opaque white. */
 		constexpr Color() : r(255), g(255), b(255), a(255) {}
+
+		/** @brief Creates a color from 0 to 255 channels. */
 		constexpr Color(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) : r(r), g(g), b(b), a(a) {}
 
-		// Takes a string of the form #43FF64FF (or #43FF64, alpha 255) and returns a color. Magenta if it can't be read.
+		/** @brief Reads a hex string like `#43FF64FF`, or `#43FF64` for opaque. Returns magenta if it can't be read. */
 		static constexpr Color FromHex(const char* hexString)
 		{
 			if (hexString == nullptr)
@@ -40,39 +50,40 @@ namespace Quanta
 			return Magenta();
 		}
 
-		// From 0xRRGGBBAA.
+		/** @brief Creates a color from a `0xRRGGBBAA` value. */
 		static constexpr Color FromRGBA32(uint32_t rgba)
 		{
 			return Color((uint8_t)(rgba >> 24), (uint8_t)(rgba >> 16), (uint8_t)(rgba >> 8), (uint8_t)rgba);
 		}
 
-		// From 0 - 1 values, clamped.
+		/** @brief Creates a color from 0 to 1 channels, clamped. */
 		static constexpr Color FromFloats(float r, float g, float b, float a = 1.0f)
 		{
 			return Color(ToByte(r), ToByte(g), ToByte(b), ToByte(a));
 		}
 
-		// As 0xRRGGBBAA.
+		/** @brief Gets the color as a `0xRRGGBBAA` value. */
 		constexpr uint32_t ToRGBA32() const
 		{
 			return ((uint32_t)r << 24) | ((uint32_t)g << 16) | ((uint32_t)b << 8) | a;
 		}
 
-		// As 0xAABBGGRR: the byte order of r, g, b, a in memory on little-endian machines (most GPU APIs, raylib).
+		/** @brief Gets the color as a `0xAABBGGRR` value, which has the byte order most GPU APIs expect on little-endian machines. */
 		constexpr uint32_t ToABGR32() const
 		{
 			return ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)g << 8) | r;
 		}
 
+		/** @brief Returns the color with another alpha. */
 		constexpr Color WithAlpha(uint8_t alpha) const { return Color(r, g, b, alpha); }
 
-		// Each channel scaled by 'factor', clamped. Alpha unchanged.
+		/** @brief Returns the color with red, green and blue multiplied by `factor`, clamped. Alpha is unchanged. */
 		constexpr Color Scaled(float factor) const
 		{
 			return Color(ToByte(r * factor / 255.0f), ToByte(g * factor / 255.0f), ToByte(b * factor / 255.0f), a);
 		}
 
-		// From 'from' at t = 0 to 'to' at t = 1.
+		/** @brief Blends from `from` at `t` = 0 to `to` at `t` = 1. */
 		static constexpr Color Lerp(const Color& from, const Color& to, float t)
 		{
 			return Color(
@@ -82,14 +93,14 @@ namespace Quanta
 				(uint8_t)(from.a + (to.a - from.a) * t + 0.5f));
 		}
 
-		// A distinct color for each index (islands, constraint colors, ...): hues spaced by the golden ratio.
+		/** @brief Returns a color for an index, with hues spread out so neighboring indices look different. */
 		static Color FromIndex(uint32_t index, uint8_t alpha = 255)
 		{
 			const float hue = std::fmod((float)index * 0.618033988f, 1.0f);
 			return FromHSV(hue, 0.65f, 0.95f, alpha);
 		}
 
-		// Hue, saturation, value in 0 - 1.
+		/** @brief Creates a color from hue, saturation and value, each from 0 to 1. */
 		static Color FromHSV(float h, float s, float v, uint8_t alpha = 255)
 		{
 			const float h6 = std::fmod(h, 1.0f) * 6.0f;
@@ -114,21 +125,22 @@ namespace Quanta
 			return Color(ToByte(r), ToByte(g), ToByte(b), alpha);
 		}
 
+		/** @brief Returns `true` if all channels are equal, `false` otherwise. */
 		constexpr bool operator==(const Color& other) const { return r == other.r && g == other.g && b == other.b && a == other.a; }
+		/** @brief Returns `true` if any channel differs, `false` otherwise. */
 		constexpr bool operator!=(const Color& other) const { return !(*this == other); }
 
-		// ------ Common colors ------
-		static constexpr Color White() { return Color(255, 255, 255); }
-		static constexpr Color Black() { return Color(0, 0, 0); }
-		static constexpr Color Gray() { return Color(128, 128, 128); }
-		static constexpr Color Red() { return Color(255, 0, 0); }
-		static constexpr Color Green() { return Color(0, 255, 0); }
-		static constexpr Color Blue() { return Color(0, 0, 255); }
-		static constexpr Color Yellow() { return Color(255, 255, 0); }
-		static constexpr Color Cyan() { return Color(0, 255, 255); }
-		static constexpr Color Magenta() { return Color(255, 0, 255); }
-		static constexpr Color Orange() { return Color(255, 165, 0); }
-		static constexpr Color Clear() { return Color(0, 0, 0, 0); }
+		static constexpr Color White() { return Color(255, 255, 255); }		///< Opaque white.
+		static constexpr Color Black() { return Color(0, 0, 0); }			///< Opaque black.
+		static constexpr Color Gray() { return Color(128, 128, 128); }		///< Opaque gray.
+		static constexpr Color Red() { return Color(255, 0, 0); }			///< Opaque red.
+		static constexpr Color Green() { return Color(0, 255, 0); }			///< Opaque green.
+		static constexpr Color Blue() { return Color(0, 0, 255); }			///< Opaque blue.
+		static constexpr Color Yellow() { return Color(255, 255, 0); }		///< Opaque yellow.
+		static constexpr Color Cyan() { return Color(0, 255, 255); }		///< Opaque cyan.
+		static constexpr Color Magenta() { return Color(255, 0, 255); }		///< Opaque magenta.
+		static constexpr Color Orange() { return Color(255, 165, 0); }		///< Opaque orange.
+		static constexpr Color Clear() { return Color(0, 0, 0, 0); }		///< Fully transparent.
 
 	private:
 		static constexpr int HexDigit(char c)
