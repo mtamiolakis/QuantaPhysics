@@ -36,6 +36,7 @@ namespace QuantaRenderer::Demos
 				UnloadMesh(mesh);
 
 			Application::context.physicsWorld = nullptr;
+			Application::context.stepMilliseconds = 0.0f;
 			Application::context.hasSelection = false;
 			Application::context.selectedCollider = {};
 		}
@@ -56,6 +57,7 @@ namespace QuantaRenderer::Demos
 			physicsWorld.TimeStep(dt);
 			lastStepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 			stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * (lastStepMilliseconds - stepMilliseconds) : lastStepMilliseconds;
+			Application::context.stepMilliseconds = stepMilliseconds;
 
 			PostStep(dt);
 			stepOnce = false;
