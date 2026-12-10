@@ -10,7 +10,6 @@ INPUT                  = docs/pages \
                          Quanta/src/Quanta/PhysicsWorldConfiguration.h \
                          Quanta/src/Quanta/PhysicsWorldOptions.h \
                          Quanta/src/Quanta/JobSystem.h \
-                         Quanta/src/Quanta/Solver/SolverDescription.h \
                          Quanta/src/Quanta/Solver/SolverColorStats.h \
                          Quanta/src/Quanta/Collisions/Contacts/ContactPairCacheStats.h \
                          Quanta/src/Quanta/Collisions/Contacts/ContactEvents.h \
@@ -74,7 +73,7 @@ INPUT                  = docs/pages \
                          Quanta/src/Quanta/Math/Geometry.h \
                          Quanta/src/Quanta/Collections/Span.h \
                          Quanta/src/Quanta/Collections/StridedSpan.h \
-                         Quanta/src/Quanta/Diagnostics/Log.h
+                         Quanta/src/Quanta/Diagnostics/Log.h                          Quanta/src/Quanta/Diagnostics/Version.h
 
 FILE_PATTERNS          = *.h *.md *.dox
 RECURSIVE              = YES

@@ -50,6 +50,7 @@ namespace Quanta::Collections {}
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
+#include <Quanta/Diagnostics/Version.h>
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Collisions/OwnerType.h>
 #include <Quanta/Collections/Span.h>
