@@ -1,6 +1,7 @@
 PROJECT_NAME           = "Quanta"
 PROJECT_BRIEF          = "A fast multi-body physics engine for games"
 PROJECT_NUMBER         = 1.0
+LAYOUT_FILE            = docs/DoxygenLayout.xml
 OUTPUT_DIRECTORY       = build/docs
 
 # Sources: the pages and the public headers

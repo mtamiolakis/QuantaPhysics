@@ -2,7 +2,10 @@ cmake_minimum_required(VERSION 3.25)
 
 project(Quanta VERSION 0.1.0 LANGUAGES CXX)
 
-set(CMAKE_CONFIGURATION_TYPES "Debug;Release;Profile" CACHE STRING "Configurations for multi-config generators" FORCE)
+# Only when Quanta is the top-level project: a project that includes it keeps its own configurations.
+if(PROJECT_IS_TOP_LEVEL)
+    set(CMAKE_CONFIGURATION_TYPES "Debug;Release;Profile" CACHE STRING "Configurations for multi-config generators" FORCE)
+endif()
 
 if(MSVC)
     string(REPLACE "/Ob2" "/Ob3" CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
