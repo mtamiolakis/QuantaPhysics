@@ -220,8 +220,8 @@ namespace QuantaRenderer::Demos::Utilities
 		::Color* pixels = LoadImageColors(image);
 
 		HeightFieldDescription desc;
-		desc.countX = (uint32_t)image.width;
-		desc.countZ = (uint32_t)image.height;
+		desc.countX = image.width;
+		desc.countZ = image.height;
 		desc.scale = Math::Vector3(cellSize, height, cellSize);
 		desc.activeEdgeAngle = activeEdgeAngle;
 		desc.heights.resize((size_t)desc.countX * desc.countZ);
@@ -235,26 +235,26 @@ namespace QuantaRenderer::Demos::Utilities
 		if (holesPath != nullptr)
 		{
 			Image mask = LoadImage(holesPath);
-			const uint32_t cellsX = desc.countX - 1;
-			const uint32_t cellsZ = desc.countZ - 1;
+			const int cellsX = desc.countX - 1;
+			const int cellsZ = desc.countZ - 1;
 
-			const bool perCell = (uint32_t)mask.width == cellsX && (uint32_t)mask.height == cellsZ;
-			const bool perSample = (uint32_t)mask.width == desc.countX && (uint32_t)mask.height == desc.countZ;
+			const bool perCell = mask.width == cellsX && mask.height == cellsZ;
+			const bool perSample = mask.width == desc.countX && mask.height == desc.countZ;
 
 			if (mask.data != nullptr && (perCell || perSample))
 			{
 				::Color* maskPixels = LoadImageColors(mask);
 				desc.holes.resize((size_t)cellsX * cellsZ);
 
-				for (uint32_t z = 0; z < cellsZ; z++)
-					for (uint32_t x = 0; x < cellsX; x++)
-						desc.holes[z * cellsX + x] = maskPixels[z * (uint32_t)mask.width + x].r < 128 ? 1 : 0;
+				for (int z = 0; z < cellsZ; z++)
+					for (int x = 0; x < cellsX; x++)
+						desc.holes[(size_t)z * cellsX + x] = maskPixels[(size_t)z * mask.width + x].r < 128 ? 1 : 0;
 
 				UnloadImageColors(maskPixels);
 			}
 			else
 			{
-				printf("Couldn't use the hole mask %s: it must be %ux%u or %ux%u\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
+				printf("Couldn't use the hole mask %s: it must be %dx%d or %dx%d\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
 			}
 
 			UnloadImage(mask);

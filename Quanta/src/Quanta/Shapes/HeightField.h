@@ -40,7 +40,7 @@ namespace Quanta
 		HeightField() = default;
 
 		HeightField(const HeightFieldDescription& desc)
-			: countX(desc.countX), countZ(desc.countZ), holes(desc.holes), scale(desc.scale),
+			: countX((uint32_t)desc.countX), countZ((uint32_t)desc.countZ), holes(desc.holes), scale(desc.scale),
 			activeEdgeCosThreshold(std::cos(desc.activeEdgeAngle))
 		{
 			QT_ASSERT(countX >= 2 && countZ >= 2, "Height field: needs at least 2 samples along each axis");
@@ -58,8 +58,8 @@ namespace Quanta
 		HeightFieldDescription ToDescription() const
 		{
 			HeightFieldDescription desc;
-			desc.countX = countX;
-			desc.countZ = countZ;
+			desc.countX = (int)countX;
+			desc.countZ = (int)countZ;
 			desc.scale = scale;
 			desc.holes = holes;
 			desc.activeEdgeAngle = std::acos(activeEdgeCosThreshold);
