@@ -59,9 +59,6 @@ namespace Quanta::Collections {}
 #include <Quanta/Math/Math.h>
 #include <Quanta/Math/Geometry.h>
 
-// Solvers
-#include <Quanta/Solver/SolverDescription.h>
-
 // Descriptions
 #include <Quanta/Softbodies/SoftbodyDescription.h>
 #include <Quanta/Rigidbodies/RigidbodyDescription.h>
