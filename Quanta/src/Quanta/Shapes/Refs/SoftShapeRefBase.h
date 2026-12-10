@@ -12,35 +12,65 @@ namespace Quanta
 {
 	struct DynamicShapeCore;
 
-	// The shape's elements are built when its collider is added, and again when the body's topology changes or they're edited.
-	// Before that the counts are 0. Adding or removing elements renumbers them: indices from before point at other elements.
-	// Edits take effect at once and update the collider: its bounds, and wake its body.
-	// Reads use the shape's own particle indices (0 .. GetParticleCount() - 1). Adds take softbody particle indices.
-	// Convert between the two with ToSoftbodyParticleIndex / FromSoftbodyParticleIndex.
+	/**
+	 * @brief The base of the softbody shape refs, with what the particles, segments and triangles shapes share.
+	 *
+	 * The shape's elements are built when its collider is added, so until then the counts are 0.
+	 * Adding or removing elements renumbers them, so indices from before point at other elements.
+	 *
+	 * The shape numbers its own particles, from 0 to GetParticleCount() - 1. Getters use these shape particle indices,
+	 * while the `Add...` functions take softbody particle indices. Convert with ToSoftbodyParticleIndex and FromSoftbodyParticleIndex.
+	 * @ingroup Shapes
+	 */
 	class QUANTA_API SoftShapeRefBase : public ShapeRefBase
 	{
 	public:
+		/** @brief Gets the softbody whose particles the shape uses. */
 		SoftbodyHandle GetSoftbody() const;
 
-		// Particles: their radius. Segments: the tube's. Triangles: the skin's. Positive, in metres.
+		/** @brief Gets the contact radius: the particles' spheres, the segments' tube or the triangles' skin. */
 		float GetRadius() const;
+
+		/**
+		 * @brief Sets the contact radius.
+		 * @param radius The radius. Must be positive.
+		 */
 		void SetRadius(float radius) const;
+
+		/** @brief Returns `true` if the shape's elements collide with each other, `false` otherwise. */
 		bool HasSelfCollision() const;
 
-		// The number of particles the shape uses.
+		/** @brief Gets the number of particles the shape uses. */
 		int GetParticleCount() const;
 
-		// The softbody particle index of a shape particle. -1 if the ref isn't valid.
+		/**
+		 * @brief Converts a shape particle index to the softbody's particle index.
+		 * @param shapeParticleIndex The shape particle index.
+		 * @return The softbody particle index, or -1 if the ref isn't valid.
+		 * @pre The index is in `[0, GetParticleCount())`.
+		 */
 		int ToSoftbodyParticleIndex(int shapeParticleIndex) const;
 
-		// The shape particle index of a softbody particle. -1 if the shape doesn't use it. Linear in GetParticleCount().
+		/**
+		 * @brief Converts a softbody particle index to the shape's particle index.
+		 * @param softbodyParticleIndex The softbody particle index.
+		 * @return The shape particle index, or -1 if the shape doesn't use the particle.
+		 */
 		int FromSoftbodyParticleIndex(int softbodyParticleIndex) const;
 
-		// The current world position of a shape particle. Zero if the ref or its body isn't valid.
+		/**
+		 * @brief Gets a particle's current position, in world space.
+		 * @param shapeParticleIndex The shape particle index.
+		 * @return The position, or zero if the ref or its body isn't valid.
+		 * @pre The index is in `[0, GetParticleCount())`.
+		 */
 		Math::Vector3 GetParticlePosition(int shapeParticleIndex) const;
 
-		// The world positions of the shape's particles, indexed by shape particle index, as of the end of the last step.
-		// Empty until the collider is added. Valid until the next step, or until the shape is edited or its body's topology changes.
+		/**
+		 * @brief Gets the particles' positions at the end of the last step, in world space, by shape particle index.
+		 *
+		 * Empty until the collider is added. Valid until the next step, or until the shape is edited.
+		 */
 		Collections::Span<Math::Vector3> GetParticlePositions() const;
 
 	protected:

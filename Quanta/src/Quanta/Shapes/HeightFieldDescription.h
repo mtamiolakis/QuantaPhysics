@@ -20,8 +20,8 @@ namespace Quanta
 	{
 		static constexpr ShapeType Type = ShapeType::HeightField;
 
-		uint32_t countX = 0;			///< The number of samples along x. At least 2.
-		uint32_t countZ = 0;			///< The number of samples along z. At least 2.
+		int countX = 0;				///< The number of samples along x. At least 2.
+		int countZ = 0;				///< The number of samples along z. At least 2.
 		std::vector<float> heights;		///< The heights, `countX * countZ` of them, row by row along x: sample (x, z) is at `z * countX + x`.
 
 		Math::Vector3 scale = Math::Vector3(1.0f, 1.0f, 1.0f);	///< The spacing of the samples along x and z, and the height multiplier in y. Must be positive.
@@ -45,27 +45,27 @@ namespace Quanta
 		 * @param countZ The number of samples along z. At least 2.
 		 * @param scale The spacing of the samples along x and z, and the height multiplier in y.
 		 */
-		HeightFieldDescription(uint32_t countX, uint32_t countZ, const Math::Vector3& scale = Math::Vector3(1.0f, 1.0f, 1.0f))
+		HeightFieldDescription(int countX, int countZ, const Math::Vector3& scale = Math::Vector3(1.0f, 1.0f, 1.0f))
 			: countX(countX), countZ(countZ), heights((size_t)countX * countZ, 0.0f), scale(scale)
 		{}
 
 		/**
 		 * @brief Sets the height of sample (x, z).
-		 * @pre `x < countX`, `z < countZ`, and `heights` holds `countX * countZ` values.
+		 * @pre `x` is in `[0, countX)`, `z` is in `[0, countZ)`, and `heights` holds `countX * countZ` values.
 		 */
-		void SetHeight(uint32_t x, uint32_t z, float height)
+		void SetHeight(int x, int z, float height)
 		{
-			QT_ASSERT(x < countX && z < countZ && heights.size() == (size_t)countX * countZ, "The sample is outside the height field");
+			QT_ASSERT(x >= 0 && x < countX && z >= 0 && z < countZ && heights.size() == (size_t)countX * countZ, "The sample is outside the height field");
 			heights[(size_t)z * countX + x] = height;
 		}
 
 		/**
 		 * @brief Gets the height of sample (x, z).
-		 * @pre `x < countX`, `z < countZ`, and `heights` holds `countX * countZ` values.
+		 * @pre `x` is in `[0, countX)`, `z` is in `[0, countZ)`, and `heights` holds `countX * countZ` values.
 		 */
-		float GetHeight(uint32_t x, uint32_t z) const
+		float GetHeight(int x, int z) const
 		{
-			QT_ASSERT(x < countX && z < countZ && heights.size() == (size_t)countX * countZ, "The sample is outside the height field");
+			QT_ASSERT(x >= 0 && x < countX && z >= 0 && z < countZ && heights.size() == (size_t)countX * countZ, "The sample is outside the height field");
 			return heights[(size_t)z * countX + x];
 		}
 
@@ -77,11 +77,11 @@ namespace Quanta
 		 * @param x The cell's index along x.
 		 * @param z The cell's index along z.
 		 * @param hole `true` to cut a hole, `false` to fill it.
-		 * @pre `x < countX - 1` and `z < countZ - 1`.
+		 * @pre `x` is in `[0, countX - 1)` and `z` is in `[0, countZ - 1)`.
 		 */
-		void SetHole(uint32_t x, uint32_t z, bool hole = true)
+		void SetHole(int x, int z, bool hole = true)
 		{
-			QT_ASSERT(x + 1 < countX && z + 1 < countZ, "The cell is outside the height field");
+			QT_ASSERT(x >= 0 && x + 1 < countX && z >= 0 && z + 1 < countZ, "The cell is outside the height field");
 
 			const size_t cellCount = (size_t)(countX - 1) * (countZ - 1);
 			if (holes.size() != cellCount)
@@ -98,11 +98,11 @@ namespace Quanta
 
 		/**
 		 * @brief Returns `true` if the cell between samples (x, z) and (x + 1, z + 1) is a hole, `false` otherwise.
-		 * @pre `x < countX - 1` and `z < countZ - 1`.
+		 * @pre `x` is in `[0, countX - 1)` and `z` is in `[0, countZ - 1)`.
 		 */
-		bool IsHole(uint32_t x, uint32_t z) const
+		bool IsHole(int x, int z) const
 		{
-			QT_ASSERT(x + 1 < countX && z + 1 < countZ, "The cell is outside the height field");
+			QT_ASSERT(x >= 0 && x + 1 < countX && z >= 0 && z + 1 < countZ, "The cell is outside the height field");
 			return !holes.empty() && holes[(size_t)z * (countX - 1) + x] != 0;
 		}
 	};
