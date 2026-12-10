@@ -8,6 +8,7 @@
 #include <Quanta/Diagnostics/Assert.h>
 
 #include <cmath>
+#include <cfloat>
 
 namespace Quanta
 {
