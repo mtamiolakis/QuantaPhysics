@@ -18,18 +18,30 @@ namespace Quanta::Utilities
 	};
 
 
-	// Embeds a visual mesh inside a tetrahedral simulation (one with tetrahedron volume or elasticity constraints).
+	/**
+	 * @brief Moves a render mesh with a volumetric softbody, so a detailed mesh can follow a coarse tetrahedral one.
+	 *
+	 * Each vertex is tied to the tetrahedron that holds it, or the closest one. The body needs tetrahedron volume or elasticity constraints.
+	 * @ingroup Softbodies
+	 */
 	class TetrahedralMeshEmbedding
 	{
 	private:
 		std::vector<TetEmbeddedVertex> bindings = {};
 
 	public:
+		/** @brief Creates an embedding with no mesh bound. */
 		TetrahedralMeshEmbedding()
 		{
 		}
 		
-		// Called once to bind the given mesh at the tetrahedra
+		/**
+		 * @brief Ties the mesh's vertices to the tetrahedra, at the description's particle positions. Call it once, before adding the body.
+		 * @param desc The softbody's description.
+		 * @param vertices The mesh's vertices, in the same space as the description's particles.
+		 * @param vertexCount The number of vertices.
+		 * @return `true` if every vertex was tied, `false` if the body has no tetrahedra or a vertex couldn't be tied. Untied vertices follow one corner of their tetrahedron.
+		 */
 		bool Bind(const SoftbodyDescription& desc, const Math::Vector3* vertices, const int vertexCount)
 		{
 			using namespace Quanta::Math;
@@ -113,7 +125,11 @@ namespace Quanta::Utilities
 			return bindingSuccessful;
 		}
 
-		// Called to update the mesh vertices from the simulation.
+		/**
+		 * @brief Moves the mesh's vertices to follow the softbody. Call it after each step.
+		 * @param[out] vertices Gets the vertices, in world space. Must hold as many as were bound.
+		 * @param softbody The softbody the description was added as.
+		 */
 		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody) const
 		{
 			auto particlesPos = softbody.GetParticlePositions();
