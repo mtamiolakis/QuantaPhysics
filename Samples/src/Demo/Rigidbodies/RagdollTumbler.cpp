@@ -253,8 +253,6 @@ namespace QuantaRenderer::Demos
 		const int bodies = (int)ragdolls.size() * Utilities::Ragdoll::PartCount + 1;
 		const int joints = (int)ragdolls.size() * Utilities::Ragdoll::JointCount + 1;
 		ImGui::Text("%d bodies, %d joints, %d substeps", bodies, joints, physicsWorld.GetWorldOptions().solverSubsteps);
-		ImGui::Text("Step: %.2f ms", StepMilliseconds());
-		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Drum");
 
