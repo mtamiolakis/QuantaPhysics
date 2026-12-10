@@ -1022,19 +1022,6 @@ namespace Quanta::Math
 			return changed;
 		}
 	
-		/**
-		 * @brief Clamps a point into the bounds. Same as ClosestPointOnBounds.
-		 * @param point The point.
-		 * @return The clamped point.
-		 */
-		Vector3 Clamp(const Vector3& point) const
-		{
-			return Vector3(
-				std::clamp(point.x, min.x, max.x),
-				std::clamp(point.y, min.y, max.y),
-				std::clamp(point.z, min.z, max.z));
-		}
-
 		/** @brief Gets the total area of the six faces. */
 		float SurfaceArea() const
 		{
