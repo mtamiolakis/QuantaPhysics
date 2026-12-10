@@ -28,6 +28,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(QUANTA_SIMD "avx2" CACHE STRING "SIMD instruction set on x64: scalar, sse4, avx2 or avx512")
 set_property(CACHE QUANTA_SIMD PROPERTY STRINGS scalar sse4 avx2 avx512)
 
+# Static by default. Follows BUILD_SHARED_LIBS when the including project sets it.
+option(QUANTA_BUILD_SHARED "Build Quanta as a shared library" ${BUILD_SHARED_LIBS})
+
 add_subdirectory(Quanta)
 
 if(QUANTA_BUILD_TESTS)
