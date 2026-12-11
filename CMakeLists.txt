@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Quanta VERSION 0.1.0 LANGUAGES CXX)
+project(Quanta VERSION 0.9.0 LANGUAGES CXX)
 
 # Only when Quanta is the top-level project: a project that includes it keeps its own configurations.
 if(PROJECT_IS_TOP_LEVEL)

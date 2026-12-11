@@ -5,7 +5,7 @@
 /** @brief The major version of these headers. @ingroup World */
 #define QT_VERSION_MAJOR 0
 /** @brief The minor version of these headers. @ingroup World */
-#define QT_VERSION_MINOR 1
+#define QT_VERSION_MINOR 9
 /** @brief The patch version of these headers. @ingroup World */
 #define QT_VERSION_PATCH 0
 
@@ -29,7 +29,7 @@ namespace Quanta
 	QUANTA_API Version GetVersion();
 
 	/**
-	 * @brief Gets the version of the loaded library as a string, like `"0.1.0"`.
+	 * @brief Gets the version of the loaded library as a string, like `"0.9.0"`.
 	 * @ingroup World
 	 */
 	QUANTA_API const char* GetVersionString();
