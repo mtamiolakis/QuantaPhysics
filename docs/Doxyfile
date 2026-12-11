@@ -1,6 +1,6 @@
 PROJECT_NAME           = "Quanta"
 PROJECT_BRIEF          = "A fast multi-body physics engine for games"
-PROJECT_NUMBER         = 1.0
+PROJECT_NUMBER         = 0.9.0
 LAYOUT_FILE            = docs/DoxygenLayout.xml
 OUTPUT_DIRECTORY       = build/docs
 
@@ -104,7 +104,11 @@ GENERATE_LATEX         = NO
 GENERATE_TREEVIEW      = YES
 
 HTML_HEADER            = docs/header.html
-HTML_EXTRA_FILES       = docs/doxygen-awesome-css/doxygen-awesome-darkmode-toggle.js
+HTML_EXTRA_FILES       = docs/doxygen-awesome-css/doxygen-awesome-darkmode-toggle.js \
+                         docs/media/pyramid_and_dominoes.mp4 \
+                         docs/media/cloths_and_softbodies.mp4 \
+                         docs/media/force_fields.mp4 \
+                         docs/media/benchmarks.mp4
 
 HTML_EXTRA_STYLESHEET  = docs/doxygen-awesome-css/doxygen-awesome.css \
                          docs/doxygen-awesome-css/doxygen-awesome-sidebar-only.css
