@@ -18,7 +18,7 @@ include(FetchContent)
 FetchContent_Declare(
     Quanta
     GIT_REPOSITORY https://github.com/MichalisTamiolakis/QuantaCPP.git
-    GIT_TAG        v1.0.0
+    GIT_TAG        v0.9.0
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(Quanta)
