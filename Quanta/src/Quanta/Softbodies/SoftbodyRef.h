@@ -88,8 +88,6 @@ namespace Quanta
 		/**
 		 * @brief Moves the particle to the position without giving it velocity.
 		 *
-		 * Queries see the new position after the next step.
-		 *
 		 * @param position The position, in world space.
 		 */
 		void SetPosition(const Math::Vector3& position) const;

@@ -757,7 +757,7 @@ namespace Quanta
 		 * @param visitor The collider inside it. Only softbody colliders have elements for now.
 		 * @return The number of elements, or 0 if a collider doesn't exist or the visitor isn't a softbody collider.
 		 */
-		int GetTriggerElementCount(ColliderHandle trigger, ColliderHandle visitor) const;
+		int GetTriggerElementCount(ColliderHandle trigger, ColliderHandle visitor);
 
 		/**
 		 * @brief Gets the visitor's elements (particles, segments or triangles) inside the trigger now.
@@ -767,7 +767,7 @@ namespace Quanta
 		 * @param capacity The size of `outElements`.
 		 * @return The number of elements written.
 		 */
-		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, TriggerElement* outElements, int capacity) const;
+		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, TriggerElement* outElements, int capacity);
 
 		/**
 		 * @brief Gets the visitor's elements (particles, segments or triangles) inside the trigger now.
@@ -776,7 +776,7 @@ namespace Quanta
 		 * @param[out] outElements The elements are appended. It isn't cleared first. Indices are the shape's own.
 		 * @return The number of elements appended.
 		 */
-		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements) const;
+		int GetTriggerElements(ColliderHandle trigger, ColliderHandle visitor, std::vector<TriggerElement>& outElements);
 		///@}
 #pragma endregion
 
@@ -1242,7 +1242,7 @@ namespace Quanta
 
 		// Calls f(element) for each of the visitor's elements inside the trigger: return false to stop.
 		template <typename F>
-		void ForEachTriggerElement(ColliderHandle trigger, ColliderHandle visitor, F&& f) const;
+		void ForEachTriggerElement(ColliderHandle trigger, ColliderHandle visitor, F&& f);
 
 		// Writes up to 'capacity' points of the contact.
 		// Returns the number written.
@@ -1320,6 +1320,9 @@ namespace Quanta
 		template <typename T>
 		int ShapecastAllHits(const T& shape, const Math::Quaternion& rotation, const Math::Ray& path, const LayerMask layerMask, bool hitTriggers,
 			ShapecastResult* outHits, const int capacity);
+
+		// Refreshes softbody colliders moved since the last step, so queries see them where they are now.
+		void RefreshSoftbodyCollidersForQueries();
 
 		// ------ Sleeping -------
 		void MarkToWake(RigidbodyHandle handle);

@@ -56,11 +56,11 @@ namespace Quanta
 	private:
 		friend class TriggerSystem;
 
-		TriggerBeginEvent(const PhysicsWorld* world, const ColliderHandle trigger, const ColliderHandle visitor)
+		TriggerBeginEvent(PhysicsWorld* world, const ColliderHandle trigger, const ColliderHandle visitor)
 			: world(world), trigger(trigger), visitor(visitor)
 		{}
 
-		const PhysicsWorld* world;
+		PhysicsWorld* world;
 		ColliderHandle trigger;
 		ColliderHandle visitor;
 	};

@@ -31,6 +31,7 @@ namespace Quanta
 	template <typename OnHit>
 	void PhysicsWorld::RaycastQuery(const Math::Ray& ray, const LayerMask& layerMask, bool hitTriggers, OnHit&& onHit)
 	{
+		RefreshSoftbodyCollidersForQueries();
 		broadPhase.Raycast(ray, [&](ColliderHandle c, float& maxDistance)
 			{
 				const Collider& col = colliders.colliders[c];
@@ -60,6 +61,7 @@ namespace Quanta
 		const Math::Pose start(path.origin, rotation);
 		const Math::Vector3 translation = path.distance * path.direction;
 
+		RefreshSoftbodyCollidersForQueries();
 		broadPhase.SweepBox(shape.ComputeBounds(start), path.direction, path.distance, [&](ColliderHandle c, float& maxDistance)
 			{
 				const Collider& col = colliders.colliders[c];
@@ -110,6 +112,7 @@ namespace Quanta
 	{
 		Validate(shape, worldPose);
 
+		RefreshSoftbodyCollidersForQueries();
 		broadPhase.Query(shape.ComputeBounds(worldPose), [&](ColliderHandle c)
 			{
 				// TODO: Store collider information within the broad phase so that we avoid dual search in arrays.

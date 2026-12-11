@@ -660,10 +660,12 @@ namespace Quanta
 
 	// --- Trigger elements ---
 	template <typename F>
-	void PhysicsWorld::ForEachTriggerElement(const ColliderHandle trigger, const ColliderHandle visitor, F&& f) const
+	void PhysicsWorld::ForEachTriggerElement(const ColliderHandle trigger, const ColliderHandle visitor, F&& f)
 	{
 		if (trigger == visitor || !colliders.ColliderExists(trigger) || !colliders.ColliderExists(visitor))
 			return;
+
+		RefreshSoftbodyCollidersForQueries();
 
 		const Collider& t = colliders.colliders[trigger];
 		const Collider& v = colliders.colliders[visitor];
@@ -698,14 +700,14 @@ namespace Quanta
 		}
 	}
 
-	int PhysicsWorld::GetTriggerElementCount(const ColliderHandle trigger, const ColliderHandle visitor) const
+	int PhysicsWorld::GetTriggerElementCount(const ColliderHandle trigger, const ColliderHandle visitor)
 	{
 		int count = 0;
 		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement&) { count++; return true; });
 		return count;
 	}
 
-	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, TriggerElement* outElements, const int capacity) const
+	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, TriggerElement* outElements, const int capacity)
 	{
 		QT_ASSERT(capacity >= 0 && (outElements != nullptr || capacity == 0), "The output needs room for 'capacity' elements");
 
@@ -721,7 +723,7 @@ namespace Quanta
 		return count;
 	}
 
-	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements) const
+	int PhysicsWorld::GetTriggerElements(const ColliderHandle trigger, const ColliderHandle visitor, std::vector<TriggerElement>& outElements)
 	{
 		const size_t startSize = outElements.size();
 		ForEachTriggerElement(trigger, visitor, [&](const TriggerElement& e) { outElements.push_back(e); return true; });
@@ -1465,6 +1467,15 @@ namespace Quanta
 		default:
 			break;
 		}
+	}
+	
+	void PhysicsWorld::RefreshSoftbodyCollidersForQueries()
+	{
+		if (softbodies.dirtyColliders.empty())
+			return;
+
+		// The same refresh the next step would do, with the last step's time for the sweep.
+		colliders.RefreshDirtySoftbodyColliders(softbodies, shapes, broadPhase, options.broadPhaseMargin, options.softSpeculativeDistance, lastTimeStep);
 	}
 
 	// ------ Sleeping -------
