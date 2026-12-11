@@ -11,8 +11,8 @@ The samples are built when %Quanta is the top-level project, or when `QUANTA_BUI
 They download raylib and Dear ImGui with CMake's FetchContent, so the first configure needs an internet connection.
 
 ```
-git clone --recursive https://github.com/MichalisTamiolakis/QuantaCPP.git
-cd QuantaCPP
+git clone --recursive https://github.com/mtamiolakis/QuantaPhysics.git
+cd QuantaPhysics
 cmake -B build
 cmake --build build --config Release
 ```
