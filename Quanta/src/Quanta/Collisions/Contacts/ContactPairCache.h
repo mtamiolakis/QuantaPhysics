@@ -657,8 +657,9 @@ namespace Quanta
 			return { contactEvents.begin, contactEvents.end };
 		}
 	
-		// Removes all pairs involving the given collider
-		void RemovePairsOf(ColliderHandle collider, ContactConstraintCollection& contactCollection)
+		// Removes all pairs involving the given collider. onRemoved(pair) is called after each pair is gone.
+		template <typename OnRemoved>
+		void RemovePairsOf(ColliderHandle collider, ContactConstraintCollection& contactCollection, OnRemoved&& onRemoved)
 		{
 			// Collected first: erasing from the map while walking it would invalidate the walk.
 			pairsToRemove.clear();
@@ -682,6 +683,8 @@ namespace Quanta
 
 				// By handle: works whichever set the contact is in.
 				contactCollection.Remove(handle);
+
+				onRemoved(pair);
 			}
 		}
 

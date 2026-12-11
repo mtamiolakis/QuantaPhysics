@@ -815,29 +815,7 @@ namespace Quanta
 	{
 		QT_ASSERT(softbodies.SoftbodyExists(handle), "Removing a softbody that doesn't exist");
 
-		// Before removing the body, remove all attached joints, if any.
-		std::vector<JointHandle> attachedJoints = softbodies.GetAttachedJoints(handle);
-
-		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
-		{
-			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
-		}
-
-		// Remove body colliders if any.
-		std::vector<ColliderHandle> attachedColliders = softbodies.GetAttachedColliders(handle);
-		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
-		{
-			const ColliderHandle col = attachedColliders[c];
-
-			// Remove from triggers
-			triggers.OnColliderRemoved(col);
-
-			// Remove contacts
-			contactCache.RemovePairsOf(col, contactConstraints);
-
-			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
-		}
+		RemoveAttachedJointsAndColliders(softbodies.GetAttachedJoints(handle), softbodies.GetAttachedColliders(handle));
 
 		// Wake island
 		MarkToWake(handle);
@@ -881,35 +859,36 @@ namespace Quanta
 	{
 		QT_ASSERT(rigidbodies.RigidbodyExists(handle), "Removing a rigidbody that doesn't exist");
 
-		// Before removing the body, remove all attached joints, if any.
-		std::vector<JointHandle> attachedJoints = rigidbodies.GetAttachedJoints(handle);
-
-		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
-		{
-			if (joints.JointExists(attachedJoints[j])) // Double check that joint exist before removing.
-				joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
-		}
-
-		// Remove body colliders if any.
-		std::vector<ColliderHandle> attachedColliders = rigidbodies.GetAttachedColliders(handle);
-		for (int c = attachedColliders.size() - 1; c >= 0; c--)
-		{
-			const ColliderHandle col = attachedColliders[c];
-
-			// Remove from triggers
-			triggers.OnColliderRemoved(col);
-
-			// Remove contacts
-			contactCache.RemovePairsOf(col, contactConstraints);
-
-			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
-		}
+		RemoveAttachedJointsAndColliders(rigidbodies.GetAttachedJoints(handle), rigidbodies.GetAttachedColliders(handle));
 
 		// Wake island
 		MarkToWake(handle);
 
 		// Remove the body itself.
 		rigidbodies.Remove(handle);
+	}
+
+	void PhysicsWorld::RemoveAttachedJointsAndColliders(std::vector<JointHandle> attachedJoints, std::vector<ColliderHandle> attachedColliders)
+	{
+		// Copies: removing edits the body's own lists. From the back, so the lists shrink without shifting.
+		for (int j = (int)attachedJoints.size() - 1; j >= 0; j--)
+		{
+			// Skip a joint that is already gone.
+			if (!joints.JointExists(attachedJoints[j]))
+				continue;
+
+			MarkJointBodiesToWake(attachedJoints[j]);
+			joints.Remove(attachedJoints[j], softbodies, rigidbodies, collisionFilter);
+		}
+
+		for (int c = (int)attachedColliders.size() - 1; c >= 0; c--)
+		{
+			const ColliderHandle col = attachedColliders[c];
+
+			triggers.OnColliderRemoved(col);
+			RemoveContactsOf(col);
+			colliders.Remove(col, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
+		}
 	}
 
 	bool PhysicsWorld::RigidbodyExists(const RigidbodyHandle handle) const
@@ -1035,8 +1014,7 @@ namespace Quanta
 	{
 		QT_ASSERT(joints.JointExists(handle), "Removing a joint that doesn't exist");
 
-		// Wake the island of the joint's bodies.
-		MarkToWake(joints.GetFirstOwner(handle));
+		MarkJointBodiesToWake(handle);
 
 		// Before the removal: its own EnableJointCollisions then finds nothing left to undo.
 		OwnerHandle ownerA, ownerB;
@@ -1322,7 +1300,7 @@ namespace Quanta
 
 		// Remove contacts
 		if (!isTrigger)
-			contactCache.RemovePairsOf(handle, contactConstraints);
+			RemoveContactsOf(handle);
 
 		colliders.Remove(handle, shapes, rigidbodies, softbodies, broadPhase, collisionFilter);
 
@@ -1384,7 +1362,16 @@ namespace Quanta
 	void PhysicsWorld::RemoveContactsOf(const RigidbodyHandle body)
 	{
 		for (const ColliderHandle collider : rigidbodies.GetAttachedColliders(body))
-			contactCache.RemovePairsOf(collider, contactConstraints);
+			RemoveContactsOf(collider);
+	}
+
+	void PhysicsWorld::RemoveContactsOf(const ColliderHandle collider)
+	{
+		contactCache.RemovePairsOf(collider, contactConstraints, [&](const ColliderPair& pair)
+			{
+				const ColliderHandle other = pair.First() == collider ? pair.Second() : pair.First();
+				MarkToWake(colliders.GetInternalCollider(other).owner);
+			});
 	}
 
 	ColliderHandle PhysicsWorld::FindShapeOwner(const ShapeHandle shape)
@@ -1533,6 +1520,12 @@ namespace Quanta
 			MarkToWake(RigidbodyHandle(handle.GetOwnerHandle()));
 		else if (handle.GetOwnerType() == OwnerType::Softbody)
 			MarkToWake(SoftbodyHandle(handle.GetOwnerHandle()));
+	}
+
+	void PhysicsWorld::MarkJointBodiesToWake(JointHandle handle)
+	{
+		MarkToWake(joints.GetFirstOwner(handle));
+		MarkToWake(joints.GetSecondOwner(handle));
 	}
 
 	void PhysicsWorld::MarkToWakeAroundCollider(ColliderHandle handle)

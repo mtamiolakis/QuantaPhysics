@@ -577,6 +577,27 @@ namespace Quanta
 			}
 		}
 
+		// The body at the second end of a joint. A None owner when that end is the world.
+		OwnerHandle GetSecondOwner(const JointHandle handle)
+		{
+			// Packing an invalid handle would corrupt the owner type bits.
+			const auto rigidOwner = [](const RigidbodyHandle body) { return body.IsValid() ? OwnerHandle(body) : OwnerHandle(); };
+
+			const JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+
+			switch (memLoc.GetJointType())
+			{
+			case (int)JointType::DistanceRigidRigid:       return rigidOwner(GetInternalJoint<DistanceJoint_RigidRigid>(handle).bodyB);
+			case (int)JointType::DistanceParticleRigid:    return rigidOwner(GetInternalJoint<DistanceJoint_ParticleRigid>(handle).body);
+			case (int)JointType::DistanceParticleParticle: return OwnerHandle(GetInternalJoint<DistanceJoint_ParticleParticle>(handle).softbodyB);
+			case (int)JointType::FixedJoint:               return rigidOwner(GetInternalJoint<FixedJoint>(handle).bodyB);
+			case (int)JointType::BallJoint:                return rigidOwner(GetInternalJoint<BallJoint>(handle).bodyB);
+			case (int)JointType::HingeJoint:               return rigidOwner(GetInternalJoint<HingeJoint>(handle).bodyB);
+			case (int)JointType::SliderJoint:              return rigidOwner(GetInternalJoint<SliderJoint>(handle).bodyB);
+			default:                                       return OwnerHandle();
+			}
+		}
+
 		void MoveToSet(const JointHandle handle, const int toSetIndex)
 		{
 			JointMemoryLocation& location = handleToMemoryLocation[handle];
