@@ -30,7 +30,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 2.5f, 5.0f };
 		Application::context.cameraView.target = { 0.0f, 0.8f, 0.0f };
 
-
+		// The trigger: a static box collider around the origin, half below the floor. staticColliders[0].
 		Quanta::ShapeHandle triggerShape = physicsWorld.AddBoxShape(Quanta::BoxDescription(2.0f, 2.0f, 2.0f));
 		ColliderHandle triggerCol = physicsWorld.AddCollider(ColliderDescription(triggerShape, qm::Pose::Identity()));
 		ColliderRef triggerColRef = physicsWorld.GetColliderRef(triggerCol);
@@ -61,10 +61,7 @@ namespace QuantaRenderer::Demos
 
 		Utilities::SkinnedSoftbody softbody;
 		if (Utilities::SpawnSkinnedSoftbody(physicsWorld, kSoftbodyPath, kSoftbodyMeshPath, .5f, 1.0f, qm::Pose({ 0.0f, 1.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, softbody))
-		{
 			softbodies.push_back(softbody);
-			physicsWorld.GetColliderRef(physicsWorld.GetSoftbodyRef(softbody.body).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
-		}
 	}
 
 	void TriggerEventsDemo::SpawnCloth()
@@ -78,24 +75,21 @@ namespace QuantaRenderer::Demos
 		options.collider = Utilities::ClothCollider::Particles;
 
 		if (Utilities::SpawnSkinnedCloth(physicsWorld, kClothPath, kClothMeshPath, 1.0f, qm::Pose({ 0.0f, 2.0f, 0.0f }, qm::Quaternion::Identity()), ::ORANGE, cloth, options))
-		{
-			physicsWorld.GetColliderRef(cloth.collider).SetContactEventsEnabled(true);
 			cloths.push_back(cloth);
-		}
 	}
 
 	void TriggerEventsDemo::SpawnRigidbody()
 	{
 		using namespace Quanta;
 
-		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
-		physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
-		physicsWorld.GetColliderRef(physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
+		const RigidbodyRef capsule = physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f));
+		capsule.SetMass(.5f);
+		rigidbodies.push_back(capsule);
 	}
 
 	void TriggerEventsDemo::PostStep(float)
 	{
-		// Store contact events
+		// Trigger events are always reported: keep the pairs that are inside, from their begin to their end.
 		const Quanta::TriggerEvents events = physicsWorld.GetTriggerEvents();
 		for (const Quanta::TriggerBeginEvent& e : events.begin)
 			triggering.insert(Quanta::ColliderPair(e.GetTrigger(), e.GetVisitor()));
@@ -103,15 +97,11 @@ namespace QuantaRenderer::Demos
 			triggering.erase(Quanta::ColliderPair(e.GetTrigger(), e.GetVisitor()));
 	}
 
-	void TriggerEventsDemo::Submit(RenderList& list)
+	void TriggerEventsDemo::SubmitDemo(RenderList& list)
 	{
-		bool first = true;
-		for (auto& col : staticColliders)
-		{
-			SubmitColliderShape(list, col.GetHandle(), first ? Fade(GREEN, 0.3f) : GRAY);
-
-			first = false;
-		}
+		// The trigger see-through, the floor gray.
+		for (size_t i = 0; i < staticColliders.size(); i++)
+			SubmitColliderShape(list, staticColliders[i].GetHandle(), i == 0 ? Fade(GREEN, 0.3f) : GRAY);
 
 		int rigidbodiesInTrigger = 0;
 
@@ -132,16 +122,15 @@ namespace QuantaRenderer::Demos
 		}
 
 		int softbodiesInTrigger = 0;
-		// Change skined meshes colors and update
 		for (auto& sb : softbodies)
 		{
-			sb.color = ORANGE;
+			sb.color = ::ORANGE;
 			for (auto& col : physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders())
 			{
 				if (IsInTrigger(staticColliders[0].GetHandle(), col))
 				{
 					softbodiesInTrigger++;
-					sb.color = DARKGREEN;
+					sb.color = ::DARKGREEN;
 					break;
 				}
 			}
@@ -150,33 +139,33 @@ namespace QuantaRenderer::Demos
 		}
 
 		int clothsInTrigger = 0;
-		// Change skined meshes colors and update
-		for (auto& sb : cloths)
+		for (auto& cloth : cloths)
 		{
-			sb.color = ORANGE;
-			for (auto& col : physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders())
+			cloth.color = ::ORANGE;
+			for (auto& col : physicsWorld.GetSoftbodyRef(cloth.body).GetAttachedColliders())
 			{
 				if (IsInTrigger(staticColliders[0].GetHandle(), col))
 				{
 					clothsInTrigger++;
-					sb.color = DARKGREEN;
+					cloth.color = ::DARKGREEN;
 					break;
 				}
 			}
 
-			Utilities::SubmitSkinned(sb, physicsWorld, list, true);
+			Utilities::SubmitSkinned(cloth, physicsWorld, list, true);
 		}
 
 		qm::Vector3 labelPos = staticColliders[0].GetWorldPose().position;
-		std::string labelString(TextFormat("Inside: \nRigidbodies: %d\nSoftbodies: %d\n Cloths: %d", rigidbodiesInTrigger, softbodiesInTrigger, clothsInTrigger));
+		std::string labelString(TextFormat("Inside:\nRigidbodies: %d\nSoftbodies: %d\nCloths: %d", rigidbodiesInTrigger, softbodiesInTrigger, clothsInTrigger));
 		labelPos.y += 2.0f;
-		SubmitLabel(list, labelPos,labelString, YELLOW);
-
+		SubmitLabel(list, labelPos, labelString, ::YELLOW);
 	}
 
 	void TriggerEventsDemo::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("With a transparent green color is a trigger collider. Bodies entering the trigger appear on the label on top of it and are colored red.");
+		ImGui::TextWrapped("The see-through green box is a trigger: it reports what enters and leaves it, without pushing anything. "
+			"A rigid capsule, a softbody and a cloth fall through it. Each turns dark green while inside, and the label above counts them.");
+		ImGui::TextWrapped("Grab them and drag them in and out.");
 	}
 }

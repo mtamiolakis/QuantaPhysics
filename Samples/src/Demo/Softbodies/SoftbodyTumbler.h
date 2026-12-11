@@ -21,7 +21,7 @@ namespace QuantaRenderer::Demos
 		~SoftbodyTumbler();
 
 		void PreStep(float dt) override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;
 

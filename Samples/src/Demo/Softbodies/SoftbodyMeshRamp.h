@@ -16,7 +16,7 @@ namespace QuantaRenderer::Demos
 		SoftbodyMeshRamp();
 		~SoftbodyMeshRamp();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
@@ -30,7 +30,6 @@ namespace QuantaRenderer::Demos
 			Model model;
 		};
 
-		Model rampModel = {};
 		Quanta::ShapeHandle rampShape = {};
 		Quanta::ColliderHandle ramp;
 

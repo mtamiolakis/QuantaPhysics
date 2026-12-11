@@ -6,10 +6,10 @@ namespace QuantaRenderer::Demos
 {
 	namespace
 	{
-		// The box size used for pyramids.
+		// Each box: wide and deep, half as tall.
 		const Quanta::Math::Vector3 kPyramidBoxSize(1.0f, 0.5f, 1.0f);
 
-		// The width&length of the floor box
+		// Width and length of the floor.
 		constexpr float kFloorSize = 100.0f;
 	}
 
@@ -18,7 +18,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// Where the camera starts: beside the row.
+		// Where the camera starts.
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
@@ -32,7 +32,7 @@ namespace QuantaRenderer::Demos
 		SpawnPyramid(Math::Pose(Math::Vector3::Zero(), Math::Quaternion::Identity()), 50);
 	}
 
-	void Pyramid::Submit(RenderList& list)
+	void Pyramid::SubmitDemo(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);
@@ -42,6 +42,12 @@ namespace QuantaRenderer::Demos
 		{
 			SubmitRigidbodyColliderShapes(list, boxes[i], ORANGE);
 		}
+	}
+
+	void Pyramid::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("A pyramid of 1275 boxes, 50 at the base, solved with 12 substeps. It stands still under its own weight, without sliding apart.");
 	}
 
 	void Pyramid::SpawnPyramid(const Quanta::Math::Pose& spawnPose, int baseSize)

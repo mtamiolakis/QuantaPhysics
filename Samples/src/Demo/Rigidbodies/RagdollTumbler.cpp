@@ -12,7 +12,7 @@ namespace QuantaRenderer::Demos
 		namespace qm = Quanta::Math;
 
 		constexpr float kFloorSize = 30.0f;
-		constexpr float kPi = 3.14159265358979323846f;
+		constexpr float kPi = qm::kPi;
 
 		// ---- The drum: its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 10.0f, 0.0f);
@@ -198,7 +198,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void RagdollTumbler::Submit(RenderList& list)
+	void RagdollTumbler::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -220,9 +220,7 @@ namespace QuantaRenderer::Demos
 			"hinged to the world about its axis and spun by the hinge's velocity motor. "
 			"The orange lifters carry the ragdolls up until they tumble back down. The front of the drum is a collider too, but isn't drawn.");
 		ImGui::TextWrapped("A benchmark: choose how many ragdolls, press Spawn, and they're fed in at the top of the drum a few at a time "
-			"until there are that many. The step time is shown under Benchmark.");
-
-		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
+			"until there are that many. The step time is in the menu bar.");
 	}
 
 	void RagdollTumbler::DrawDemoGUI()

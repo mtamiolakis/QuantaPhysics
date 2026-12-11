@@ -86,7 +86,7 @@ namespace QuantaRenderer::Demos
 			flippedBodies.push_back(Utilities::SpawnCube(&physicsWorld, qm::Pose(qm::Vector3(-0.8f + 0.8f * i, 0.2f, 0.0f), qm::Quaternion::Identity()), qm::Vector3(0.4f, 0.4f, 0.4f)));
 	}
 
-	void Planetoids::Submit(RenderList& list)
+	void Planetoids::SubmitDemo(RenderList& list)
 	{
 		bool first = true;
 		for (const auto col : staticColliders)
@@ -117,12 +117,12 @@ namespace QuantaRenderer::Demos
 		{
 			const Quanta::FieldRegion region = planet.field.GetRegion();
 			const qm::Vector3& c = region.GetPose().position;
-			DrawSphereWires({ c.x, c.y, c.z }, region.GetRadius(), 8, 12, Fade(SKYBLUE, 0.3f));
+			DrawSphereWires(ToRaylib(c), region.GetRadius(), 8, 12, Fade(SKYBLUE, 0.3f));
 		}
 
 		const qm::Vector3& c = flipRoom.GetPose().position;
 		const qm::Vector3 size = flipRoom.GetExtents();
-		DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, Fade(ORANGE, 0.5f));
+		DrawCubeWires(ToRaylib(c), size.x, size.y, size.z, Fade(ORANGE, 0.5f));
 	}
 
 	void Planetoids::DrawDescription()

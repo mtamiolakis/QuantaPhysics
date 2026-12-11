@@ -58,7 +58,7 @@ namespace QuantaRenderer::Demos
 
 		const qm::Pose flagPose(poleBase + qm::Vector3(1.0f, 2.6f, 0.0f), kStandUp);
 		Utilities::SkinnedClothOptions flagOptions;
-		flagOptions.pinDirection = qm::Vector3(-1.0f, 0.0f, 0.0f);
+		flagOptions.pinDirections = { qm::Vector3(-1.0f, 0.0f, 0.0f) };
 		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLow.glb", "./resources/Cloth.glb", 0.3f, flagPose, RED, flag, flagOptions);
 	}
 
@@ -103,7 +103,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void Fluids::Submit(RenderList& list)
+	void Fluids::SubmitDemo(RenderList& list)
 	{
 		bool first = true;
 		for (const auto col : staticColliders)
@@ -131,13 +131,13 @@ namespace QuantaRenderer::Demos
 		{
 			const qm::Vector3& c = region->GetPose().position;
 			const qm::Vector3 size = region->GetExtents();
-			DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, region == &tunnel ? SKYBLUE : BLUE);
+			DrawCubeWires(ToRaylib(c), size.x, size.y, size.z, region == &tunnel ? SKYBLUE : BLUE);
 		}
 
 		// The water: drawn after the lit scene, so what's inside shows through it and it casts no shadow.
 		const qm::Vector3& c = pool.GetPose().position;
 		const qm::Vector3 size = pool.GetExtents();
-		DrawCube({ c.x, c.y, c.z }, size.x, size.y, size.z, Color{ 40, 120, 220, 80 });
+		DrawCube(ToRaylib(c), size.x, size.y, size.z, Color{ 40, 120, 220, 80 });
 	}
 
 	void Fluids::DrawDescription()

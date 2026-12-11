@@ -29,7 +29,7 @@ namespace QuantaRenderer::Demos
 
 		// A curtain hanging from its top edge.
 		Utilities::SkinnedClothOptions curtainOptions;
-		curtainOptions.pinDirection = qm::Vector3(0.0f, 1.0f, 0.0f);
+		curtainOptions.pinDirections = { qm::Vector3(0.0f, 1.0f, 0.0f) };
 		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLargeLow.glb", "./resources/ClothLarge.glb", 1.0f,
 			qm::Pose(qm::Vector3(2.0f, 2.5f, 0.0f), kStandUp), SKYBLUE, curtain, curtainOptions);
 
@@ -109,7 +109,7 @@ namespace QuantaRenderer::Demos
 		return true;
 	}
 
-	void Demolition::Submit(RenderList& list)
+	void Demolition::SubmitDemo(RenderList& list)
 	{
 		for (const auto col : staticColliders)
 			SubmitColliderShape(list, col, GRAY);
@@ -119,7 +119,7 @@ namespace QuantaRenderer::Demos
 
 		for (const Bomb& bomb : bombs)
 		{
-			// Dark grey when fired, red as the fuse runs out.
+			// Dark gray when fired, red as the fuse runs out.
 			const float left = std::clamp(bomb.fuse / fuseTime, 0.0f, 1.0f);
 			const float blink = 0.5f + 0.5f * std::sin(40.0f * (1.0f - left) * (1.0f - left));
 			const float t = (1.0f - left) * blink;

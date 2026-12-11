@@ -1,21 +1,19 @@
 #pragma once
 
 #include <Demo/PhysicsDemo.h>
+#include <Demo/Common/SkinnedSoftbody.h>
 #include <Quanta.h>
-
-#include <Quanta/Utilities/TetrahedralMeshEmbedding.h>
 
 namespace QuantaRenderer::Demos
 {
-	// Cube Stacking, showcasing contact stability.
+	// A softbody simulated as a coarse tetrahedral mesh and drawn with a detailed surface mesh bound to its tetrahedra.
 	class MeshBinding : public PhysicsDemo
 	{
 	public:
 		MeshBinding();
-
 		~MeshBinding();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 
 		void DrawDescription() override;
 
@@ -25,15 +23,9 @@ namespace QuantaRenderer::Demos
 
 	private:
 		Quanta::ColliderHandle floor;
-
-		Quanta::SoftbodyHandle softbody;
-
-		Model surfaceMeshModel;
+		Utilities::SkinnedSoftbody softbody;
 
 		bool showRenderMesh = true;
 		bool showSimulationMesh = false;
-
-		std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> embeddings; // One per mesh
 	};
-
 }

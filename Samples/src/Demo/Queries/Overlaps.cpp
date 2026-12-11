@@ -33,7 +33,6 @@ namespace QuantaRenderer::Demos
 		constexpr float kBallMass = 1.0f;
 
 		constexpr float kRingRadius = 4.0f;
-		constexpr float kFloorSize = 16.0f;
 
 		// The probe's path: a Lissajous curve that crosses the ring, the ball and the floor's surface.
 		constexpr float kPathRadius = 4.8f;
@@ -47,11 +46,6 @@ namespace QuantaRenderer::Demos
 		const Color kSceneColor = RAYWHITE;
 		const Color kTriggerColor = MAGENTA;
 		const Color kHitColor = RED;
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 
 		const char* ShapeName(Quanta::ShapeType type)
 		{
@@ -107,7 +101,7 @@ namespace QuantaRenderer::Demos
 		// A ring of eight shapes around the ball, alternating types.
 		for (int i = 0; i < 8; i++)
 		{
-			const float angle = 2.0f * 3.14159265f * i / 8.0f;
+			const float angle = 2.0f * qm::kPi * i / 8.0f;
 			const Math::Vector3 position(kRingRadius * std::cos(angle), 1.2f + 0.4f * (i % 2), kRingRadius * std::sin(angle));
 			const Math::Vector3 euler(15.0f * i, 40.0f * i, 25.0f * (i % 3));
 
@@ -127,40 +121,9 @@ namespace QuantaRenderer::Demos
 
 	void Overlaps::SpawnFloor()
 	{
-		using namespace Quanta;
-		namespace qm = Quanta::Math;
-
-		Model floorModel = LoadModel(kFloorPath);
-
-
-		TriangleMeshDescription desc;
-
-		for (int m = 0; m < floorModel.meshCount; m++)
-		{
-			Mesh& mesh = floorModel.meshes[m];
-
-			const uint32_t first = (uint32_t)desc.vertices.size();
-
-			for (int v = 0; v < mesh.vertexCount; v++)
-			{
-				desc.vertices.push_back(kFloorScale * qm::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
-			}
-
-			for (int i = 0; i < 3 * mesh.triangleCount; i++)
-			{
-				desc.indices.push_back(first + (mesh.indices != nullptr ? (uint32_t)mesh.indices[i] : (uint32_t)i));
-			}
-
-			desc.activeEdgeAngle = 10.0f * qm::kDegToRad;
-
-			desc.Weld();
-		}
-
-		UnloadModel(floorModel);
-
-		const ShapeHandle handle = physicsWorld.AddTriangleMeshShape(desc);
-		const Math::Pose pose(kFloorPos, qm::Quaternion::Identity());
-		sceneColliders.push_back({ physicsWorld.AddCollider(ColliderDescription(handle, pose, 0, 0, false)), false, kFloorColor });
+		const Quanta::ColliderHandle floor = Utilities::SpawnTriangleMesh(&physicsWorld, kFloorPath, kFloorScale, kFloorPos);
+		if (floor.IsValid())
+			sceneColliders.push_back({ floor, false, kFloorColor });
 	}
 
 	bool Overlaps::LoadBall()
@@ -332,7 +295,7 @@ namespace QuantaRenderer::Demos
 		return std::find(hits.begin(), hits.end(), handle) != hits.end();
 	}
 
-	void Overlaps::Submit(RenderList& list)
+	void Overlaps::SubmitDemo(RenderList& list)
 	{
 		// Query here, so the colors match the bodies as they're drawn this frame.
 		RunQueries();
@@ -342,7 +305,6 @@ namespace QuantaRenderer::Demos
 			SubmitColliderShape(list, collider.handle, IsHit(collider.handle) ? kHitColor : collider.defaultColor);
 		}
 
-		// The ball is drawn as a wireframe in DrawDebug.
 		if (ballLoaded)
 		{
 			SubmitColliderShape(list, ballCollider, IsHit(ballCollider) ? kHitColor : SKYBLUE);
@@ -391,6 +353,14 @@ namespace QuantaRenderer::Demos
 	void Overlaps::DrawDemoDebug()
 	{
 		DrawProbe(hits.empty() ? LIME : kHitColor);
+	}
+
+	void Overlaps::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("A probe shape moves through a ring of static shapes, a trigger, a terrain mesh and a floating soft ball. "
+			"The world overlap query returns every collider it overlaps, and those turn red. "
+			"The ball's own query returns the particles inside the probe, marked yellow.");
 	}
 
 	void Overlaps::DrawDemoGUI()
@@ -504,6 +474,6 @@ namespace QuantaRenderer::Demos
 		ImGui::Text("Query time: %.1f us", queryMicroseconds);
 
 		ImGui::Spacing();
-		ImGui::TextDisabled("Red: overlapped by the probe. Yellow dots: particles inside it. Purple: Trigger Collider");
+		ImGui::TextDisabled("Red: overlapped by the probe. Yellow dots: particles inside it. Magenta: a trigger collider.");
 	}
 }

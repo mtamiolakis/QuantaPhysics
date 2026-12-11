@@ -77,7 +77,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void AxisLocks::Submit(RenderList& list)
+	void AxisLocks::SubmitDemo(RenderList& list)
 	{
 		for (const Quanta::ColliderHandle collider : statics)
 			SubmitColliderShape(list, collider, GRAY);
@@ -93,5 +93,12 @@ namespace QuantaRenderer::Demos
 			position.y += 1.0f;
 			SubmitLabel(list, position, shelfLabels[i], WHITE);
 		}
+	}
+
+	void AxisLocks::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("Left: a bucket of shapes locked to the XY plane, as in a 2D game: they move only along x and y and turn only about z.");
+		ImGui::TextWrapped("Right: one box per motion lock, and a free one (blue) to compare. Grab them to feel what each lock holds.");
 	}
 }
