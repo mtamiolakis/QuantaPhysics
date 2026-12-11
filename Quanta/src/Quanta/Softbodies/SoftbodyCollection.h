@@ -29,6 +29,9 @@ namespace Quanta {
 
 		std::vector<SoftbodySet> bodySets;
 
+		// Bodies whose colliders need refreshing before the next query or step
+		std::vector<SoftbodyHandle> dirtyColliders;
+
 		SoftbodyCollection(int expectedBodyCount);
 
 		SoftbodySet& GetActiveSet();
@@ -68,10 +71,15 @@ namespace Quanta {
 
 		bool IsSoftbodySleepCandidate(const SoftbodyHandle handle) const;
 
-		// Marks the body's colliders dirty so that their bounds are recomputed before the next step starts.
+		// Marks the body's colliders dirty so that their bounds are recomputed before the next query or step
 		void MarkCollidersDirty(const SoftbodyHandle handle)
 		{
-			GetInternalSoftbody(handle).collidersDirty = true;
+			Softbody& body = GetInternalSoftbody(handle);
+			if (body.collidersDirty)
+				return;
+
+			body.collidersDirty = true;
+			dirtyColliders.push_back(handle);
 		}
 
 		// Applies pending material changes to the awake bodies, and calls onChanged(handle) for each body changed.
