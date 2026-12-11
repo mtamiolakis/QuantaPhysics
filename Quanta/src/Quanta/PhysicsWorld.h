@@ -1233,6 +1233,13 @@ namespace Quanta
 		// They will be regenerated at next time step if the object still collides.
 		void RemoveContactsOf(const RigidbodyHandle body);
 
+		// Removes the collider's contacts and wakes the bodies it touched, which restarts their sleep timers.
+		// Otherwise a still body that loses its support would sleep in place while in mid-air.
+		void RemoveContactsOf(const ColliderHandle collider);
+
+		// Removes a body's joints and colliders, before the body itself is removed.
+		void RemoveAttachedJointsAndColliders(std::vector<JointHandle> attachedJoints, std::vector<ColliderHandle> attachedColliders);
+
 		// The collider that alone uses the shape. Invalid when the shape is shared or unused.
 		// Scans the colliders once if the owner isn't known (the shape went from shared to one user).
 		ColliderHandle FindShapeOwner(const ShapeHandle shape);
@@ -1330,6 +1337,9 @@ namespace Quanta
 		void MarkToWake(SoftbodyHandle handle);
 
 		void MarkToWake(OwnerHandle handle);
+
+		// Marks both bodies of a joint. The world end is ignored.
+		void MarkJointBodiesToWake(JointHandle handle);
 
 		// Marks all bodies overlapping the given collider's bounds.
 		void MarkToWakeAroundCollider(ColliderHandle handle);
