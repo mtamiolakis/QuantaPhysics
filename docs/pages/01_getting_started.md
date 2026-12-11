@@ -17,7 +17,7 @@ include(FetchContent)
 
 FetchContent_Declare(
     Quanta
-    GIT_REPOSITORY https://github.com/MichalisTamiolakis/QuantaCPP.git
+    GIT_REPOSITORY https://github.com/mtamiolakis/QuantaPhysics.git
     GIT_TAG        v0.9.0
     GIT_SHALLOW    TRUE
 )

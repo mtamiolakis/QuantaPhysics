@@ -26,7 +26,7 @@ include(FetchContent)
 
 FetchContent_Declare(
     Quanta
-    GIT_REPOSITORY https://github.com/MichalisTamiolakis/QuantaCPP.git
+    GIT_REPOSITORY https://github.com/mtamiolakis/QuantaPhysics.git
     GIT_TAG        v0.9.0
     GIT_SHALLOW    TRUE
 )
@@ -64,7 +64,7 @@ int main()
 ```
 
 Requirements: a C++17 compiler, CMake 3.25 or newer, and an x64 CPU with AVX2 (set `QUANTA_SIMD` to `sse4` or `scalar` for older CPUs).
-Refer to the [getting started guide](https://michalistamiolakis.github.io/QuantaCPP/getting_started.html) for build options and a step-by-step guide.
+Refer to the [getting started guide](https://mtamiolakis.github.io/QuantaPhysics/getting_started.html) for build options and a step-by-step guide.
 
 ## Samples
 
@@ -72,19 +72,19 @@ The samples app has over 30 interactive demos, from stacking and ragdolls to clo
 Build it from a clone of this repository:
 
 ```
-git clone https://github.com/MichalisTamiolakis/QuantaCPP.git
-cd QuantaCPP
+git clone https://github.com/mtamiolakis/QuantaPhysics.git
+cd QuantaPhysics
 cmake -B build
 cmake --build build --config Release
 ```
 
 Run `QuantaSamples` from the build folder. The first configure downloads raylib and Dear ImGui.
-See the [samples page](https://michalistamiolakis.github.io/QuantaCPP/samples.html) for the controls and some videos.
+See the [samples page](https://mtamiolakis.github.io/QuantaPhysics/samples.html) for the controls and some videos.
 
 ## Documentation
 
-- [Manual and API reference](https://michalistamiolakis.github.io/QuantaCPP/)
-- [Performance guidelines](https://michalistamiolakis.github.io/QuantaCPP/performance.html)
+- [Manual and API reference](https://mtamiolakis.github.io/QuantaPhysics/)
+- [Performance guidelines](https://mtamiolakis.github.io/QuantaPhysics/performance.html)
 
 ## Status
 
