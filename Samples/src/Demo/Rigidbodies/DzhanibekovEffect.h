@@ -6,13 +6,15 @@
 namespace QuantaRenderer::Demos
 {
 
-	// Cube Stacking, showcasing contact stability.
+	// A T-shaped body spinning in zero gravity, flipping over and back (the Dzhanibekov effect).
 	class DzhanibekovEffect : public PhysicsDemo
 	{
 	public:
 		DzhanibekovEffect();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		Quanta::ColliderHandle floor;

@@ -82,11 +82,6 @@ namespace QuantaRenderer::Demos
 		{
 			{ 230, 190, 150, 255 }, { 120, 170, 220, 255 }, { 220, 120, 120, 255 }, { 140, 200, 120, 255 }, { 220, 200, 100, 255 },
 		};
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	RigidJoints::RigidJoints()
@@ -394,7 +389,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void RigidJoints::Submit(RenderList& list)
+	void RigidJoints::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -466,7 +461,7 @@ namespace QuantaRenderer::Demos
 	void RigidJoints::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("Middle: one exhibition per joint type, each joining a dynamic body to a static kinematic holder (grey). "
+		ImGui::TextWrapped("Middle: one exhibition per joint type, each joining a dynamic body to a static kinematic holder (gray). "
 			"Distance: a box on a rod. Fixed: a beam welded level. Ball: an arm swinging into its cone and twist limits. "
 			"Hinge: a door swinging into its limits. Slider: a shaft sliding through a tilted port down to its limit.");
 		ImGui::TextWrapped("Left: a rope bridge of planks joined by slack distance joints, hanging between two kinematic concrete blocks, with a box dropped on it. "

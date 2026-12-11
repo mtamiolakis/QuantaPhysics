@@ -15,7 +15,6 @@ namespace QuantaRenderer::Demos
 		namespace qm = Quanta::Math;
 
 		constexpr float kFloorSize = 20.0f;
-		constexpr float kPi = 3.14159265358979323846f;
 
 		// ---- The bowl: four walls leaning out from a square on the floor ----
 		constexpr float kBowlBottom = 1.0f;          // the side of the floor square between the walls' lower edges
@@ -31,7 +30,7 @@ namespace QuantaRenderer::Demos
 			const char* name;
 			const char* tetMeshPath;
 			const char* surfaceMeshPath;
-			float scale;                  // the files are a few metres across: scaled to about 1 m
+			float scale;                  // the files are a few meters across: scaled to about 1 m
 			float mass;                   // kg
 			qm::Vector3 center;           // the middle of the mesh, in the file's frame (unscaled)
 			Color color;
@@ -57,11 +56,6 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3 kSpotSize(1.3f, 1.3f, 1.3f); // fits the largest type, turned any way
 
 		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
-
-		::Vector3 ToRaylibVector(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	SoftbodyBowl::SoftbodyBowl()
@@ -94,11 +88,11 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		const float angle = kWallAngle * kPi / 180.0f;
+		const float angle = kWallAngle * qm::kDegToRad;
 		const float c = std::cos(angle);
 		const float s = std::sin(angle);
 
-		// Wide enough to close the corners at the top; past the corners, each wall is hidden behind its neighbours.
+		// Wide enough to close the corners at the top; past the corners, each wall is hidden behind its neighbors.
 		const float wallWidth = kBowlBottom + 2.0f * kWallLength * c + 2.0f * kWallThickness;
 		const ShapeHandle wallShape = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(kWallLength, kWallThickness, wallWidth)));
 
@@ -221,7 +215,6 @@ namespace QuantaRenderer::Demos
 		instance.type = typeIndex;
 		instance.body = physicsWorld.AddSoftbody(type.desc, qm::Pose(origin, rotation));
 
-		const ShapeType shapeType = collisionType == 2 ? ShapeType::SoftbodyTriangles : ShapeType::SoftbodyParticles;
 		const float radius = contactRadius;
 
 		if (collisionType == 0)
@@ -232,7 +225,7 @@ namespace QuantaRenderer::Demos
 		{
 			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, type.build.surfaceParticles, radius));
 		}
-		else if (collisionType == 2)
+		else
 		{
 			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, type.build.shapeIndices, radius));
 		}
@@ -264,7 +257,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void SoftbodyBowl::Submit(RenderList& list)
+	void SoftbodyBowl::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -296,12 +289,10 @@ namespace QuantaRenderer::Demos
 	void SoftbodyBowl::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("A bowl of four static, inclined boxes, filled with softbodies: jellies, tori and balls. "
+		ImGui::TextWrapped("A bowl of four static, inclined boxes, filled with softbodies: pentapuses, tori and balls. "
 			"Each is simulated as a tetrahedral mesh and drawn with a surface mesh embedded in its tetrahedra.");
 		ImGui::TextWrapped("Choose the type, the collision type and how many, then press Spawn: they're dropped in from above "
-			"a few at a time until there are that many. The step time is shown under Benchmark.");
-
-		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
+			"a few at a time until there are that many. The step time is in the menu bar.");
 	}
 
 	void SoftbodyBowl::DrawDemoGUI()

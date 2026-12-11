@@ -15,7 +15,7 @@ namespace QuantaRenderer::Demos
 		namespace qm = Quanta::Math;
 
 		constexpr float kFloorSize = 30.0f;
-		constexpr float kPi = 3.14159265358979323846f;
+		constexpr float kPi = qm::kPi;
 
 		// ---- The drum: the ragdoll tumbler's, its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 5.0f, 0.0f);
@@ -39,7 +39,7 @@ namespace QuantaRenderer::Demos
 			const char* name;
 			const char* tetMeshPath;
 			const char* surfaceMeshPath;
-			float scale;                  // the files are a few metres across: scaled to about 1 m
+			float scale;                  // the files are a few meters across: scaled to about 1 m
 			float mass;                   // kg
 			qm::Vector3 center;           // the middle of the mesh, in the file's frame (unscaled)
 			Color color;
@@ -75,11 +75,6 @@ namespace QuantaRenderer::Demos
 		{
 			const float degrees = angle * 180.0f / kPi;
 			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, degrees - 90.0f));
-		}
-
-		::Vector3 ToRaylibVector(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
 		}
 	}
 
@@ -276,7 +271,6 @@ namespace QuantaRenderer::Demos
 		instance.type = typeIndex;
 		instance.body = physicsWorld.AddSoftbody(type.desc, qm::Pose(origin, rotation));
 
-		const ShapeType shapeType = collisionType == 0 || collisionType == 1 ? ShapeType::SoftbodyParticles : ShapeType::SoftbodyTriangles;
 		const float radius = contactRadius;
 
 		if (collisionType == 0)
@@ -319,7 +313,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void SoftbodyTumbler::Submit(RenderList& list)
+	void SoftbodyTumbler::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -356,8 +350,6 @@ namespace QuantaRenderer::Demos
 			"The orange lifters carry the softbodies up until they tumble back down. The front of the drum is a collider too, but isn't drawn.");
 		ImGui::TextWrapped("A benchmark: the softbodies keep moving, so a run measures many configurations rather than one settled pile. "
 			"Choose the type, the collision type and how many, then press Spawn: they're fed in at the top of the drum a few at a time.");
-
-		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
 	}
 
 	void SoftbodyTumbler::DrawDemoGUI()

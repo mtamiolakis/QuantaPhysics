@@ -16,27 +16,26 @@ namespace QuantaRenderer::Demos::Utilities
 	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::CapsuleDescription& desc) { return physicsWorld->AddCapsuleShape(desc); }
 	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::ConvexHullDescription& desc) { return physicsWorld->AddConvexHullShape(desc); }
 
-	// Adds a box as floor 
+	// A static box floor whose top face is at 'position'.
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer, Quanta::SurfaceMaterialHandle material)
 	{
-		// Static floor: a collider without a body.
+		// Static: a collider without a body.
 		const Quanta::ShapeHandle floorShape = physicsWorld->AddBoxShape(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
 
 		return physicsWorld->AddCollider(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight * 0.5f, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
 	}
 
-	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer)
 	{
 		return SpawnFloor(physicsWorld, position, width, length, layer, 0);
 	}
 
-	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length)
 	{
 		return SpawnFloor(physicsWorld, position, width, length, 0);
 	}
 
+	// Dynamic bodies of 1 kg with one collider: a box, a sphere or a capsule.
 	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		using namespace Quanta;
@@ -81,7 +80,6 @@ namespace QuantaRenderer::Demos::Utilities
 		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddSphereShape(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
-
 
 	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, int layer)
 	{
@@ -279,7 +277,7 @@ namespace QuantaRenderer::Demos::Utilities
 	}
 
 	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centered on 'origin' in x and z,
-	// rising from it in y. 'spacing' is the distance between neighbours' centers on each axis. 'center' is the collider's local position.
+	// rising from it in y. 'spacing' is the distance between neighbors' centers on each axis. 'center' is the collider's local position.
 	inline std::vector<Quanta::RigidbodyHandle> SpawnGrid(Quanta::PhysicsWorld* physicsWorld, Quanta::ShapeHandle shape, const Quanta::Math::Vector3& center,
 		const Quanta::Math::Vector3& origin, int countX, int countY, int countZ, const Quanta::Math::Vector3& spacing,
 		float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)

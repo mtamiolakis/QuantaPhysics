@@ -15,7 +15,8 @@ namespace QuantaRenderer::Demos
 		Raycasts();
 
 		void Update() override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
@@ -29,8 +30,6 @@ namespace QuantaRenderer::Demos
 			bool hit = false;
 			Quanta::RaycastResult result = {};
 		};
-
-		Quanta::ColliderHandle floor;
 
 		BodyType bodyType = BodyType::Rigid;
 

@@ -1,7 +1,6 @@
 #include "TerrainMesh.h"
 
 #include <Demo/Common/DemoUtilities.h>
-#include <Rendering/MeshUtilities.h>
 
 #include <imgui.h>
 #include <raylib.h>
@@ -16,13 +15,6 @@ namespace QuantaRenderer::Demos
 		constexpr const char* kTerrainPath = "./resources/Terrain.glb";
 
 		constexpr float kTerrainScale = 1.5f;
-
-		constexpr float kFloorSize = 80.0f;
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	TerrainMesh::TerrainMesh()
@@ -33,45 +25,21 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 35.0f, 50.0f };
 		Application::context.cameraView.target = { 0.0f, 0.0f, 0.0f };
 
-		terrainModel = LoadModel(kTerrainPath);
+		terrain = Utilities::SpawnTriangleMesh(&physicsWorld, kTerrainPath, kTerrainScale, qm::Vector3::Zero());
+		if (!terrain.IsValid())
+			return;
 
-		TriangleMeshDescription desc;
-
-		for (int m = 0; m < terrainModel.meshCount; m++)
-		{
-			Mesh& mesh = terrainModel.meshes[m];
-
-			const uint32_t first = (uint32_t)desc.vertices.size();
-
-			for (int v = 0; v < mesh.vertexCount; v++)
-			{
-				desc.vertices.push_back(kTerrainScale * qm::Vector3(mesh.vertices[3 * v], mesh.vertices[3 * v + 1], mesh.vertices[3 * v + 2]));
-			}
-
-			for (int i = 0; i < 3 * mesh.triangleCount; i++)
-			{
-				desc.indices.push_back(first + (mesh.indices != nullptr ? (uint32_t)mesh.indices[i] : (uint32_t)i));
-			}
-
-			desc.activeEdgeAngle = 10.0f * qm::kDegToRad;
-
-			desc.Weld();
-		}
-
-		terrainShape = physicsWorld.AddTriangleMeshShape(desc);
-		terrain = physicsWorld.AddCollider(ColliderDescription(terrainShape, qm::Pose::Identity()));
+		terrainShape = physicsWorld.GetColliderRef(terrain).GetShape();
 
 		DropSpheres();
-	}
-
-	TerrainMesh::~TerrainMesh()
-	{
-		UnloadModel(terrainModel);
 	}
 
 	void TerrainMesh::DropSpheres()
 	{
 		using namespace Quanta;
+
+		if (!terrainShape.IsValid())
+			return;
 
 		auto terrainShapeRef = physicsWorld.GetTriangleMeshShapeRef(terrainShape);
 		const qm::Vector3 min = terrainShapeRef.GetLocalBounds().min + qm::Vector3::FromNumber(5.0f);
@@ -110,12 +78,10 @@ namespace QuantaRenderer::Demos
 		spheres.clear();
 	}
 
-	void TerrainMesh::Submit(RenderList& list)
+	void TerrainMesh::SubmitDemo(RenderList& list)
 	{
-		if (showTerrain)
-		{
+		if (showTerrain && terrain.IsValid())
 			SubmitColliderShape(list, terrain, DARKGREEN);
-		}
 
 		for (const Quanta::RigidbodyHandle sphere : spheres)
 			SubmitRigidbodyColliderShapes(list, sphere, ORANGE);
@@ -123,7 +89,7 @@ namespace QuantaRenderer::Demos
 
 	void TerrainMesh::DrawDemoDebug()
 	{
-		if (!showActiveEdges)
+		if (!showActiveEdges || !terrainShape.IsValid())
 			return;
 
 		// Active edges in red.
@@ -147,7 +113,8 @@ namespace QuantaRenderer::Demos
 	{
 		ImGui::SeparatorText("Description");
 
-		ImGui::TextWrapped("A static triangle mesh terrain. Spheres are dropped on it, roll down its slopes and settle in its valleys.");
+		ImGui::TextWrapped("A static triangle mesh terrain. Spheres are dropped on it, roll down its slopes and settle in its valleys. "
+			"Show active edges to see the edges sharper than the mesh's active edge angle. Contacts on the other edges use the face normal, so bodies roll over them without bumps.");
 	}
 
 	void TerrainMesh::DrawDemoGUI()

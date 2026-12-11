@@ -161,7 +161,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void RigidbodyPile::Submit(RenderList& list)
+	void RigidbodyPile::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 

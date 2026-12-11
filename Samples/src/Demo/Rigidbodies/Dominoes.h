@@ -12,7 +12,9 @@ namespace QuantaRenderer::Demos
 	public:
 		Dominoes();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		Quanta::ColliderHandle floor;

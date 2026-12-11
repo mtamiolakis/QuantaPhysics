@@ -15,7 +15,7 @@ namespace QuantaRenderer::Demos
 	public:
 		RigidJoints();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDemoDebug() override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;

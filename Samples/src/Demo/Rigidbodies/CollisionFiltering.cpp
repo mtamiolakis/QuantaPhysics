@@ -6,15 +6,15 @@ namespace QuantaRenderer::Demos
 {
 	namespace
 	{
-		// The box size used for towers.
+		// Each box in the grids.
 		const Quanta::Math::Vector3 kBoxSize(1.0f, 1.0f, 1.0f);
 
-		// The grid size in number of boxes
-		const int kBoxGridSize = 3; // kBoxGridSize * kBoxGridSize grid size
+		// Boxes per side of each grid.
+		constexpr int kBoxGridSize = 3;
 
-		// The width&length of the floor box
+		// Width and length of the floor.
 		constexpr float kFloorSize = 15.0f;
-		
+
 		// The spawn height of the first box grid
 		constexpr float kBoxHeight = 5.5f;
 	}
@@ -24,56 +24,44 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// Where the camera starts: beside the row.
+		// Where the camera starts.
 		Application::context.cameraView.position = { 0.0f , 7.0f, 20.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
-		// Floor
+		// Floor, on layer 0.
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
+		// Each layer: a platform, and a grid of boxes dropped from above all the platforms.
 		// Layer 1
 		{
-			// Spawn floor
 			layer1Floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 0.1f, 0.0f), kBoxGridSize * (kBoxSize.x + 0.1f), kBoxGridSize * (kBoxSize.z + 0.1f), 1);
 
-			// Spawn boxes
 			SpawnBoxesInGrid(layer1Onlyboxes, Math::Pose(Math::Vector3(0.0f, kBoxHeight, 0.0f), Math::Quaternion::Identity()), 1);
 		}
 
 		// Layer 2
 		{
-			// Spawn floor
 			layer2Floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 2.1f, 0.0f), kBoxGridSize * (kBoxSize.x + 0.1f), kBoxGridSize * (kBoxSize.z + 0.1f), 2);
 
-			// Spawn boxes
 			SpawnBoxesInGrid(layer2Onlyboxes, Math::Pose(Math::Vector3(0.0f, kBoxHeight + (kBoxSize.y + 0.1f), 0.0f), Math::Quaternion::Identity()), 2);
 		}
 
 		// Layer 3
 		{
-			// Spawn floor
 			layer3Floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3(0.0f, 4.2f, 0.0f), kBoxGridSize * (kBoxSize.x + 0.1f), kBoxGridSize * (kBoxSize.z + 0.1f), 3);
 
-			// Spawn boxes
 			SpawnBoxesInGrid(layer3Onlyboxes, Math::Pose(Math::Vector3(0.0f, kBoxHeight + 2.0f * (kBoxSize.y + 0.1f), 0.0f), Math::Quaternion::Identity()), 3);
 		}
 
-
-		// Adjust collision matrix
+		// Layers 1, 2 and 3 don't collide with each other. Set is symmetric: Set(1, 2) also covers (2, 1).
 		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
-
 		options.collisionMatrix.Set(1, 2, false);
 		options.collisionMatrix.Set(1, 3, false);
-
 		options.collisionMatrix.Set(2, 3, false);
-		options.collisionMatrix.Set(2, 1, false);
-
-		options.collisionMatrix.Set(3, 2, false);
-		options.collisionMatrix.Set(3, 1, false);
 		physicsWorld.SetWorldOptions(options);
 	}
 
-	void CollisionFiltering::Submit(RenderList& list)
+	void CollisionFiltering::SubmitDemo(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);
@@ -102,23 +90,21 @@ namespace QuantaRenderer::Demos
 
 	void CollisionFiltering::DrawDescription()
 	{
-		// Draw Description text of the scene.
 		ImGui::SeparatorText("Description");
-
-		ImGui::Text("Quanta enables easy collision filtering through the CollisionMatrix.\nAssign each object a layer and enable/disable the colliding layers in the CollisionMatrix.");
+		ImGui::TextWrapped("Each collider has a layer, and the world's collision matrix decides which layers collide. "
+			"Here each colored layer collides only with itself and with layer 0 (the gray floor), "
+			"so every grid of boxes falls through the other layers' platforms and lands on its own.");
 		ImGui::Spacing();
-		ImGui::Text("Blue		-> Layer 1");
-		ImGui::Text("Magenta	-> Layer 2");
-		ImGui::Text("Orange		-> Layer 3");
-		ImGui::Text("Each layer collides only with itself and Layer 0");
-		ImGui::Spacing();
+		ImGui::BulletText("Blue: layer 1");
+		ImGui::BulletText("Magenta: layer 2");
+		ImGui::BulletText("Orange: layer 3");
 	}
 
-	void CollisionFiltering::SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, Quanta::Math::Pose& spawnPose, int layer)
+	void CollisionFiltering::SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, const Quanta::Math::Pose& spawnPose, int layer)
 	{
 		using namespace Quanta;
 
-		// Gaps between neighbours, so boxes don't start touching; and a small one above the surface.
+		// Gaps between neighbors, so boxes don't start touching; and a small one above the surface.
 		const float gapXZ = 0.1f * kBoxSize.x;
 		const float gapY = 0.005f * kBoxSize.y;
 

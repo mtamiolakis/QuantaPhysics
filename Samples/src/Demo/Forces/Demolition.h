@@ -13,7 +13,7 @@ namespace QuantaRenderer::Demos
 		Demolition();
 		~Demolition();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 
 		bool OnDemoInput(const InputEvent& event) override;
 

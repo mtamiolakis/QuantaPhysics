@@ -14,11 +14,6 @@ namespace QuantaRenderer::Demos
 	namespace
 	{
 		constexpr float kFloorSize = 20.0f;
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	JointEventsDemo::JointEventsDemo()
@@ -40,9 +35,6 @@ namespace QuantaRenderer::Demos
 		SpawnHingeJoint();
 	}
 
-	JointEventsDemo::~JointEventsDemo()
-	{}
-
 	void JointEventsDemo::SpawnDistanceJoint()
 	{
 		using namespace Quanta;
@@ -59,7 +51,8 @@ namespace QuantaRenderer::Demos
 
 		DistanceJointDescription jointDesc = DistanceJointDescription(bodyA, qm::Vector3::Zero(), bodyB, qm::Vector3::Zero(), 1.5f);
 		jointDesc.breakForce = 70.0f;
-		joints.insert(std::pair<int, bool>(distanceJoint = physicsWorld.AddDistanceJoint(jointDesc), false));
+		distanceJoint = physicsWorld.AddDistanceJoint(jointDesc);
+		joints[distanceJoint] = false;
 	}
 
 	void JointEventsDemo::SpawnSliderJoint()
@@ -88,7 +81,8 @@ namespace QuantaRenderer::Demos
 		jointDesc.SetMotorPosition(0.0f, 13.0f); // Just so that it keeps the capsule from falling hard and breaking the joint
 		jointDesc.freeDamping = 5.0f;
 		jointDesc.breakForce = 300.0f;
-		joints.insert(std::pair<int, bool>(sliderJoint = physicsWorld.AddSliderJoint(jointDesc), false));
+		sliderJoint = physicsWorld.AddSliderJoint(jointDesc);
+		joints[sliderJoint] = false;
 	}
 
 	void JointEventsDemo::SpawnHingeJoint()
@@ -125,44 +119,45 @@ namespace QuantaRenderer::Demos
 
 		jointDesc.breakForce = 250.0f;
 		jointDesc.breakTorque = 220.0f;
-		joints.insert(std::pair<int, bool>(hingeJoint = physicsWorld.AddHingeJoint(jointDesc), false));
+		hingeJoint = physicsWorld.AddHingeJoint(jointDesc);
+		joints[hingeJoint] = false;
 	}
 
 	void JointEventsDemo::PostStep(float)
 	{
-		// Store contact events
+		// A joint only reports its break: removing it is up to us. Removing while iterating the events is safe.
 		const Quanta::JointEvents events = physicsWorld.GetJointEvents();
 		for (const Quanta::JointBreakEvent& e : events.breaks)
 		{
-			// Actually remove joint
 			physicsWorld.RemoveJoint(e.joint);
-			
-			// Mark broken
 			joints[e.joint] = true;
 		}
 	}
 
-	void JointEventsDemo::Submit(RenderList& list)
+	void JointEventsDemo::SubmitDemo(RenderList& list)
 	{
 		for (auto& col : staticColliders)
 			SubmitColliderShape(list, col.GetHandle(), GRAY);
-		
+
+		// Bodies come in pairs, the kinematic one first: green while their joint holds, orange once it broke.
 		int rbId = 0;
 		for (auto& rb : rigidbodies)
 		{
 			bool hasJoint = false;
-			
-			for(auto joint : rb.GetAttachedJoints())
-				if (joints.find(joint) != joints.end() && joints[joint] == false)
+			for (auto joint : rb.GetAttachedJoints())
+			{
+				const auto found = joints.find(joint);
+				if (found != joints.end() && !found->second)
 				{
 					hasJoint = true;
 					break;
 				}
+			}
 
 			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), hasJoint ? GREEN : ORANGE);
-		
-			// Only the kinematic parts
-			if (rbId%2 == 0)
+
+			// A label above each kinematic body.
+			if (rbId % 2 == 0)
 			{
 				qm::Vector3 labelPos = rb.GetPosition();
 				labelPos.y = 3.5f;
@@ -171,18 +166,19 @@ namespace QuantaRenderer::Demos
 
 			rbId++;
 		}
-
 	}
 
 	void JointEventsDemo::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("With a transparent green color is a trigger collider. Bodies entering the trigger appear on the label on top of it and are colored red.");
+		ImGui::TextWrapped("Three breakable joints, each holding a body to a kinematic one: a distance joint, a slider and a hinge, the last two with position motors. "
+			"Grab a body and pull hard: when a joint's force or torque passes its break limit, it reports a break event and the demo removes it.");
+		ImGui::TextWrapped("Green: still joined. Orange: the joint broke.");
 	}
 
 	void JointEventsDemo::DrawDemoDebug()
 	{
-		// Distance Joint
+		// The distance joint's rod, while it holds.
 		if (!joints[distanceJoint])
 		{
 			Quanta::DistanceJointRef jointRef = physicsWorld.GetDistanceJointRef(distanceJoint);

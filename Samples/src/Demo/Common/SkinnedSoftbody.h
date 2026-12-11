@@ -48,7 +48,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 	struct SkinnedClothOptions
 	{
-		Quanta::Math::Vector3 pinDirection = Quanta::Math::Vector3::Zero();   // World space: the particles furthest along it are pinned. Zero pins none
+		std::vector<Quanta::Math::Vector3> pinDirections;   // World space: the particles furthest along each are pinned, e.g. up for a curtain
 		ClothCollider collider = ClothCollider::Triangles;
 		float contactRadius = 0.02f;           // m - Particle radius, capsule radius or surface thickness
 		bool selfCollision = false;
@@ -121,7 +121,7 @@ namespace QuantaRenderer::Demos::Utilities
 		return true;
 	}
 
-	// The particles furthest along 'pinDirection' (world space) are pinned, e.g. up for a curtain.
+	// Builds a cloth from the simulation mesh, binds the render mesh to its triangles and spawns it with the chosen collision shape.
 	inline bool SpawnSkinnedCloth(Quanta::PhysicsWorld& world, const char* simulationMeshPath, const char* renderMeshPath, float mass,
 		const Quanta::Math::Pose& pose, Color color, SkinnedCloth& out, const SkinnedClothOptions& options = {})
 	{
@@ -152,11 +152,12 @@ namespace QuantaRenderer::Demos::Utilities
 
 		const std::vector<uint32_t>& triangles = build.shapeIndices;
 
-		if (options.pinDirection.LengthSqr() > 0.0f)
+		if (!options.pinDirections.empty())
 		{
-			// pinDirection is in world space, the description in body space.
+			// The directions are in world space, the description in body space.
 			std::vector<uint32_t> pinned;
-			ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(options.pinDirection), 1e-3f, pinned);
+			for (const Math::Vector3& direction : options.pinDirections)
+				ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(direction), 1e-3f, pinned);
 			desc.PinParticles(pinned);
 		}
 
