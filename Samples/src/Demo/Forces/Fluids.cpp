@@ -94,7 +94,7 @@ namespace QuantaRenderer::Demos
 		softbodies.resize(3);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Ball.msh", "./resources/Ball.glb", 0.35f, 20.0f, qm::Pose(center + qm::Vector3(-0.8f, 3.0f, -0.8f), kStandUp), ORANGE, softbodies[0]);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Torus.msh", "./resources/Torus.glb", 0.25f, 40.0f, qm::Pose(center + qm::Vector3(0.8f, 3.0f, 0.8f), kStandUp), Color{ 80, 190, 180, 255 }, softbodies[1]);
-		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.2f, 150.0f, qm::Pose(center + qm::Vector3(0.0f, 3.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
+		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly.msh", "./resources/Jelly.glb", 0.2f, 150.0f, qm::Pose(center + qm::Vector3(0.0f, 3.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
 	
 		// Adjust damping so that rotation feels natural in the water
 		for (int i = 0; i < 3; i++)

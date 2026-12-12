@@ -33,7 +33,7 @@ namespace QuantaRenderer::Demos
 		const Color kBackColor = { 110, 115, 125, 255 };
 		const Color kLifterColor = { 230, 150, 60, 255 };
 
-		// ---- The softbody types: the softbody bowl's ----
+		// ---- The softbody types ----
 		struct SoftbodyTypeInfo
 		{
 			const char* name;
@@ -48,7 +48,7 @@ namespace QuantaRenderer::Demos
 		// The files are z-up; spawns are turned so that z points up the world's y.
 		const SoftbodyTypeInfo kTypes[] =
 		{
-			{ "Jelly", "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), { 230, 90, 140, 255 } },
+			{ "Jelly", "./resources/Jelly.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), { 230, 90, 140, 255 } },
 			{ "Torus", "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Vector3(0.0f, 0.0f, 0.0f), { 80, 190, 180, 255 } },
 			{ "Ball",  "./resources/Ball.msh",  "./resources/Ball.glb",  0.5f, 1.0f, qm::Vector3(0.0f, 0.0f, 0.0f), ORANGE },
 		};
