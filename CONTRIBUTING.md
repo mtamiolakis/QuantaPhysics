@@ -43,7 +43,7 @@ ctest --test-dir build -C Debug --output-on-failure
 
 Repeat the last two with `Release`. CI runs the same steps on every pull request, and both configurations must pass.
 
-On Windows, `generate_projects.bat` generates a Visual Studio solution with the samples in the `build` folder, and `build.bat` builds everything.
+On Windows, `generate_vs_projects.bat` generates a Visual Studio solution with the samples in the `build` folder, and `build.bat` builds everything.
 
 - Add or update tests in `Tests/` for any change in behavior. The tests use [doctest](https://github.com/doctest/doctest).
 - For changes that affect the simulation, also run the samples and check the demos that use the feature.

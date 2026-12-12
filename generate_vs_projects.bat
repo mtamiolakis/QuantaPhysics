@@ -1,6 +1,6 @@
 @echo off
 rem Generates a solution for the newest installed Visual Studio in the build folder.
-rem Arguments go to CMake, for example: generate_projects.bat -DQUANTA_BUILD_SAMPLES=OFF
+rem Arguments go to CMake, for example: generate_vs_projects.bat -DQUANTA_BUILD_SAMPLES=OFF
 
 call cmake -S "%~dp0." -B "%~dp0build" %*
 if errorlevel 1 (
