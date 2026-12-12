@@ -51,6 +51,8 @@ if(MSVC)
 endif()
 
 # To make /resources work as expected
+target_compile_definitions(QuantaSamples PRIVATE QUANTA_SAMPLES_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
 set_target_properties(QuantaSamples PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
