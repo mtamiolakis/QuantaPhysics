@@ -32,7 +32,13 @@ namespace QuantaRenderer
 	int Application::Run()
 	{
 		SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
-		InitWindow(1920, 1080, "Quanta Renderer");
+		InitWindow(1920, 1080, "Quanta Samples");
+
+		Image icon = LoadImage("./resources/icon.png");
+		ImageFormat(&icon, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+		SetWindowIcon(icon);
+		UnloadImage(icon);
+
 		SetExitKey(KEY_NULL);
 		MaximizeWindow();
 
