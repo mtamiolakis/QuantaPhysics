@@ -1,6 +1,6 @@
 # Contributing to Quanta
 
-Thank you for your interest in Quanta! This is an open-source project under the [MIT-License](LICENSE.md).
+Thank you for your interest in Quanta! This is an open-source project under the [MIT License](LICENSE).
 Bug reports, fixes and improvements are all welcome.
 
 Please read this page before opening a PR. PRs that skip the steps described below will be closed.
