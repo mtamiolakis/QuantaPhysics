@@ -7,29 +7,7 @@
  * Includes the whole public API, everything someone needs to use the engine.
  * Main engine features are in the `Quanta` namespace, math types in `Quanta::Math` and collections in `Quanta::Collections`.
  *
- * @code
- * #include <Quanta.h>
- *
- * using namespace Quanta;
- *
- * PhysicsWorld world;
- *
- * // A static box for ground.
- * const ShapeHandle groundShape = world.AddBoxShape(BoxDescription(10.0f, 0.5f, 10.0f));
- * world.AddCollider(ColliderDescription(groundShape, Math::Pose::Identity()));
- *
- * // A box falling from 5 m.
- * const ShapeHandle boxShape = world.AddBoxShape(BoxDescription(0.5f, 0.5f, 0.5f));
- * const RigidbodyHandle body = world.AddRigidbody(RigidbodyDescription(), Math::Pose(Math::Vector3(0.0f, 5.0f, 0.0f), Math::Quaternion::Identity()));
- * const ColliderHandle boxCollider = world.AddCollider(ColliderDescription(body, boxShape);
- *
- * // Simulate for 1 second.
- * for (int i = 0; i < 60; i++)
- *     world.TimeStep(1.0f / 60.0f);
- * 
- * // Get the current position of the box.
- * const Math::Vector3 position = world.GetRigidbodyRef(body).GetPosition();
- * @endcode
+ * See @ref getting_started for a first simulation.
  *
  * @see Quanta::PhysicsWorld
  */

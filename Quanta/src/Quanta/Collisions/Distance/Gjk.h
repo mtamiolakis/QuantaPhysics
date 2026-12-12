@@ -61,6 +61,8 @@ namespace Quanta
 			}
 		};
 
+		// Solve2 and Solve3 are inspired by Box2D's simplex solvers (https://github.com/erincatto/box2d).
+
 		// The origin's closest point on a segment, keeping only the vertices it needs.
 		inline void Solve2(Simplex& s)
 		{
