@@ -21,7 +21,7 @@ namespace QuantaRenderer::Demos
 		~SoftbodyTumbler();
 
 		void PreStep(float dt) override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;
 
@@ -41,6 +41,7 @@ namespace QuantaRenderer::Demos
 		{
 			bool valid = false;
 			Quanta::SoftbodyDescription desc;
+			Quanta::SoftbodyBuildOutput build;   // The surface triangles (shapeIndices) and surface particles
 			std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> embeddings;
 		};
 
@@ -90,7 +91,7 @@ namespace QuantaRenderer::Demos
 		// Adds up to 'count' softbodies, in free spots in the upper half of the drum. Returns how many it added.
 		int SpawnSoftbodies(int count);
 
-		// Adds one softbody of the type, centred at 'center', turned at random.
+		// Adds one softbody of the type, centered at 'center', turned at random.
 		void SpawnSoftbody(int typeIndex, const Quanta::Math::Vector3& center);
 
 		// Removes every softbody, and stops any spawning in progress.

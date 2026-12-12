@@ -13,21 +13,18 @@ namespace QuantaRenderer::Demos
 	{
 	public:
 		TerrainMesh();
-		~TerrainMesh();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
 	private:
-		Model terrainModel = {};
 		Quanta::ShapeHandle terrainShape = {};
 		Quanta::ColliderHandle terrain;
 
 		std::vector<Quanta::RigidbodyHandle> spheres;
 
-		// Spawn settings.
 		int gridSize = 10;                  // spheres per side
 		float sphereRadius = 0.5f;
 		float dropHeight = 6.0f;            // above the terrain's top

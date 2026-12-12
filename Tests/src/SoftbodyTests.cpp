@@ -116,7 +116,7 @@ TEST_SUITE("Softbodies")
 
 		ctx.Simulate(5.0f);
 
-		CHECK(ctx.world.IsSleeping(tet));
+		CHECK(ctx.world.GetSoftbodyRef(tet).IsSleeping());
 	}
 
 	TEST_CASE("A pinned rope swings down, keeps its pin and stays close to its length")

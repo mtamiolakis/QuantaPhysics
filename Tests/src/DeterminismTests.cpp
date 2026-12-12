@@ -20,7 +20,7 @@ namespace
 		for (int i = 0; i < 20; i++)
 		{
 			const RigidbodyHandle box = ctx.AddBox(Vector3((i % 3) * 1.05f - 1.05f, 0.5f + (i / 3) * 1.1f, (i % 2) * 0.3f), Vector3::One());
-			ctx.Body(box).SetRotation(Quaternion::Euler(0.0f, i * 17.0f, 0.0f));
+			ctx.Body(box).SetRotation(Quaternion::FromEulerDegrees(0.0f, i * 17.0f, 0.0f));
 			boxes.push_back(box);
 		}
 

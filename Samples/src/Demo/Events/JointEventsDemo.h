@@ -8,15 +8,13 @@
 
 namespace QuantaRenderer::Demos
 {
-	// A rigid ball dropped on a stack of two soft ones: each changes color while it touches another body, and their contacts are drawn.
+	// Three breakable joints (distance, slider, hinge), each holding a body to a kinematic one. Pull a body hard enough and its joint breaks.
 	class JointEventsDemo : public PhysicsDemo
 	{
 	public:
 		JointEventsDemo();
 
-		~JointEventsDemo();
-
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 
 		void DrawDescription() override;
 
@@ -26,11 +24,10 @@ namespace QuantaRenderer::Demos
 		void PostStep(float dt) override;
 
 	private:
-
 		std::vector<Quanta::ColliderRef> staticColliders;
 		std::vector<Quanta::RigidbodyRef> rigidbodies;
 
-		// <handle, broken>
+		// Each breakable joint, and whether it broke.
 		std::unordered_map<int, bool> joints;
 		Quanta::JointHandle distanceJoint;
 		Quanta::JointHandle sliderJoint;

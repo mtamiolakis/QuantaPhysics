@@ -67,7 +67,7 @@ namespace Quanta
 
 			if (sweep.speculative && sweep.turn > 0.0f)
 			{
-				// The shape turning about its origin, and its origin turning about the centre of mass.
+				// The shape turning about its origin, and its origin turning about the center of mass.
 				shapes.ExpandBoundsForAngularVelocity(collider.shape, bounds, sweep.turn);
 				ExpandBounds(bounds, sweep.turn * collider.localPose.position.Length());
 			}
@@ -328,21 +328,26 @@ namespace Quanta
 			}
 		}
 
-		// Refreshes the colliders of awake softbodies whose collidersDirty flag is set.
+		// Refreshes the colliders of the softbodies marked dirty.
 		void RefreshDirtySoftbodyColliders(SoftbodyCollection& softbodies, ShapeCollection& shapes, BroadPhase& broadPhase, const float broadPhaseMargin, const float speculativeDistance, const float dt)
 		{
 			// TODO: If the user changes a lot of bodies per step, we should consider multi-threading this.
-			for (Softbody& body : softbodies.GetActiveSet().bodies)
+			for (const SoftbodyHandle handle : softbodies.dirtyColliders)
 			{
+				// Removed, or a reused handle whose new body isn't dirty: skip
+				if (!softbodies.SoftbodyExists(handle))
+					continue;
+
+				Softbody& body = softbodies.GetInternalSoftbody(handle);
 				if (!body.collidersDirty)
 					continue;
 
 				body.collidersDirty = false;
 				const SoftbodyView view = body.GetView();
 
-				for (const ColliderHandle handle : body.attachedColliders)
+				for (const ColliderHandle colliderHandle : body.attachedColliders)
 				{
-					const Collider& collider = colliders[handle];
+					const Collider& collider = colliders[colliderHandle];
 					shapes.VisitDynamic(collider.shape, [&](auto& shape)
 						{
 							if (shape.core.attachedVersion != body.topologyVersion)
@@ -358,6 +363,8 @@ namespace Quanta
 					broadPhase.UpdateProxy(collider.broadPhaseProxy, bounds, broadPhaseMargin);
 				}
 			}
+
+			softbodies.dirtyColliders.clear();
 		}
 
 		// Updates the position and bounds of all colliders belonging to the given rigidbody.

@@ -1,6 +1,25 @@
 #pragma once
 
-// Used from external apps
+/**
+ * @file Quanta.h
+ * The single include file for the Quanta physics engine.
+ *
+ * Includes the whole public API, everything someone needs to use the engine.
+ * Main engine features are in the `Quanta` namespace, math types in `Quanta::Math` and collections in `Quanta::Collections`.
+ *
+ * See @ref getting_started for a first simulation.
+ *
+ * @see Quanta::PhysicsWorld
+ */
+
+ /** The Quanta physics engine. */
+namespace Quanta {}
+
+/** Math types used by the API: vectors, quaternions, poses, rays and bounds. */
+namespace Quanta::Math {}
+
+/** Collection types used by the API: Span, StridedSpan */
+namespace Quanta::Collections {}
 
 // Generic
 #include <Quanta/PhysicsWorldConfiguration.h>
@@ -9,6 +28,7 @@
 #include <Quanta/PhysicsWorld.h>
 #include <Quanta/Collisions/Contacts/ContactPairCacheStats.h>
 #include <Quanta/Diagnostics/Log.h>
+#include <Quanta/Diagnostics/Version.h>
 #include <Quanta/Diagnostics/Assert.h>
 #include <Quanta/Collisions/OwnerType.h>
 #include <Quanta/Collections/Span.h>
@@ -17,9 +37,6 @@
 // Math types
 #include <Quanta/Math/Math.h>
 #include <Quanta/Math/Geometry.h>
-
-// Solvers
-#include <Quanta/Solver/SolverDescription.h>
 
 // Descriptions
 #include <Quanta/Softbodies/SoftbodyDescription.h>
@@ -38,8 +55,8 @@
 #include <Quanta/Shapes/SphereDescription.h>
 #include <Quanta/Shapes/ConvexHullDescription.h>
 
-#include <Quanta/Shapes/TriangleMesh.h>
-#include <Quanta/Shapes/HeightField.h>
+#include <Quanta/Shapes/TriangleMeshDescription.h>
+#include <Quanta/Shapes/HeightFieldDescription.h>
 
 #include <Quanta/Shapes/SoftbodyParticlesShapeDescription.h>
 #include <Quanta/Shapes/SoftbodySegmentsShapeDescription.h>

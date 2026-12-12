@@ -33,7 +33,7 @@ namespace QuantaRenderer
 
 	struct LabelItem
 	{
-		Vector3 position;     // world space; drawn centred on its screen position
+		Vector3 position;     // world space; drawn centered on its screen position
 		std::string text;
 		Color color;
 	};

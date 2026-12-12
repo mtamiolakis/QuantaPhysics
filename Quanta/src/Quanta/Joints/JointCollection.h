@@ -265,7 +265,7 @@ namespace Quanta
 			const Math::Pose anchor = rigidbodies.GetInternalLocalMassPose(body).WorldToLocal(desc.GetAnchor());
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor(); // If connected body exists, convert otherwise the anchor is given in world space.
 
-			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.GetLinearDamping(), desc.GetAngularDamping()};
+			FixedJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(), desc.damping };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			// Add joint
@@ -299,7 +299,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			BallJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax };
+				desc.swingShape, desc.swingYMin, desc.swingYMax, desc.swingZMin, desc.swingZMax, desc.twistMin, desc.twistMax, desc.damping, desc.freeDamping };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<BallJoint>().Add(joint, handle);
@@ -331,7 +331,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			HingeJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+				desc.damping, desc.freeDamping, desc.minLimit, desc.maxLimit, desc.motor };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<HingeJoint>().Add(joint, handle);
@@ -362,7 +362,7 @@ namespace Quanta
 			const Math::Pose connectedAnchor = connectedBody.IsValid() ? rigidbodies.GetInternalLocalMassPose(connectedBody).WorldToLocal(desc.GetConnectedAnchor()) : desc.GetConnectedAnchor();
 
 			SliderJoint joint = { body, anchor, connectedBody, connectedAnchor, desc.GetCompliance(),
-				desc.linearDamping, desc.angularDamping, desc.minLimit, desc.maxLimit, desc.motor };
+				desc.damping, desc.freeDamping, desc.minLimit, desc.maxLimit, desc.motor };
 			joint.breakLimits = { desc.breakForce, desc.breakTorque };
 
 			int indexInTypeSet = activeSet.GetTypeSet<SliderJoint>().Add(joint, handle);
@@ -573,6 +573,27 @@ namespace Quanta
 			case (int)JointType::BallJoint:                return OwnerHandle(GetInternalJoint<BallJoint>(handle).bodyA);
 			case (int)JointType::HingeJoint:               return OwnerHandle(GetInternalJoint<HingeJoint>(handle).bodyA);
 			case (int)JointType::SliderJoint:              return OwnerHandle(GetInternalJoint<SliderJoint>(handle).bodyA);
+			default:                                       return OwnerHandle();
+			}
+		}
+
+		// The body at the second end of a joint. A None owner when that end is the world.
+		OwnerHandle GetSecondOwner(const JointHandle handle)
+		{
+			// Packing an invalid handle would corrupt the owner type bits.
+			const auto rigidOwner = [](const RigidbodyHandle body) { return body.IsValid() ? OwnerHandle(body) : OwnerHandle(); };
+
+			const JointMemoryLocation memLoc = handleToMemoryLocation[handle];
+
+			switch (memLoc.GetJointType())
+			{
+			case (int)JointType::DistanceRigidRigid:       return rigidOwner(GetInternalJoint<DistanceJoint_RigidRigid>(handle).bodyB);
+			case (int)JointType::DistanceParticleRigid:    return rigidOwner(GetInternalJoint<DistanceJoint_ParticleRigid>(handle).body);
+			case (int)JointType::DistanceParticleParticle: return OwnerHandle(GetInternalJoint<DistanceJoint_ParticleParticle>(handle).softbodyB);
+			case (int)JointType::FixedJoint:               return rigidOwner(GetInternalJoint<FixedJoint>(handle).bodyB);
+			case (int)JointType::BallJoint:                return rigidOwner(GetInternalJoint<BallJoint>(handle).bodyB);
+			case (int)JointType::HingeJoint:               return rigidOwner(GetInternalJoint<HingeJoint>(handle).bodyB);
+			case (int)JointType::SliderJoint:              return rigidOwner(GetInternalJoint<SliderJoint>(handle).bodyB);
 			default:                                       return OwnerHandle();
 			}
 		}

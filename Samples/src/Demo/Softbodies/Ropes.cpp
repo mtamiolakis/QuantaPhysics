@@ -22,7 +22,7 @@ namespace QuantaRenderer::Demos
 
 		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), 20.0f, 20.0f);
 
-		// Pinned at one end
+		// Pinned at one end, swinging down.
 		{
 			std::vector<qm::Vector3> points;
 			for (int i = 0; i < 30; i++)
@@ -35,7 +35,7 @@ namespace QuantaRenderer::Demos
 			Utilities::SpawnSkinnedRope(physicsWorld, points, 0.5f, qm::Pose::Identity(), ::SKYBLUE, ropes[0], options);
 		}
 
-		// Pinned at both ends, sagging
+		// Pinned at both ends, sagging, with two balls dropped on it.
 		{
 			std::vector<qm::Vector3> points;
 			for (int i = 0; i < 31; i++)
@@ -54,15 +54,15 @@ namespace QuantaRenderer::Demos
 			balls[1] = Utilities::SpawnSphere(&physicsWorld, qm::Pose(qm::Vector3(-2.0f, 5.6f, -0.0001f), qm::Quaternion::Identity()), 0.2f);
 		}
 
-		// A loop on a bar
+		// A closed loop hanging on a static bar.
 		{
 			bar = physicsWorld.AddCollider(ColliderDescription(physicsWorld.AddCapsuleShape(CapsuleDescription(0.08f, 1.0f)),
-				qm::Pose(qm::Vector3(1.0f, 2.9f, 0.0f), qm::Quaternion::Euler(90.0f, 0.0f, 0.0f)), 0, 0, false));
+				qm::Pose(qm::Vector3(1.0f, 2.9f, 0.0f), qm::Quaternion::FromEulerDegrees(90.0f, 0.0f, 0.0f)), 0, 0, false));
 
 			std::vector<qm::Vector3> points;
 			for (int i = 0; i < 48; i++)
 			{
-				const float angle = 2.0f * PI * i / 48.0f;
+				const float angle = 2.0f * qm::kPi * i / 48.0f;
 				points.push_back({ 1.0f + 0.6f * std::cos(angle), 2.5f + 0.6f * std::sin(angle), 0.0f });
 			}
 
@@ -72,15 +72,15 @@ namespace QuantaRenderer::Demos
 			Utilities::SpawnSkinnedRope(physicsWorld, points, 0.5f, qm::Pose::Identity(), ::PINK, ropes[2], options);
 		}
 
-		// Soft noodles dropped upright into a box, leaning a little so they fall over and tangle
+		// Soft noodles dropped upright into a box, leaning a little so they fall over and tangle.
 		{
-			const qm::Vector3 centre(4.0f, 0.3f, 0.0f);
+			const qm::Vector3 center(4.0f, 0.3f, 0.0f);
 			const ShapeHandle sideX = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(0.1f, 0.6f, 1.8f)));
 			const ShapeHandle sideZ = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(1.6f, 0.6f, 0.1f)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(centre + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
-			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(centre + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(center + qm::Vector3(0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-0.85f, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, 0.85f), qm::Quaternion::Identity()), 0, 0, false)));
+			walls.push_back(physicsWorld.AddCollider(ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, -0.85f), qm::Quaternion::Identity()), 0, 0, false)));
 
 			Utilities::SkinnedRopeOptions options;
 			options.selfCollision = true;
@@ -88,7 +88,7 @@ namespace QuantaRenderer::Demos
 
 			for (int n = 0; n < 25; n++)
 			{
-				const qm::Vector3 base = centre + qm::Vector3(-0.5f + 0.25f * (n % 5), 0.5f + 0.15f * (n % 3), -0.5f + 0.25f * (n / 5));
+				const qm::Vector3 base = center + qm::Vector3(-0.5f + 0.25f * (n % 5), 0.5f + 0.15f * (n % 3), -0.5f + 0.25f * (n / 5));
 				const qm::Vector3 lean(0.08f * std::cos(2.4f * n), 0.0f, 0.08f * std::sin(2.4f * n));
 
 				std::vector<qm::Vector3> points;
@@ -104,10 +104,11 @@ namespace QuantaRenderer::Demos
 			}
 		}
 
-		// A spinning crate hung by four ropes near the middle of its lid. The joints turn off collision between each rope and the crate.
+		// A spinning crate hung by four ropes near the middle of its lid: the ropes twist together and unwind it.
+		// Each rope's last particle is joined to the lid, with collision kept on so the ropes still rest on the crate.
 		{
-			const qm::Vector3 centre(7.0f, 1.6f, 0.0f);
-			crate = Utilities::SpawnCube(&physicsWorld, qm::Pose(centre, qm::Quaternion::Identity()), qm::Vector3(1.5f, 0.54f, 1.5f));
+			const qm::Vector3 center(7.0f, 1.6f, 0.0f);
+			crate = Utilities::SpawnCube(&physicsWorld, qm::Pose(center, qm::Quaternion::Identity()), qm::Vector3(1.5f, 0.54f, 1.5f));
 			physicsWorld.GetRigidbodyRef(crate).SetSleepVelocityThreshold(0.05f);
 			physicsWorld.GetRigidbodyRef(crate).SetSleepTime(2.0f);
 			physicsWorld.GetRigidbodyRef(crate).SetMass(5.0f);
@@ -120,7 +121,7 @@ namespace QuantaRenderer::Demos
 
 				std::vector<qm::Vector3> points;
 				for (int i = 0; i < 26; i++)
-					points.push_back(centre + anchor + qm::Vector3(0.0f, 2.5f - 0.1f * i, 0.0f));
+					points.push_back(center + anchor + qm::Vector3(0.0f, 2.5f - 0.1f * i, 0.0f));
 
 				const uint32_t pinned[] = { 0 };
 				Utilities::SkinnedRopeOptions options;
@@ -146,7 +147,7 @@ namespace QuantaRenderer::Demos
 			UnloadModel(rope.model);
 	}
 
-	void Ropes::Submit(RenderList& list)
+	void Ropes::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 		SubmitColliderShape(list, bar, GRAY);
@@ -179,6 +180,8 @@ namespace QuantaRenderer::Demos
 	void Ropes::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("Ropes drawn as tubes around a smooth curve through their particles.");
+		ImGui::TextWrapped("Ropes: chains of particles with segment collision shapes, drawn as tubes bound to their segments.");
+		ImGui::TextWrapped("Left to right: a rope pinned at one end, one pinned at both ends with balls dropped on it, a closed loop on a bar, "
+			"a box of soft noodles that fall over and tangle, and a spinning crate hung by four ropes that twist together.");
 	}
 }

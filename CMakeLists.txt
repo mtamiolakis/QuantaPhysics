@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Quanta VERSION 0.1.0 LANGUAGES CXX)
+project(Quanta VERSION 0.9.0 LANGUAGES CXX)
 
-set(CMAKE_CONFIGURATION_TYPES "Debug;Release;Profile" CACHE STRING "Configurations for multi-config generators" FORCE)
+# Only when Quanta is the top-level project: a project that includes it keeps its own configurations.
+if(PROJECT_IS_TOP_LEVEL)
+    set(CMAKE_CONFIGURATION_TYPES "Debug;Release;Profile" CACHE STRING "Configurations for multi-config generators" FORCE)
+endif()
 
 if(MSVC)
     string(REPLACE "/Ob2" "/Ob3" CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
@@ -27,6 +30,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
 set(QUANTA_SIMD "avx2" CACHE STRING "SIMD instruction set on x64: scalar, sse4, avx2 or avx512")
 set_property(CACHE QUANTA_SIMD PROPERTY STRINGS scalar sse4 avx2 avx512)
+
+# Static by default. Follows BUILD_SHARED_LIBS when the including project sets it.
+option(QUANTA_BUILD_SHARED "Build Quanta as a shared library" ${BUILD_SHARED_LIBS})
 
 add_subdirectory(Quanta)
 

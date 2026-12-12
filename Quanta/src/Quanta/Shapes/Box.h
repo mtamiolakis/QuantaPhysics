@@ -23,8 +23,8 @@ namespace Quanta
 		static constexpr ShapeCategory Category = ShapeCategory::Convex;
 
 		Math::Vector3 halfExtents; // Half of the width, height, length
-		float maxRadius = 0.0f;    // The corners' distance from the centre
-		float innerRadius = 0.0f;  // The nearest face's distance from the centre
+		float maxRadius = 0.0f;    // The corners' distance from the center
+		float innerRadius = 0.0f;  // The nearest face's distance from the center
 
 		Box() = default;
 
@@ -77,7 +77,7 @@ namespace Quanta
 		bool Raycast(const Math::Ray& r, const Math::Pose& worldPose, RayShapeHit& outHit) const
 		{
 			// Slab test from Ericson, Real-Time Collision Detection, 5.3.3, in the box's local space:
-			// there the box is axis-aligned and centred on the origin, spanning -extents..extents.
+			// there the box is axis-aligned and centered on the origin, spanning -extents..extents.
 			using namespace Quanta::Math;
 
 			const Vector3 origin = worldPose.WorldToLocal(r.origin);

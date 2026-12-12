@@ -4,53 +4,70 @@
 
 namespace Quanta::Math
 {
-	constexpr float kPi = 3.14159265358979323846f;
-	constexpr float kDegToRad = kPi / 180.0f;
-	constexpr float kRadToDeg = 180.0f / kPi;
+	/** @addtogroup Math
+	 *  @{ */
+	constexpr float kPi = 3.14159265358979323846f;		///< Pi.
+	constexpr float kDegToRad = kPi / 180.0f;			///< Multiply by this to convert degrees to radians.
+	constexpr float kRadToDeg = 180.0f / kPi;			///< Multiply by this to convert radians to degrees.
+	/** @} */
 
 #pragma region Vector3
+	/**
+	 * @brief A 3D vector of floats.
+	 * @ingroup Math
+	 */
 	struct Vector3
 	{
 	public:
-		float x, y, z;
+		float x;	///< The X component.
+		float y;	///< The Y component.
+		float z;	///< The Z component.
 
+		/** @brief Creates a vector with uninitialized components. `Vector3()` with parentheses is zero. */
 		Vector3() = default;
 
+		/** @brief Creates a vector from its components. */
 		Vector3(float x, float y, float z) :
 			x(x), y(y), z(z) {}
 
+		/** @brief Returns (0, 0, 0). */
 		static Vector3 Zero()
 		{
 			return Vector3();
 		}
 
+		/** @brief Returns (1, 1, 1). */
 		static Vector3 One()
 		{
 			return Vector3(1.0f, 1.0f, 1.0f);
 		}
 
-		// Initializes all values with the given number.
+		/** @brief Creates a vector with all components set to `number`. */
 		static Vector3 FromNumber(float number)
 		{
 			return Vector3(number, number, number);
 		}
 
+		/** @brief Gets the length. */
 		float Length() const
 		{
 			return sqrt(x * x + y * y + z * z);
 		}
 
+		/** @brief Gets the squared length. */
 		float LengthSqr() const
 		{
 			return x * x + y * y + z * z;
 		}
 
+		/** @brief Returns the vector scaled to length 1. A zero vector gives NaNs, use NormalizedSafe if it can be zero. */
 		Vector3 Normalized() const
 		{
 			float l = Length();
 			return Vector3(x / l, y / l, z / l);
 		}
 
+		/** @brief Returns the vector scaled to length 1, or the zero vector unchanged. */
 		Vector3 NormalizedSafe() const
 		{
 			float l = LengthSqr();
@@ -64,23 +81,33 @@ namespace Quanta::Math
 			return Vector3(x / l, y / l, z / l);
 		}
 
+		/**
+		 * @brief Gets a component.
+		 * @param index 0 for X, 1 for Y, 2 for Z.
+		 * @return The component.
+		 */
 		float& operator[](int index)
 		{
 			return (&x)[index];
 		}
 
+		/**
+		 * @brief Gets a component.
+		 * @param index 0 for X, 1 for Y, 2 for Z.
+		 * @return The component.
+		 */
 		float operator[](int index) const
 		{
 			return (&x)[index];
 		}
 
-		// Static Methods
-		// Common operations
+		/** @brief Gets the distance between two points. */
 		static float Distance(const Vector3& a, const Vector3& b)
 		{
 			return std::sqrt(Vector3::DistanceSqr(a, b));
 		}
 
+		/** @brief Gets the squared distance between two points. */
 		static float DistanceSqr(const Vector3& a, const Vector3& b)
 		{
 			const float dx = a.x - b.x;
@@ -89,6 +116,7 @@ namespace Quanta::Math
 			return dx * dx + dy * dy + dz * dz;
 		}
 
+		/** @brief Gets the cross product. */
 		static Vector3 Cross(const Vector3& lhs, const Vector3& rhs)
 		{
 			return Vector3(
@@ -97,52 +125,62 @@ namespace Quanta::Math
 				lhs.x * rhs.y - lhs.y * rhs.x);
 		}
 
+		/** @brief Gets the dot product. */
 		static float Dot(const Vector3& lhs, const Vector3& rhs)
 		{
 			return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
 		}
 	};
 
+	/** @brief Returns `true` if all components are exactly equal, `false` otherwise. @relates Vector3 */
 	inline bool operator==(const Vector3& lhs, const Vector3& rhs)
 	{
 		return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z;
 	}
 
+	/** @brief Returns `true` if all components equal the number, `false` otherwise. @relates Vector3 */
 	inline bool operator==(const Vector3& lhs, const float rhs)
 	{
 		return lhs.x == rhs && lhs.y == rhs && lhs.z == rhs;
 	}
 
+	/** @brief Returns `true` if any component differs, `false` otherwise. @relates Vector3 */
 	inline bool operator!=(const Vector3& lhs, const Vector3& rhs)
 	{
 		return !(lhs == rhs);
 	}
 
+	/** @brief Returns `true` if all components are less than the number, `false` otherwise. @relates Vector3 */
 	inline bool operator<(const Vector3& lhs, const float rhs)
 	{
 		return lhs.x < rhs && lhs.y < rhs && lhs.z < rhs;
 	}
 
+	/** @brief Returns `true` if all components are greater than the number, `false` otherwise. @relates Vector3 */
 	inline bool operator>(const Vector3& lhs, const float rhs)
 	{
 		return lhs.x > rhs && lhs.y > rhs && lhs.z > rhs;
 	}
 
+	/** @brief Adds two vectors. @relates Vector3 */
 	inline Vector3 operator+(const Vector3& lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z);
 	}
 
+	/** @brief Adds a number to each component. @relates Vector3 */
 	inline Vector3 operator+(const float lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs + rhs.x, lhs + rhs.y, lhs + rhs.z);
 	}
 
+	/** @brief Adds a number to each component. @relates Vector3 */
 	inline Vector3 operator+(const Vector3& lhs, const float rhs)
 	{
 		return Vector3(lhs.x + rhs, lhs.y + rhs, lhs.z + rhs);
 	}
 
+	/** @brief Adds a vector. @relates Vector3 */
 	inline Vector3& operator+=(Vector3& lhs, const Vector3& rhs)
 	{
 		lhs.x += rhs.x;
@@ -151,6 +189,7 @@ namespace Quanta::Math
 		return lhs;
 	}
 
+	/** @brief Adds a number to each component. @relates Vector3 */
 	inline Vector3& operator+=(Vector3& lhs, const float rhs)
 	{
 		lhs.x += rhs;
@@ -159,11 +198,13 @@ namespace Quanta::Math
 		return lhs;
 	}
 
+	/** @brief Subtracts two vectors. @relates Vector3 */
 	inline Vector3 operator-(const Vector3& lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z);
 	}
 
+	/** @brief Subtracts a vector. @relates Vector3 */
 	inline Vector3& operator-=(Vector3& lhs, const Vector3& rhs)
 	{
 		lhs.x -= rhs.x;
@@ -172,6 +213,7 @@ namespace Quanta::Math
 		return lhs;
 	}
 
+	/** @brief Subtracts a number from each component. @relates Vector3 */
 	inline Vector3& operator-=(Vector3& lhs, const float rhs)
 	{
 		lhs.x -= rhs;
@@ -180,50 +222,55 @@ namespace Quanta::Math
 		return lhs;
 	}
 
+	/** @brief Negates a vector. @relates Vector3 */
 	inline Vector3 operator-(const Vector3& v)
 	{
 		return Vector3(-v.x, -v.y, -v.z);
 	}
 
+	/** @brief Multiplies two vectors component by component. @relates Vector3 */
 	inline Vector3 operator*(const Vector3& lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z);
 	}
 
+	/** @brief Scales a vector. @relates Vector3 */
 	inline Vector3 operator*(const float lhs, const Vector3& rhs)
 	{
 		return Vector3(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
 	}
 
+	/** @brief Scales a vector. @relates Vector3 */
 	inline Vector3 operator*(const Vector3& lhs, const float rhs)
 	{
 		return Vector3(lhs.x * rhs, lhs.y * rhs, lhs.z * rhs);
 	}
 
+	/** @brief Divides each component by a number. @relates Vector3 */
 	inline Vector3 operator/(const Vector3& lhs, const float rhs)
 	{
 		return Vector3(lhs.x / rhs, lhs.y / rhs, lhs.z / rhs);
 	}
 
-	// Component wise less than
+	/** @brief Returns `true` if every component is less than the other vector's, `false` otherwise. @relates Vector3 */
 	inline bool operator<(const Vector3& lhs, const Vector3& rhs)
 	{
 		return lhs.x < rhs.x && lhs.y < rhs.y && lhs.z < rhs.z;
 	}
 
-	// Component wise greater than
+	/** @brief Returns `true` if every component is greater than the other vector's, `false` otherwise. @relates Vector3 */
 	inline bool operator>(const Vector3& lhs, const Vector3& rhs)
 	{
 		return lhs.x > rhs.x && lhs.y > rhs.y && lhs.z > rhs.z;
 	}
 
-	// Component wise less-equal than
+	/** @brief Returns `true` if every component is less than or equal to the other vector's, `false` otherwise. @relates Vector3 */
 	inline bool operator<=(const Vector3& lhs, const Vector3& rhs)
 	{
 		return lhs.x <= rhs.x && lhs.y <= rhs.y && lhs.z <= rhs.z;
 	}
 
-	// Component wise greater-equal than
+	/** @brief Returns `true` if every component is greater than or equal to the other vector's, `false` otherwise. @relates Vector3 */
 	inline bool operator>=(const Vector3& lhs, const Vector3& rhs)
 	{
 		return lhs.x >= rhs.x && lhs.y >= rhs.y && lhs.z >= rhs.z;
@@ -232,30 +279,50 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Quaternion
+	/**
+	 * @brief A rotation stored as a unit quaternion (x, y, z, w). The default is the identity.
+	 * @ingroup Math
+	 */
 	struct Quaternion
 	{
 	public:
-		float x, y, z, w;
+		float x;	///< The X component of the axis part.
+		float y;	///< The Y component of the axis part.
+		float z;	///< The Z component of the axis part.
+		float w;	///< The angle part.
 
+		/** @brief Creates the identity rotation. */
 		Quaternion() :
 			x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
 
+		/** @brief Creates a quaternion from its components. Use FromEulerDegrees to create one from angles. */
 		Quaternion(float x, float y, float z, float w) :
 			x(x), y(y), z(z), w(w) {}
 
+		/** @brief Returns the identity: no rotation. */
 		static Quaternion Identity()
 		{
 			return Quaternion();
 		}
 
-		// Creates a quaternion from given euler angles.
-		static Quaternion Euler(const Vector3& angles)
+		/**
+		 * @brief Creates a rotation from Euler angles in degrees, applied around Z first, then X, then Y.
+		 * @param angles The angles around X, Y and Z, in degrees.
+		 * @return The rotation.
+		 */
+		static Quaternion FromEulerDegrees(const Vector3& angles)
 		{
-			return Euler(angles.x, angles.y, angles.z);
+			return FromEulerDegrees(angles.x, angles.y, angles.z);
 		}
 
-		// Creates a quaternion from given euler angles.
-		static Quaternion Euler(const float x, const float y, const float z)
+		/**
+		 * @brief Creates a rotation from Euler angles in degrees, applied around Z first, then X, then Y.
+		 * @param x The angle around X, in degrees.
+		 * @param y The angle around Y, in degrees.
+		 * @param z The angle around Z, in degrees.
+		 * @return The rotation.
+		 */
+		static Quaternion FromEulerDegrees(const float x, const float y, const float z)
 		{
 			// Degrees to radians, and half of the angle since quaternions use half angles.
 			constexpr float kHalfDegToRad = 0.5f * 3.14159265358979323846f / 180.0f;
@@ -271,7 +338,7 @@ namespace Quanta::Math
 				cx * cy * cz + sx * sy * sz);
 		}
 
-		// Returns this quaternion scaled to unit length (identity if it has no length).
+		/** @brief Returns the quaternion scaled to length 1, or the identity if its length is zero. */
 		Quaternion Normalized() const
 		{
 			const float lengthSq = x * x + y * y + z * z + w * w;
@@ -282,7 +349,12 @@ namespace Quanta::Math
 			return Quaternion(x * invLength, y * invLength, z * invLength, w * invLength);
 		}
 
-		// Rotates a vector by this quaternion. The quaternion must be unit length.
+		/**
+		 * @brief Rotates a vector.
+		 * @param v The vector.
+		 * @return The rotated vector.
+		 * @pre The quaternion has length 1.
+		 */
 		Vector3 Rotate(const Vector3& v) const
 		{
 			// t = 2 * cross(q.xyz, v)
@@ -297,17 +369,19 @@ namespace Quanta::Math
 				v.z + w * tz + (x * ty - y * tx));
 		}
 
+		/** @brief Gets the length. A rotation has length 1. */
 		float Length() const
 		{
 			return sqrt(x * x + y * y + z * z + w * w);
 		}
 
+		/** @brief Gets the squared length. */
 		float LengthSqr() const
 		{
 			return x * x + y * y + z * z + w * w;
 		}
 
-		// Returns the inverse
+		/** @brief Returns the inverse, for a quaternion of any length. The identity if its length is zero. */
 		Quaternion Inverse() const
 		{
 			const float lengthSq = LengthSqr();
@@ -319,15 +393,19 @@ namespace Quanta::Math
 				-z * invLengthSq, w * invLengthSq);
 		}
 
-		// The inverse of a unit quaternion.
+		/** @brief Returns the conjugate, which is the inverse of a quaternion of length 1 and faster than Inverse. */
 		Quaternion Conjugate() const
 		{
 			return Quaternion(-x, -y, -z, w);
 		}
 
-		// The Euler angles, in degrees.
-		// Expects a unit quaternion.
-		Vector3 ToEuler() const
+		/**
+		 * @brief Gets the Euler angles in degrees, in the order FromEulerDegrees uses.
+		 * 
+		 * @return The angles around X, Y and Z, in degrees.
+		 * @pre The quaternion has length 1.
+		 */
+		Vector3 ToEulerDegrees() const
 		{
 			// sin(x) is the rotation matrix's -m12.
 			const float sinX = 2.0f * (w * x - y * z);
@@ -346,18 +424,20 @@ namespace Quanta::Math
 			return Vector3(angleX, angleY, angleZ);
 		}
 
-		// Static Methods
+		/** @brief Gets the dot product of two quaternions. */
 		static float Dot(const Quaternion& lhs, const Quaternion& rhs)
 		{
 			return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
 		}
 	};
 
+	/** @brief Returns `true` if all components are exactly equal, `false` otherwise. @relates Quaternion */
 	inline bool operator==(const Quaternion& lhs, const Quaternion& rhs)
 	{
 		return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z && lhs.w == rhs.w;
 	}
 
+	/** @brief Combines two rotations: `rhs` first, then `lhs`. @relates Quaternion */
 	inline Quaternion operator*(const Quaternion& lhs, const Quaternion& rhs)
 	{
 		return Quaternion(
@@ -370,23 +450,30 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Matrix3x3
+	/**
+	 * @brief A 3x3 matrix of floats, stored by columns. Used for rotations and inertia tensors.
+	 * @ingroup Math
+	 */
 	struct Matrix3x3
 	{
-		Vector3 col[3]; // Columns
+		Vector3 col[3]; ///< The columns.
 
+		/** @brief Creates a matrix with uninitialized elements. */
 		Matrix3x3() = default;
 
+		/** @brief Creates a matrix from its columns. */
 		Matrix3x3(const Vector3& c0, const Vector3& c1, const Vector3& c2)
 			: col{ c0, c1, c2 }
 		{}
 
+		/** @brief Creates a matrix from its elements, written row by row: `mRC` is row R, column C. */
 		Matrix3x3(const float m00, const float m01, const float m02,
 				  const float m10, const float m11, const float m12,
 				  const float m20, const float m21, const float m22)
 			: col{ {m00, m10, m20}, {m01, m11, m21}, {m02,m12,m22} }
 		{}
 
-		// Creates a matrix filled with the given number
+		/** @brief Creates a matrix with all elements set to `number`. */
 		static Matrix3x3 FromNumber(const float number)
 		{
 			Matrix3x3 m;
@@ -395,19 +482,23 @@ namespace Quanta::Math
 			return m;
 		}
 
-		// Creates a diagonal matrix from the given vector.
+		/** @brief Creates a matrix with `d` on the diagonal and zeros elsewhere. */
 		static Matrix3x3 Diagonal(const Vector3& d)
 		{
 			return Matrix3x3(Vector3(d.x, 0, 0), Vector3(0, d.y, 0), Vector3(0, 0, d.z));
 		}
 
-		// Creates an identity matrix
+		/** @brief Returns the identity matrix. */
 		static Matrix3x3 Identity()
 		{
 			return Matrix3x3::Diagonal(Vector3::One());
 		}
 
-		// Creates a rotation matrix from the given quaternion
+		/**
+		 * @brief Creates a rotation matrix.
+		 * @param q The rotation. Must have length 1.
+		 * @return The matrix.
+		 */
 		static Matrix3x3 RotationMatrix(const Quaternion& q) 
 		{
 			const float xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
@@ -420,25 +511,25 @@ namespace Quanta::Math
 				Vector3(2.0f * (xz + wy), 2.0f * (yz - wx), 1.0f - 2.0f * (xx + yy)));
 		}
 
-		// Scales each axis by the matching component of 'scale'.
+		/** @brief Creates a matrix that scales each axis by `scale`. Same as Diagonal. */
 		static Matrix3x3 Scale(const Vector3& scale)
 		{
 			return Diagonal(scale);
 		}
 
-		// Gets the column of the matrix
+		/** @brief Gets column `index`, 0 to 2. */
 		Vector3& operator[](int index)
 		{
 			return col[index];
 		}
 
-		// Gets the column of the matrix
+		/** @brief Gets column `index`, 0 to 2. */
 		const Vector3& operator[](int index) const 
 		{
 			return col[index];
 		}
 
-		// Returns the transposed matrix.
+		/** @brief Returns the transpose. For a rotation, it's the inverse. */
 		Matrix3x3 Transposed() const
 		{
 			return Matrix3x3(
@@ -447,7 +538,7 @@ namespace Quanta::Math
 				col[2].x, col[2].y, col[2].z);
 		}
 
-		// Returns the inverse matrix.
+		/** @brief Returns the inverse. A matrix with a zero determinant gives infinities. */
 		Matrix3x3 Inversed() const
 		{
 			const Vector3& c0 = col[0];
@@ -472,7 +563,7 @@ namespace Quanta::Math
 			return Matrix3x3(rcpDet * m0, rcpDet * m1, rcpDet * m2);
 		}
 
-		// Returns componentwise abs for each matrix element.
+		/** @brief Returns the matrix with every element made positive. */
 		Matrix3x3 Abs() const
 		{
 			return Matrix3x3(
@@ -481,8 +572,7 @@ namespace Quanta::Math
 				Vector3(std::abs(col[2].x), std::abs(col[2].y), std::abs(col[2].z)));
 		}
 
-		// Returns the determinant of the matrix. 
-		// Invalid for Matrix with zero scale axis
+		/** @brief Gets the determinant. */
 		float Determinant() const
 		{
 			const Vector3& c0 = col[0];
@@ -496,7 +586,11 @@ namespace Quanta::Math
 			return c0.x * m00 - c1.x * m01 + c2.x * m02;
 		}
 	
-		// Extract rotation from the matrix.
+		/**
+		 * @brief Gets the rotation of a rotation matrix.
+		 * @return The rotation.
+		 * @pre The matrix is a rotation: orthonormal, with a determinant of 1.
+		 */
 		Quaternion Rotation() const
 		{
 			// m(r, c) = col[c][r]
@@ -525,7 +619,7 @@ namespace Quanta::Math
 			return Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s).Normalized();
 		}
 
-		// Cross-product matrix: Skew(a) * v == Cross(a, v).
+		/** @brief Creates the cross product matrix: `Skew(a) * v` equals `Cross(a, v)`. */
 		static Matrix3x3 Skew(const Vector3& a)
 		{
 			return Matrix3x3(
@@ -534,35 +628,35 @@ namespace Quanta::Math
 				Vector3(a.y, -a.x, 0.0f));
 		}
 
-		// The outer product a * b^T: element (r, c) is a[r] * b[c].
+		/** @brief Creates the outer product `a * b^T`: element (r, c) is `a[r] * b[c]`. */
 		static Matrix3x3 OuterProduct(const Vector3& a, const Vector3& b)
 		{
 			return Matrix3x3(b.x * a, b.y * a, b.z * a);   // column c is a * b[c]
 		}
 	};
 
-	// Matrix - Vector multiplication
+	/** @brief Transforms a vector by the matrix. @relates Matrix3x3 */
 	inline Vector3 operator*(const Matrix3x3& m, const Vector3& v)
 	{
 		return v.x * m.col[0] + v.y * m.col[1] + v.z * m.col[2];
 	}
 
-	// Matrix - Matrix multiplication
+	/** @brief Multiplies two matrices: `b` is applied first, then `a`. @relates Matrix3x3 */
 	inline Matrix3x3 operator*(const Matrix3x3& a, const Matrix3x3& b)
 	{
 		return Matrix3x3(a * b.col[0], a * b.col[1], a * b.col[2]);
 	}
 
-	// Componentwise multiplication
+	/** @brief Scales every element. @relates Matrix3x3 */
 	inline Matrix3x3 operator*(const Matrix3x3& lhs, const float rhs) { return Matrix3x3(lhs.col[0] * rhs, lhs.col[1] * rhs, lhs.col[2]*rhs); }
 
-	// Componentwise multiplication
+	/** @brief Scales every element. @relates Matrix3x3 */
 	inline Matrix3x3 operator*(const float lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs * rhs.col[0], lhs * rhs.col[1], lhs * rhs.col[2]); }
 
-	// Componentwise addition
+	/** @brief Adds two matrices. @relates Matrix3x3 */
 	inline Matrix3x3 operator+(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] + rhs.col[0], lhs.col[1] + rhs.col[1], lhs.col[2] + rhs.col[2]); }
 
-	// Componentwise subtraction
+	/** @brief Subtracts two matrices. @relates Matrix3x3 */
 	inline Matrix3x3 operator-(const Matrix3x3& lhs, const Matrix3x3& rhs) { return Matrix3x3(lhs.col[0] - rhs.col[0], lhs.col[1] - rhs.col[1], lhs.col[2] - rhs.col[2]); }
 
 	// Eigen-decomposition of a symmetric matrix (Jacobi rotations): m = axes * Diagonal(values) * axes^T.
@@ -621,68 +715,104 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Pose
+	/**
+	 * @brief A position and a rotation: where something is and how it's turned.
+	 * @ingroup Math
+	 */
 	struct Pose
 	{
 	public:
-		Vector3 position;
-		Quaternion rotation;
+		Vector3 position;		///< The position.
+		Quaternion rotation;	///< The rotation. Must have length 1.
 
+		/** @brief Creates the identity pose: at the origin, not rotated. */
 		Pose() :
 			position(), rotation() {}
 
+		/**
+		 * @brief Creates a pose.
+		 * @param pos The position.
+		 * @param rot The rotation. Must have length 1.
+		 */
 		Pose(const Vector3& pos, const Quaternion& rot) :
 			position(pos), rotation(rot) {}
 
+		/** @brief Returns the identity pose: at the origin, not rotated. */
 		static Pose Identity()
 		{
 			return Pose(Vector3::Zero(), Quaternion::Identity());
 		}
 
+		/** @brief Returns the inverse, which undoes this pose: `pose * pose.Inverse()` is the identity. */
 		Math::Pose Inverse() const
 		{
 			const Math::Quaternion inverseRotation = rotation.Conjugate();
 			return Math::Pose(inverseRotation.Rotate(-1.0f * position), inverseRotation);
 		}
 
-		// Transforms a point from local space to world space.
+		/**
+		 * @brief Transforms a point from this pose's local space to world space.
+		 * @param point The point, in local space.
+		 * @return The point, in world space.
+		 */
 		Vector3 LocalToWorld(const Vector3& point) const
 		{
 			return position + rotation.Rotate(point);
 		}
 
-		// Transforms a point from world space to local space.
+		/**
+		 * @brief Transforms a point from world space to this pose's local space.
+		 * @param point The point, in world space.
+		 * @return The point, in local space.
+		 */
 		Vector3 WorldToLocal(const Vector3& point) const
 		{
 			return rotation.Conjugate().Rotate(point - position);
 		}
 
-		// Transforms a pose from local space (relative to this pose) to world space.
+		/**
+		 * @brief Transforms a pose from this pose's local space to world space.
+		 * @param local The pose, in local space.
+		 * @return The pose, in world space.
+		 */
 		Pose LocalToWorld(const Pose& local) const
 		{
 			return Pose(LocalToWorld(local.position), (rotation * local.rotation).Normalized());
 		}
 
-		// Transforms a pose from world space to local space (relative to this pose).
+		/**
+		 * @brief Transforms a pose from world space to this pose's local space.
+		 * @param world The pose, in world space.
+		 * @return The pose, in local space.
+		 */
 		Pose WorldToLocal(const Pose& world) const
 		{
 			const Quaternion inverseRotation = rotation.Conjugate();
 			return Pose(inverseRotation.Rotate(world.position - position), (inverseRotation * world.rotation).Normalized());
 		}
 
-		// Rotates a direction from local space to world space (no translation).
+		/**
+		 * @brief Rotates a direction from this pose's local space to world space, without moving it.
+		 * @param direction The direction, in local space.
+		 * @return The direction, in world space.
+		 */
 		Vector3 DirectionLocalToWorld(const Vector3& direction) const
 		{
 			return rotation.Rotate(direction);
 		}
 
-		// Rotates a direction from world space to local space (no translation).
+		/**
+		 * @brief Rotates a direction from world space to this pose's local space, without moving it.
+		 * @param direction The direction, in world space.
+		 * @return The direction, in local space.
+		 */
 		Vector3 DirectionWorldToLocal(const Vector3& direction) const
 		{
 			return rotation.Conjugate().Rotate(direction);
 		}
 	};
 
-	// Combines two poses: 'rhs' is given in the space of 'lhs'. The result is 'rhs' in the space 'lhs' is in.
+	/** @brief Combines two poses: `rhs` is in the local space of `lhs`, and the result is `rhs` in the space `lhs` is in. @relates Pose */
 	inline Pose operator*(const Pose& lhs, const Pose& rhs)
 	{
 		return Pose(lhs.LocalToWorld(rhs.position), lhs.rotation * rhs.rotation);
@@ -690,21 +820,32 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Bounds
-	
-	/// <summary>
-	/// An Axis Aligned Bounding Box
-	/// </summary>
+	/**
+	 * @brief An axis-aligned box, stored as its `min` and `max` corners.
+	 * @ingroup Math
+	 */
 	struct Bounds
 	{
-		Vector3 min;
-		Vector3 max;
+		Vector3 min;	///< The corner with the smallest coordinates.
+		Vector3 max;	///< The corner with the largest coordinates.
 
+		/** @brief Creates bounds with uninitialized corners. */
 		Bounds() = default;
 
+		/**
+		 * @brief Creates bounds from their center and half extents.
+		 * @param center The center.
+		 * @param halfExtents Half the size along each axis.
+		 */
 		Bounds(const Vector3& center, const Vector3& halfExtents)
 			: min(center - halfExtents), max(center + halfExtents) {}
 
-		// Creates a bounding box that encapsulates both given bounds.
+		/**
+		 * @brief Returns the smallest bounds that contain both bounds.
+		 * @param a The first bounds.
+		 * @param b The second bounds.
+		 * @return The combined bounds.
+		 */
 		static Bounds Combine(const Bounds& a, const Bounds& b)
 		{
 			return
@@ -714,6 +855,12 @@ namespace Quanta::Math
 			};
 		}
 
+		/**
+		 * @brief Creates bounds from their two corners.
+		 * @param min The corner with the smallest coordinates.
+		 * @param max The corner with the largest coordinates.
+		 * @return The bounds.
+		 */
 		static Bounds FromMinMax(const Vector3& min, const Vector3& max)
 		{
 			Bounds b;
@@ -722,6 +869,7 @@ namespace Quanta::Math
 			return b;
 		}
 
+		/** @brief Returns empty bounds at the origin. */
 		static Bounds Zero()
 		{
 			Bounds b;
@@ -731,17 +879,23 @@ namespace Quanta::Math
 			return b;
 		}
 
+		/** @brief Gets the center. */
 		Vector3 Center() const
 		{
 			return Vector3((min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f, (min.z + max.z) / 2.0f);
 		}
 
+		/** @brief Gets half the size along each axis. */
 		Vector3 HalfExtents() const
 		{
 			return (max - min) / 2.0f;
 		}
 
-		// Is the point inside the bounds? Points on the surface count as inside.
+		/**
+		 * @brief Tests whether a point is inside the bounds.
+		 * @param point The point.
+		 * @return `true` if the point is inside the bounds or on their surface, `false` otherwise.
+		 */
 		bool Contains(const Vector3& point) const
 		{
 			return point.x >= min.x && point.x <= max.x &&
@@ -749,7 +903,11 @@ namespace Quanta::Math
 				point.z >= min.z && point.z <= max.z;
 		}
 
-		// Are the other bounds completely inside these? Bounds that touch from inside count as inside.
+		/**
+		 * @brief Tests whether other bounds are completely inside these.
+		 * @param other The other bounds.
+		 * @return `true` if `other` is inside these bounds, touching their surface from inside included, `false` otherwise.
+		 */
 		bool Contains(const Bounds& other) const
 		{
 			return other.min.x >= min.x && other.max.x <= max.x &&
@@ -757,7 +915,11 @@ namespace Quanta::Math
 				other.min.z >= min.z && other.max.z <= max.z;
 		}
 
-		// The point of the bounds closest to 'point'. A point inside the bounds is returned unchanged.
+		/**
+		 * @brief Gets the point of the bounds closest to a point.
+		 * @param point The point.
+		 * @return The closest point. A point inside the bounds is returned unchanged.
+		 */
 		Vector3 ClosestPointOnBounds(const Vector3& point) const
 		{
 			return Vector3(
@@ -766,16 +928,11 @@ namespace Quanta::Math
 				std::clamp(point.z, min.z, max.z));
 		}
 
-		/// <summary>
-		/// Grow to encapsulate another bounds.
-		/// </summary>
-		/// <param name="b">The bounds to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
-		/// <summary>
-		/// Grow to encapsulate another bounds.
-		/// </summary>
-		/// <param name="b">The bounds to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
+		/**
+		 * @brief Grows the bounds to contain other bounds.
+		 * @param b The bounds to contain.
+		 * @return `true` if the bounds grew, `false` otherwise.
+		 */
 		bool Encapsulate(const Bounds& b)
 		{
 			bool changed = false;
@@ -818,16 +975,11 @@ namespace Quanta::Math
 			return changed;
 		}
 
-		/// <summary>
-		/// Grow to encapsulate a point.
-		/// </summary>
-		/// <param name="p">The point to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
-		/// <summary>
-		/// Grow to encapsulate a point.
-		/// </summary>
-		/// <param name="p">The point to encapsulate.</param>
-		/// <returns>true if the bounds actually changed.</returns>
+		/**
+		 * @brief Grows the bounds to contain a point.
+		 * @param p The point to contain.
+		 * @return `true` if the bounds grew, `false` otherwise.
+		 */
 		bool Encapsulate(const Vector3& p)
 		{
 			bool changed = false;
@@ -870,34 +1022,18 @@ namespace Quanta::Math
 			return changed;
 		}
 	
-		/// <summary>
-		/// Clamps a point in the bounds.
-		/// </summary>
-		/// <param name="point">The point</param>
-		/// <returns>The clamped point.</returns>
-		Vector3 Clamp(const Vector3& point) const
-		{
-			return Vector3(
-				std::clamp(point.x, min.x, max.x),
-				std::clamp(point.y, min.y, max.y),
-				std::clamp(point.z, min.z, max.z));
-		}
-
-		/// <summary>
-		/// The surface area of the box's six faces.
-		/// </summary>
-		/// <returns>The surface area of the box's six faces.</returns>
+		/** @brief Gets the total area of the six faces. */
 		float SurfaceArea() const
 		{
 			const Vector3 d = max - min;
 			return 2.0f * (d.x * d.y + d.y * d.z + d.z * d.x);
 		}
 
-		/// <summary>
-		/// Checks if the bounding box overlaps with another bounding box.
-		/// </summary>
-		/// <param name="other">The other bounding box to test against</param>
-		/// <returns>True if it overlaps</returns>
+		/**
+		 * @brief Tests whether the bounds overlap other bounds.
+		 * @param other The other bounds.
+		 * @return `true` if the bounds overlap or touch, `false` otherwise.
+		 */
 		bool Overlaps(const Bounds& other) const
 		{
 			return min.x <= other.max.x && max.x >= other.min.x &&
@@ -905,13 +1041,13 @@ namespace Quanta::Math
 				min.z <= other.max.z && max.z >= other.min.z;
 		}
 
-		/// <summary>
-		/// Gets if a ray hits this bounding box.
-		/// </summary>
-		/// <param name="origin"></param>
-		/// <param name="direction"></param>
-		/// <param name="maxDistance"></param>
-		/// <returns></returns>
+		/**
+		 * @brief Tests whether a ray hits the bounds. A ray that starts inside hits.
+		 * @param origin Where the ray starts.
+		 * @param direction The ray's direction, normalized.
+		 * @param maxDistance How far the ray reaches.
+		 * @return `true` if the ray hits within `maxDistance`, `false` otherwise.
+		 */
 		bool Raycast(const Math::Vector3& origin, const Math::Vector3 direction, float maxDistance) const
 		{
 			float tMin = 0.0f;

@@ -1,7 +1,9 @@
 #include "MagnetCrane.h"
 
 #include <Demo/Common/DemoUtilities.h>
+
 #include <algorithm>
+
 namespace QuantaRenderer::Demos
 {
 	namespace qm = Quanta::Math;
@@ -19,7 +21,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.position = { 0.0f, 6.0f, 16.0f };
 		Application::context.cameraView.target = { 0.0f, 2.0f, 0.0f };
 
-		staticColliders.push_back(physicsWorld.GetColliderRef(Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize)));
+		floor = Utilities::SpawnFloor(&physicsWorld, qm::Vector3::Zero(), kFloorSize, kFloorSize);
 
 		SpawnCrane();
 		SpawnBoxes();
@@ -48,7 +50,7 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3 magnetTarget = qm::Vector3(cranePos, 0.0f, 0.0f) + kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
 		magnetRef.MoveKinematic(qm::Pose(magnetTarget, qm::Quaternion::Identity()), dt);
 
-		// Update field position
+		// The field follows the magnet.
 		if (magnetEnabled)
 			forceField.SetPosition(magnetRef.GetPosition());
 	}
@@ -56,12 +58,13 @@ namespace QuantaRenderer::Demos
 	void MagnetCrane::SpawnCrane()
 	{
 		using namespace Quanta;
+
+		// The crane: one kinematic body of seven boxes on layer 1, which the magnet's field doesn't affect.
 		RigidbodyDescription rbDesc = RigidbodyDescription();
 		rbDesc.SetKinematic(true);
 		RigidbodyHandle craneRb = physicsWorld.AddRigidbody(rbDesc, qm::Pose::Identity());
 		craneRef = physicsWorld.GetRigidbodyRef(craneRb);
 
-		// Create shapes
 		BoxDescription legDesc({ 0.5f, 4.0f, 0.5f });
 		BoxDescription horizontalBeamDesc({ 0.5, 0.5f, 5.0f });
 		BoxDescription horizontalConnBeamDesc({ 7.0, 0.5f, 0.5f });
@@ -69,7 +72,6 @@ namespace QuantaRenderer::Demos
 		ShapeHandle horizontalBeamShape = physicsWorld.AddBoxShape(horizontalBeamDesc);
 		ShapeHandle horizontalConnectingBeamShape = physicsWorld.AddBoxShape(horizontalConnBeamDesc);
 
-		// Attach colliders
 		ColliderDescription legFLCol(craneRb, legShape, qm::Pose({ -3.25f, 2.0f, -2.25f }, qm::Quaternion::Identity()), 0, 1, false);
 		ColliderDescription legFRCol(craneRb, legShape, qm::Pose({ -3.25f, 2.0f, 2.25f }, qm::Quaternion::Identity()), 0, 1, false);
 		ColliderDescription legRLCol(craneRb, legShape, qm::Pose({ 3.25f, 2.0f, -2.25f }, qm::Quaternion::Identity()), 0, 1, false);
@@ -87,8 +89,7 @@ namespace QuantaRenderer::Demos
 		physicsWorld.AddCollider(horizontalBeamRCol);
 		physicsWorld.AddCollider(horizontalBeamCol);
 
-
-		// Add magnet: kinematic, so the crates it holds can't push it (fields have no reaction force)
+		// The magnet: kinematic, so the crates it holds can't push it (fields have no reaction force)
 		RigidbodyDescription magnetRbDesc;
 		magnetRbDesc.SetKinematic(true);
 		const qm::Vector3 magnetStart = kCableTop - qm::Vector3(0.0f, cableLength, 0.0f) - kMagnetTop;
@@ -105,15 +106,15 @@ namespace QuantaRenderer::Demos
 	{
 		for (int i = 0; i < 6; i++)
 		{
-			// Magnetic boxes (layer 2) & Non magnetic ones (layer 3)
-			rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCube(&physicsWorld, qm::Pose({-1.35f + i *0.55f, 0.5f, 0.0f}, qm::Quaternion::Identity()), {0.5f, 0.5f, 0.5f}, i%2 == 0 ? 2 : 3)));
+			// Alternating metal crates (layer 2, which the field affects) and wooden ones (layer 3).
+			const qm::Pose pose(qm::Vector3(-1.35f + i * 0.55f, 0.5f, 0.0f), qm::Quaternion::Identity());
+			crates.push_back(Utilities::SpawnCube(&physicsWorld, pose, qm::Vector3(0.5f, 0.5f, 0.5f), i % 2 == 0 ? 2 : 3));
 		}
 	}
 
-	void MagnetCrane::Submit(RenderList& list)
+	void MagnetCrane::SubmitDemo(RenderList& list)
 	{
-		for (const auto col : staticColliders)
-			SubmitColliderShape(list, col.GetHandle(), DARKBROWN);
+		SubmitColliderShape(list, floor, DARKBROWN);
 
 		// Crane
 		SubmitRigidbodyColliderShapes(list, craneRef.GetHandle(), ORANGE);
@@ -121,18 +122,9 @@ namespace QuantaRenderer::Demos
 		// Magnet
 		SubmitRigidbodyColliderShapes(list, magnetRef.GetHandle(), GRAY);
 
-		// Boxes
-		for (const auto rb : rigidbodies)
-		{
-			// Get Collider layer
-			auto colHandle = rb.GetAttachedColliders()[0];
-			auto colRef = physicsWorld.GetColliderRef(colHandle);
-
-			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), colRef.GetLayer() == 2 ? GRAY : RAYWHITE);
-		}
-
-		//for (const auto sb : softbodies)
-		//	SubmitSoftbodyColliderShapes(list, sb, RED);
+		// Crates: metal gray, wooden beige.
+		for (size_t i = 0; i < crates.size(); i++)
+			SubmitRigidbodyColliderShapes(list, crates[i], i % 2 == 0 ? GRAY : BEIGE);
 	}
 
 	int MagnetCrane::ControlIndex(int key)
@@ -165,7 +157,7 @@ namespace QuantaRenderer::Demos
 						Quanta::FieldRegion::Sphere(magnetRef.GetPosition(), 2.5f),
 						Quanta::FieldEffect::RadialAcceleration(-40.0f),
 						Quanta::FieldFalloff::Linear,
-						Quanta::LayerMask(1u << 2));
+						Quanta::LayerMask::Only(2));
 
 					forceField = physicsWorld.GetForceFieldRef(physicsWorld.AddForceField(magnetField));
 				}
@@ -189,20 +181,16 @@ namespace QuantaRenderer::Demos
 	void MagnetCrane::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("A crane with a radial force field that pulls the metal crates.");
+		ImGui::TextWrapped("A kinematic crane with a magnet: a sphere force field with radial acceleration toward the magnet, fading out to its edge. "
+			"Its layer mask holds only layer 2, so it pulls the metal (gray) crates and leaves the wooden (beige) ones.");
 	}
 
 	void MagnetCrane::DrawDemoGUI()
 	{
 		ImGui::SeparatorText("Crane Controls");
-		ImGui::TextWrapped("D -> Move Right");
-		ImGui::TextWrapped("A -> Move Left");
-		ImGui::TextWrapped("W -> Lift");
-		ImGui::TextWrapped("S -> Lower");
-		ImGui::TextWrapped("Space -> Enable Magnet");
-
-		//ImGui::RadioButton()
-
+		ImGui::Text("A/D - Move left/right\nW/S - Lift/lower the magnet\nSpace - Magnet on/off");
+		ImGui::TextDisabled("Not while the camera flies (right mouse held).");
+		ImGui::Text("Magnet: %s", magnetEnabled ? "on" : "off");
 	}
 
 	void MagnetCrane::DrawDemoDebug()
@@ -211,6 +199,6 @@ namespace QuantaRenderer::Demos
 		const qm::Vector3 a = craneRef.GetPose().LocalToWorld(kCableTop);
 		const qm::Vector3 b = magnetRef.GetPose().LocalToWorld(kMagnetTop);
 
-		DrawLine3D({ a.x, a.y, a.z }, { b.x, b.y, b.z }, YELLOW);
+		DrawLine3D(ToRaylib(a), ToRaylib(b), YELLOW);
 	}
 }

@@ -6,13 +6,15 @@
 namespace QuantaRenderer::Demos
 {
 
-	// Pyramid of Cubes, showcasing contact stability.
+	// A pyramid of boxes, showcasing stable stacking.
 	class Pyramid : public PhysicsDemo
 	{
 	public:
 		Pyramid();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		Quanta::ColliderHandle floor;

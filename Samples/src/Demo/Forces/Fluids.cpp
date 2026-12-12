@@ -9,7 +9,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kFloorSize = 30.0f;
 
 		// The softbody files are z-up: stood up so z points up the world's y.
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 	}
 
 	Fluids::Fluids()
@@ -58,22 +58,22 @@ namespace QuantaRenderer::Demos
 
 		const qm::Pose flagPose(poleBase + qm::Vector3(1.0f, 2.6f, 0.0f), kStandUp);
 		Utilities::SkinnedClothOptions flagOptions;
-		flagOptions.pinDirection = qm::Vector3(-1.0f, 0.0f, 0.0f);
+		flagOptions.pinDirections = { qm::Vector3(-1.0f, 0.0f, 0.0f) };
 		Utilities::SpawnSkinnedCloth(physicsWorld, "./resources/ClothLow.glb", "./resources/Cloth.glb", 0.3f, flagPose, RED, flag, flagOptions);
 	}
 
 	void Fluids::SpawnPool()
 	{
 		// A basin around the water region.
-		const qm::Vector3 center = pool.pose.position;
-		const qm::Vector3 half = pool.halfExtents;
+		const qm::Vector3 center = pool.GetPose().position;
+		const qm::Vector3 extents = pool.GetExtents();
 		const float thickness = 0.2f;
 
-		const Quanta::ShapeHandle sideX = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(thickness, 2.0f * half.y + .1f, 2.0f * half.z + 2.0f * thickness)));
-		const Quanta::ShapeHandle sideZ = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(2.0f * half.x, 2.0f * half.y + .1f, thickness)));
+		const Quanta::ShapeHandle sideX = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(thickness, extents.y + .1f, extents.z + 2.0f * thickness)));
+		const Quanta::ShapeHandle sideZ = physicsWorld.AddBoxShape(Quanta::BoxDescription(qm::Vector3(extents.x, extents.y + .1f, thickness)));
 
-		const float x = half.x + 0.5f * thickness;
-		const float z = half.z + 0.5f * thickness;
+		const float x = 0.5f * extents.x + 0.5f * thickness;
+		const float z = 0.5f * extents.z + 0.5f * thickness;
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideX, qm::Pose(center + qm::Vector3(-x, 0.0f, 0.0f), qm::Quaternion::Identity()), 0, 0, false)));
 		staticColliders.push_back(physicsWorld.AddCollider(Quanta::ColliderDescription(sideZ, qm::Pose(center + qm::Vector3(0.0f, 0.0f, z), qm::Quaternion::Identity()), 0, 0, false)));
@@ -94,7 +94,7 @@ namespace QuantaRenderer::Demos
 		softbodies.resize(3);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Ball.msh", "./resources/Ball.glb", 0.35f, 20.0f, qm::Pose(center + qm::Vector3(-0.8f, 3.0f, -0.8f), kStandUp), ORANGE, softbodies[0]);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Torus.msh", "./resources/Torus.glb", 0.25f, 40.0f, qm::Pose(center + qm::Vector3(0.8f, 3.0f, 0.8f), kStandUp), Color{ 80, 190, 180, 255 }, softbodies[1]);
-		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.2f, 150.0f, qm::Pose(center + qm::Vector3(0.0f, 3.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
+		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly.msh", "./resources/Jelly.glb", 0.2f, 150.0f, qm::Pose(center + qm::Vector3(0.0f, 3.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
 	
 		// Adjust damping so that rotation feels natural in the water
 		for (int i = 0; i < 3; i++)
@@ -103,7 +103,7 @@ namespace QuantaRenderer::Demos
 		}
 	}
 
-	void Fluids::Submit(RenderList& list)
+	void Fluids::SubmitDemo(RenderList& list)
 	{
 		bool first = true;
 		for (const auto col : staticColliders)
@@ -121,23 +121,23 @@ namespace QuantaRenderer::Demos
 
 		Utilities::SubmitSkinned(flag, physicsWorld, list, true);
 
-		SubmitLabel(list, qm::Vector3(tunnel.pose.position.x, 5.0f, 0.0f), "Wind field", WHITE);
-		SubmitLabel(list, qm::Vector3(pool.pose.position.x, 5.0f, 0.0f), "Water field", WHITE);
+		SubmitLabel(list, qm::Vector3(tunnel.GetPose().position.x, 5.0f, 0.0f), "Wind field", WHITE);
+		SubmitLabel(list, qm::Vector3(pool.GetPose().position.x, 5.0f, 0.0f), "Water field", WHITE);
 	}
 
 	void Fluids::DrawDemoDebug()
 	{
 		for (const Quanta::FieldRegion* region : { &tunnel, &pool })
 		{
-			const qm::Vector3& c = region->pose.position;
-			const qm::Vector3 size = 2.0f * region->halfExtents;
-			DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, region == &tunnel ? SKYBLUE : BLUE);
+			const qm::Vector3& c = region->GetPose().position;
+			const qm::Vector3 size = region->GetExtents();
+			DrawCubeWires(ToRaylib(c), size.x, size.y, size.z, region == &tunnel ? SKYBLUE : BLUE);
 		}
 
 		// The water: drawn after the lit scene, so what's inside shows through it and it casts no shadow.
-		const qm::Vector3& c = pool.pose.position;
-		const qm::Vector3 size = 2.0f * pool.halfExtents;
-		DrawCube({ c.x, c.y, c.z }, size.x, size.y, size.z, Color{ 40, 120, 220, 80 });
+		const qm::Vector3& c = pool.GetPose().position;
+		const qm::Vector3 size = pool.GetExtents();
+		DrawCube(ToRaylib(c), size.x, size.y, size.z, Color{ 40, 120, 220, 80 });
 	}
 
 	void Fluids::DrawDescription()

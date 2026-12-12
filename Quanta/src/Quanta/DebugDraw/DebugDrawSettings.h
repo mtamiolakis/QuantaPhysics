@@ -6,27 +6,35 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief What PhysicsWorld::DebugDraw shows, and how it colors it.
+	 * @ingroup Debugging
+	 */
 	enum class DebugView : uint8_t
 	{
-		Colliders,          // Dynamic, static, kinematic, trigger and softbody colliders
-		Activity,           // Awake, sleep candidate and sleeping bodies
-		Velocity,           // Bodies and particles by speed, up to maxSpeed
-		Mass,               // Bodies and particles by mass, up to maxMass
-		Bounds,             // Colliders, with the broad phase bounds on top
-		Material,           // A color per surface material
-		SoftbodyMaterial,   // Softbody constraints, a color per soft material
-		Layer,              // A color per collision layer
-		Body,				// A color per body
-		Joints				// Joints
+		Colliders,          ///< The colliders, colored by kind: dynamic, static, kinematic, trigger or softbody.
+		Activity,           ///< The bodies, colored by whether they're awake, about to sleep, or asleep.
+		Velocity,           ///< The bodies and particles, colored by speed up to DebugDrawSettings::maxSpeed.
+		Mass,               ///< The bodies and particles, colored by mass up to DebugDrawSettings::maxMass.
+		Bounds,             ///< The colliders, with their broad phase bounds on top.
+		Material,           ///< The colliders, with a color per surface material.
+		SoftbodyMaterial,   ///< The softbody constraints, with a color per soft material.
+		Layer,              ///< The colliders, with a color per collision layer.
+		Body,				///< The colliders, with a color per body.
+		Joints				///< The joints: their anchors, axes, limits and motors.
 	};
 
+	/**
+	 * @brief Settings for PhysicsWorld::DebugDraw.
+	 * @ingroup Debugging
+	 */
 	struct DebugDrawSettings
 	{
-		DebugView view = DebugView::Colliders;
-		DebugColors colors;
+		DebugView view = DebugView::Colliders;	///< What to draw.
+		DebugColors colors;						///< The colors.
 
-		float maxSpeed = 10.0f;     // m/s, the hottest color in the Velocity view
-		float maxMass = 10.0f;      // kg, the hottest color in the Mass view
-		float jointSize = 0.3f;     // m, the radius of joint limit arcs and the length of joint axes
+		float maxSpeed = 10.0f;     ///< The speed drawn in the hottest color, in the Velocity view.
+		float maxMass = 10.0f;      ///< The mass drawn in the hottest color, in the Mass view.
+		float jointSize = 0.3f;     ///< The radius of the joint limit arcs and the length of the joint axes.
 	};
 }

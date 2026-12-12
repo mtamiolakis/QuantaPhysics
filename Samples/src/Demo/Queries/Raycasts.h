@@ -7,7 +7,7 @@
 
 namespace QuantaRenderer::Demos
 {
-	// A body in the centre with rays cast at it from all around, to check the raycast queries.
+	// A body in the center with rays cast at it from all around, to check the raycast queries.
 	// The body is either a rotating kinematic box or a floating softbody ball.
 	class Raycasts : public PhysicsDemo
 	{
@@ -15,7 +15,8 @@ namespace QuantaRenderer::Demos
 		Raycasts();
 
 		void Update() override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
@@ -30,8 +31,6 @@ namespace QuantaRenderer::Demos
 			Quanta::RaycastResult result = {};
 		};
 
-		Quanta::ColliderHandle floor;
-
 		BodyType bodyType = BodyType::Rigid;
 
 		// Rigid: a kinematic box turning in place.
@@ -45,6 +44,7 @@ namespace QuantaRenderer::Demos
 		Quanta::ColliderHandle ballCollider = {};
 		int ballCollisionType = 0; // 0=Particles, 1=SurfaceParticles, 2=Surface Triangles
 		Quanta::SoftbodyDescription ballDescription = {};
+		Quanta::SoftbodyBuildOutput ballBuild;           // The surface triangles (shapeIndices) and surface particles
 		bool ballLoaded = false;
 
 		// Rays go round the body when sweeping, so they cross its faces, edges and corners.
@@ -52,7 +52,7 @@ namespace QuantaRenderer::Demos
 		float sweepSpeed = 0.3f;    // radians per second
 		float sweepAngle = 0.0f;
 
-		// How far above or below the body's centre the rays aim, to hit off-centre and miss.
+		// How far above or below the body's center the rays aim, to hit off-center and miss.
 		float aimOffset = 0.0f;
 
 		// Cast while drawing, so the rays always match the body as it's drawn this frame.

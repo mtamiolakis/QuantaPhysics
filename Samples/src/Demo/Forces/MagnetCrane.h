@@ -5,13 +5,13 @@
 
 namespace QuantaRenderer::Demos
 {
-	// A crane with a radial force field that pulls the metal crates.
+	// A kinematic crane whose magnet is a radial force field: it pulls the metal crates (layer 2) and leaves the wooden ones.
 	class MagnetCrane : public PhysicsDemo
 	{
 	public:
 		MagnetCrane();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 
 		bool OnDemoInput(const InputEvent& event) override;
 
@@ -39,9 +39,8 @@ namespace QuantaRenderer::Demos
 		float cranePos = 0.0f;
 		float cableLength = 1.9f;
 
-		std::vector<Quanta::ColliderRef> staticColliders;
-		std::vector<Quanta::RigidbodyRef> rigidbodies;
-		std::vector<Quanta::SoftbodyRef> softbodies;
+		Quanta::ColliderHandle floor;
+		std::vector<Quanta::RigidbodyHandle> crates;   // Even indices: metal (layer 2), odd: wooden (layer 3)
 
 		void SpawnCrane();
 

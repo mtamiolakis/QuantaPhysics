@@ -131,14 +131,14 @@ namespace QuantaRenderer::UI
 			float position[3] = { anchor.position.x, anchor.position.y, anchor.position.z };
 			const bool moved = ImGui::DragFloat3("Position", position, 0.005f, 0.0f, 0.0f, "%.3f");
 
-			const Quanta::Math::Vector3 euler = anchor.rotation.ToEuler();
+			const Quanta::Math::Vector3 euler = anchor.rotation.ToEulerDegrees();
 			float angles[3] = { euler.x, euler.y, euler.z };
 			const bool turned = ImGui::DragFloat3("Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg");
 
 			if (moved)
 				anchor.position = Quanta::Math::Vector3(position[0], position[1], position[2]);
 			if (turned)
-				anchor.rotation = Quanta::Math::Quaternion::Euler(angles[0], angles[1], angles[2]);
+				anchor.rotation = Quanta::Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2]);
 
 			ImGui::PopID();
 			return moved || turned;
@@ -200,7 +200,6 @@ namespace QuantaRenderer::UI
 					changed |= ImGui::SliderAngle("Target angle", &motor.target, -180.0f, 180.0f);
 				else
 					changed |= ImGui::DragFloat("Target position", &motor.target, 0.01f, -100.0f, 100.0f, "%.3f m");
-				changed |= ImGui::SliderFloat("Motor damping", &motor.damping, 0.0f, 100.0f, "%.1f");
 			}
 			else if (angular)
 				changed |= ImGui::DragFloat("Target speed", &motor.target, 0.05f, -50.0f, 50.0f, "%.2f rad/s");
@@ -282,13 +281,9 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
-
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 		}
 
 		void DrawBallJoint(const Quanta::BallJointRef& joint)
@@ -308,9 +303,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
+
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			int shape = (int)joint.GetSwingShape();
 			if (ImGui::Combo("Swing shape", &shape, kSwingShapeNames, IM_ARRAYSIZE(kSwingShapeNames)))
@@ -350,13 +349,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			ImGui::TextDisabled("Limits (the angle about the hinge axis)");
 			JointLimit limit = joint.GetMinLimit();
@@ -386,13 +385,13 @@ namespace QuantaRenderer::UI
 			if (DrawCompliance("Compliance", compliance))
 				joint.SetCompliance(compliance);
 
-			float linearDamping = joint.GetLinearDamping();
-			if (DrawDamping("Linear damping", linearDamping))
-				joint.SetLinearDamping(linearDamping);
+			float damping = joint.GetDamping();
+			if (DrawDamping("Damping", damping))
+				joint.SetDamping(damping);
 
-			float angularDamping = joint.GetAngularDamping();
-			if (DrawDamping("Angular damping", angularDamping))
-				joint.SetAngularDamping(angularDamping);
+			float freeDamping = joint.GetFreeDamping();
+			if (DrawDamping("Free damping", freeDamping))
+				joint.SetFreeDamping(freeDamping);
 
 			ImGui::TextDisabled("Limits (the distance along the slide axis)");
 			JointLimit limit = joint.GetMinLimit();
@@ -564,7 +563,7 @@ namespace QuantaRenderer::UI
 		if (ImGui::Combo("Collision detection", &detectionMode, kCollisionDetectionModeNames, IM_ARRAYSIZE(kCollisionDetectionModeNames)))
 			body.SetCollisionDetectionMode((CollisionDetectionMode)detectionMode);
 
-		// Centre of mass: relative to the body's origin. Editing it makes it custom.
+		// Center of mass: relative to the body's origin. Editing it makes it custom.
 		bool automaticCenter = body.IsAutomaticCenterOfMass();
 		if (ImGui::Checkbox("Automatic center of mass", &automaticCenter))
 			body.SetAutomaticCenterOfMass(automaticCenter);
@@ -579,7 +578,7 @@ namespace QuantaRenderer::UI
 		const Math::Vector3 worldCenter = body.GetWorldCenterOfMass();
 		Row("World center", "%.3f %.3f %.3f", worldCenter.x, worldCenter.y, worldCenter.z);
 
-		// Inertia: about the centre of mass, the mass included. Editing it makes it custom.
+		// Inertia: about the center of mass, the mass included. Editing it makes it custom.
 		bool automaticInertia = body.IsAutomaticInertiaTensor();
 		if (ImGui::Checkbox("Automatic inertia tensor", &automaticInertia))
 			body.SetAutomaticInertiaTensor(automaticInertia);
@@ -587,7 +586,7 @@ namespace QuantaRenderer::UI
 
 		const InertiaTensor inertia = body.GetInertiaTensor();
 		float moments[3] = { inertia.inertiaTensor.x, inertia.inertiaTensor.y, inertia.inertiaTensor.z };
-		const Math::Vector3 inertiaEuler = inertia.inertiaTensorRotation.ToEuler();
+		const Math::Vector3 inertiaEuler = inertia.inertiaTensorRotation.ToEulerDegrees();
 		float inertiaAngles[3] = { inertiaEuler.x, inertiaEuler.y, inertiaEuler.z };
 
 		bool inertiaChanged = ImGui::DragFloat3("Inertia", moments, 0.001f, 0.0001f, 10000.0f, "%.4f", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
@@ -596,7 +595,7 @@ namespace QuantaRenderer::UI
 		ImGui::SetItemTooltip("The principal axes, relative to the body's origin.");
 
 		if (inertiaChanged)
-			body.SetInertiaTensor(Math::Vector3(moments[0], moments[1], moments[2]), Math::Quaternion::Euler(inertiaAngles[0], inertiaAngles[1], inertiaAngles[2]));
+			body.SetInertiaTensor(Math::Vector3(moments[0], moments[1], moments[2]), Math::Quaternion::FromEulerDegrees(inertiaAngles[0], inertiaAngles[1], inertiaAngles[2]));
 
 		// --- Motion Locks ---
 
@@ -638,10 +637,10 @@ namespace QuantaRenderer::UI
 		if (ImGui::DragFloat3("Position", position, 0.01f, 0.0f, 0.0f, "%.3f"))
 			body.SetPose(Math::Pose(Math::Vector3(position[0], position[1], position[2]), pose.rotation));
 
-		const Math::Vector3 euler = pose.rotation.ToEuler();
+		const Math::Vector3 euler = pose.rotation.ToEulerDegrees();
 		float angles[3] = { euler.x, euler.y, euler.z };
 		if (ImGui::DragFloat3("Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg"))
-			body.SetPose(Math::Pose(pose.position, Math::Quaternion::Euler(angles[0], angles[1], angles[2])));
+			body.SetPose(Math::Pose(pose.position, Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2])));
 		ImGui::SetItemTooltip("Drag to turn the body around the world axes.");
 
 		Row("Rotation (quat)", "%.3f %.3f %.3f %.3f", pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w);
@@ -697,7 +696,7 @@ namespace QuantaRenderer::UI
 				body.SetSleepTime(sleepTime);
 			ImGui::SetItemTooltip("How long the body must stay under the sleep velocity to become a sleep candidate.");
 
-			Row("Sleep Candidate: ", world.IsSleepCandidate(RigidbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleep Candidate: ", body.IsSleepCandidate() ? "yes" : "no");
 			Row("Sleeping: ", body.IsSleeping() ? "yes" : "no");
 
 			if (ImGui::Button("Wake Up"))
@@ -828,7 +827,7 @@ namespace QuantaRenderer::UI
 				ref.SetSleepTime(sleepTime);
 			ImGui::SetItemTooltip("How long the particles must stay under the sleep velocity to become a sleep candidate.");
 
-			Row("Sleep Candidate: ", world.IsSleepCandidate(SoftbodyHandle(bodyHandle)) ? "yes" : "no");
+			Row("Sleep Candidate: ", ref.IsSleepCandidate() ? "yes" : "no");
 			Row("Sleeping: ", ref.IsSleeping() ? "yes" : "no");
 
 			if (ImGui::Button("Wake Up"))
@@ -884,10 +883,10 @@ namespace QuantaRenderer::UI
 				collider.SetLocalPose(Math::Pose(Math::Vector3(position[0], position[1], position[2]), pose.rotation));
 			ImGui::SetItemTooltip("Local position of the collider, relative to the body origin.");
 
-			const Math::Vector3 euler = pose.rotation.ToEuler();
+			const Math::Vector3 euler = pose.rotation.ToEulerDegrees();
 			float angles[3] = { euler.x, euler.y, euler.z };
 			if (ImGui::DragFloat3("Collider Rotation", angles, 0.5f, 0.0f, 0.0f, "%.1f deg"))
-				collider.SetLocalPose(Math::Pose(pose.position, Math::Quaternion::Euler(angles[0], angles[1], angles[2])));
+				collider.SetLocalPose(Math::Pose(pose.position, Math::Quaternion::FromEulerDegrees(angles[0], angles[1], angles[2])));
 			ImGui::SetItemTooltip("Local roation of the collider, relative to the body origin.");
 
 			switch (colShapeHandle.GetShapeType())

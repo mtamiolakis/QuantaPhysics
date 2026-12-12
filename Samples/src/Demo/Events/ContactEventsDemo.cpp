@@ -27,19 +27,28 @@ namespace QuantaRenderer::Demos
 		return touching.count(Quanta::ColliderPair(colA, colB)) > 0;
 	}
 
-	bool ContactEventsDemo::IsTouchingAny(Quanta::ColliderHandle collider) const
-	{
-		return std::any_of(touching.begin(), touching.end(),
-			[&](const Quanta::ColliderPair& pair) { return pair.First() == collider || pair.Second() == collider; });
-	}
-
-	// Is the collider touching any collider other than 'ignored'
 	bool ContactEventsDemo::IsTouchingAnyOtherThan(const Quanta::ColliderHandle collider, const Quanta::ColliderHandle ignored) const
 	{
 		return std::any_of(touching.begin(), touching.end(), [&](const Quanta::ColliderPair& pair)
 			{
 				return (pair.First() == collider || pair.Second() == collider) && pair.Other(collider) != ignored;
 			});
+	}
+
+	Color ContactEventsDemo::ContactColor(Quanta::Collections::Span<Quanta::ColliderHandle> colliders) const
+	{
+		const Quanta::ColliderHandle floor = staticColliders[0].GetHandle();
+
+		bool isTouchingStatic = false;
+		for (const Quanta::ColliderHandle collider : colliders)
+		{
+			if (IsTouchingAnyOtherThan(collider, floor))
+				return RED;
+
+			isTouchingStatic |= IsTouching(collider, floor);
+		}
+
+		return isTouchingStatic ? MAGENTA : ORANGE;
 	}
 
 	ContactEventsDemo::ContactEventsDemo()
@@ -95,119 +104,48 @@ namespace QuantaRenderer::Demos
 	void ContactEventsDemo::SpawnRigidbody()
 	{
 		using namespace Quanta;
-		
-		rigidbodies.push_back(physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f)));
-		physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).SetMass(.5f);
-		physicsWorld.GetColliderRef(physicsWorld.GetRigidbodyRef(rigidbodies[rigidbodies.size() - 1].GetHandle()).GetAttachedColliders()[0]).SetContactEventsEnabled(true);
+
+		const RigidbodyRef capsule = physicsWorld.GetRigidbodyRef(Utilities::SpawnCapsule(&physicsWorld, qm::Pose({ 0.0f, 3.0f, 0.0f }, qm::Quaternion::Identity()), .25f, 1.0f));
+		capsule.SetMass(.5f);
+		physicsWorld.GetColliderRef(capsule.GetAttachedColliders()[0]).SetContactEventsEnabled(true);
+		rigidbodies.push_back(capsule);
 	}
 
 	void ContactEventsDemo::PostStep(float)
 	{
-		// Store contact events
+		// Only colliders with contact events on report them: each body here turned them on when spawned.
 		const Quanta::ContactEvents events = physicsWorld.GetContactEvents();
 		for (const Quanta::ContactBeginEvent& e : events.begin)
 			touching.insert(Quanta::ColliderPair(e.GetColliderA(), e.GetColliderB()));
 		for (const Quanta::ContactEndEvent& e : events.end)
 			touching.erase(Quanta::ColliderPair(e.GetColliderA(), e.GetColliderB()));
-
 	}
 
-	void ContactEventsDemo::Submit(RenderList& list)
+	void ContactEventsDemo::SubmitDemo(RenderList& list)
 	{
-		for(auto& col : staticColliders)
+		for (auto& col : staticColliders)
 			SubmitColliderShape(list, col.GetHandle(), GRAY);
-		
-		for(auto& rb : rigidbodies)
-		{
-			bool isTouchingBody = false;
-			bool isTouchingStatic = false;
 
-			for (auto col : rb.GetAttachedColliders())
-			{
-				if (IsTouchingAnyOtherThan(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingBody = true;
-				}
+		for (auto& rb : rigidbodies)
+			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), ContactColor(rb.GetAttachedColliders()));
 
-				if (IsTouching(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingStatic = true;
-				}
-
-				// Early exit
-				if (isTouchingBody && isTouchingStatic)
-					break;
-			}
-
-
-			SubmitRigidbodyColliderShapes(list, rb.GetHandle(), isTouchingBody ? RED : isTouchingStatic ? MAGENTA : ORANGE);
-		}
-
-		// Change skined meshes colors and update
 		for (auto& sb : softbodies)
 		{
-			bool isTouchingBody = false;
-			bool isTouchingStatic = false;
-
-			auto sbRef = physicsWorld.GetSoftbodyRef(sb.body);
-
-			for (auto col : sbRef.GetAttachedColliders())
-			{
-				if (IsTouchingAnyOtherThan(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingBody = true;
-				}
-
-				if (IsTouching(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingStatic = true;
-				}
-
-				// Early exit
-				if (isTouchingBody && isTouchingStatic)
-					break;
-			}
-
-			sb.color = isTouchingBody ? RED : isTouchingStatic ? MAGENTA : ORANGE;
-
+			sb.color = ContactColor(physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders());
 			Utilities::SubmitSkinned(sb, physicsWorld, list);
 		}
 
-		// Change skined meshes colors and update
 		for (auto& sb : cloths)
 		{
-			bool isTouchingBody = false;
-			bool isTouchingStatic = false;
-
-			auto sbRef = physicsWorld.GetSoftbodyRef(sb.body);
-
-			for (auto col : sbRef.GetAttachedColliders())
-			{
-				if (IsTouchingAnyOtherThan(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingBody = true;
-				}
-
-				if (IsTouching(col, staticColliders[0].GetHandle()))
-				{
-					isTouchingStatic = true;
-				}
-
-				// Early exit
-				if (isTouchingBody && isTouchingStatic)
-					break;
-			}
-
-			sb.color = isTouchingBody ? RED : isTouchingStatic ? MAGENTA : ORANGE;
-
+			sb.color = ContactColor(physicsWorld.GetSoftbodyRef(sb.body).GetAttachedColliders());
 			Utilities::SubmitSkinned(sb, physicsWorld, list, true);
 		}
-
 	}
 
 	void ContactEventsDemo::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("A rigid capsule drops on a softball and a cloth. Objects colliding together appear in red. Object colliding with the floor only, appear in magenta, while the ones who are not colliding appear in orange.");
+		ImGui::TextWrapped("A rigid capsule drops on a softbody and a cloth. Each turns on contact events, and the demo tracks which pairs touch from their begin and end events.");
+		ImGui::TextWrapped("Red: touching another body. Magenta: touching only the floor. Orange: touching nothing.");
 	}
 }

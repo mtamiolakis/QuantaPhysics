@@ -44,10 +44,12 @@ namespace Quanta
 	{
 		using TypeSets = std::tuple<ShapeTypeSet<Shapes>...>;
 
+		static constexpr size_t kCount = sizeof...(Shapes);
+
 		// Each shape type's category, indexed by its ShapeType, read from the shapes' own constants.
-		static constexpr std::array<ShapeCategory, (size_t)ShapeType::Count> Categories()
+		static constexpr std::array<ShapeCategory, kCount> Categories()
 		{
-			std::array<ShapeCategory, (size_t)ShapeType::Count> categories = {};
+			std::array<ShapeCategory, kCount> categories = {};
 			((categories[(size_t)Shapes::Type] = Shapes::Category), ...);
 			return categories;
 		}
@@ -60,11 +62,12 @@ namespace Quanta
 			return inOrder;
 		}
 
-		static_assert(sizeof...(Shapes) == (size_t)ShapeType::Count, "Every shape type must be in the list");
-		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order");
+		static_assert(InTypeOrder(), "Shapes must be listed in ShapeType order, each type once");
 	};
 
 	using AllShapes = ShapeList<Sphere, Box, Capsule, ConvexHull, TriangleMesh, HeightField, SoftbodyParticlesShape, SoftbodySegmentsShape, SoftbodyTrianglesShape>;
+
+	inline constexpr size_t kShapeTypeCount = AllShapes::kCount;
 
 	struct ShapeUsers
 	{
@@ -93,9 +96,9 @@ namespace Quanta
 
 		AllShapes::TypeSets typeSets;
 
-		std::array<std::vector<ShapeUsers>, (size_t)ShapeType::Count> users;
+		std::array<std::vector<ShapeUsers>, kShapeTypeCount> users;
 
-		static constexpr std::array<ShapeCategory, (size_t)ShapeType::Count> kCategories = AllShapes::Categories();
+		static constexpr std::array<ShapeCategory, kShapeTypeCount> kCategories = AllShapes::Categories();
 
 	public:
 		ShapeCollection()
@@ -167,7 +170,7 @@ namespace Quanta
 
 		void Remove(const ShapeHandle handle)
 		{
-			QT_ASSERT(handle.GetShapeTypeIndex() < (int)ShapeType::Count, "Invalid shape handle: unknown shape type");
+			QT_ASSERT(handle.GetShapeTypeIndex() < (int)kShapeTypeCount, "Invalid shape handle: unknown shape type");
 
 			const int shapeIndex = handle.GetIndex();
 
@@ -304,7 +307,7 @@ namespace Quanta
 
 		Math::Bounds ComputeBounds(const ShapeHandle handle, const Math::Pose& worldPose) const
 		{
-			QT_ASSERT(handle.GetShapeTypeIndex() < (int)ShapeType::Count, "Invalid shape handle: unknown shape type");
+			QT_ASSERT(handle.GetShapeTypeIndex() < (int)kShapeTypeCount, "Invalid shape handle: unknown shape type");
 			
 			const int shapeIndex = handle.GetIndex();
 

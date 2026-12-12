@@ -142,14 +142,14 @@ namespace QuantaRenderer::UI
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Enable all"))
 		{
-			for (uint32_t& mask : matrix.masks) mask = 0xFFFFFFFFu;
+			matrix.SetAll();
 			matrixChanged = true;
 		}
 
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Disable all"))
 		{
-			for (uint32_t& mask : matrix.masks) mask = 0u;
+			matrix.SetNone();
 			matrixChanged = true;
 		}
 

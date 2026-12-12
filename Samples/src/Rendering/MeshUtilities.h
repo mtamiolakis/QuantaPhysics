@@ -161,18 +161,18 @@ namespace QuantaRenderer
 				return n.LengthSqr() > 0.0f ? n : anyPerpendicular(t);
 			};
 
-		// Ring centres, tangents and lengths along the curve.
-		std::vector<QVector3> centres(ringCount), tangents(ringCount), normals(ringCount);
+		// Ring centers, tangents and lengths along the curve.
+		std::vector<QVector3> centers(ringCount), tangents(ringCount), normals(ringCount);
 		std::vector<float> lengths(ringCount);
 		for (int r = 0; r < ringCount; r++)
 		{
 			const int s = std::min(r / ringsPerSegment, segmentCount - 1);
 			const float u = (float)(r - s * ringsPerSegment) / ringsPerSegment;
 
-			centres[r] = curve[s].Point(u);
+			centers[r] = curve[s].Point(u);
 			const QVector3 tangent = curve[s].Derivative(u).NormalizedSafe();
 			tangents[r] = tangent.LengthSqr() > 0.0f ? tangent : (r > 0 ? tangents[r - 1] : (points[1] - points[0]).NormalizedSafe());
-			lengths[r] = r > 0 ? lengths[r - 1] + (centres[r] - centres[r - 1]).Length() : 0.0f;
+			lengths[r] = r > 0 ? lengths[r - 1] + (centers[r] - centers[r - 1]).Length() : 0.0f;
 		}
 
 		// Normals carried from ring to ring: the rings are close, so projecting is enough.
@@ -185,7 +185,7 @@ namespace QuantaRenderer
 		{
 			const QVector3 back = perpendicularPart(normals[ringCount - 1], tangents[0]);
 			const float twist = std::atan2(QVector3::Dot(QVector3::Cross(back, normals[0]), tangents[0]), QVector3::Dot(back, normals[0]));
-			const float total = lengths[ringCount - 1] + (centres[0] - centres[ringCount - 1]).Length();
+			const float total = lengths[ringCount - 1] + (centers[0] - centers[ringCount - 1]).Length();
 			for (int r = 1; r < ringCount; r++)
 			{
 				const float angle = twist * lengths[r] / total;
@@ -210,7 +210,7 @@ namespace QuantaRenderer
 			{
 				const float angle = 2.0f * PI * j / sides;
 				const int v = r * sides + j;
-				positions[v] = centres[r] + radius * (std::cos(angle) * normals[r] + std::sin(angle) * binormal);
+				positions[v] = centers[r] + radius * (std::cos(angle) * normals[r] + std::sin(angle) * binormal);
 				mesh.texcoords[2 * v] = (float)j / sides;
 				mesh.texcoords[2 * v + 1] = lengths[r];
 			}
@@ -241,8 +241,8 @@ namespace QuantaRenderer
 		if (!closed)
 		{
 			const int start = ringCount * sides, end = start + 1;
-			positions[start] = centres[0];
-			positions[end] = centres[ringCount - 1];
+			positions[start] = centers[0];
+			positions[end] = centers[ringCount - 1];
 			mesh.texcoords[2 * start] = mesh.texcoords[2 * end] = 0.5f;
 			mesh.texcoords[2 * start + 1] = 0.0f;
 			mesh.texcoords[2 * end + 1] = lengths[ringCount - 1];

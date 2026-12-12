@@ -29,28 +29,23 @@ namespace QuantaRenderer::Demos
 		const char* kBallPath = "./resources/Ball.msh";
 		constexpr float kBallDiameter = 2.0f;
 		constexpr float kBallMass = 1.0f;
-		constexpr float kBallThickness = 0.05f;   // the soft collider's thickness: the particles' radius
+		constexpr float kBallParticleRadius = 0.085f;     // for the particle shapes
+		constexpr float kBallTriangleThickness = 0.01f;   // for the triangle shape
 
 		// A ring of rays around the body, and a few from above and below.
 		constexpr int kRingRays = 24;
 		constexpr float kRingRadius = 6.0f;
-		constexpr float kRingHeightSpread = 0.8f;   // ring rays alternate this far above and below the centre
+		constexpr float kRingHeightSpread = 0.8f;   // ring rays alternate this far above and below the center
 		constexpr int kVerticalRays = 4;
-		constexpr float kVerticalDistance = 4.0f;   // rays from above and below start this far from the centre
+		constexpr float kVerticalDistance = 4.0f;   // rays from above and below start this far from the center
 		constexpr float kVerticalSpread = 0.6f;     // and this far to the side of the axis
 
 		// Long enough to pass the body, so a miss shows where the ray went.
 		constexpr float kRayLength = 12.0f;
 
-		constexpr float kFloorSize = 20.0f;
-		constexpr float kPi = 3.14159265f;
+		constexpr float kPi = qm::kPi;
 
 		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	Raycasts::Raycasts()
@@ -60,8 +55,6 @@ namespace QuantaRenderer::Demos
 
 		Application::context.cameraView.position = { 8.0f, 6.0f, 10.0f };
 		Application::context.cameraView.target = { 0.0f, 2.5f, 0.0f };
-
-		//floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
 		ballLoaded = LoadBall();
 
@@ -83,7 +76,7 @@ namespace QuantaRenderer::Demos
 		if (largest <= 0.0f)
 			return false;
 
-		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, nullptr, &size);
+		bool success = Utilities::ImportSoftbody(kBallPath, kBallDiameter / largest, kBallMass, ballDescription, &ballBuild, &size);
 		ballDescription.gravityScale = 0;
 		return success;
 	}
@@ -142,7 +135,7 @@ namespace QuantaRenderer::Demos
 
 		ball = physicsWorld.AddSoftbody(ballDescription, Math::Pose(kBodyCenter, Math::Quaternion::Identity()));
 
-		ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, 0.085f));
+		ballShape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(ball, kBallParticleRadius));
 
 		ballCollider = physicsWorld.AddCollider(ColliderDescription(ball, ballShape));
 
@@ -160,27 +153,17 @@ namespace QuantaRenderer::Demos
 		physicsWorld.RemoveCollider(ballCollider);
 		physicsWorld.RemoveShape(ballShape);
 
-		const float particleRadius = 0.085f;
-		const float triangleThickness = 0.01f;
-
 		if (type == 0)
 		{
-			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, particleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, kBallParticleRadius));
 		}
 		else if (type == 1)
 		{
-			auto bodyRef = physicsWorld.GetSoftbodyRef(ball);
-
-			std::vector<uint32_t> surfTri;
-			bodyRef.ComputeSurfaceTriangles(surfTri);
-			std::vector<uint32_t> surfPart;
-			bodyRef.ComputeTriangleParticles(surfTri, surfPart);
-
-			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, surfPart, particleRadius));
+			ballShape = physicsWorld.AddSoftbodyParticlesShape(Quanta::SoftbodyParticlesShapeDescription(ball, ballBuild.surfaceParticles, kBallParticleRadius));
 		}
 		else if (type == 2)
 		{
-			ballShape = physicsWorld.AddSoftbodyTrianglesShape(Quanta::SoftbodyTrianglesShapeDescription(ball, triangleThickness));
+			ballShape = physicsWorld.AddSoftbodyTrianglesShape(Quanta::SoftbodyTrianglesShapeDescription(ball, ballBuild.shapeIndices, kBallTriangleThickness));
 		}
 
 		ballCollider = physicsWorld.AddCollider(Quanta::ColliderDescription(ball, ballShape));
@@ -202,7 +185,7 @@ namespace QuantaRenderer::Demos
 		auto cast = [&](const qm::Vector3& origin, const qm::Vector3& toward)
 		{
 			CastRay entry;
-			entry.ray = qm::Ray(origin, toward - origin, kRayLength);   // the constructor normalises the direction
+			entry.ray = qm::Ray(origin, toward - origin, kRayLength);   // the constructor normalizes the direction
 			entry.hit = physicsWorld.Raycast(entry.ray, Quanta::LayerMask::All(), false, entry.result);
 
 			if (entry.hit)
@@ -211,7 +194,7 @@ namespace QuantaRenderer::Demos
 			rays.push_back(entry);
 		};
 
-		// The ring: all around the body, alternating above and below its centre so the rays come in at angles.
+		// The ring: all around the body, alternating above and below its center so the rays come in at angles.
 		for (int i = 0; i < kRingRays; i++)
 		{
 			const float angle = sweepAngle + 2.0f * kPi * i / kRingRays;
@@ -228,18 +211,16 @@ namespace QuantaRenderer::Demos
 			const qm::Vector3 side(kVerticalSpread * std::cos(angle), 0.0f, kVerticalSpread * std::sin(angle));
 
 			cast(kBodyCenter + side + qm::Vector3(0.0f, kVerticalDistance, 0.0f), target + side);
-			cast(kBodyCenter + side - qm::Vector3(0.0f, 0.5f * kVerticalDistance, 0.0f), target + side);   // below: stays above the floor
+			cast(kBodyCenter + side - qm::Vector3(0.0f, 0.5f * kVerticalDistance, 0.0f), target + side);   // below: half as far
 		}
 	}
 
-	void Raycasts::Submit(RenderList& list)
+	void Raycasts::SubmitDemo(RenderList& list)
 	{
-		//SubmitColliderShape(list, floor, GRAY);
-
 		if (hasBox)
 			SubmitRigidbodyColliderShapes(list, box, ORANGE);
 
-		if(hasBall)
+		if (hasBall)
 			SubmitSoftbodyColliderShapes(list, ball, ORANGE);
 	}
 
@@ -268,6 +249,13 @@ namespace QuantaRenderer::Demos
 			DrawSphere(ToRaylib(point), 0.06f, RED);                    // the hit point
 			DrawLine3D(ToRaylib(point), ToRaylib(normalEnd), YELLOW);   // the surface normal
 		}
+	}
+
+	void Raycasts::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("Rays cast at a body from all around, each reporting the first collider it hits: the point, the surface normal and the distance. "
+			"The body is a turning kinematic box or a floating soft ball, whose rays test the collision shape you choose.");
 	}
 
 	void Raycasts::DrawDemoGUI()
@@ -301,11 +289,11 @@ namespace QuantaRenderer::Demos
 		ImGui::Checkbox("Sweep around the body", &sweep);
 		ImGui::SliderFloat("Sweep speed", &sweepSpeed, 0.0f, 2.0f, "%.2f rad/s");
 		ImGui::SliderFloat("Aim offset", &aimOffset, -2.0f, 2.0f, "%.2f m");
-		ImGui::SetItemTooltip("How far above or below the body's centre the rays aim. Beyond about 1 m most rays miss.");
+		ImGui::SetItemTooltip("How far above or below the body's center the rays aim. Beyond about 1 m most rays miss.");
 
 		ImGui::Text("Hits: %d of %d rays", hitCount, (int)rays.size());
 
 		ImGui::Spacing();
-		ImGui::TextDisabled("Green: ray up to its hit. Red: hit point. Yellow: surface normal. Grey: a miss.");
+		ImGui::TextDisabled("Green: ray up to its hit. Red: hit point. Yellow: surface normal. Gray: a miss.");
 	}
 }

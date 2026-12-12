@@ -11,7 +11,9 @@ namespace QuantaRenderer::Demos
 	public:
 		RollingResistance();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		struct Label

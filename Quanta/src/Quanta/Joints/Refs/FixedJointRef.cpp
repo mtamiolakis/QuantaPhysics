@@ -114,40 +114,22 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	float FixedJointRef::GetLinearDamping() const
+	float FixedJointRef::GetDamping() const
 	{
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalJoint().linearDamping;
+		return GetInternalJoint().damping;
 	}
 
-	void FixedJointRef::SetLinearDamping(float damping) const
+	void FixedJointRef::SetDamping(float damping) const
 	{
 		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
 
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		physicsWorld->joints.EditJoint<FixedJoint>(handle).linearDamping = damping;
-	}
-
-	float FixedJointRef::GetAngularDamping() const
-	{
-		if (!IsValid())
-			return 0.0f;
-
-		return GetInternalJoint().angularDamping;
-	}
-
-	void FixedJointRef::SetAngularDamping(float damping) const
-	{
-		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
-
-		if (!IsValid() || damping < 0.0f)
-			return;
-
-		physicsWorld->joints.EditJoint<FixedJoint>(handle).angularDamping = damping;
+		physicsWorld->joints.EditJoint<FixedJoint>(handle).damping = damping;
 	}
 
 	void FixedJointRef::SetCollisionEnabled(bool enabled) const

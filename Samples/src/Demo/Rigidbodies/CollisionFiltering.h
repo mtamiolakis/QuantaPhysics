@@ -6,13 +6,13 @@
 namespace QuantaRenderer::Demos
 {
 
-	// Cube Stacking, showcasing contact stability.
+	// Three layers of boxes and platforms, each colliding only with its own layer and the floor's.
 	class CollisionFiltering : public PhysicsDemo
 	{
 	public:
 		CollisionFiltering();
 
-		void Submit(RenderList& list) override; 
+		void SubmitDemo(RenderList& list) override;
 
 		void DrawDescription() override;
 
@@ -27,7 +27,7 @@ namespace QuantaRenderer::Demos
 		std::vector<Quanta::RigidbodyHandle> layer2Onlyboxes = {};
 		std::vector<Quanta::RigidbodyHandle> layer3Onlyboxes = {};
 
-		void SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, Quanta::Math::Pose& spawnPose, int layer);
+		void SpawnBoxesInGrid(std::vector<Quanta::RigidbodyHandle>& list, const Quanta::Math::Pose& spawnPose, int layer);
 	};
 
 }

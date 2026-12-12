@@ -530,7 +530,7 @@ namespace Quanta
 					float y, z;
 					if (joint.swingShape == BallJointDescription::SwingShape::Pyramid)
 					{
-						// The rectangle's edge along the ray from its centre (the zero swing) at angle t.
+						// The rectangle's edge along the ray from its center (the zero swing) at angle t.
 						const float reachY = c >= 0.0f ? maxY : minY;
 						const float reachZ = s >= 0.0f ? maxZ : minZ;
 						const float scaleY = std::abs(c) > 1e-6f ? reachY / c : FLT_MAX;

@@ -6,17 +6,13 @@
 namespace QuantaRenderer::Demos
 {
 
-	// Showcasing CovnexHulls
+	// Rocks with convex hull shapes, dropped in grids on a triangle mesh terrain.
 	class ConvexHull : public PhysicsDemo
 	{
 	public:
 		ConvexHull();
 
-		void Submit(RenderList& list) override;
-
-		void SpawnRocks(int gridHeight);
-
-		void RemoveRocks();
+		void SubmitDemo(RenderList& list) override;
 
 		void DrawDescription() override;
 
@@ -25,13 +21,18 @@ namespace QuantaRenderer::Demos
 	private:
 		Quanta::ColliderHandle floor;
 
-		int gridHeight = 10;
-		Quanta::Math::Vector3 convexCenter;
-		Quanta::ShapeHandle convexShape;
+		int gridHeight = 10;                  // Layers of rocks per spawn
+		Quanta::Math::Vector3 convexCenter;   // The hull's center in the model, the collider's local position
+		Quanta::ShapeHandle convexShape;      // Shared by every rock
 
 		bool showMesh = true;
 
 		std::vector<Quanta::RigidbodyHandle> bodies = {};
+
+		// Drops a 15 x 15 grid of rocks, 'layers' high.
+		void SpawnRocks(int layers);
+
+		void RemoveRocks();
 	};
 
 }

@@ -60,7 +60,7 @@ namespace Quanta
 	// The test for every pair of shape types, indexed by [type of A][type of B].
 	// Only filled where A's type comes before or is the same as B's: Collide() swaps the other pairs.
 	// nullptr: no test written yet.
-	constexpr CollideFunction collideTable[(int)ShapeType::Count][(int)ShapeType::Count] =
+	constexpr CollideFunction collideTable[(int)kShapeTypeCount][(int)kShapeTypeCount] =
 	{
 		//              Sphere									Box								Capsule								 ConvexHull
 		/* Sphere		*/ { TestShapes<Sphere, Sphere, Test>,	TestShapes<Sphere, Box, Test>,	TestShapes<Sphere, Capsule, Test>,	 TestShapes<Sphere, ConvexHull, Test>		},

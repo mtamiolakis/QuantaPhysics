@@ -10,9 +10,10 @@ namespace Quanta
 	{
 		bool IsValidRegion(const FieldRegion& region)
 		{
-			return region.type <= FieldRegion::Type::Box && Validation::IsValidPose(region.pose) &&
-				(region.type != FieldRegion::Type::Sphere || Validation::IsPositive(region.radius)) &&
-				(region.type != FieldRegion::Type::Box || Validation::IsPositive(region.halfExtents));
+			const FieldRegion::Type type = region.GetType();
+			return type <= FieldRegion::Type::Box && Validation::IsValidPose(region.GetPose()) &&
+				(type != FieldRegion::Type::Sphere || Validation::IsPositive(region.GetRadius())) &&
+				(type != FieldRegion::Type::Box || Validation::IsPositive(region.GetExtents()));
 		}
 
 		bool IsValidEffect(const FieldEffect& effect)
@@ -73,7 +74,7 @@ namespace Quanta
 
 	Math::Pose ForceFieldRef::GetPose() const
 	{
-		return IsValid() ? GetField().region.pose : Math::Pose::Identity();
+		return IsValid() ? GetField().region.GetPose() : Math::Pose::Identity();
 	}
 
 	void ForceFieldRef::SetPose(const Math::Pose& pose) const
@@ -90,19 +91,26 @@ namespace Quanta
 
 	Math::Vector3 ForceFieldRef::GetPosition() const
 	{
-		return IsValid() ? GetField().region.pose.position : Math::Vector3::Zero();
+		return IsValid() ? GetField().region.GetPose().position : Math::Vector3::Zero();
 	}
 
 	void ForceFieldRef::SetPosition(const Math::Vector3& position) const
 	{
 		QT_ASSERT(Validation::IsFinite(position), "The force field's position must be finite");
 
-		if (!IsValid())
-			return;
+		SetPose(Math::Pose(position, GetRotation()));
+	}
 
-		WakeRegion();
-		GetField().region.pose.position = position;
-		WakeRegion();
+	Math::Quaternion ForceFieldRef::GetRotation() const
+	{
+		return IsValid() ? GetField().region.GetPose().rotation : Math::Quaternion::Identity();
+	}
+
+	void ForceFieldRef::SetRotation(const Math::Quaternion& rotation) const
+	{
+		QT_ASSERT(Validation::IsFinite(rotation) && rotation.LengthSqr() > 0.0f, "The force field's rotation must be finite and non-zero");
+
+		SetPose(Math::Pose(GetPosition(), rotation));
 	}
 
 	FieldRegion ForceFieldRef::GetRegion() const
@@ -112,7 +120,7 @@ namespace Quanta
 
 	void ForceFieldRef::SetRegion(const FieldRegion& region) const
 	{
-		QT_ASSERT(IsValidRegion(region), "Invalid force field region: a sphere needs a radius > 0, a box half extents > 0");
+		QT_ASSERT(IsValidRegion(region), "Invalid force field region: a sphere needs a radius > 0, a box a size > 0");
 
 		if (!IsValid())
 			return;

@@ -66,13 +66,18 @@ namespace Quanta::Utilities
 	// A vertex embedded around a softbody segment: a point on the chain's curve plus an offset in the chain's frame there.
 	struct SegmentEmbeddedVertex
 	{
-		uint32_t segment;        // Between chain points 'segment' and 'segment + 1'
+		int segment;             // Between chain points 'segment' and 'segment + 1'
 		float u;                 // 0 at the segment's start, 1 at its end
 		Math::Vector3 offset;    // In the frame at u: (tangent, normal, binormal)
 	};
 
-	// Embeds a visual mesh around the segments of a segment softbody, smoothed into a centripetal Catmull-Rom curve through
-	// the particles, with rotation minimizing (parallel transport) frames.
+	/**
+	 * @brief Moves a render mesh with a rope, so a tube or chain mesh bends smoothly along it.
+	 *
+	 * The rope is smoothed into a curve through its particles, and each vertex keeps its offset from the closest point on it.
+	 * The mesh twists only as much as the rope's path does.
+	 * @ingroup Softbodies
+	 */
 	class SegmentMeshEmbedding
 	{
 	private:
@@ -151,7 +156,7 @@ namespace Quanta::Utilities
 		}
 
 		// The curve's point and frame at 'u' along a segment: the curve's tangent, and its chain points' normals blended.
-		void FrameAt(uint32_t segment, float u, Math::Vector3& p, Math::Vector3& t, Math::Vector3& n, Math::Vector3& b) const
+		void FrameAt(int segment, float u, Math::Vector3& p, Math::Vector3& t, Math::Vector3& n, Math::Vector3& b) const
 		{
 			using Math::Vector3;
 
@@ -166,8 +171,14 @@ namespace Quanta::Utilities
 		}
 
 	public:
-		// Called once to bind the mesh to the segments, at the description's particle positions.
-		// 'segments' holds 2 particle indices each, in order along the chain/rope (e.g. a RopeBuilder output's shapeIndices).
+		/**
+		 * @brief Ties the mesh's vertices to the segments, at the description's particle positions. Call it once, before adding the body.
+		 * @param desc The softbody's description.
+		 * @param segments 2 particle indices per segment, in order along the rope, like SoftbodyBuildOutput::shapeIndices from RopeBuilder.
+		 * @param vertices The mesh's vertices, in the same space as the description's particles.
+		 * @param vertexCount The number of vertices.
+		 * @return `true` if the mesh was tied, `false` if the segments are empty, out of range or don't follow each other.
+		 */
 		bool Bind(const SoftbodyDescription& desc, Collections::Span<uint32_t> segments, const Math::Vector3* vertices, const int vertexCount)
 		{
 			using Math::Vector3;
@@ -219,7 +230,7 @@ namespace Quanta::Utilities
 					if (distanceSqr < closestDistanceSqr)
 					{
 						closestDistanceSqr = distanceSqr;
-						binding.segment = s;
+						binding.segment = (int)s;
 						binding.u = u;
 					}
 				}
@@ -235,7 +246,11 @@ namespace Quanta::Utilities
 			return true;
 		}
 
-		// Called to update the mesh vertices from the simulation.
+		/**
+		 * @brief Moves the mesh's vertices to follow the softbody. Call it after each step.
+		 * @param[out] vertices Gets the vertices, in world space. Must hold as many as were bound.
+		 * @param softbody The softbody the description was added as.
+		 */
 		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody)
 		{
 			using Math::Vector3;

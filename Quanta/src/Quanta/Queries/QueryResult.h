@@ -17,7 +17,14 @@ namespace Quanta
 {
 	class PhysicsWorld;
 
-	// Common base for RaycastResult and ShapecastResult
+	/**
+	 * @brief A hit from a raycast or shape cast: the collider, where it was hit, and which part of it.
+	 *
+	 * The base of RaycastResult and ShapecastResult. The fields are a snapshot from the query. The helpers
+	 * (GetPointVelocity, GetSurfaceMaterial, GetTriangle) read the world when called, so call them before the
+	 * collider is removed or its shape changes: they assert and return a default value otherwise.
+	 * @ingroup Queries
+	 */
 	struct QUANTA_API QueryResult
 	{
 		friend class PhysicsWorld;
@@ -41,50 +48,51 @@ namespace Quanta
 		ShapeHandle shape;                              // The collider shape
 
 	public:
-		float distance = 0.0f;                          // Along the ray or path, from its origin
-		Math::Vector3 worldPosition = Math::Vector3::Zero();
-		Math::Vector3 worldNormal = Math::Vector3::Zero();
+		float distance = 0.0f;									///< How far along the ray or path the hit is, from its origin.
+		Math::Vector3 worldPosition = Math::Vector3::Zero();	///< The hit point on the collider's surface, in world space.
+		Math::Vector3 worldNormal = Math::Vector3::Zero();		///< The surface normal at the hit, pointing out of the collider, in world space.
 
-		// Gets the part of a collider that was hit.
+		/** @brief Gets which kind of part was hit: the whole convex shape, a triangle, or a softbody particle or segment. */
 		ShapeFeature GetFeature() const
 		{
 			return feature;
 		}
 
-		// The collider that was hit.
+		/** @brief Gets the collider that was hit. */
 		ColliderHandle GetCollider() const
 		{
 			return collider;
 		}
 
-		// Gets the type of the body the hit collider belongs to.
+		/** @brief Gets what the hit collider is attached to: a rigidbody, a softbody, or nothing for a static collider. */
 		OwnerType GetColliderOwnerType() const
 		{
 			return owner.GetOwnerType();
 		}
 
-		// Gets the shape of the collider that was hit.
+		/** @brief Gets the shape of the collider that was hit. */
 		ShapeHandle GetShape() const
 		{
 			return shape;
 		}
 
-		// The rigidbody the collider that was hit belongs to.
-		// Returns an invalid handle if the collider that was hit does not belong to a rigidbody.
+		/** @brief Gets the rigidbody the hit collider is attached to, or an invalid handle if it isn't attached to one. */
 		RigidbodyHandle GetRigidbody() const
 		{
 			return owner.GetOwnerType() == OwnerType::Rigidbody ? RigidbodyHandle(owner.GetOwnerHandle()) : RigidbodyHandle();
 		}
 
-		// The softbody the collider that was hit belongs to
-		// Returns an invalid handle if the collider that was hit does not belong to a softbody.
+		/** @brief Gets the softbody the hit collider is attached to, or an invalid handle if it isn't attached to one. */
 		SoftbodyHandle GetSoftbody() const
 		{
 			return owner.GetOwnerType() == OwnerType::Softbody ? SoftbodyHandle(owner.GetOwnerHandle()) : SoftbodyHandle();
 		}
 
-		// Mesh, height field and softbody triangle hits. 
-		// Asserts, and returns -1, otherwise.
+		/**
+		 * @brief Gets the index of the triangle that was hit, in its shape.
+		 * @return The index, or -1 if the hit isn't on a triangle mesh, height field or softbody triangles shape.
+		 * @pre GetFeature is ShapeFeature::Triangle or ShapeFeature::SoftTriangle.
+		 */
 		int GetTriangleIndex() const
 		{
 			const bool valid = feature == ShapeFeature::Triangle || feature == ShapeFeature::SoftTriangle;
@@ -92,24 +100,37 @@ namespace Quanta
 			return valid ? index : -1;
 		}
 
-		// Softbody particle hits: the particle's index in the shape (see the shape ref's ToSoftbodyParticleIndex).
-		// Asserts, and returns -1, otherwise.
+		/**
+		 * @brief Gets the index of the particle that was hit, in its shape.
+		 *
+		 * Convert it to the softbody's particle index with the shape ref's ToSoftbodyParticleIndex.
+		 *
+		 * @return The index, or -1 if the hit isn't on a softbody particles shape.
+		 * @pre GetFeature is ShapeFeature::SoftParticle.
+		 */
 		int GetShapeParticleIndex() const
 		{
 			QT_ASSERT(feature == ShapeFeature::SoftParticle, "The hit isn't on a particle");
 			return feature == ShapeFeature::SoftParticle ? index : -1;
 		}
 
-		// Softbody segment hits.
-		// Asserts, and returns -1, otherwise.
+		/**
+		 * @brief Gets the index of the segment that was hit, in its shape.
+		 * @return The index, or -1 if the hit isn't on a softbody segments shape.
+		 * @pre GetFeature is ShapeFeature::SoftSegment.
+		 */
 		int GetSegmentIndex() const
 		{
 			QT_ASSERT(feature == ShapeFeature::SoftSegment, "The hit isn't on a segment");
 			return feature == ShapeFeature::SoftSegment ? index : -1;
 		}
 
-		// The corner weights at the hit point: three for triangles, (1 - t, t, 0) for segments, (1, 0, 0) for particles.
-		// Asserts, and returns zero, for shape hits.
+		/**
+		 * @brief Gets the weights of the hit element's corners at the hit point.
+		 * @return Three weights for triangles, `(1 - t, t, 0)` for segments and `(1, 0, 0)` for particles.
+		 *         Zero for convex shape hits.
+		 * @pre The hit is on a triangle, segment or particle.
+		 */
 		Math::Vector3 GetBarycentric() const
 		{
 			if (feature == ShapeFeature::SoftParticle)
@@ -120,7 +141,7 @@ namespace Quanta
 			return valid ? barycentric : Math::Vector3::Zero();
 		}
 
-		// The hit kind for a shape type: convex shapes have no element.
+		/** @brief Gets the kind of part a query hits on a shape type. Convex shapes are hit as a whole. */
 		static ShapeFeature FeatureOf(ShapeType type)
 		{
 			switch (type)
@@ -136,14 +157,19 @@ namespace Quanta
 
 		// --- Helpers, computed on request, when needed ---
 
-		// The velocity of the hit point.
+		/** @brief Gets the current velocity of the hit point, moving with the hit body, in world space. Zero for static colliders. */
 		Math::Vector3 GetPointVelocity() const;
 
-		// The surface material of the hit collider.
+		/** @brief Gets the hit collider's surface material. */
 		SurfaceMaterialHandle GetSurfaceMaterial() const;
 
-		// The hit triangle's corners, in world space (for TriangleMesh, HeightField and SoftbodyTriangles shapes).
-		// Asserts, and returns false, for hits that are not on triangles.
+		/**
+		 * @brief Gets the current corners of the triangle that was hit, in world space.
+		 * @param[out] outA The first corner.
+		 * @param[out] outB The second corner.
+		 * @param[out] outC The third corner.
+		 * @return `true` if the hit is on a triangle, `false` otherwise.
+		 */
 		bool GetTriangle(Math::Vector3& outA, Math::Vector3& outB, Math::Vector3& outC) const;
 	};
 }

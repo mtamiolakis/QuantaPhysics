@@ -18,7 +18,7 @@ namespace Quanta
 		using Math::Vector3;
 		using Math::Pose;
 
-		// The share of the full impulse at 'distance' from the centre: all of it within the radius, fading to none over the falloff.
+		// The share of the full impulse at 'distance' from the center: all of it within the radius, fading to none over the falloff.
 		float Scale(const Explosion& e, float distance)
 		{
 			if (distance <= e.radius)
@@ -30,7 +30,7 @@ namespace Quanta
 			return std::clamp((e.radius + e.falloff - distance) / e.falloff, 0.0f, 1.0f);
 		}
 
-		// Unit direction from the centre to 'point'. Up when on it.
+		// Unit direction from the center to 'point'. Up when on it.
 		Vector3 Direction(const Explosion& e, const Vector3& point)
 		{
 			const Vector3 d = point - e.position;
@@ -89,7 +89,7 @@ namespace Quanta
 					if (scale <= 0.0f)
 						return;
 
-					// Centre inside the shape: push from the shape's middle.
+					// Center inside the shape: push from the shape's middle.
 					const Vector3 point = closest.coresOverlap || closest.distance <= 0.0f ? pose.position : closest.pointA;
 					const Vector3 direction = Direction(e, point);
 					const float area = ProjectedArea(shape, pose.rotation.Conjugate().Rotate(direction));
@@ -175,7 +175,7 @@ namespace Quanta
 				if (scale <= 0.0f)
 					continue;
 
-				// A one-sided triangle is pushed only when its outside faces the centre.
+				// A one-sided triangle is pushed only when its outside faces the center.
 				const Vector3 direction = Direction(e, centroid);
 				const float facing = -Vector3::Dot(0.5f * Vector3::Cross(b - a, c - a), direction);
 				const float area = twoSided ? std::abs(facing) : facing;
@@ -231,7 +231,7 @@ namespace Quanta
 			[&](ColliderHandle collider) { hits.push_back(collider); return true; });
 
 		for (const ColliderHandle handle : hits)
-			if (explosion.layerMask.CheckLayer(colliders.GetInternalCollider(handle).GetLayer()))
+			if (explosion.layerMask.Contains(colliders.GetInternalCollider(handle).GetLayer()))
 				ApplyExplosion(*this, handle, explosion);
 	}
 }

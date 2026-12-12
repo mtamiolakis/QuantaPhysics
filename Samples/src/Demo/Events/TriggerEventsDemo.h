@@ -8,7 +8,7 @@
 
 namespace QuantaRenderer::Demos
 {
-	// A rigid ball dropped on a stack of two soft ones: each changes color while it touches another body, and their contacts are drawn.
+	// A box trigger that a rigid capsule, a softbody and a cloth fall through: each turns green while inside, and a label counts them.
 	class TriggerEventsDemo : public PhysicsDemo
 	{
 	public:
@@ -16,7 +16,7 @@ namespace QuantaRenderer::Demos
 
 		~TriggerEventsDemo();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 
 		void DrawDescription() override;
 
@@ -24,13 +24,12 @@ namespace QuantaRenderer::Demos
 		void PostStep(float dt) override;
 
 	private:
-
 		std::unordered_set<Quanta::ColliderPair, Quanta::ColliderPair::Hash> triggering;
 
 		std::vector<Quanta::ColliderRef> staticColliders;
 		std::vector<Quanta::RigidbodyRef> rigidbodies;
 		std::vector<QuantaRenderer::Demos::Utilities::SkinnedSoftbody> softbodies;
-		std::vector< QuantaRenderer::Demos::Utilities::SkinnedCloth> cloths;
+		std::vector<QuantaRenderer::Demos::Utilities::SkinnedCloth> cloths;
 
 		bool IsInTrigger(const Quanta::ColliderHandle trigger, const Quanta::ColliderHandle collider) const;
 

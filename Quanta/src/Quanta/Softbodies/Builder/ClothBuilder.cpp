@@ -167,6 +167,7 @@ namespace Quanta
 		{
 			output->particleOfVertex = std::move(particleOf);
 			output->shapeIndices = std::move(triangles);
+			output->surfaceParticles.clear();
 		}
 
 		return ClothResult::Success;

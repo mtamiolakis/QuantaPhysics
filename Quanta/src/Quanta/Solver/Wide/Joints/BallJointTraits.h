@@ -37,7 +37,8 @@ namespace Quanta
 			JointLimitLanes<W> swingZMax;
 			JointLimitLanes<W> twistMin;
 			JointLimitLanes<W> twistMax;
-			float linearDamping[W];
+			float damping[W];
+			float freeDamping[W];
 			float breakForce[W];
 			float breakTorque[W];
 		};
@@ -57,7 +58,8 @@ namespace Quanta
 			data.swingZMax.Set(lane, joint.swingZMax);
 			data.twistMin.Set(lane, joint.twistMin);
 			data.twistMax.Set(lane, joint.twistMax);
-			data.linearDamping[lane] = joint.linearDamping;
+			data.damping[lane] = joint.damping;
+			data.freeDamping[lane] = joint.freeDamping;
 			data.breakForce[lane] = joint.breakLimits.force;
 			data.breakTorque[lane] = joint.breakLimits.torque;
 		}
@@ -78,7 +80,8 @@ namespace Quanta
 			joint.swingZMax = data.swingZMax.Get(lane);
 			joint.twistMin = data.twistMin.Get(lane);
 			joint.twistMax = data.twistMax.Get(lane);
-			joint.linearDamping = data.linearDamping[lane];
+			joint.damping = data.damping[lane];
+			joint.freeDamping = data.freeDamping[lane];
 			joint.breakLimits = { data.breakForce[lane], data.breakTorque[lane] };
 			return joint;
 		}

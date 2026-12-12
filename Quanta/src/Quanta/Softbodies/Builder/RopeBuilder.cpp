@@ -139,6 +139,7 @@ namespace Quanta
 				output->particleOfVertex[v] = step > 0.0f ? (uint32_t)(std::lround(arc[v] / step) % particleCount) : (uint32_t)v;
 
 			output->shapeIndices.clear();
+			output->surfaceParticles.clear();
 			for (int s = 0; s < segmentCount; s++)
 			{
 				output->shapeIndices.push_back((uint32_t)s);

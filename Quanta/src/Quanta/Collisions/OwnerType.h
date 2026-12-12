@@ -4,15 +4,14 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief What a collider is attached to.
+	 * @ingroup Colliders
+	 */
 	enum class OwnerType : uint16_t
 	{
-		// No owner, a static collider
-		None = 0,
-
-		// Collider belongs to a rigidbody
-		Rigidbody = 1,
-
-		// Collider belongs to a softbody
-		Softbody = 2
+		None = 0,		///< Nothing: a static collider.
+		Rigidbody = 1,	///< A rigidbody.
+		Softbody = 2	///< A softbody.
 	};
 }

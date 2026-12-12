@@ -7,6 +7,7 @@
 #include <Quanta/PhysicsWorld.h>
 
 #include <Quanta/Softbodies/SoftbodyCollection.h>
+#include <Quanta/ActivityManager/BodyActivity.h>
 
 #include <Quanta//Softbodies/Softbody.h>
 #include <Quanta/Softbodies/SoftbodyDescription.h>
@@ -19,7 +20,6 @@
 
 #include <Quanta/Collisions/Overlap/Overlap.h>
 
-#include <Quanta/Utilities/SoftbodyUtilities.h>
 #include <Quanta/Forces/FluidForce.h>
 
 namespace Quanta
@@ -37,11 +37,6 @@ namespace Quanta
 	Softbody& SoftbodyRef::GetInternalBody() const
 	{
 		return physicsWorld->softbodies.GetInternalSoftbody(handle);
-	}
-
-	BodyActivity& SoftbodyRef::GetInternalActivity() const
-	{
-		return physicsWorld->softbodies.GetInternalActivity(handle);
 	}
 
 	bool SoftbodyRef::AcceptsForce(bool wake) const
@@ -222,7 +217,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleepCandidate(handle);
+		return physicsWorld->softbodies.IsSoftbodySleepCandidate(handle);
 	}
 
 	bool SoftbodyRef::IsSleeping() const
@@ -230,7 +225,7 @@ namespace Quanta
 		if (!IsValid())
 			return false;
 
-		return physicsWorld->IsSleeping(handle);
+		return physicsWorld->softbodies.IsSoftbodySleeping(handle);
 	}
 
 	void SoftbodyRef::WakeUp() const
@@ -246,7 +241,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalActivity().sleepVelocityThreshold;
+		return physicsWorld->softbodies.GetInternalActivity(handle).sleepVelocityThreshold;
 	}
 
 	void SoftbodyRef::SetSleepVelocityThreshold(float threshold) const
@@ -256,7 +251,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalActivity().sleepVelocityThreshold = threshold;
+		physicsWorld->softbodies.GetInternalActivity(handle).sleepVelocityThreshold = threshold;
 
 		WakeUp();
 	}
@@ -266,7 +261,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalActivity().sleepTime;
+		return physicsWorld->softbodies.GetInternalActivity(handle).sleepTime;
 	}
 
 	void SoftbodyRef::SetSleepTime(float sleepTime) const
@@ -276,7 +271,7 @@ namespace Quanta
 		if (!IsValid())
 			return;
 
-		GetInternalActivity().sleepTime = sleepTime;
+		physicsWorld->softbodies.GetInternalActivity(handle).sleepTime = sleepTime;
 
 		WakeUp();
 	}
@@ -394,30 +389,6 @@ namespace Quanta
 		return body.ComputeBounds();
 	}
 
-	void SoftbodyRef::ComputeSurfaceTriangles(std::vector<uint32_t>& outTriangles) const
-	{
-		if (!IsValid())
-			return;
-
-		Utilities::ComputeSurfaceTriangles(GetInternalBody().GetView(), outTriangles);
-	}
-
-	void SoftbodyRef::ComputeTriangleParticles(const std::vector<uint32_t>& triangles, std::vector<uint32_t>& outParticles) const
-	{
-		if (!IsValid())
-			return;
-
-		Utilities::ComputeTriangleParticles(triangles, GetInternalBody().particles.size(), outParticles);
-	}
-
-	float SoftbodyRef::ComputeAverageEdgeLength(const std::vector<uint32_t>& triangles) const
-	{
-		if (!IsValid())
-			return 0.0f;
-
-		return Utilities::ComputeAverageEdgeLength(GetInternalBody().GetView(), triangles);
-	}
-
 	// --- Forces ---
 
 	void SoftbodyRef::ApplyForce(const Math::Vector3& force, bool wake) const
@@ -521,52 +492,52 @@ namespace Quanta
 		return count;
 	}
 
-	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	int SoftbodyRef::QueryParticles(const SphereDescription& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+		return QueryBodyParticles(GetInternalBody(), Sphere(shape), pose, particleRadius, out);
 	}
 
-	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	int SoftbodyRef::QueryParticles(const BoxDescription& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+		return QueryBodyParticles(GetInternalBody(), Box(shape), pose, particleRadius, out);
 	}
 
-	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
+	int SoftbodyRef::QueryParticles(const CapsuleDescription& shape, const Math::Pose& pose, float particleRadius, std::vector<uint32_t>& out) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out);
+		return QueryBodyParticles(GetInternalBody(), Capsule(shape), pose, particleRadius, out);
 	}
 
-	int SoftbodyRef::QueryParticles(const Sphere& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	int SoftbodyRef::QueryParticles(const SphereDescription& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
+		return QueryBodyParticles(GetInternalBody(), Sphere(shape), pose, particleRadius, out, capacity);
 	}
 
-	int SoftbodyRef::QueryParticles(const Box& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	int SoftbodyRef::QueryParticles(const BoxDescription& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
+		return QueryBodyParticles(GetInternalBody(), Box(shape), pose, particleRadius, out, capacity);
 	}
 
-	int SoftbodyRef::QueryParticles(const Capsule& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
+	int SoftbodyRef::QueryParticles(const CapsuleDescription& shape, const Math::Pose& pose, float particleRadius, uint32_t* out, const int capacity) const
 	{
 		if (!IsValid())
 			return 0;
 
-		return QueryBodyParticles(GetInternalBody(), shape, pose, particleRadius, out, capacity);
+		return QueryBodyParticles(GetInternalBody(), Capsule(shape), pose, particleRadius, out, capacity);
 	}
 
 	// ========= Particle Ref ===========

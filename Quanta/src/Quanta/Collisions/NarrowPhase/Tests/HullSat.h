@@ -321,7 +321,7 @@ namespace Quanta::HullSatDetail
 
 				axis = axis / length;
 
-				// Out of A: A's centre is the origin.
+				// Out of A: A's center is the origin.
 				if (Vector3::Dot(axis, p1) < 0.0f)
 					axis = -axis;
 

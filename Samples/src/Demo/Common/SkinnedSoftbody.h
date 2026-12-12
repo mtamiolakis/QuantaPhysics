@@ -48,7 +48,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 	struct SkinnedClothOptions
 	{
-		Quanta::Math::Vector3 pinDirection = Quanta::Math::Vector3::Zero();   // World space: the particles furthest along it are pinned. Zero pins none
+		std::vector<Quanta::Math::Vector3> pinDirections;   // World space: the particles furthest along each are pinned, e.g. up for a curtain
 		ClothCollider collider = ClothCollider::Triangles;
 		float contactRadius = 0.02f;           // m - Particle radius, capsule radius or surface thickness
 		bool selfCollision = false;
@@ -88,8 +88,8 @@ namespace QuantaRenderer::Demos::Utilities
 		buildOptions.mass = mass;
 
 		SoftbodyDescription desc;
-		std::vector<uint32_t> surface;
-		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &surface))
+		SoftbodyBuildOutput build;
+		if (!ImportSoftbody(tetMeshPath, scale, buildOptions, desc, &build))
 			return false;
 
 		for (SoftPhysicsMaterialDescription& material : desc.physicsMaterials)
@@ -117,11 +117,11 @@ namespace QuantaRenderer::Demos::Utilities
 		}
 
 		out.body = world.AddSoftbody(desc, pose);
-		world.AddCollider(ColliderDescription(out.body, world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, surface, options.contactRadius))));
+		world.AddCollider(ColliderDescription(out.body, world.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(out.body, build.shapeIndices, options.contactRadius))));
 		return true;
 	}
 
-	// The particles furthest along 'pinDirection' (world space) are pinned, e.g. up for a curtain.
+	// Builds a cloth from the simulation mesh, binds the render mesh to its triangles and spawns it with the chosen collision shape.
 	inline bool SpawnSkinnedCloth(Quanta::PhysicsWorld& world, const char* simulationMeshPath, const char* renderMeshPath, float mass,
 		const Quanta::Math::Pose& pose, Color color, SkinnedCloth& out, const SkinnedClothOptions& options = {})
 	{
@@ -152,11 +152,12 @@ namespace QuantaRenderer::Demos::Utilities
 
 		const std::vector<uint32_t>& triangles = build.shapeIndices;
 
-		if (options.pinDirection.LengthSqr() > 0.0f)
+		if (!options.pinDirections.empty())
 		{
-			// pinDirection is in world space, the description in body space.
+			// The directions are in world space, the description in body space.
 			std::vector<uint32_t> pinned;
-			ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(options.pinDirection), 1e-3f, pinned);
+			for (const Math::Vector3& direction : options.pinDirections)
+				ParticleSelection::Furthest(desc, pose.DirectionWorldToLocal(direction), 1e-3f, pinned);
 			desc.PinParticles(pinned);
 		}
 
@@ -257,14 +258,14 @@ namespace QuantaRenderer::Demos::Utilities
 		desc.physicsMaterials[0].segmentBendConstraintCompliance = options.bendCompliance;
 
 		const std::vector<uint32_t>& segments = build.shapeIndices;
-		std::vector<Math::Vector3> centreline;
-		centreline.reserve(segments.size() / 2 + 1);
+		std::vector<Math::Vector3> centerline;
+		centerline.reserve(segments.size() / 2 + 1);
 		for (size_t s = 0; s < segments.size(); s += 2)
-			centreline.push_back(desc.particles[segments[s]].position);
+			centerline.push_back(desc.particles[segments[s]].position);
 		if (!options.closed)
-			centreline.push_back(desc.particles[segments.back()].position);
+			centerline.push_back(desc.particles[segments.back()].position);
 
-		Mesh tube = GenMeshTube(centreline.data(), (int)centreline.size(), options.closed, options.radius, options.sides, options.ringsPerSegment);
+		Mesh tube = GenMeshTube(centerline.data(), (int)centerline.size(), options.closed, options.radius, options.sides, options.ringsPerSegment);
 		if (tube.vertexCount == 0)
 			return false;
 

@@ -12,12 +12,17 @@ namespace Quanta::Utilities
 	// A vertex embedded on a triangle of the simulation surface.
 	struct TriangleEmbeddedVertex
 	{
-		uint32_t a, b, c;       // Particle indices
+		int a, b, c;            // Particle indices
 		float wa, wb, wc;       // Barycentric weights of the closest point on the triangle
 		float height;           // Distance along the interpolated normal at that point
 	};
 
-	// Embeds a visual mesh on the triangles of a surface simulation (cloth), e.g. a high resolution mesh on a low resolution cloth.
+	/**
+	 * @brief Moves a render mesh with a cloth, so a detailed mesh can follow a coarse simulated one.
+	 *
+	 * Each vertex is tied to the closest point on the simulated triangles, and keeps its height above them.
+	 * @ingroup Softbodies
+	 */
 	class TriangleMeshEmbedding
 	{
 	private:
@@ -54,8 +59,14 @@ namespace Quanta::Utilities
 		}
 
 	public:
-		// Called once to bind the mesh to the triangles, at the description's particle positions.
-		// 'simTriangles' are in particle indices, e.g. a ClothBuilder output's shapeIndices.
+		/**
+		 * @brief Ties the mesh's vertices to the triangles, at the description's particle positions. Call it once, before adding the body.
+		 * @param desc The softbody's description.
+		 * @param simTriangles 3 particle indices per triangle, like SoftbodyBuildOutput::shapeIndices from ClothBuilder.
+		 * @param vertices The mesh's vertices, in the same space as the description's particles.
+		 * @param vertexCount The number of vertices.
+		 * @return `true` if the mesh was tied, `false` if there are no triangles.
+		 */
 		bool Bind(const SoftbodyDescription& desc, const std::vector<uint32_t>& simTriangles, const Math::Vector3* vertices, const int vertexCount)
 		{
 			using namespace Quanta::Math;
@@ -93,7 +104,7 @@ namespace Quanta::Utilities
 					if (distanceSqr < closestDistanceSqr)
 					{
 						closestDistanceSqr = distanceSqr;
-						closest = { a, b, c, bar.x, bar.y, bar.z, 0.0f };
+						closest = { (int)a, (int)b, (int)c, bar.x, bar.y, bar.z, 0.0f };
 						closestPoint = q;
 					}
 				}
@@ -105,7 +116,11 @@ namespace Quanta::Utilities
 			return true;
 		}
 
-		// Called to update the mesh vertices from the simulation.
+		/**
+		 * @brief Moves the mesh's vertices to follow the softbody. Call it after each step.
+		 * @param[out] vertices Gets the vertices, in world space. Must hold as many as were bound.
+		 * @param softbody The softbody the description was added as.
+		 */
 		void Deform(Math::Vector3* vertices, const SoftbodyRef softbody)
 		{
 			auto particlesPos = softbody.GetParticlePositions();

@@ -251,6 +251,7 @@ namespace Quanta
 
 		bodySets.clear();
 		bodySets.push_back(SoftbodySet(1)); // TODO: Check later if correct.
+		dirtyColliders.clear();
 
 		idPool.Clear();
 	}

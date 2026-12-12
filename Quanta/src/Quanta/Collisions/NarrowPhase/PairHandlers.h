@@ -115,8 +115,9 @@ namespace Quanta::PairHandlers
 		const Collider& meshCollider = meshIsA ? ctx.colliderA : ctx.colliderB;
 		const Collider& convex = meshIsA ? ctx.colliderB : ctx.colliderA;
 
-		// NonConvex is always static for now.
-		ctx.margin += GetDisplacement(ctx.narrowCtx.rigidbodies, convex.owner, ctx.dt).Length();
+		const Math::Vector3 approach = GetDisplacement(ctx.narrowCtx.rigidbodies, convex.owner, ctx.dt)
+			- GetDisplacement(ctx.narrowCtx.rigidbodies, meshCollider.owner, ctx.dt);
+		ctx.margin += approach.Length();
 
 		ctx.narrowCtx.shapes.VisitNonConvex(meshCollider.shape, [&](const auto& mesh)
 			{
@@ -145,6 +146,9 @@ namespace Quanta::PairHandlers
 		const Collider& soft = softIsA ? ctx.colliderA : ctx.colliderB;
 		const Collider& meshCollider = softIsA ? ctx.colliderB : ctx.colliderA;
 		const Math::Pose& meshPose = softIsA ? ctx.PoseB() : ctx.PoseA();
+
+		// The mesh can be on a moving kinematic body: the kernels add the particles' motion on top.
+		ctx.margin += SoftKernels::RigidMotion(ctx, meshCollider, meshPose);
 
 		ctx.narrowCtx.shapes.VisitNonConvex(meshCollider.shape, [&](const auto& mesh)
 			{

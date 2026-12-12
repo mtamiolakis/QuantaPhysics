@@ -6,7 +6,7 @@ namespace QuantaRenderer::Demos
 {
 	namespace
 	{
-		// The width&length of the floor box
+		// Width and length of the floor.
 		constexpr float kFloorSize = 50.0f;
 
 		constexpr float kBallRadius = 0.5f;
@@ -19,45 +19,38 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// Where the camera starts: beside the row.
+		// Where the camera starts.
 		Application::context.cameraView.position = { -20.0f , 25.0f, 0.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
-		// Floor
-		// Add material first, set Combine Mode to Maximum so that only the ball's value (>0) affects the result
+		// The floor's material has zero rolling resistance and combines by Maximum, so each ball's own value is what acts.
 		const SurfaceMaterialDescription floorMatDesc(0.0f, 0.0f, 0.0f, 0.0f, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum, Quanta::CombineMode::Maximum);
 		const SurfaceMaterialHandle floorMatHandle = physicsWorld.AddSurfaceMaterial(floorMatDesc);
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize, 0, floorMatHandle);
 
-		// Balls
+		// Balls in a row, spun on the floor, rolling resistance 0 to 0.8.
 		float rollingResistance = 0.0f;
 		Math::Vector3 pos = {- (2.0f * kBallRadius + 0.1f) / 2.0f, kBallRadius + 0.01f, -4.0f};
 
 		for (int i = 0; i < 5; i++)
 		{
-			// Add material first
 			const SurfaceMaterialDescription matDesc(1.0f, 1.0f, 0.0f, rollingResistance);
 			const SurfaceMaterialHandle matHandle = physicsWorld.AddSurfaceMaterial(matDesc);
 
 			RigidbodyHandle ball = Utilities::SpawnSphere(&physicsWorld, Math::Pose(pos, Math::Quaternion::Identity()), kBallRadius, 0, matHandle);
 
-			// Give initial speed.
-			RigidbodyRef ballRef = physicsWorld.GetRigidbodyRef(ball);
-
-			ballRef.SetAngularVelocity(kInitialAngularVelocity);
-
+			// A spin: friction with the floor turns it into rolling.
+			physicsWorld.GetRigidbodyRef(ball).SetAngularVelocity(kInitialAngularVelocity);
 			balls.push_back(ball);
 
-			// Add label
 			labels.push_back({ Math::Vector3(pos.x, pos.y + kBallRadius + 0.5f, pos.z), TextFormat("Rolling Resistance: %.1f", rollingResistance)});
 			
 			pos.x += 2.0f * kBallRadius + 1.2f;
 			rollingResistance += 0.2f;
 		}
-
 	}
 
-	void RollingResistance::Submit(RenderList& list)
+	void RollingResistance::SubmitDemo(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);
@@ -73,5 +66,12 @@ namespace QuantaRenderer::Demos
 		{
 			SubmitLabel(list, label.position, label.text, WHITE);
 		}
+	}
+
+	void RollingResistance::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("Balls spun on the floor, with rolling resistance from 0 to 0.8. Without it a ball rolls on forever; "
+			"with it, the ball slows to a stop sooner the higher the value. The floor's material combines by Maximum, so each ball's own value is what acts.");
 	}
 }

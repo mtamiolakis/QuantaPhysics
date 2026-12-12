@@ -11,133 +11,160 @@ namespace Quanta
 {
 	struct SliderJoint;
 
-	// Reads and changes a slider joint while it's in the world. Distances in metres, B relative to A, along A's slide axis.
-	// The frames' x axis is the slide axis; the position along it is 0 when the anchors meet.
+	/**
+	 * @brief Reads and changes a slider joint in a world. Get one from PhysicsWorld::GetSliderJointRef.
+	 *
+	 * The frames' x axis is the slide axis, and the position along it is 0 where the anchors meet. Positions are the connected anchor's along the main frame's axis.
+	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
+	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
+	 */
 	class QUANTA_API SliderJointRef : public JointRefBase
 	{
 	public:
+		/**
+		 * @brief Creates a ref to the joint. Prefer PhysicsWorld::GetSliderJointRef.
+		 * @param handle The joint's handle.
+		 * @param physicsWorld The world the joint is in.
+		 */
 		SliderJointRef(JointHandle handle, PhysicsWorld* physicsWorld);
 
-		// Is the handle valid (the joint exists and is a slider joint)?
+		/** @brief Returns whether the ref points to an existing slider joint. */
 		bool IsValid() const override;
+
+		/** @brief Gets the joint's type. */
 		JointType GetType() const override;
 
 		// ---- Connection ----
 
-		/// <summary>
-		/// Gets the main body of the joint.
-		/// </summary>
-		/// <returns>The main body of the joint.</returns>
+		/** @brief Gets the main body. */
 		RigidbodyHandle GetBody() const;
 
-		/// <summary>
-		/// Gets the connected body of the joint.
-		/// </summary>
-		/// <returns>The connected body of the joint or an invalid handle if no such body exists.</returns>
+		/** @brief Gets the connected body, or an invalid handle for the world. */
 		RigidbodyHandle GetConnectedBody() const;
 
-		/// <summary>
-		/// Gets the anchor frame.
-		/// </summary>
-		/// <returns>The anchor frame, relative to the main body's origin.</returns>
+		/** @brief Gets the main body's frame, relative to its origin. */
 		Math::Pose GetAnchor() const;
 
-		/// <summary>
-		/// Gets the anchor frame of the connected body (relative to its origin).
-		/// If no connected body exists, gets the world anchor frame.
-		/// </summary>
-		/// <returns>
-		/// The anchor frame of the connected body, relative to its origin.
-		/// If no connected body exists, the world anchor frame.
-		/// </returns>
+		/** @brief Gets the connected body's frame, relative to its origin, or the world frame in world space. */
 		Math::Pose GetConnectedAnchor() const;
 
-		/// <summary>
-		/// Sets the anchor frame of the body. Moving a frame moves the slide axis and position 0 with it.
-		/// </summary>
-		/// <param name="anchor">The anchor frame relative to the body's origin.</param>
+		/**
+		 * @brief Sets the main body's frame. Moving a frame moves the axis and position 0 with it.
+		 * @param anchor The frame, relative to the body's origin.
+		 */
 		void SetAnchor(const Math::Pose& anchor) const;
 
-		/// <summary>
-		/// Sets the world or connected body anchor frame.
-		/// </summary>
-		/// <param name="anchor">
-		/// The anchor frame in world space, if no connected body exists,
-		/// or the anchor frame relative to the connected body's origin.
-		/// </param>
+		/**
+		 * @brief Sets the connected body's frame, or the world frame. Moving a frame moves the axis and position 0 with it.
+		 * @param anchor The frame, relative to the connected body's origin, or in world space for the world.
+		 */
 		void SetConnectedAnchor(const Math::Pose& anchor) const;
 
 		// ---- Parameters ----
-		float GetCompliance() const;
-		void SetCompliance(float compliance) const;
-		float GetLinearDamping() const;              // of the sideways motion the slider forbids, not along its axis
-		void SetLinearDamping(float damping) const;
-		float GetAngularDamping() const;             // of the rotation (all of it is forbidden)
-		void SetAngularDamping(float damping) const;
 
-		// false: the two bodies don't collide while joined.
+		/** @brief Gets the inverse stiffness. */
+		float GetCompliance() const;
+
+		/**
+		 * @brief Sets the inverse stiffness.
+		 * @param compliance The compliance. Must be non-negative. 0 is rigid.
+		 */
+		void SetCompliance(float compliance) const;
+
+		/** @brief Gets the damping of the motion the joint forbids. */
+		float GetDamping() const;
+
+		/**
+		 * @brief Sets the damping of the motion the joint forbids: sideways motion and all rotation.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetDamping(float damping) const;
+
+		/** @brief Gets the damping of the motion the joint allows. */
+		float GetFreeDamping() const;
+
+		/**
+		 * @brief Sets the damping of the sliding along the axis, including at the limits.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetFreeDamping(float damping) const;
+
+		/** @brief Sets whether the two bodies collide with each other while joined. */
 		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- Limits ----
+
+		/**
+		 * @brief Limits the position on both sides.
+		 * @param min The lowest position.
+		 * @param max The highest position.
+		 * @param compliance The stops' inverse stiffness. 0 is a hard stop.
+		 * @param restitution How much the joint bounces off the stops, from 0 to 1.
+		 */
 		void SetLimits(float min, float max, float compliance = 0.0f, float restitution = 0.0f) const;
+
+		/** @brief Removes both limits. */
 		void DisableLimits() const;
 
-		// Each side on its own (e.g. only a stop when pushed in).
+		/** @brief Gets the lower limit. */
 		JointLimit GetMinLimit() const;
+
+		/** @brief Sets the lower limit on its own, for a stop on one side only. */
 		void SetMinLimit(const JointLimit& limit) const;
+
+		/** @brief Gets the upper limit. */
 		JointLimit GetMaxLimit() const;
+
+		/** @brief Sets the upper limit on its own, for a stop on one side only. */
 		void SetMaxLimit(const JointLimit& limit) const;
 
 		// ---- Motor ----
+
+		/** @brief Gets the motor. */
 		JointMotor GetMotor() const;
+
+		/** @brief Sets the motor. */
 		void SetMotor(const JointMotor& motor) const;
 
-		// Moves toward 'position' metres. 'maxForce' caps how hard; 'compliance' > 0 makes it a spring.
+		/**
+		 * @brief Moves the joint toward a position along the axis.
+		 * @param position The target position.
+		 * @param maxForce The most force the motor applies.
+		 * @param compliance The inverse stiffness. 0 holds the target exactly; higher values act like a spring.
+		 */
 		void SetMotorPosition(float position, float maxForce = FLT_MAX, float compliance = 0.0f) const;
 
-		// Moves at 'speed' metres per second, with at most 'maxForce'.
+		/**
+		 * @brief Moves the joint along the axis at a constant speed.
+		 * @param speed The target speed, in distance per second.
+		 * @param maxForce The most force the motor applies.
+		 */
 		void SetMotorVelocity(float speed, float maxForce = FLT_MAX) const;
 
+		/** @brief Turns the motor off. */
 		void DisableMotor() const;
 
 		// ---- State read-outs ----
 
-		/// <summary>
-		/// Gets the position along the slide axis.
-		/// </summary>
-		/// <returns>The distance in metres of the connected anchor from the main anchor, along the axis.</returns>
+		/** @brief Gets the connected anchor's position along the slide axis. */
 		float GetPosition() const;
 
-		/// <summary>
-		/// Gets the velocity along the slide axis.
-		/// </summary>
-		/// <returns>The relative velocity of the anchors along the axis, in metres per second.</returns>
+		/** @brief Gets the anchors' relative velocity along the slide axis. */
 		float GetVelocity() const;
 
-		/// <summary>
-		/// Gets how far the connected anchor is off the slide axis.
-		/// </summary>
-		/// <returns>The sideways distance in metres: 0 when the joint holds.</returns>
+		/** @brief Gets how far the connected anchor is off the slide axis. 0 when the joint holds. */
 		float GetSidewaysError() const;
 
-		/// <summary>
-		/// Gets the angle between the two frames.
-		/// </summary>
-		/// <returns>The angle in radians: 0 when the joint holds.</returns>
+		/** @brief Gets the angle between the two frames, in radians. 0 when the joint holds. */
 		float GetRotationError() const;
 
 		// ---- Limit status ----
 
-		/// <summary>
-		/// Gets if the slider is currently at the min limit.
-		/// </summary>
-		/// <returns>true if the slider is currently at the min limit.</returns>
+		/** @brief Returns `true` if the lower limit is enabled and the position is at or below it, `false` otherwise. */
 		bool IsAtMinLimit() const;
 
-		/// <summary>
-		/// Gets if the slider is currently at the max limit.
-		/// </summary>
-		/// <returns>true if the slider is currently at the max limit.</returns>
+		/** @brief Returns `true` if the upper limit is enabled and the position is at or above it, `false` otherwise. */
 		bool IsAtMaxLimit() const;
 
 	private:
