@@ -29,9 +29,13 @@ namespace QuantaRenderer::Demos
 		SpawnBodies(qm::Vector3(-5.0f, 9.0f, 0.0f), 3.5f, 10);
 		SpawnFlipRoom();
 
+
+		QuantaRenderer::Demos::Utilities::SkinnedSoftbodyOptions bodyOpts = {};
+		bodyOpts.distanceCompliance = .5f;
+		bodyOpts.volumeCompliance = 0.0f;
 		softbodies.resize(1);
-		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f,
-			qm::Pose(qm::Vector3(5.0f, 11.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[0]);
+		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly.msh", "./resources/Jelly.glb", 0.3f, 1.0f,
+			qm::Pose(qm::Vector3(5.0f, 11.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[0], bodyOpts);
 	}
 
 	Planetoids::~Planetoids()

@@ -96,7 +96,7 @@ Large scenes that keep moving, for measuring performance. Run them from the **Be
 
 - **Ragdoll Tumbler:** a washing-machine drum full of ragdolls, spun by a hinge motor.
 - **Rigidbody Pile:** boxes, spheres and capsules falling through pegs into an arena.
-- **Softbody Bowl:** a bowl filled with jellies, tori and balls.
+- **Softbody Bowl:** a bowl filled with pentapuses, tori and balls.
 - **Softbody Tumbler:** the ragdoll drum, filled with softbodies.
 
 ## See also {#samples_see_also}

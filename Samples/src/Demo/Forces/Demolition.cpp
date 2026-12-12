@@ -36,7 +36,7 @@ namespace QuantaRenderer::Demos
 		softbodies.resize(3);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Ball.msh", "./resources/Ball.glb", 0.5f, 1.0f, qm::Pose(qm::Vector3(6.0f, 0.6f, -1.0f), kStandUp), ORANGE, softbodies[0]);
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Pose(qm::Vector3(6.0f, 0.3f, 1.0f), kStandUp), Color{ 80, 190, 180, 255 }, softbodies[1]);
-		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Pose(qm::Vector3(7.5f, 0.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
+		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Pose(qm::Vector3(7.5f, 0.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[2]);
 	}
 
 	Demolition::~Demolition()
