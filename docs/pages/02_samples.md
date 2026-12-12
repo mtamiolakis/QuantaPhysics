@@ -20,7 +20,7 @@ cmake --build build --config Release
 On Windows you can run one of these scripts instead of the two CMake commands:
 
 - `build.bat` builds the engine, the tests and the samples in Release.
-- `generate_projects.bat` generates a Visual Studio solution in the `build` folder.
+- `generate_vs_projects.bat` generates a Visual Studio solution in the `build` folder.
 
 The samples app is `QuantaSamples`, in `build/bin` (`build/bin/Release` with Visual Studio). Use a Release build: Debug builds are many times slower.
 
