@@ -2,7 +2,7 @@
 
 #include <Quanta/Softbodies/Softbody.h>
 #include <Quanta/Rigidbodies/Rigidbody.h>
-#include <Quanta/Rigidbodies/MotionLocks.h>
+#include <Quanta/Rigidbodies/MotionLockBits.h>
 
 // Joints
 #include <Quanta/Joints/Joint.h>
@@ -29,7 +29,7 @@ namespace Quanta::ConstraintSolvers
 	// The body's inverse mass along the unit direction n: none of the locked axes' share.
 	inline float LinearInverseMass(const RigidbodyState& body, const Math::Vector3& n)
 	{
-		if ((body.motionLocks & MotionLocks::kLinearBits) == 0)
+		if ((body.motionLocks & MotionLockBits::kLinear) == 0)
 			return body.invMass;
 
 		return body.invMass * Math::Vector3::Dot(FreeLinearAxes(body.motionLocks) * n, n);
@@ -38,7 +38,7 @@ namespace Quanta::ConstraintSolvers
 	// The body's inverse mass applied to a world vector: zero along the locked axes.
 	inline Math::Vector3 ApplyInverseMass(const RigidbodyState& body, const Math::Vector3& v)
 	{
-		if ((body.motionLocks & MotionLocks::kLinearBits) == 0)
+		if ((body.motionLocks & MotionLockBits::kLinear) == 0)
 			return body.invMass * v;
 
 		return body.invMass * (FreeLinearAxes(body.motionLocks) * v);
@@ -55,7 +55,7 @@ namespace Quanta::ConstraintSolvers
 	inline Math::Vector3 ApplyInverseInertia(const RigidbodyState& body, const Math::Vector3& v)
 	{
 		// The inverse inertia is diagonal in the mass frame: rotate in, scale, rotate back.
-		if ((body.motionLocks & MotionLocks::kAngularBits) == 0)
+		if ((body.motionLocks & MotionLockBits::kAngular) == 0)
 		{
 			const Math::Vector3 local = body.rotation.Conjugate().Rotate(v);
 			return body.rotation.Rotate(local * body.invInertia);
@@ -74,7 +74,7 @@ namespace Quanta::ConstraintSolvers
 		const Math::Matrix3x3 scaled(body.invInertia.x * r.col[0], body.invInertia.y * r.col[1], body.invInertia.z * r.col[2]);
 		const Math::Matrix3x3 world = scaled * r.Transposed();
 
-		if ((body.motionLocks & MotionLocks::kAngularBits) == 0)
+		if ((body.motionLocks & MotionLockBits::kAngular) == 0)
 			return world;
 
 		const Math::Vector3 a = FreeAngularAxes(body.motionLocks);

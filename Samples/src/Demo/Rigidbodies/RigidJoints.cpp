@@ -15,7 +15,7 @@ namespace QuantaRenderer::Demos
 
 		// ---- The exhibitions: one per joint type, in a row along x ----
 		constexpr float kExhibitSpacing = 3.0f;
-		constexpr float kHolderHeight = 3.4f;              // the holders' centres
+		constexpr float kHolderHeight = 3.4f;              // the holders' centers
 		constexpr float kLabelHeight = 4.4f;
 		const qm::Vector3 kHolderSize(0.4f, 0.4f, 0.4f);
 
@@ -51,7 +51,7 @@ namespace QuantaRenderer::Demos
 		// ---- The rope bridge: planks joined by ropes, hanging between two concrete blocks ----
 		const qm::Vector3 kBridgeCenter(-16.0f, 0.0f, 0.0f);
 		const qm::Vector3 kBlockSize(1.2f, 3.0f, 2.0f);
-		constexpr float kBlockSpacing = 8.0f;              // between the blocks' centres
+		constexpr float kBlockSpacing = 8.0f;              // between the blocks' centers
 		const qm::Vector3 kPlankSize(0.4f, 0.08f, 1.6f);
 		constexpr int kPlankCount = 14;
 		constexpr float kRopeSlack = 0.02f;                // each rope's length beyond the gap it spans
@@ -63,7 +63,7 @@ namespace QuantaRenderer::Demos
 		// ---- The ragdoll pile ----
 		const qm::Vector3 kPileCenter(13.0f, 0.0f, 0.0f);
 		constexpr int kRagdollCount = 10;
-		constexpr float kRagdollFirstHeight = 1.0f;        // the lowest ragdoll's centre, lying
+		constexpr float kRagdollFirstHeight = 1.0f;        // the lowest ragdoll's center, lying
 		constexpr float kRagdollSpacing = 0.6f;            // between the lying ragdolls, upward
 		constexpr float kRagdollCenterHeight = 0.9f;       // standing, its middle above its feet
 		constexpr float kRagdollMass = 20.0f;              // kg, split over its parts
@@ -82,11 +82,6 @@ namespace QuantaRenderer::Demos
 		{
 			{ 230, 190, 150, 255 }, { 120, 170, 220, 255 }, { 220, 120, 120, 255 }, { 140, 200, 120, 255 }, { 220, 200, 100, 255 },
 		};
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	RigidJoints::RigidJoints()
@@ -103,7 +98,7 @@ namespace QuantaRenderer::Demos
 
 		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), kFloorSize, kFloorSize);
 
-		// The exhibitions, centred on x = 0.
+		// The exhibitions, centered on x = 0.
 		SpawnDistanceExhibit(Math::Vector3(-2.0f * kExhibitSpacing, kHolderHeight, 0.0f));
 		SpawnFixedExhibit(Math::Vector3(-1.0f * kExhibitSpacing, kHolderHeight, 0.0f));
 		SpawnBallExhibit(Math::Vector3(0.0f, kHolderHeight, 0.0f));
@@ -245,7 +240,7 @@ namespace QuantaRenderer::Demos
 		const RigidbodyHandle arm = SpawnBody(BoxDescription(kArmSize), qm::Pose(armCenter, qm::Quaternion::Identity()), 1.0f, false, kBallColor);
 
 		// The frame's x axis runs down the arm (x turned down by 90 degrees about z).
-		AddBall(arm, holder, qm::Pose(socket, qm::Quaternion::Euler(0.0f, 0.0f, -90.0f)), kArmSwing, kArmSwing, kArmTwist);
+		AddBall(arm, holder, qm::Pose(socket, qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, -90.0f)), kArmSwing, kArmSwing, kArmTwist);
 
 		// A push and a twist, so it swings into its limits.
 		const RigidbodyRef armRef = physicsWorld.GetRigidbodyRef(arm);
@@ -269,7 +264,7 @@ namespace QuantaRenderer::Demos
 		const RigidbodyHandle door = SpawnBody(BoxDescription(kDoorSize), qm::Pose(doorCenter, qm::Quaternion::Identity()), 1.0f, false, kDoorColor);
 
 		// The hinge axis: vertical along the door's edge (x turned up by 90 degrees about z).
-		AddHinge(door, post, qm::Pose(qm::Vector3(hingeX, postCenter.y, center.z), qm::Quaternion::Euler(0.0f, 0.0f, 90.0f)), -kDoorLimit, kDoorLimit);
+		AddHinge(door, post, qm::Pose(qm::Vector3(hingeX, postCenter.y, center.z), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, 90.0f)), -kDoorLimit, kDoorLimit);
 
 		// A push, so it swings open into a limit.
 		physicsWorld.GetRigidbodyRef(door).SetAngularVelocity(kDoorSpin);
@@ -282,14 +277,14 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		const qm::Vector3 portCenter(center.x, kPortHeight, center.z);
-		const qm::Quaternion tilt = qm::Quaternion::Euler(0.0f, 0.0f, kPortTilt);
+		const qm::Quaternion tilt = qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, kPortTilt);
 		const RigidbodyHandle port = SpawnBody(BoxDescription(kPortSize), qm::Pose(portCenter, tilt), 1.0f, true, kHolderColor);
 
-		// The shaft: centred in the port, along its axis (a capsule's axis is its local y).
+		// The shaft: centered in the port, along its axis (a capsule's axis is its local y).
 		const RigidbodyHandle shaft = SpawnBody(CapsuleDescription(kShaftRadius, kShaftLength), qm::Pose(portCenter, tilt), 1.0f, false, kShaftColor);
 
 		// The slide axis: along the shaft, pointing out of the port (y turned onto x, then tilted with the port).
-		AddSlider(shaft, port, qm::Pose(portCenter, qm::Quaternion::Euler(0.0f, 0.0f, kPortTilt + 90.0f)), -kShaftLimit, kShaftLimit);
+		AddSlider(shaft, port, qm::Pose(portCenter, qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, kPortTilt + 90.0f)), -kShaftLimit, kShaftLimit);
 
 		labels.push_back({ qm::Vector3(center.x, kLabelHeight, center.z), "Slider Joint" });
 	}
@@ -342,7 +337,7 @@ namespace QuantaRenderer::Demos
 		// Each new box a little off the last, so they don't land on each other exactly.
 		const float offset = 0.6f * (float)((droppedBoxes % 5) - 2);
 		const qm::Vector3 position = kBridgeCenter + qm::Vector3(offset, kDropBoxHeight, 0.0f);
-		SpawnBody(Quanta::BoxDescription(kDropBoxSize), qm::Pose(position, qm::Quaternion::Euler(0.0f, 15.0f * droppedBoxes, 0.0f)), kDropBoxMass, false, kDropBoxColor);
+		SpawnBody(Quanta::BoxDescription(kDropBoxSize), qm::Pose(position, qm::Quaternion::FromEulerDegrees(0.0f, 15.0f * droppedBoxes, 0.0f)), kDropBoxMass, false, kDropBoxColor);
 
 		droppedBoxes++;
 	}
@@ -357,8 +352,8 @@ namespace QuantaRenderer::Demos
 
 	void RigidJoints::DropRagdoll(int index, float height)
 	{
-		// Lying down (stood up along y, then tipped onto its back), turned a different way each time, a little off centre.
-		const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, 47.0f * index, 0.0f) * qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		// Lying down (stood up along y, then tipped onto its back), turned a different way each time, a little off center.
+		const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, 47.0f * index, 0.0f) * qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 		const qm::Vector3 jitter(0.25f * (float)((index % 3) - 1), 0.0f, 0.25f * (float)(((index * 7) % 3) - 1));
 		const qm::Vector3 center = kPileCenter + jitter + qm::Vector3(0.0f, height, 0.0f);
 
@@ -394,7 +389,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void RigidJoints::Submit(RenderList& list)
+	void RigidJoints::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -466,7 +461,7 @@ namespace QuantaRenderer::Demos
 	void RigidJoints::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("Middle: one exhibition per joint type, each joining a dynamic body to a static kinematic holder (grey). "
+		ImGui::TextWrapped("Middle: one exhibition per joint type, each joining a dynamic body to a static kinematic holder (gray). "
 			"Distance: a box on a rod. Fixed: a beam welded level. Ball: an arm swinging into its cone and twist limits. "
 			"Hinge: a door swinging into its limits. Slider: a shaft sliding through a tilted port down to its limit.");
 		ImGui::TextWrapped("Left: a rope bridge of planks joined by slack distance joints, hanging between two kinematic concrete blocks, with a box dropped on it. "

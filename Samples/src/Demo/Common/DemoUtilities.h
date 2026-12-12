@@ -16,27 +16,26 @@ namespace QuantaRenderer::Demos::Utilities
 	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::CapsuleDescription& desc) { return physicsWorld->AddCapsuleShape(desc); }
 	inline Quanta::ShapeHandle AddShape(Quanta::PhysicsWorld* physicsWorld, const Quanta::ConvexHullDescription& desc) { return physicsWorld->AddConvexHullShape(desc); }
 
-	// Adds a box as floor 
+	// A static box floor whose top face is at 'position'.
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer, Quanta::SurfaceMaterialHandle material)
 	{
-		// Static floor: a collider without a body.
+		// Static: a collider without a body.
 		const Quanta::ShapeHandle floorShape = physicsWorld->AddBoxShape(Quanta::BoxDescription(Quanta::Math::Vector3(width, kFloorHeight, length)));
 
 		return physicsWorld->AddCollider(Quanta::ColliderDescription(floorShape, Quanta::Math::Pose(Quanta::Math::Vector3(position.x, position.y - kFloorHeight * 0.5f, position.z), Quanta::Math::Quaternion::Identity()), material, layer, false));
 	}
 
-	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length, int layer)
 	{
 		return SpawnFloor(physicsWorld, position, width, length, layer, 0);
 	}
 
-	// Adds a box as floor 
 	inline Quanta::ColliderHandle SpawnFloor(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Vector3 position, float width, float length)
 	{
 		return SpawnFloor(physicsWorld, position, width, length, 0);
 	}
 
+	// Dynamic bodies of 1 kg with one collider: a box, a sphere or a capsule.
 	inline Quanta::RigidbodyHandle SpawnCube(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, Quanta::Math::Vector3 size, int layer, Quanta::SurfaceMaterialHandle material)
 	{
 		using namespace Quanta;
@@ -81,7 +80,6 @@ namespace QuantaRenderer::Demos::Utilities
 		physicsWorld->AddCollider(ColliderDescription(body, physicsWorld->AddSphereShape(shape), Math::Pose::Identity(), material, layer, false));
 		return body;
 	}
-
 
 	inline Quanta::RigidbodyHandle SpawnSphere(Quanta::PhysicsWorld* physicsWorld, Quanta::Math::Pose pose, float radius, int layer)
 	{
@@ -147,7 +145,7 @@ namespace QuantaRenderer::Demos::Utilities
 
 		UnloadModel(model);
 
-		// The hull is centred on its centre of mass: 'center' puts it back where the model has it.
+		// The hull is centered on its center of mass: 'center' puts it back where the model has it.
 		ConvexHullBuilder builder;
 		ConvexHullDescription desc;
 		Math::Vector3 center;
@@ -220,8 +218,8 @@ namespace QuantaRenderer::Demos::Utilities
 		::Color* pixels = LoadImageColors(image);
 
 		HeightFieldDescription desc;
-		desc.countX = (uint32_t)image.width;
-		desc.countZ = (uint32_t)image.height;
+		desc.countX = image.width;
+		desc.countZ = image.height;
 		desc.scale = Math::Vector3(cellSize, height, cellSize);
 		desc.activeEdgeAngle = activeEdgeAngle;
 		desc.heights.resize((size_t)desc.countX * desc.countZ);
@@ -235,26 +233,26 @@ namespace QuantaRenderer::Demos::Utilities
 		if (holesPath != nullptr)
 		{
 			Image mask = LoadImage(holesPath);
-			const uint32_t cellsX = desc.countX - 1;
-			const uint32_t cellsZ = desc.countZ - 1;
+			const int cellsX = desc.countX - 1;
+			const int cellsZ = desc.countZ - 1;
 
-			const bool perCell = (uint32_t)mask.width == cellsX && (uint32_t)mask.height == cellsZ;
-			const bool perSample = (uint32_t)mask.width == desc.countX && (uint32_t)mask.height == desc.countZ;
+			const bool perCell = mask.width == cellsX && mask.height == cellsZ;
+			const bool perSample = mask.width == desc.countX && mask.height == desc.countZ;
 
 			if (mask.data != nullptr && (perCell || perSample))
 			{
 				::Color* maskPixels = LoadImageColors(mask);
 				desc.holes.resize((size_t)cellsX * cellsZ);
 
-				for (uint32_t z = 0; z < cellsZ; z++)
-					for (uint32_t x = 0; x < cellsX; x++)
-						desc.holes[z * cellsX + x] = maskPixels[z * (uint32_t)mask.width + x].r < 128 ? 1 : 0;
+				for (int z = 0; z < cellsZ; z++)
+					for (int x = 0; x < cellsX; x++)
+						desc.holes[(size_t)z * cellsX + x] = maskPixels[(size_t)z * mask.width + x].r < 128 ? 1 : 0;
 
 				UnloadImageColors(maskPixels);
 			}
 			else
 			{
-				printf("Couldn't use the hole mask %s: it must be %ux%u or %ux%u\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
+				printf("Couldn't use the hole mask %s: it must be %dx%d or %dx%d\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
 			}
 
 			UnloadImage(mask);
@@ -278,8 +276,8 @@ namespace QuantaRenderer::Demos::Utilities
 		return body;
 	}
 
-	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centred on 'origin' in x and z,
-	// rising from it in y. 'spacing' is the distance between neighbours' centres on each axis. 'center' is the collider's local position.
+	// Spawns a grid of dynamic bodies sharing one shape: countX x countZ per layer, countY layers. Centered on 'origin' in x and z,
+	// rising from it in y. 'spacing' is the distance between neighbors' centers on each axis. 'center' is the collider's local position.
 	inline std::vector<Quanta::RigidbodyHandle> SpawnGrid(Quanta::PhysicsWorld* physicsWorld, Quanta::ShapeHandle shape, const Quanta::Math::Vector3& center,
 		const Quanta::Math::Vector3& origin, int countX, int countY, int countZ, const Quanta::Math::Vector3& spacing,
 		float mass = 1.0f, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
@@ -289,7 +287,7 @@ namespace QuantaRenderer::Demos::Utilities
 		std::vector<RigidbodyHandle> bodies;
 		bodies.reserve((size_t)countX * countY * countZ);
 
-		// Offsets so the grid is centred in x and z.
+		// Offsets so the grid is centered in x and z.
 		const float startX = origin.x - 0.5f * spacing.x * (float)(countX - 1);
 		const float startZ = origin.z - 0.5f * spacing.z * (float)(countZ - 1);
 
@@ -359,8 +357,8 @@ namespace QuantaRenderer::Demos::Utilities
 		constexpr float kThighMass = 0.10f, kShinMass = 0.0465f, kFootMass = 0.0145f;
 
 		const Quaternion upright = Quaternion::Identity();          // a capsule along y
-		const Quaternion sideways = Quaternion::Euler(0.0f, 0.0f, 90.0f);   // a capsule along x; also a joint frame with x pointing up
-		const Quaternion down = Quaternion::Euler(0.0f, 0.0f, -90.0f);      // a joint frame with x pointing down
+		const Quaternion sideways = Quaternion::FromEulerDegrees(0.0f, 0.0f, 90.0f);   // a capsule along x; also a joint frame with x pointing up
+		const Quaternion down = Quaternion::FromEulerDegrees(0.0f, 0.0f, -90.0f);      // a joint frame with x pointing down
 
 		// Sizes and positions below are for scale 1, in the ragdoll's frame (feet at the origin).
 		auto part = [&](Ragdoll::Part id, const auto& shape, const Vector3& center, const Quaternion& rotation, float massFraction)
@@ -380,6 +378,7 @@ namespace QuantaRenderer::Demos::Utilities
 				BallJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetSwingLimit(swing);
 				desc.SetTwistLimit(-twist, twist);
+				desc.freeDamping = 2.0f;   // Settles swinging limbs and the head
 				ragdoll.joints[id] = physicsWorld->AddBallJoint(desc);
 			};
 
@@ -388,6 +387,7 @@ namespace QuantaRenderer::Demos::Utilities
 			{
 				HingeJointDescription desc(ragdoll.parts[a], anchorOf(ragdoll.parts[a], worldFrame), ragdoll.parts[b], anchorOf(ragdoll.parts[b], worldFrame));
 				desc.SetLimits(minAngle, maxAngle);
+				desc.freeDamping = 2.0f;
 				ragdoll.joints[id] = physicsWorld->AddHingeJoint(desc);
 			};
 
@@ -453,9 +453,9 @@ namespace QuantaRenderer::Demos::Utilities
 	// ------ Softbodies ------
 
 	// Imports a .msh file at a scale and builds a softbody description from it, as positioned in the file.
-	// 'outSurface', if given, gets its outward surface triangles, and 'outSize' the size of its bounds.
+	// 'outBuild', if given, gets the builder's output (surface triangles in shapeIndices, and surfaceParticles), and 'outSize' the size of its bounds.
 	inline bool ImportSoftbody(const char* path, float scale, const Quanta::VolumetricBuildOptions& buildOptions, Quanta::SoftbodyDescription& outDesc,
-		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+		Quanta::SoftbodyBuildOutput* outBuild = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::Utilities::MshImportOptions importOptions = {};
 		importOptions.scaleFactor = scale;
@@ -476,8 +476,8 @@ namespace QuantaRenderer::Demos::Utilities
 			return false;
 		}
 
-		if (outSurface != nullptr)
-			*outSurface = std::move(build.shapeIndices);
+		if (outBuild != nullptr)
+			*outBuild = std::move(build);
 
 		if (outSize != nullptr)
 		{
@@ -497,11 +497,29 @@ namespace QuantaRenderer::Demos::Utilities
 	}
 
 	inline bool ImportSoftbody(const char* path, float scale, float mass, Quanta::SoftbodyDescription& outDesc,
-		std::vector<uint32_t>* outSurface = nullptr, Quanta::Math::Vector3* outSize = nullptr)
+		Quanta::SoftbodyBuildOutput* outBuild = nullptr, Quanta::Math::Vector3* outSize = nullptr)
 	{
 		Quanta::VolumetricBuildOptions buildOptions;
 		buildOptions.mass = mass;
-		return ImportSoftbody(path, scale, buildOptions, outDesc, outSurface, outSize);
+		return ImportSoftbody(path, scale, buildOptions, outDesc, outBuild, outSize);
+	}
+
+	// The average edge length of the triangles (3 particle indices each), at the description's rest positions.
+	inline float AverageEdgeLength(const Quanta::SoftbodyDescription& desc, const std::vector<uint32_t>& triangles)
+	{
+		if (triangles.empty())
+			return 0.0f;
+
+		float sum = 0.0f;
+		for (size_t t = 0; t + 2 < triangles.size(); t += 3)
+		{
+			const Quanta::Math::Vector3& a = desc.particles[triangles[t]].position;
+			const Quanta::Math::Vector3& b = desc.particles[triangles[t + 1]].position;
+			const Quanta::Math::Vector3& c = desc.particles[triangles[t + 2]].position;
+			sum += Quanta::Math::Vector3::Distance(a, b) + Quanta::Math::Vector3::Distance(b, c) + Quanta::Math::Vector3::Distance(c, a);
+		}
+
+		return sum / (float)triangles.size();
 	}
 
 	// Imports a .msh file and spawns it as a softbody at 'pose', with one collider of the given softbody shape type:
@@ -514,8 +532,8 @@ namespace QuantaRenderer::Demos::Utilities
 		using namespace Quanta;
 
 		SoftbodyDescription desc;
-		std::vector<uint32_t> surface;
-		if (!ImportSoftbody(path, scale, mass, desc, &surface))
+		SoftbodyBuildOutput build;
+		if (!ImportSoftbody(path, scale, mass, desc, &build))
 			return {};
 
 		const SoftbodyHandle body = physicsWorld->AddSoftbody(desc, pose);
@@ -527,7 +545,7 @@ namespace QuantaRenderer::Demos::Utilities
 			shape = physicsWorld->AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(body, contactRadius, selfCollision));
 			break;
 		case ShapeType::SoftbodyTriangles:
-			shape = physicsWorld->AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(body, surface, contactRadius, selfCollision));
+			shape = physicsWorld->AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(body, build.shapeIndices, contactRadius, selfCollision));
 			break;
 		default:
 			printf("SpawnSoftbody: %s needs particles or triangles as its collision shape\n", path);

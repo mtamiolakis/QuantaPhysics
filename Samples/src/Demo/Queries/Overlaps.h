@@ -15,7 +15,8 @@ namespace QuantaRenderer::Demos
 		Overlaps();
 
 		void Update() override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
 
@@ -42,8 +43,8 @@ namespace QuantaRenderer::Demos
 		Quanta::ShapeHandle ballShape = {};
 		BallCollider ballColliderType = BallCollider::SurfaceParticles;
 		float ballParticleRadius = 0.0f;                 // The particle colliders': half the average surface edge
-		std::vector<uint32_t> ballSurfaceParticles;      // Sorted
 		Quanta::SoftbodyDescription ballDescription = {};
+		Quanta::SoftbodyBuildOutput ballBuild;           // The surface triangles (shapeIndices) and surface particles (sorted)
 
 		// The probe.
 		ProbeType probeType = ProbeType::Sphere;

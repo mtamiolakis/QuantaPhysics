@@ -43,16 +43,17 @@ namespace Quanta
 		{
 			const FieldRegion& region = field.region;
 
-			float ratio;   // 0 at the centre, 1 at the edge
-			switch (region.type)
+			float ratio;   // 0 at the center, 1 at the edge
+			switch (region.GetType())
 			{
 			case FieldRegion::Type::Sphere:
-				ratio = (point - region.pose.position).Length() / region.radius;
+				ratio = (point - region.GetPose().position).Length() / region.GetRadius();
 				break;
 			case FieldRegion::Type::Box:
 			{
-				const Vector3 local = region.pose.rotation.Conjugate().Rotate(point - region.pose.position);
-				ratio = std::max({ std::abs(local.x) / region.halfExtents.x, std::abs(local.y) / region.halfExtents.y, std::abs(local.z) / region.halfExtents.z });
+				const Vector3 halfExtents = 0.5f * region.GetExtents();
+				const Vector3 local = region.GetPose().rotation.Conjugate().Rotate(point - region.GetPose().position);
+				ratio = std::max({ std::abs(local.x) / halfExtents.x, std::abs(local.y) / halfExtents.y, std::abs(local.z) / halfExtents.z });
 				break;
 			}
 			default:
@@ -70,9 +71,9 @@ namespace Quanta
 		{
 			const FieldEffect& effect = field.effect;
 			if (IsDirectional(effect))
-				return field.region.pose.rotation.Rotate(effect.vector);
+				return field.region.GetPose().rotation.Rotate(effect.vector);
 
-			const Vector3 offset = point - field.region.pose.position;
+			const Vector3 offset = point - field.region.GetPose().position;
 			const float length = offset.Length();
 			return length > 1e-6f ? (effect.strength / length) * offset : Vector3::Zero();
 		}
@@ -83,7 +84,7 @@ namespace Quanta
 	class ForceFieldEvaluator
 	{
 	public:
-		// Rigid bodies are inside by their centre of mass.
+		// Rigid bodies are inside by their center of mass.
 		static void ApplyToRigidbody(PhysicsWorld& world, const ForceFieldDescription& field, RigidbodyHandle handle)
 		{
 			const RigidbodyState& state = world.rigidbodies.GetInternalState(handle);
@@ -212,11 +213,11 @@ namespace Quanta
 		// Box regions have a surface: their top face. Other regions are full of the fluid.
 		static bool GetSurface(const FieldRegion& region, Vector3& point, Vector3& normal)
 		{
-			if (region.type != FieldRegion::Type::Box)
+			if (region.GetType() != FieldRegion::Type::Box)
 				return false;
 
-			normal = region.pose.rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
-			point = region.pose.position + region.halfExtents.y * normal;
+			normal = region.GetPose().rotation.Rotate(Vector3(0.0f, 1.0f, 0.0f));
+			point = region.GetPose().position + 0.5f * region.GetExtents().y * normal;
 			return true;
 		}
 
@@ -333,12 +334,12 @@ namespace Quanta
 			return AddPointBuoyancy(shape, body, top, up, cut, weight, forces);
 		}
 
-		// Colliders are inside if any part of their bounds is: measured at the bounds' point nearest the region's centre.
+		// Colliders are inside if any part of their bounds is: measured at the bounds' point nearest the region's center.
 		static void ApplyFluid(PhysicsWorld& world, const ForceFieldDescription& field, ColliderHandle collider)
 		{
 			const Collider& col = world.colliders.GetInternalCollider(collider);
 			const Math::Bounds bounds = world.broadPhase.GetBounds(col.broadPhaseProxy);
-			const Vector3& c = field.region.pose.position;
+			const Vector3& c = field.region.GetPose().position;
 			const Vector3 nearest(std::clamp(c.x, bounds.min.x, bounds.max.x), std::clamp(c.y, bounds.min.y, bounds.max.y), std::clamp(c.z, bounds.min.z, bounds.max.z));
 
 			const float scale = Scale(field, nearest);
@@ -346,7 +347,7 @@ namespace Quanta
 				return;
 
 			FluidFlow flow = field.effect.flow;
-			flow.velocity = scale * field.region.pose.rotation.Rotate(flow.velocity);
+			flow.velocity = scale * field.region.GetPose().rotation.Rotate(flow.velocity);
 
 			Vector3 surfacePoint, surfaceNormal;
 			const bool hasSurface = GetSurface(field.region, surfacePoint, surfaceNormal);
@@ -367,7 +368,7 @@ namespace Quanta
 				if (wet.volume <= 0.0f)
 					return;
 
-				// Archimedes: the weight of the fluid it displaces, at the displaced fluid's centre.
+				// Archimedes: the weight of the fluid it displaces, at the displaced fluid's center.
 				const Vector3 gravity = state.gravityScale * world.GetWorldOptions().gravity;
 				Vector3 buoyancy = (-flow.density * wet.volume) * gravity;
 
@@ -389,7 +390,7 @@ namespace Quanta
 					const float rising = (Vector3::Dot(pointVelocity, surfaceNormal) + h * (lift / m + Vector3::Dot(gravity, surfaceNormal))) / (1.0f + k * h * h / m);
 					buoyancy = buoyancy + (std::max(lift - k * h * rising, 0.0f) - lift) * surfaceNormal;
 
-					// Tipped, the centre of buoyancy moves under the low side: an angular spring of k = rho |g| A^2 / 12 (a square
+					// Tipped, the center of buoyancy moves under the low side: an angular spring of k = rho |g| A^2 / 12 (a square
 					// waterline), about the axes lying in the surface. Damped at the end of the step too, so the body doesn't rock.
 					const float kTip = flow.density * gravity.Length() * area * area / 12.0f;
 
@@ -437,7 +438,7 @@ namespace Quanta
 				const float weight = flow.density * gravity.Length();   // Pressure per metre of depth
 				if (weight > 0.0f)
 				{
-					// Fully under (or without a surface), depth is measured from the body's centre: a closed surface ignores pressure
+					// Fully under (or without a surface), depth is measured from the body's center: a closed surface ignores pressure
 					// that's the same all round, so the net push is unchanged without the squeeze of the water above it.
 					Vector3 center = Vector3::Zero();
 					float highest = -FLT_MAX, lowest = FLT_MAX;
@@ -539,7 +540,7 @@ namespace Quanta
 			world.broadPhase.QueryActive(field.region.ComputeBounds(), [&](const ColliderHandle handle)
 				{
 					const Collider& col = world.colliders.GetInternalCollider(handle);
-					if (col.IsTrigger() || !field.layerMask.CheckLayer(col.GetLayer()))
+					if (col.IsTrigger() || !field.layerMask.Contains(col.GetLayer()))
 						return true;
 
 					if (fluid)

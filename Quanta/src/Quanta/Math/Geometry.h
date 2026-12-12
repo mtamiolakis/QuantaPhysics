@@ -11,18 +11,34 @@
 namespace Quanta::Math
 {
 #pragma region Ray
+	/**
+	 * @brief A ray with a distance.
+	 * @ingroup Math
+	 */
 	struct Ray
 	{
-		Math::Vector3 origin;
-		Math::Vector3 direction;
-		float distance;
+		Math::Vector3 origin;		///< The start point.
+		Math::Vector3 direction;	///< The direction. Normalized by the constructors.
+		float distance;				///< How far the ray reaches. Can be infinite.
 
+		/** @brief Creates a ray with uninitialized fields. */
 		Ray() = default;
 
+		/**
+		 * @brief Creates a ray that reaches a given distance.
+		 * @param origin The start point.
+		 * @param direction The direction. Doesn't need to be normalized.
+		 * @param distance How far the ray reaches.
+		 */
 		Ray(const Math::Vector3& origin, const Math::Vector3& direction, float distance)
 			:origin(origin), direction(direction.Normalized()), distance(distance)
 		{}
 		
+		/**
+		 * @brief Creates a ray that reaches infinitely far.
+		 * @param origin The start point.
+		 * @param direction The direction. Doesn't need to be normalized.
+		 */
 		Ray(const Math::Vector3& origin, const Math::Vector3& direction)
 			:Ray(origin, direction, std::numeric_limits<float>::infinity())
 		{}
@@ -30,28 +46,48 @@ namespace Quanta::Math
 #pragma endregion
 
 #pragma region Plane
+	/**
+	 * @brief A plane.
+	 * @ingroup Math
+	 */
 	struct Plane
 	{
-		Math::Vector3 normal; // The normal of the plane
-		float distance; // The distance of the plane from origin, along the normal.
+		Math::Vector3 normal; ///< The normal of the plane.
+		float distance; ///< The distance of the plane from the origin, along the normal.
 
-		// Creates a plane from a point on the plane and the normal of the plane.
+		/**
+		 * @brief Creates a plane from a point on the plane and the normal of the plane.
+		 * @param normal The plane's normal.
+		 * @param point A point on the plane.
+		 */
 		Plane(Vector3 normal, Vector3 point)
-			: normal(normal.Normalized()), distance(Vector3::Dot(normal, point))
+			: normal(normal.Normalized()), distance(Vector3::Dot(this->normal, point))
 		{}
 
-		// Creates a plane from the normal of it and the distance from origin along the normal.
+		/**
+		 * @brief Creates a plane from the normal of it and the distance of it from the origin.
+		 * @param normal The plane's normal.
+		 * @param distance The distance of the plane from the origin.
+		 */
 		Plane(Vector3 normal, float distance)
 			: normal(normal.Normalized()), distance(distance)
 		{}
 
-		// Gets the closest point on the plane.
+		/**
+		 * @brief Gets the closest point on the plane.
+		 * @param point The point to get its closest point on the plane.
+		 * @return The given point's closest point on the plane.
+		 */
 		Vector3 ClosestPointOnPlane(Vector3 point)
 		{
 			return point - (Vector3::Dot(normal, point) - distance) * normal;
 		}
 
-		// Positive on the side the normal points to, negative on the other.
+		/**
+		 * @brief Gets the signed distance of a point from the plane. Distance is positive on the side the normal points to, negative on the other.
+		 * @param point The point.
+		 * @return The signed distance.
+		 */
 		float SignedDistance(const Vector3& point) const
 		{
 			return Vector3::Dot(normal, point) - distance;
@@ -466,7 +502,7 @@ namespace Quanta::Math
 		return best;
 	}
 
-	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	// Squared distance from a point to an axis-aligned box centered at the origin (0 inside it)
 	inline float PointBoxDistanceSqLocal(const Vector3& p, const Vector3& boxHalfExtents)
 	{
 		const float dx = std::max(std::abs(p.x) - boxHalfExtents.x, 0.0f);
@@ -475,7 +511,7 @@ namespace Quanta::Math
 		return dx * dx + dy * dy + dz * dz;
 	}
 
-	// Squared distance from a point to an axis-aligned box centred at the origin (0 inside it)
+	// Squared distance from a point to an axis-aligned box centered at the origin (0 inside it)
 	inline float PointBoxDistanceSq(const Vector3& p, const Pose& boxPose, const Vector3& boxHalfExtents)
 	{
 		const Vector3 localP = boxPose.WorldToLocal(p);
@@ -568,7 +604,7 @@ namespace Quanta::Math
 			}
 		}
 
-		// B's centre in A's frame.
+		// B's center in A's frame.
 		const Vector3 t = boxAPose.WorldToLocal(boxBPose.position);
 
 		float ra, rb;
@@ -644,7 +680,7 @@ namespace Quanta::Math
 	{
 		// Partly from: Real - Time Collision Detection, Christer Ericson
 
-		// In the box's frame the box is axis-aligned and centred at the origin.
+		// In the box's frame the box is axis-aligned and centered at the origin.
 		const Vector3 a = boxPose.WorldToLocal(capsuleSegA);
 		const Vector3 ab = boxPose.WorldToLocal(capsuleSegB) - a;
 		const float radiusSqr = capsuleRadius * capsuleRadius;

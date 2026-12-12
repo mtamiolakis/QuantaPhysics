@@ -8,90 +8,88 @@ namespace Quanta
 {
 	struct FixedJoint;
 
-	// Reads and changes a fixed joint while it's in the world: the two frames are held together, in position and rotation.
+	/**
+	 * @brief Reads and changes a fixed joint in a world. Get one from PhysicsWorld::GetFixedJointRef.
+	 *
+	 * The joint holds the two frames together, in position and rotation.
+	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
+	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
+	 */
 	class QUANTA_API FixedJointRef : public JointRefBase
 	{
 	public:
+		/**
+		 * @brief Creates a ref to the joint. Prefer PhysicsWorld::GetFixedJointRef.
+		 * @param handle The joint's handle.
+		 * @param physicsWorld The world the joint is in.
+		 */
 		FixedJointRef(JointHandle handle, PhysicsWorld* physicsWorld);
 
-		// Is the handle valid (the joint exists and is a fixed joint)?
+		/** @brief Returns whether the ref points to an existing fixed joint. */
 		bool IsValid() const override;
+
+		/** @brief Gets the joint's type. */
 		JointType GetType() const override;
 
 		// ---- Connection ----
 
-		/// <summary>
-		/// Gets the main body of the joint.
-		/// </summary>
-		/// <returns>The main body of the joint.</returns>
+		/** @brief Gets the main body. */
 		RigidbodyHandle GetBody() const;
 
-		/// <summary>
-		/// Gets the connected body of the joint.
-		/// </summary>
-		/// <returns>The connected body of the joint or an invalid handle if no such body exists.</returns>
+		/** @brief Gets the connected body, or an invalid handle for the world. */
 		RigidbodyHandle GetConnectedBody() const;
 
-		/// <summary>
-		/// Gets the anchor frame.
-		/// </summary>
-		/// <returns>The anchor frame, relative to the main body's origin.</returns>
+		/** @brief Gets the main body's frame, relative to its origin. */
 		Math::Pose GetAnchor() const;
 
-		/// <summary>
-		/// Gets the anchor frame of the connected body (relative to its origin).
-		/// If no connected body exists, gets the world anchor frame.
-		/// </summary>
-		/// <returns>
-		/// The anchor frame of the connected body, relative to its origin.
-		/// If no connected body exists, the world anchor frame.
-		/// </returns>
+		/** @brief Gets the connected body's frame, relative to its origin, or the world frame in world space. */
 		Math::Pose GetConnectedAnchor() const;
 
-		/// <summary>
-		/// Sets the anchor frame of the body. The joint then holds the bodies so that the frames meet.
-		/// </summary>
-		/// <param name="anchor">The anchor frame relative to the body's origin.</param>
+		/**
+		 * @brief Sets the main body's frame. The joint holds the bodies so that the frames meet.
+		 * @param anchor The frame, relative to the body's origin.
+		 */
 		void SetAnchor(const Math::Pose& anchor) const;
 
-		/// <summary>
-		/// Sets the world or connected body anchor frame.
-		/// </summary>
-		/// <param name="anchor">
-		/// The anchor frame in world space, if no connected body exists,
-		/// or the anchor frame relative to the connected body's origin.
-		/// </param>
+		/**
+		 * @brief Sets the connected body's frame, or the world frame. The joint holds the bodies so that the frames meet.
+		 * @param anchor The frame, relative to the connected body's origin, or in world space for the world.
+		 */
 		void SetConnectedAnchor(const Math::Pose& anchor) const;
 
 		// ---- Parameters ----
-		float GetCompliance() const;
-		void SetCompliance(float compliance) const;
-		float GetLinearDamping() const;              // of the anchors' relative motion
-		void SetLinearDamping(float damping) const;
-		float GetAngularDamping() const;             // of the bodies' relative rotation
-		void SetAngularDamping(float damping) const;
 
-		// false: the two bodies don't collide while joined.
+		/** @brief Gets the inverse stiffness. */
+		float GetCompliance() const;
+
+		/**
+		 * @brief Sets the inverse stiffness.
+		 * @param compliance The compliance. Must be non-negative. 0 is rigid.
+		 */
+		void SetCompliance(float compliance) const;
+
+		/** @brief Gets the damping of the motion the joint forbids. */
+		float GetDamping() const;
+
+		/**
+		 * @brief Sets the damping of the motion the joint forbids: the anchors' relative motion and rotation.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetDamping(float damping) const;
+
+		/** @brief Sets whether the two bodies collide with each other while joined. */
 		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- State read-outs ----
 
-		/// <summary>
-		/// Gets the connected frame's rotation relative to the main frame.
-		/// </summary>
-		/// <returns>The relative rotation: identity when the joint holds.</returns>
+		/** @brief Gets the connected frame's rotation relative to the main frame. Identity when the joint holds. */
 		Math::Quaternion GetRelativeRotation() const;
 
-		/// <summary>
-		/// Gets the distance between the anchors.
-		/// </summary>
-		/// <returns>The distance between the anchors: 0 when the joint holds.</returns>
+		/** @brief Gets the distance between the anchors. 0 when the joint holds. */
 		float GetSeparation() const;
 
-		/// <summary>
-		/// Gets the angle between the two frames.
-		/// </summary>
-		/// <returns>The angle in radians: 0 when the joint holds.</returns>
+		/** @brief Gets the angle between the two frames, in radians. 0 when the joint holds. */
 		float GetRotationError() const;
 
 	private:

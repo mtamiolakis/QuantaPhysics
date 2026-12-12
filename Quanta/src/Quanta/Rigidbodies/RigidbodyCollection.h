@@ -60,8 +60,8 @@ namespace Quanta {
 		// move relative to the object's origin.
 		void SetMassFrame(const RigidbodyHandle handle, const Math::Pose& newLocalMassPose, ColliderCollection& colliders, JointCollection& joints);
 
-		// Recomputes the automatic centre of mass and unit inertia tensor from the colliders, applies whichever the body uses,
-		// and writes the result into the solver's state. The automatic inertia is taken about the centre the body uses,
+		// Recomputes the automatic center of mass and unit inertia tensor from the colliders, applies whichever the body uses,
+		// and writes the result into the solver's state. The automatic inertia is taken about the center the body uses,
 		// custom or automatic. The computed values are always stored, so switching to automatic later needs no recompute.
 		void UpdateAutomaticMassProperties(const RigidbodyHandle handle, ColliderCollection& colliders, JointCollection& joints, const ShapeCollection& shapes);
 

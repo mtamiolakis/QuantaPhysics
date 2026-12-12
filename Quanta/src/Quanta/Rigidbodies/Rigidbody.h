@@ -2,6 +2,7 @@
 
 #include <Quanta/Math/Math.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
+#include <Quanta/Rigidbodies/CollisionDetectionMode.h>
 
 namespace Quanta
 {
@@ -49,11 +50,5 @@ namespace Quanta
 
 		bool automaticCenterOfMassEnabled;
 		bool automaticInertiaTensorEnabled;
-	};
-
-	enum class CollisionDetectionMode : uint8_t
-	{
-		Discrete,
-		Speculative
 	};
 }

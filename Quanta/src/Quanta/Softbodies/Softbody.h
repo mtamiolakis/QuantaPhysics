@@ -177,7 +177,7 @@ namespace Quanta
 
 		// Cold data
 		bool materialsChanged = false;
-		bool collidersDirty = false; // Set when the user manually moves the particles or alters their velocity since the last step.
+		bool collidersDirty = false; // Set while the body is in SoftbodyCollection::dirtyColliders, after the user moved its particles or changed their velocity.
 		std::vector<SoftPhysicsMaterialDescription> physicsMaterials;
 
 		std::vector<float> particleMass; // Particles' mass. Kept while the particle is pinned so that we can reset it when unpinned.

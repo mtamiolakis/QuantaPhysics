@@ -11,133 +11,160 @@ namespace Quanta
 {
 	struct HingeJoint;
 
-	// Reads and changes a hinge joint while it's in the world. Angles in radians, B's frame relative to A's.
-	// The frames' x axis is the hinge axis; their y axes mark angle 0.
+	/**
+	 * @brief Reads and changes a hinge joint in a world. Get one from PhysicsWorld::GetHingeJointRef.
+	 *
+	 * The frames' x axis is the hinge axis, and their y axes mark angle 0. Angles are the connected frame's relative to the main frame.
+	 * A ref pairs the joint's handle with its world. It's cheap to copy and doesn't own the joint.
+	 * When the joint doesn't exist, getters return a default value (zero, identity or `false`) and setters do nothing.
+	 * @ingroup JointRefs
+	 */
 	class QUANTA_API HingeJointRef : public JointRefBase
 	{
 	public:
+		/**
+		 * @brief Creates a ref to the joint. Prefer PhysicsWorld::GetHingeJointRef.
+		 * @param handle The joint's handle.
+		 * @param physicsWorld The world the joint is in.
+		 */
 		HingeJointRef(JointHandle handle, PhysicsWorld* physicsWorld);
 
-		// Is the handle valid (the joint exists and is a hinge joint)?
+		/** @brief Returns whether the ref points to an existing hinge joint. */
 		bool IsValid() const override;
+
+		/** @brief Gets the joint's type. */
 		JointType GetType() const override;
 
 		// ---- Connection ----
 
-		/// <summary>
-		/// Gets the main body of the joint.
-		/// </summary>
-		/// <returns>The main body of the joint.</returns>
+		/** @brief Gets the main body. */
 		RigidbodyHandle GetBody() const;
 
-		/// <summary>
-		/// Gets the connected body of the joint.
-		/// </summary>
-		/// <returns>The connected body of the joint or an invalid handle of no such body exists.</returns>
+		/** @brief Gets the connected body, or an invalid handle for the world. */
 		RigidbodyHandle GetConnectedBody() const;
 
-		/// <summary>
-		/// Gets the anchor frame
-		/// </summary>
-		/// <returns>The anchor frame, relative to the main body's origin.</returns>
+		/** @brief Gets the main body's frame, relative to its origin. */
 		Math::Pose GetAnchor() const;
 
-		/// <summary>
-		/// Gets the anchor frame of the connected body (relative to its origin).
-		/// If no connected body exists, gets the world anchor frame.
-		/// </summary>
-		/// <returns>
-		/// The anchor frame of the connected body, relative to its origin.
-		/// If no connected body exists, gets the world anchor frame.
-		/// </returns>
+		/** @brief Gets the connected body's frame, relative to its origin, or the world frame in world space. */
 		Math::Pose GetConnectedAnchor() const;
 
-		/// <summary>
-		/// Sets the anchor frame of the body.
-		/// </summary>
-		/// <param name="anchor">The anchor frame relative to the body's origin.</param>
+		/**
+		 * @brief Sets the main body's frame. Moving a frame moves the axis and angle 0 with it.
+		 * @param anchor The frame, relative to the body's origin.
+		 */
 		void SetAnchor(const Math::Pose& anchor) const;
 
-		/// <summary>
-		/// Sets the world or connected body anchor frame.
-		/// </summary>
-		/// <param name="anchor">
-		/// The anchor frame in world space, if no connected body exists,
-		/// or the anchor frame relative the connected body's origin.
-		/// </param>
+		/**
+		 * @brief Sets the connected body's frame, or the world frame. Moving a frame moves the axis and angle 0 with it.
+		 * @param anchor The frame, relative to the connected body's origin, or in world space for the world.
+		 */
 		void SetConnectedAnchor(const Math::Pose& anchor) const;
 
 		// ---- Parameters ----
-		float GetCompliance() const;
-		void SetCompliance(float compliance) const;
-		float GetLinearDamping() const;              // at the point
-		void SetLinearDamping(float damping) const;
-		float GetAngularDamping() const;             // of the rotation the hinge forbids, not about its axis
-		void SetAngularDamping(float damping) const;
 
-		// false: the two bodies don't collide while joined.
+		/** @brief Gets the inverse stiffness. */
+		float GetCompliance() const;
+
+		/**
+		 * @brief Sets the inverse stiffness.
+		 * @param compliance The compliance. Must be non-negative. 0 is rigid.
+		 */
+		void SetCompliance(float compliance) const;
+
+		/** @brief Gets the damping of the motion the joint forbids. */
+		float GetDamping() const;
+
+		/**
+		 * @brief Sets the damping of the motion the joint forbids: the anchors coming apart and rotation off the axis.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetDamping(float damping) const;
+
+		/** @brief Gets the damping of the motion the joint allows. */
+		float GetFreeDamping() const;
+
+		/**
+		 * @brief Sets the damping of the turning about the axis, including at the limits.
+		 * @param damping The damping. Must be non-negative.
+		 */
+		void SetFreeDamping(float damping) const;
+
+		/** @brief Sets whether the two bodies collide with each other while joined. */
 		void SetCollisionEnabled(bool enabled) const;
 
 		// ---- Limits ----
+
+		/**
+		 * @brief Limits the angle on both sides.
+		 * @param min The lowest angle in radians.
+		 * @param max The highest angle in radians.
+		 * @param compliance The stops' inverse stiffness. 0 is a hard stop.
+		 * @param restitution How much the joint bounces off the stops, from 0 to 1.
+		 */
 		void SetLimits(float min, float max, float compliance = 0.0f, float restitution = 0.0f) const;
+
+		/** @brief Removes both limits. */
 		void DisableLimits() const;
 
-		// Each side on its own (e.g. only a stop when opening).
+		/** @brief Gets the lower limit. */
 		JointLimit GetMinLimit() const;
+
+		/** @brief Sets the lower limit on its own, for a stop on one side only. */
 		void SetMinLimit(const JointLimit& limit) const;
+
+		/** @brief Gets the upper limit. */
 		JointLimit GetMaxLimit() const;
+
+		/** @brief Sets the upper limit on its own, for a stop on one side only. */
 		void SetMaxLimit(const JointLimit& limit) const;
 
 		// ---- Motor ----
+
+		/** @brief Gets the motor. */
 		JointMotor GetMotor() const;
+
+		/** @brief Sets the motor. */
 		void SetMotor(const JointMotor& motor) const;
 
-		// Turns toward 'angle'. 'maxTorque' caps how hard; 'compliance' > 0 makes it a spring.
+		/**
+		 * @brief Turns the joint toward an angle.
+		 * @param angle The target angle, in radians.
+		 * @param maxTorque The most torque the motor applies.
+		 * @param compliance The inverse stiffness. 0 holds the target exactly; higher values act like a spring.
+		 */
 		void SetMotorPosition(float angle, float maxTorque = FLT_MAX, float compliance = 0.0f) const;
 
-		// Turns at 'speed' radians per second, with at most 'maxTorque'.
+		/**
+		 * @brief Turns the joint at a constant speed.
+		 * @param speed The target speed, in radians per second.
+		 * @param maxTorque The most torque the motor applies.
+		 */
 		void SetMotorVelocity(float speed, float maxTorque = FLT_MAX) const;
 
+		/** @brief Turns the motor off. */
 		void DisableMotor() const;
 
 		// ---- State read-outs ----
-		
-		/// <summary>
-		/// Gets the Hinge Axis Angle.
-		/// </summary>
-		/// <returns>The angle in radians.</returns>
+
+		/** @brief Gets the angle about the hinge axis, in radians. */
 		float GetAngle() const;
 
-		/// <summary>
-		/// Gets the anuglar velocity about the hinge axis.
-		/// </summary>
-		/// <returns>The angular velocity.</returns>
+		/** @brief Gets the connected body's angular velocity about the hinge axis, relative to the main body, in radians per second. */
 		float GetAngularVelocity() const;
 
-		/// <summary>
-		/// Gets the distance between the anchors.
-		/// </summary>
-		/// <returns>The distance between the anchors.</returns>
+		/** @brief Gets the distance between the anchors. 0 when the joint holds. */
 		float GetSeparation() const;
 
-		/// <summary>
-		/// Gets the angle between the frames' axes.
-		/// </summary>
-		/// <returns>The angle in radians between the frames' axes.</returns>
+		/** @brief Gets the angle between the frames' hinge axes, in radians. 0 when the joint holds. */
 		float GetAxisMisalignment() const;
 
 		// ---- Limit status ----
 
-		/// <summary>
-		/// Gets if the hinge is currently at the min limit.
-		/// </summary>
-		/// <returns>true if the hinge is currently at the min limit.</returns>
+		/** @brief Returns `true` if the lower limit is enabled and the angle is at or below it, `false` otherwise. */
 		bool IsAtMinLimit() const;
 
-		/// <summary>
-		/// Gets if the hinge is currently at the max limit.
-		/// </summary>
-		/// <returns>true if the hinge is currently at the max limit.</returns>
+		/** @brief Returns `true` if the upper limit is enabled and the angle is at or above it, `false` otherwise. */
 		bool IsAtMaxLimit() const;
 
 	private:

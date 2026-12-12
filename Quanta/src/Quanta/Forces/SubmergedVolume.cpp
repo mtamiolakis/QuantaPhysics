@@ -11,11 +11,11 @@ namespace Quanta
 	{
 		using Math::Vector3;
 
-		// Sums tetrahedra into a volume and its centre.
+		// Sums tetrahedra into a volume and its center.
 		struct VolumeSum
 		{
 			float volume = 0.0f;
-			Vector3 moment = Vector3::Zero();   // Volume-weighted centres
+			Vector3 moment = Vector3::Zero();   // Volume-weighted centers
 
 			void Add(const Vector3& a, const Vector3& b, const Vector3& c, const Vector3& d, float sign = 1.0f)
 			{
@@ -89,7 +89,7 @@ namespace Quanta
 		if (height <= -radius)
 			return { total, 1.0f, center };
 
-		// A spherical cap of depth h, its centre 3(2r - h)^2 / (4(3r - h)) below the sphere's centre.
+		// A spherical cap of depth h, its center 3(2r - h)^2 / (4(3r - h)) below the sphere's center.
 		const float h = radius - height;
 		result.volume = (Math::kPi / 3.0f) * h * h * (3.0f * radius - h);
 		result.fraction = result.volume / total;

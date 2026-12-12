@@ -40,7 +40,7 @@ namespace QuantaRenderer::Demos
 			for (int column = 0; column < kColumns; column++)
 			{
 				const float x = -0.5f * kBucketWidth + 1.0f + column * (kBucketWidth - 2.0f) / (kColumns - 1);
-				const Math::Pose pose(Math::Vector3(x, 2.0f + row * 1.2f, 0.0f), Math::Quaternion::Euler(0.0f, 0.0f, 25.0f * (row + column)));
+				const Math::Pose pose(Math::Vector3(x, 2.0f + row * 1.2f, 0.0f), Math::Quaternion::FromEulerDegrees(0.0f, 0.0f, 25.0f * (row + column)));
 
 				RigidbodyHandle body;
 				switch ((row + column) % 3)
@@ -65,14 +65,19 @@ namespace QuantaRenderer::Demos
 			const RigidbodyHandle body = Utilities::SpawnUnitCube(&physicsWorld, pose);
 
 			if (i > 0)
-				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(MotionLocks::FromBits(1u << (i - 1)));
+			{
+				MotionLocks locks;
+				bool* axes[] = { &locks.linearX, &locks.linearY, &locks.linearZ, &locks.angularX, &locks.angularY, &locks.angularZ };
+				*axes[i - 1] = true;
+				physicsWorld.GetRigidbodyRef(body).SetMotionLocks(locks);
+			}
 
 			shelfBodies.push_back(body);
 			shelfLabels.push_back(names[i]);
 		}
 	}
 
-	void AxisLocks::Submit(RenderList& list)
+	void AxisLocks::SubmitDemo(RenderList& list)
 	{
 		for (const Quanta::ColliderHandle collider : statics)
 			SubmitColliderShape(list, collider, GRAY);
@@ -88,5 +93,12 @@ namespace QuantaRenderer::Demos
 			position.y += 1.0f;
 			SubmitLabel(list, position, shelfLabels[i], WHITE);
 		}
+	}
+
+	void AxisLocks::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("Left: a bucket of shapes locked to the XY plane, as in a 2D game: they move only along x and y and turn only about z.");
+		ImGui::TextWrapped("Right: one box per motion lock, and a free one (blue) to compare. Grab them to feel what each lock holds.");
 	}
 }

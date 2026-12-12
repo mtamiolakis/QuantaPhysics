@@ -1,42 +1,21 @@
 #pragma once
 
-#include <cstdint>
-
 namespace Quanta
 {
-	// Lock axis for the rigidbody.
-	// Based on its center of mass.
+	/**
+	 * @brief The world axes a rigidbody can't move along or rotate around, for example to keep a body in a 2D plane.
+	 *
+	 * Locks apply at the center of mass.
+	 * @ingroup Rigidbodies
+	 */
 	struct MotionLocks
 	{
-		// Bit masks for groups
-		static constexpr uint32_t kLinearBits = 0x07u;
-		static constexpr uint32_t kAngularBits = 0x38u;
+		bool linearX = false;	///< Can't move along the world X axis.
+		bool linearY = false;	///< Can't move along the world Y axis.
+		bool linearZ = false;	///< Can't move along the world Z axis.
 
-		bool linearX = false;
-		bool linearY = false;
-		bool linearZ = false;
-
-		bool angularX = false;
-		bool angularY = false;
-		bool angularZ = false;
-
-		// Bits 3-5: angular x, y, z. Bits 0-2: linear x, y, z. 
-		uint32_t ToBits() const
-		{
-			return (uint32_t)linearX | (uint32_t)linearY << 1 | (uint32_t)linearZ << 2 |
-				(uint32_t)angularX << 3 | (uint32_t)angularY << 4 | (uint32_t)angularZ << 5;
-		}
-
-		static MotionLocks FromBits(const uint32_t bits)
-		{
-			MotionLocks locks;
-			locks.linearX = (bits & 1u) != 0;
-			locks.linearY = (bits & 2u) != 0;
-			locks.linearZ = (bits & 4u) != 0;
-			locks.angularX = (bits & 8u) != 0;
-			locks.angularY = (bits & 16u) != 0;
-			locks.angularZ = (bits & 32u) != 0;
-			return locks;
-		}
+		bool angularX = false;	///< Can't rotate around the world X axis.
+		bool angularY = false;	///< Can't rotate around the world Y axis.
+		bool angularZ = false;	///< Can't rotate around the world Z axis.
 	};
 }

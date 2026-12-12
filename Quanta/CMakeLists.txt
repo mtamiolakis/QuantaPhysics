@@ -5,7 +5,11 @@ file(GLOB_RECURSE QUANTA_SOURCES CONFIGURE_DEPENDS
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/src FILES ${QUANTA_SOURCES})
 
-add_library(Quanta SHARED ${QUANTA_SOURCES})
+if(QUANTA_BUILD_SHARED)
+    add_library(Quanta SHARED ${QUANTA_SOURCES})
+else()
+    add_library(Quanta STATIC ${QUANTA_SOURCES})
+endif()
 
 # ---- SIMD level ----
 # The instruction set flags live on their own interface target: Quanta links it privately (users of the
@@ -45,10 +49,12 @@ target_link_libraries(Quanta PRIVATE QuantaSimd)
 # ---- Includes and definitions ----
 target_include_directories(Quanta PUBLIC src)
 
+# QT_SHARED tells the headers to import (users) or export (QT_BUILD_DLL, the library itself) the API.
 target_compile_definitions(Quanta
     PRIVATE
-        QT_BUILD_DLL
+        $<$<BOOL:${QUANTA_BUILD_SHARED}>:QT_BUILD_DLL>
     PUBLIC
+        $<$<BOOL:${QUANTA_BUILD_SHARED}>:QT_SHARED>
         $<$<PLATFORM_ID:Windows>:QT_PLATFORM_WINDOWS>
         $<$<CONFIG:Debug>:QT_DEBUG>
         $<$<CONFIG:Debug>:QT_ENABLE_DIAGNOSTICS>

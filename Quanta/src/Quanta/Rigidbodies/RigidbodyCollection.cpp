@@ -66,7 +66,7 @@ namespace Quanta
 		state.rotation = newMass.rotation.Normalized();
 		set.prevPose[index] = previousOrigin * newLocal;
 
-		// A spinning body's new centre moves at a different velocity than the old one: v' = v + w x (new - old).
+		// A spinning body's new center moves at a different velocity than the old one: v' = v + w x (new - old).
 		const Math::Vector3 offset = state.position - oldCenter;
 		set.vel[index].linearVel = set.vel[index].linearVel + Math::Vector3::Cross(set.vel[index].angularVel, offset);
 		set.prevVel[index].linearVel = set.prevVel[index].linearVel + Math::Vector3::Cross(set.prevVel[index].angularVel, offset);
@@ -202,7 +202,7 @@ namespace Quanta
 		if (totalVolume <= 0.0f)
 			return;
 
-		// The centre first: the inertia below is taken about the centre the body ends up with.
+		// The center first: the inertia below is taken about the center the body ends up with.
 		properties.automaticCenterOfMass = ComputeAutomaticCenterOfMass(handle, colliders, shapes);
 		if (properties.automaticCenterOfMassEnabled)
 			SetMassFrame(handle, Math::Pose(properties.automaticCenterOfMass, set.localMassPose[index].rotation), colliders, joints);
@@ -210,7 +210,7 @@ namespace Quanta
 		properties.automaticUnitInertiaTensor = ComputeUnitAutomaticInertiaTensor(handle, colliders, shapes);
 		if (properties.automaticInertiaTensorEnabled)
 		{
-			// The mass frame's axes become the principal axes; the centre stays where it is.
+			// The mass frame's axes become the principal axes; the center stays where it is.
 			SetMassFrame(handle, Math::Pose(set.localMassPose[index].position, properties.automaticUnitInertiaTensor.inertiaTensorRotation), colliders, joints);
 		}
 
@@ -309,7 +309,7 @@ namespace Quanta
 		if (totalColVolume <= 0.0f)
 			return set.descriptionProperties[memLoc.GetIndex()].automaticUnitInertiaTensor;
 
-		const Vector3 center = set.localMassPose[memLoc.GetIndex()].position;   // the current centre, in the body's frame
+		const Vector3 center = set.localMassPose[memLoc.GetIndex()].position;   // the current center, in the body's frame
 
 		Math::Matrix3x3 inertia = Math::Matrix3x3::Diagonal(Vector3::Zero());
 
@@ -333,7 +333,7 @@ namespace Quanta
 			const Math::Matrix3x3 R = Math::Matrix3x3::RotationMatrix(bodyLocalPose.rotation);
 			inertia = inertia + R * (partMass * shapes.ComputeUnitInertiaTensor(shape)) * R.Transposed();
 
-			// Parallel axis: m (|d|^2 E - d d^T), d from the centre of mass to the part's centre.
+			// Parallel axis: m (|d|^2 E - d d^T), d from the center of mass to the part's center.
 			const Vector3 d = bodyLocalPose.position - center;
 			inertia = inertia + partMass * (Vector3::Dot(d, d) * Math::Matrix3x3::Identity() - Math::Matrix3x3::OuterProduct(d, d));
 		}

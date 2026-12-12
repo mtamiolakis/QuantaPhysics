@@ -11,7 +11,9 @@ namespace QuantaRenderer::Demos
 	public:
 		Ramps();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		struct RampLabel
@@ -26,7 +28,7 @@ namespace QuantaRenderer::Demos
 		std::vector<Quanta::RigidbodyHandle> boxes = {};
 		std::vector<RampLabel> labels = {};
 
-		void SpawnRampAndBox(const Quanta::Math::Pose& spawnPose, float rampAngle, float boxKineticFriction, float boxStaticFriction);
+		void SpawnRampAndBox(const Quanta::Math::Pose& spawnPose, float rampAngle, float staticFriction, float kineticFriction);
 	};
 
 }

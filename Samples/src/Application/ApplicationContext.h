@@ -24,6 +24,7 @@ namespace QuantaRenderer
 		bool restartDemoRequested = false;	// Set by the UI; the application recreates the demo next frame
 
 		Quanta::PhysicsWorld* physicsWorld = nullptr;
+		float stepMilliseconds = 0.0f;	// PhysicsWorld::TimeStep alone, smoothed. Written by PhysicsDemo; 0 without a world.
 
 		bool hasSelection = false;
 		Quanta::ColliderHandle selectedCollider = {};

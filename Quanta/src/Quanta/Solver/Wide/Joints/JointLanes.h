@@ -87,7 +87,6 @@ namespace Quanta
 		float target[W];
 		float maxForce[W];
 		float compliance[W];
-		float damping[W];
 
 		void Set(const int lane, const JointMotor& value)
 		{
@@ -95,7 +94,6 @@ namespace Quanta
 			target[lane] = value.target;
 			maxForce[lane] = value.maxForce;
 			compliance[lane] = value.compliance;
-			damping[lane] = value.damping;
 		}
 
 		JointMotor Get(const int lane) const
@@ -105,7 +103,6 @@ namespace Quanta
 			value.target = target[lane];
 			value.maxForce = maxForce[lane];
 			value.compliance = compliance[lane];
-			value.damping = damping[lane];
 			return value;
 		}
 	};

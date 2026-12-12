@@ -15,9 +15,9 @@ namespace QuantaRenderer::Demos
 		namespace qm = Quanta::Math;
 
 		constexpr float kFloorSize = 30.0f;
-		constexpr float kPi = 3.14159265358979323846f;
+		constexpr float kPi = qm::kPi;
 
-		// ---- The drum: the ragdoll tumbler's, its axis along z, through its centre ----
+		// ---- The drum: the ragdoll tumbler's, its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 5.0f, 0.0f);
 		constexpr float kDrumRadius = 3.0f;          // inside
 		constexpr float kDrumDepth = 3.0f;           // inside, along the axis
@@ -33,13 +33,13 @@ namespace QuantaRenderer::Demos
 		const Color kBackColor = { 110, 115, 125, 255 };
 		const Color kLifterColor = { 230, 150, 60, 255 };
 
-		// ---- The softbody types: the softbody bowl's ----
+		// ---- The softbody types ----
 		struct SoftbodyTypeInfo
 		{
 			const char* name;
 			const char* tetMeshPath;
 			const char* surfaceMeshPath;
-			float scale;                  // the files are a few metres across: scaled to about 1 m
+			float scale;                  // the files are a few meters across: scaled to about 1 m
 			float mass;                   // kg
 			qm::Vector3 center;           // the middle of the mesh, in the file's frame (unscaled)
 			Color color;
@@ -48,7 +48,7 @@ namespace QuantaRenderer::Demos
 		// The files are z-up; spawns are turned so that z points up the world's y.
 		const SoftbodyTypeInfo kTypes[] =
 		{
-			{ "Jelly", "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), { 230, 90, 140, 255 } },
+			{ "Jelly", "./resources/Jelly.msh", "./resources/Jelly.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), { 230, 90, 140, 255 } },
 			{ "Torus", "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Vector3(0.0f, 0.0f, 0.0f), { 80, 190, 180, 255 } },
 			{ "Ball",  "./resources/Ball.msh",  "./resources/Ball.glb",  0.5f, 1.0f, qm::Vector3(0.0f, 0.0f, 0.0f), ORANGE },
 		};
@@ -64,22 +64,17 @@ namespace QuantaRenderer::Demos
 		constexpr int kSpotCount = 4;
 		constexpr float kSpotX = 0.75f;              // either side of the axis, across the drum
 		constexpr float kSpotZ = 0.7f;               // either side of the drum's middle, along the axis
-		constexpr float kSpotY = 1.2f;               // above the drum's centre
+		constexpr float kSpotY = 1.2f;               // above the drum's center
 		constexpr float kSpawnInterval = 0.6f;       // s of simulation between tries, so each batch falls clear of the spots
 		const qm::Vector3 kSpotSize(1.3f, 1.3f, 1.3f); // fits the largest type, turned any way
 
 		const char* kCollisionTypeNames[] = { "Particles", "Surface particles", "Surface triangles" };
 
-		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centred 'radius' out.
+		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centered 'radius' out.
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
-			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::Euler(0.0f, 0.0f, degrees - 90.0f));
-		}
-
-		::Vector3 ToRaylibVector(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
+			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, degrees - 90.0f));
 		}
 	}
 
@@ -118,7 +113,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
+		// One dynamic body: its colliders below give it its center of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
@@ -153,7 +148,7 @@ namespace QuantaRenderer::Demos
 		}
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
-		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
+		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::FromEulerDegrees(0.0f, -90.0f, 0.0f));
 		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
@@ -178,7 +173,7 @@ namespace QuantaRenderer::Demos
 		SoftbodyType& type = types[typeIndex];
 
 		type.valid = false;
-		if (!Utilities::ImportSoftbody(info.tetMeshPath, info.scale, info.mass, type.desc))
+		if (!Utilities::ImportSoftbody(info.tetMeshPath, info.scale, info.mass, type.desc, &type.build))
 			return;
 
 		for (Quanta::SoftPhysicsMaterialDescription& material : type.desc.physicsMaterials)
@@ -265,9 +260,9 @@ namespace QuantaRenderer::Demos
 		// Stood up (the file's z onto the world's y), then tipped and turned at random, so they don't land in neat stacks.
 		std::uniform_real_distribution<float> yawDegrees(0.0f, 360.0f);
 		std::uniform_real_distribution<float> tiltDegrees(0.0f, 60.0f);
-		const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, yawDegrees(random), 0.0f)
-			* qm::Quaternion::Euler(tiltDegrees(random), 0.0f, 0.0f)
-			* qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, yawDegrees(random), 0.0f)
+			* qm::Quaternion::FromEulerDegrees(tiltDegrees(random), 0.0f, 0.0f)
+			* qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 
 		// The pose is the file's origin: move it so the mesh's middle lands on the spot.
 		const qm::Vector3 origin = center - rotation.Rotate(info.scale * info.center);
@@ -276,7 +271,6 @@ namespace QuantaRenderer::Demos
 		instance.type = typeIndex;
 		instance.body = physicsWorld.AddSoftbody(type.desc, qm::Pose(origin, rotation));
 
-		const ShapeType shapeType = collisionType == 0 || collisionType == 1 ? ShapeType::SoftbodyParticles : ShapeType::SoftbodyTriangles;
 		const float radius = contactRadius;
 
 		if (collisionType == 0)
@@ -285,18 +279,11 @@ namespace QuantaRenderer::Demos
 		}
 		else if (collisionType == 1)
 		{
-			auto bodyRef = physicsWorld.GetSoftbodyRef(instance.body);
-			std::vector<uint32_t> shapeTris;
-			bodyRef.ComputeSurfaceTriangles(shapeTris);
-
-			std::vector<uint32_t> shapePart;
-			bodyRef.ComputeTriangleParticles(shapeTris, shapePart);
-
-			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, shapePart, radius));
+			instance.shape = physicsWorld.AddSoftbodyParticlesShape(SoftbodyParticlesShapeDescription(instance.body, type.build.surfaceParticles, radius));
 		}
 		else
 		{
-			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, radius));
+			instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, type.build.shapeIndices, radius));
 		}
 
 		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));
@@ -326,7 +313,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void SoftbodyTumbler::Submit(RenderList& list)
+	void SoftbodyTumbler::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -363,8 +350,6 @@ namespace QuantaRenderer::Demos
 			"The orange lifters carry the softbodies up until they tumble back down. The front of the drum is a collider too, but isn't drawn.");
 		ImGui::TextWrapped("A benchmark: the softbodies keep moving, so a run measures many configurations rather than one settled pile. "
 			"Choose the type, the collision type and how many, then press Spawn: they're fed in at the top of the drum a few at a time.");
-
-		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
 	}
 
 	void SoftbodyTumbler::DrawDemoGUI()
@@ -411,8 +396,6 @@ namespace QuantaRenderer::Demos
 		for (const Instance& instance : instances)
 			particles += physicsWorld.GetSoftbodyRef(instance.body).GetParticleCount();
 		ImGui::Text("%d softbodies, %d particles, %d substeps", (int)instances.size(), particles, physicsWorld.GetWorldOptions().solverSubsteps);
-		ImGui::Text("Step: %.2f ms", StepMilliseconds());
-		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Drum");
 

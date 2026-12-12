@@ -8,33 +8,43 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief Describes a shape made of spheres placed on softbody particles.
+	 *
+	 * Add it with PhysicsWorld::AddSoftbodyParticlesShape, then attach it to the same softbody with a collider.
+	 * @ingroup Shapes
+	 */
 	struct SoftbodyParticlesShapeDescription
 	{
 		static constexpr ShapeType Type = ShapeType::SoftbodyParticles;
 
-		SoftbodyHandle body;
-		float particleRadius;
-		bool selfCollision = false;
+		SoftbodyHandle body;			///< The softbody the particles belong to.
+		float particleRadius;			///< The radius of the spheres. Must be positive.
+		bool selfCollision = false;		///< Whether the particles collide with each other.
 
-		std::vector<uint32_t> particles;
+		std::vector<uint32_t> particles;	///< The particles' indices. Empty uses all of them.
 
-		/// <summary>
-		/// A dynamic shape with all the particles of the given softbody.
-		/// </summary>
-		/// <param name="body">The softbody to get particles from.</param>
-		/// <param name="particleRadius">The particle radius, in metres (positive).</param>
-		/// <param name="selfCollision">Whether collision should happen, between the primitives of this shape.</param>
+		/**
+		 * @brief Describes a shape with spheres placed on all the softbody's particles.
+		 * @param body The softbody.
+		 * @param particleRadius The spheres' radius. Must be positive.
+		 * @param selfCollision Whether the particles collide with each other.
+		 */
 		SoftbodyParticlesShapeDescription(SoftbodyHandle body, float particleRadius, bool selfCollision = false)
 			:body(body), particleRadius(particleRadius), particles(), selfCollision(selfCollision)
 		{}
 
-		/// <summary>
-		/// A dynamic shape with specific particles of the given softbody particles.
-		/// </summary>
-		/// <param name="body">The softbody to get particles from.</param>
-		/// <param name="particleIndices">The particle indices to use.</param>
-		/// <param name="particleRadius">The particle radius, in metres (positive).</param>
-		/// <param name="selfCollision">Whether collision should happen, between the primitives of this shape.</param>
+		/**
+		 * @brief Describes a shape with spheres placed on the given particles of the softbody.
+		 * 
+		 * Use it with the SoftbodyBuildOutput::surfaceParticles generated from a VolumetricSoftbodyBuilder to place
+		 * sphere colliders only on the particles that are on the body's surface.
+		 * 
+		 * @param body The softbody.
+		 * @param particleIndices The particles' indices. Empty uses all of them.
+		 * @param particleRadius The spheres' radius. Must be positive.
+		 * @param selfCollision Whether the particles collide with each other.
+		 */
 		SoftbodyParticlesShapeDescription(SoftbodyHandle body, const std::vector<uint32_t>& particleIndices, float particleRadius, bool selfCollision = false)
 			:body(body), particleRadius(particleRadius), particles(particleIndices), selfCollision(selfCollision)
 		{}

@@ -12,9 +12,9 @@ namespace QuantaRenderer::Demos
 		namespace qm = Quanta::Math;
 
 		constexpr float kFloorSize = 30.0f;
-		constexpr float kPi = 3.14159265358979323846f;
+		constexpr float kPi = qm::kPi;
 
-		// ---- The drum: its axis along z, through its centre ----
+		// ---- The drum: its axis along z, through its center ----
 		const qm::Vector3 kDrumCenter(0.0f, 10.0f, 0.0f);
 		constexpr float kDrumRadius = 5.0f;          // inside
 		constexpr float kDrumDepth = 6.0f;           // inside, along the axis
@@ -36,7 +36,7 @@ namespace QuantaRenderer::Demos
 		constexpr float kRagdollMass = 70.0f;
 		constexpr float kRagdollCenterHeight = 0.9f;  // standing, its middle above its feet
 		constexpr float kRowZ = 0.65f;                // the two rows either side of the drum's middle
-		constexpr float kTopLevel = 4.0f;             // above the drum's centre; the levels go down from here
+		constexpr float kTopLevel = 4.0f;             // above the drum's center; the levels go down from here
 		constexpr float kLevelSpacing = 0.5f;
 		const qm::Vector3 kSpotSize(1.9f, 0.4f, 0.7f); // a lying ragdoll's bounds: length, thickness, width
 
@@ -49,11 +49,11 @@ namespace QuantaRenderer::Demos
 			{ 180, 140, 220, 255 }, { 120, 210, 200, 255 }, { 240, 160, 200, 255 },
 		};
 
-		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centred 'radius' out.
+		// A box whose local y points away from the drum's axis at 'angle' (radians from +x, about z), centered 'radius' out.
 		qm::Pose RadialPose(float angle, float radius)
 		{
 			const float degrees = angle * 180.0f / kPi;
-			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::Euler(0.0f, 0.0f, degrees - 90.0f));
+			return qm::Pose(qm::Vector3(radius * std::cos(angle), radius * std::sin(angle), 0.0f), qm::Quaternion::FromEulerDegrees(0.0f, 0.0f, degrees - 90.0f));
 		}
 	}
 
@@ -80,7 +80,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// One dynamic body: its colliders below give it its centre of mass and inertia (both automatic).
+		// One dynamic body: its colliders below give it its center of mass and inertia (both automatic).
 		RigidbodyDescription desc = {};
 		desc.SetMass(kDrumMass);
 		drum = physicsWorld.AddRigidbody(desc, qm::Pose(kDrumCenter, qm::Quaternion::Identity()));
@@ -115,7 +115,7 @@ namespace QuantaRenderer::Demos
 		}
 
 		// The hinge: about the drum's axis (the frame's x axis turned onto z), to the world.
-		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::Euler(0.0f, -90.0f, 0.0f));
+		const qm::Pose worldFrame(kDrumCenter, qm::Quaternion::FromEulerDegrees(0.0f, -90.0f, 0.0f));
 		const qm::Pose drumFrame = physicsWorld.GetRigidbodyRef(drum).GetPose().WorldToLocal(worldFrame);
 
 		HingeJointDescription hinge(drum, drumFrame, RigidbodyHandle(-1), worldFrame);
@@ -186,7 +186,7 @@ namespace QuantaRenderer::Demos
 
 			// Lying on its back along x (stood up along y, tipped back, turned side on), heads alternating left and right.
 			const float yaw = ((i / 2) % 2 == 0) ? 90.0f : -90.0f;
-			const qm::Quaternion rotation = qm::Quaternion::Euler(0.0f, yaw, 0.0f) * qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+			const qm::Quaternion rotation = qm::Quaternion::FromEulerDegrees(0.0f, yaw, 0.0f) * qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 			const qm::Pose root(center - rotation.Rotate(qm::Vector3(0.0f, kRagdollCenterHeight, 0.0f)), rotation);
 
 			ragdolls.push_back(Utilities::SpawnRagdoll(&physicsWorld, root, 1.0f, kRagdollMass, 0, 0));
@@ -198,7 +198,7 @@ namespace QuantaRenderer::Demos
 
 	// ---- Drawing ----
 
-	void RagdollTumbler::Submit(RenderList& list)
+	void RagdollTumbler::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 
@@ -220,9 +220,7 @@ namespace QuantaRenderer::Demos
 			"hinged to the world about its axis and spun by the hinge's velocity motor. "
 			"The orange lifters carry the ragdolls up until they tumble back down. The front of the drum is a collider too, but isn't drawn.");
 		ImGui::TextWrapped("A benchmark: choose how many ragdolls, press Spawn, and they're fed in at the top of the drum a few at a time "
-			"until there are that many. The step time is shown under Benchmark.");
-
-		ImGui::TextWrapped("Ctrl + click a body to inspect it in the Inspector.");
+			"until there are that many. The step time is in the menu bar.");
 	}
 
 	void RagdollTumbler::DrawDemoGUI()
@@ -253,8 +251,6 @@ namespace QuantaRenderer::Demos
 		const int bodies = (int)ragdolls.size() * Utilities::Ragdoll::PartCount + 1;
 		const int joints = (int)ragdolls.size() * Utilities::Ragdoll::JointCount + 1;
 		ImGui::Text("%d bodies, %d joints, %d substeps", bodies, joints, physicsWorld.GetWorldOptions().solverSubsteps);
-		ImGui::Text("Step: %.2f ms", StepMilliseconds());
-		ImGui::SetItemTooltip("The physics step alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::SeparatorText("Drum");
 

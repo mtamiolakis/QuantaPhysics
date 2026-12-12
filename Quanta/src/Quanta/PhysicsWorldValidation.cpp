@@ -34,7 +34,6 @@ namespace Quanta
 			QT_ASSERT(IsFinite(motor.target), "A joint motor's target must be finite");
 			QT_ASSERT(motor.maxForce >= 0.0f, "A joint motor's max force can't be negative");
 			QT_ASSERT(IsNonNegative(motor.compliance), "A joint motor's compliance can't be negative");
-			QT_ASSERT(IsNonNegative(motor.damping), "A joint motor's damping can't be negative");
 		}
 	}
 
@@ -215,13 +214,14 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.GetLinearDamping()) && IsNonNegative(desc.GetAngularDamping()), "A fixed joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping), "A fixed joint's damping can't be negative");
 	}
 
 	void PhysicsWorld::Validate(const BallJointDescription& desc) const
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A ball joint's damping can't be negative");
 		ValidateLimits(desc.swingYMin, desc.swingYMax);
 		ValidateLimits(desc.swingZMin, desc.swingZMax);
 		ValidateLimits(desc.twistMin, desc.twistMax);
@@ -231,7 +231,7 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A hinge joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A hinge joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
 		ValidateMotor(desc.motor);
 	}
@@ -240,7 +240,7 @@ namespace Quanta
 	{
 		QT_ASSERT(IsNonNegative(desc.breakForce) && IsNonNegative(desc.breakTorque), "A joint's break force and torque can't be negative");
 		ValidateJointBodies(desc.GetBody(), desc.GetConnectedBody(), desc.GetAnchor(), desc.GetConnectedAnchor(), desc.GetCompliance());
-		QT_ASSERT(IsNonNegative(desc.linearDamping) && IsNonNegative(desc.angularDamping), "A slider joint's damping can't be negative");
+		QT_ASSERT(IsNonNegative(desc.damping) && IsNonNegative(desc.freeDamping), "A slider joint's damping can't be negative");
 		ValidateLimits(desc.minLimit, desc.maxLimit);
 		ValidateMotor(desc.motor);
 	}
@@ -304,14 +304,12 @@ namespace Quanta
 	{
 		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The segment radius must be positive");
-		QT_ASSERT(desc.segments.size() % 2 == 0, "Segments need 2 particle indices each");
+		QT_ASSERT(!desc.segments.empty() && desc.segments.size() % 2 == 0, "A segments shape needs 2 particle indices per segment and at least one segment");
 
 		if (!SoftbodyExists(desc.body))
 			return;
 
 		const size_t particleCount = (size_t)softbodies.GetInternalSoftbody(desc.body).ParticleCount();
-		QT_ASSERT(!desc.segments.empty() || particleCount >= 2, "Automatic segments need at least 2 particles");
-
 		for (size_t s = 0; s + 1 < desc.segments.size(); s += 2)
 		{
 			QT_ASSERT(IsIndex(desc.segments[s], particleCount) && IsIndex(desc.segments[s + 1], particleCount), "A segment particle index is out of range");
@@ -323,7 +321,7 @@ namespace Quanta
 	{
 		QT_ASSERT(SoftbodyExists(desc.body), "The shape's softbody doesn't exist");
 		QT_ASSERT(IsFinite(desc.contactRadius) && desc.contactRadius > 0.0f, "The triangle thickness must be positive");
-		QT_ASSERT(desc.triangles.size() % 3 == 0, "Triangles need 3 particle indices each");
+		QT_ASSERT(!desc.triangles.empty() && desc.triangles.size() % 3 == 0, "A triangles shape needs 3 particle indices per triangle and at least one triangle");
 
 		if (!SoftbodyExists(desc.body))
 			return;
@@ -351,8 +349,8 @@ namespace Quanta
 
 	void PhysicsWorld::Validate(const ColliderDescription& desc) const
 	{
-		QT_ASSERT(shapes.ShapeExists(desc.shape), "The collider's shape doesn't exist");
-		QT_ASSERT(surfaceMaterials.MaterialExists(desc.surfaceMaterial), "The collider's surface material doesn't exist");
+		QT_ASSERT(ShapeExists(desc.shape), "The collider's shape doesn't exist");
+		QT_ASSERT(SurfaceMaterialExists(desc.surfaceMaterial), "The collider's surface material doesn't exist");
 		QT_ASSERT(IsValidPose(desc.pose), "The collider's pose must be finite, with a non-zero rotation");
 		QT_ASSERT(!desc.isTrigger || TriggerSystem::SupportsShape(desc.shape.GetShapeType()), "The collider's shape can't be used as trigger. Only primitive shapes can be triggers.");
 
@@ -381,10 +379,10 @@ namespace Quanta
 	void PhysicsWorld::Validate(const ForceFieldDescription& desc) const
 	{
 		const FieldRegion& region = desc.region;
-		QT_ASSERT(region.type <= FieldRegion::Type::Box, "Unknown force field region");
-		QT_ASSERT(IsValidPose(region.pose), "The force field's pose must be finite, with a non-zero rotation");
-		QT_ASSERT(region.type != FieldRegion::Type::Sphere || IsPositive(region.radius), "A sphere force field needs a radius > 0");
-		QT_ASSERT(region.type != FieldRegion::Type::Box || IsPositive(region.halfExtents), "A box force field needs half extents > 0");
+		QT_ASSERT(region.GetType() <= FieldRegion::Type::Box, "Unknown force field region");
+		QT_ASSERT(IsValidPose(region.GetPose()), "The force field's pose must be finite, with a non-zero rotation");
+		QT_ASSERT(region.GetType() != FieldRegion::Type::Sphere || IsPositive(region.GetRadius()), "A sphere force field needs a radius > 0");
+		QT_ASSERT(region.GetType() != FieldRegion::Type::Box || IsPositive(region.GetExtents()), "A box force field needs a size > 0");
 
 		const FieldEffect& effect = desc.effect;
 		QT_ASSERT(effect.type <= FieldEffect::Type::Fluid, "Unknown force field effect");
@@ -472,7 +470,7 @@ namespace Quanta
 
 		QT_ASSERT(closed, "A convex hull must be closed: each edge shared by two faces, in opposite directions");
 
-		// The body takes the shape's origin as its centre of mass.
+		// The body takes the shape's origin as its center of mass.
 		Math::Vector3 center;
 		const bool solid = ConvexHullBuilder::ComputeCenterOfMass(desc, center);
 		QT_ASSERT(solid, "A convex hull needs a positive volume, with faces counter-clockwise seen from outside");
@@ -482,7 +480,7 @@ namespace Quanta
 			bounds.Encapsulate(v);
 
 		QT_ASSERT(!solid || center.Length() <= 1e-3f * (bounds.max - bounds.min).Length(),
-			"A convex hull's vertices must be relative to its centre of mass: build it with ConvexHullBuilder, or use ComputeCenterOfMass");
+			"A convex hull's vertices must be relative to its center of mass: build it with ConvexHullBuilder, or use ComputeCenterOfMass");
 #endif
 	}
 
@@ -551,11 +549,11 @@ namespace Quanta
 		const uint32_t users = shapes.GetUserCount(shape);
 
 		static const char* const kNames[] = { "sphere", "box", "capsule", "convex hull", "triangle mesh", "height field", "softbody particles", "softbody segments", "softbody triangles" };
-		static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)ShapeType::Count, "A name for each shape type");
+		static_assert(sizeof(kNames) / sizeof(kNames[0]) == kShapeTypeCount, "A name for each shape type");
 
 		if (users > 0)
 			QT_LOG_ERROR("Can't remove a %s shape (index %d): %u collider(s) still use it. Remove the colliders first",
-				shape.GetShapeTypeIndex() < (int)ShapeType::Count ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
+				shape.GetShapeTypeIndex() < (int)kShapeTypeCount ? kNames[shape.GetShapeTypeIndex()] : "unknown", shape.GetIndex(), users);
 #endif
 	}
 

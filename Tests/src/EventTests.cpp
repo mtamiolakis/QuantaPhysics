@@ -383,7 +383,7 @@ TEST_SUITE("Events")
 		const bool slept = ctx.SimulateUntil(5.0f, [&]
 			{
 				ended = ended || HasEnd(ctx.world.GetContactEvents(), soft, ground);
-				return ctx.world.IsSleeping(tet);
+				return ctx.world.GetSoftbodyRef(tet).IsSleeping();
 			});
 		REQUIRE(slept);
 
@@ -393,7 +393,7 @@ TEST_SUITE("Events")
 			ctx.Step();
 			ended = ended || HasEnd(ctx.world.GetContactEvents(), soft, ground);
 		}
-		REQUIRE(ctx.world.IsSleeping(tet));
+		REQUIRE(ctx.world.GetSoftbodyRef(tet).IsSleeping());
 		CHECK_FALSE(ended);
 
 		const std::vector<ContactPointInfo> points = Points(ctx.world, soft, ground);

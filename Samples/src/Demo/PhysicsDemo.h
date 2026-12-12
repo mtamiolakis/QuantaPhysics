@@ -36,6 +36,7 @@ namespace QuantaRenderer::Demos
 				UnloadMesh(mesh);
 
 			Application::context.physicsWorld = nullptr;
+			Application::context.stepMilliseconds = 0.0f;
 			Application::context.hasSelection = false;
 			Application::context.selectedCollider = {};
 		}
@@ -56,6 +57,7 @@ namespace QuantaRenderer::Demos
 			physicsWorld.TimeStep(dt);
 			lastStepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 			stepMilliseconds = stepMilliseconds > 0.0f ? stepMilliseconds + 0.05f * (lastStepMilliseconds - stepMilliseconds) : lastStepMilliseconds;
+			Application::context.stepMilliseconds = stepMilliseconds;
 
 			PostStep(dt);
 			stepOnce = false;
@@ -121,7 +123,22 @@ namespace QuantaRenderer::Demos
 				return true;
 			}
 
+			// Throw a ball from the camera toward the mouse.
+			if (event.key == KEY_B && event.type == InputEventType::KeyPressed)
+			{
+				ThrowBall();
+				return true;
+			}
+
 			return false;
+		}
+
+		void Submit(RenderList& list) final
+		{
+			SubmitDemo(list);
+
+			for (const ThrownBall& ball : thrownBalls)
+				SubmitRigidbodyColliderShapes(list, ball.body, kThrownBallColor);
 		}
 
 		void DrawDebug() final
@@ -157,6 +174,18 @@ namespace QuantaRenderer::Demos
 			ImGui::SetItemTooltip("Low: the body follows the mouse closely. High: a softer, springy pull. Applies to the next grab.");
 			ImGui::EndDisabled();
 
+			ImGui::SeparatorText("Throwing");
+			ImGui::TextDisabled("B - Throw a ball toward the mouse");
+			ImGui::SliderFloat("Ball radius", &throwRadius, 0.05f, 1.0f, "%.2f m");
+			ImGui::SliderFloat("Ball mass", &throwMass, 0.1f, 1000.0f, "%.1f kg", ImGuiSliderFlags_Logarithmic);
+			ImGui::SliderFloat("Ball speed", &throwSpeed, 1.0f, 100.0f, "%.0f m/s");
+			ImGui::BeginDisabled(thrownBalls.empty());
+			if (ImGui::Button("Clear balls", ImVec2(150, 20)))
+				ClearThrownBalls();
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::Text("%d / %d", (int)thrownBalls.size(), kMaxThrownBalls);
+
 			DrawDemoGUI();
 		}
 
@@ -171,6 +200,9 @@ namespace QuantaRenderer::Demos
 		virtual void PreStep(float dt) {}
 		virtual void PostStep(float dt) {}
 
+		// The demo's bodies and shapes, drawn before the thrown balls.
+		virtual void SubmitDemo(RenderList& list) {}
+
 		// Before the base's selection, grabbing and keys. Return true to take the event.
 		virtual bool OnDemoInput(const InputEvent& event) { return false; }
 
@@ -182,20 +214,6 @@ namespace QuantaRenderer::Demos
 
 		// The demo's own panels, below the simulation and grabbing controls.
 		virtual void DrawDemoGUI() {}
-
-		// ---- Step timing ----
-
-		// The physics step alone (not PreStep or PostStep), smoothed over the last ~20 steps. Holds its value while paused.
-		float StepMilliseconds() const { return stepMilliseconds; }
-
-		// The last physics step alone, unsmoothed.
-		float LastStepMilliseconds() const { return lastStepMilliseconds; }
-
-		void ResetStepTiming()
-		{
-			stepMilliseconds = 0.0f;
-			lastStepMilliseconds = 0.0f;
-		}
 
 		// ---- Grabbing: a plain left drag pulls the body under the mouse, with a distance joint to a world point ----
 
@@ -335,8 +353,9 @@ namespace QuantaRenderer::Demos
 				mesh.vertices = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 				mesh.normals = (float*)MemAlloc(mesh.vertexCount * 3 * sizeof(float));
 
+				// Every triangle but the holes: 'triangleCount' counts only those written.
 				int written = 0;
-				for (int t = 0; t < triangleCount; t++)
+				for (int t = 0; t < shape.GetTriangleCount(); t++)
 				{
 					if (!shape.HasTriangle(t))
 						continue;
@@ -346,7 +365,6 @@ namespace QuantaRenderer::Demos
 					const Quanta::Math::Vector3 normal = shape.GetTriangleNormal(t);
 
 					for (int k = 0; k < 3; k++)
-
 					{
 						float* v = mesh.vertices + 9 * written + 3 * k;
 						float* n = mesh.normals + 9 * written + 3 * k;
@@ -422,7 +440,7 @@ namespace QuantaRenderer::Demos
 				};
 
 			// Each point's normal: the sum of its triangles' area-weighted normals. Moving every corner along its point's
-			// normal keeps neighbouring triangles joined, where moving each triangle along its own normal leaves gaps at folds.
+			// normal keeps neighboring triangles joined, where moving each triangle along its own normal leaves gaps at folds.
 			softPointNormals.assign(shape.GetParticleCount(), Quanta::Math::Vector3(0.0f, 0.0f, 0.0f));
 			for (int t = 0; t < triangleCount; t++)
 			{
@@ -486,11 +504,11 @@ namespace QuantaRenderer::Demos
 		void ReleaseColliderMesh(Quanta::ShapeHandle shapeHandle)
 		{
 			const auto found = colliderMeshes.find(shapeHandle.GetRawValue());
-			if (found == colliderMeshes.end())
-				return;
-
-			UnloadMesh(found->second);
-			colliderMeshes.erase(found);
+			if (found != colliderMeshes.end())
+			{
+				UnloadMesh(found->second);
+				colliderMeshes.erase(found);
+			}
 
 			const auto soft = softMeshes.find(shapeHandle.GetRawValue());
 			if (soft != softMeshes.end())
@@ -498,6 +516,12 @@ namespace QuantaRenderer::Demos
 				UnloadMesh(soft->second);
 				softMeshes.erase(soft);
 			}
+		}
+
+		// The same point as a raylib vector, for raylib's drawing functions.
+		static ::Vector3 ToRaylib(const Quanta::Math::Vector3& v)
+		{
+			return { v.x, v.y, v.z };
 		}
 
 		// Model matrix of a shape at the pose, with its size as scale.
@@ -513,7 +537,7 @@ namespace QuantaRenderer::Demos
 			return MatrixMultiply(MatrixMultiply(s, r), t);
 		}
 
-		void SubmitColliderShape(RenderList& list, Quanta::ColliderHandle colliderHandle , Color color)
+		void SubmitColliderShape(RenderList& list, Quanta::ColliderHandle colliderHandle, Color color)
 		{
 			auto colliderRef = physicsWorld.GetColliderRef(colliderHandle);
 			const Quanta::Math::Pose& pose = colliderRef.GetWorldPose();
@@ -553,8 +577,7 @@ namespace QuantaRenderer::Demos
 				// Built and uploaded the first time it's drawn, then reused.
 				const Mesh& mesh = GetColliderMesh(shapeHandle);
 				list.meshes.push_back({ &mesh, PoseToMatrix(pose, Quanta::Math::Vector3(1.0f, 1.0f, 1.0f)), color });
-				// TODO: If we later remove and re-add triangle shapes on a demo, we must make sure to clear the mesh from the map,
-				// otherwise, the old mesh will be drawn for the new handles.
+				// A demo that removes one of these shapes calls ReleaseColliderMesh, or a new shape reusing the handle draws the old mesh.
 				break;
 			}
 			case Quanta::ShapeType::SoftbodyParticles:
@@ -597,7 +620,7 @@ namespace QuantaRenderer::Demos
 
 		void SubmitRigidbodyColliderShapes(RenderList& list, Quanta::RigidbodyHandle rbHandle, Color color)
 		{
-			const auto colliders = physicsWorld.GetAttachedColliders(rbHandle);
+			const auto colliders = physicsWorld.GetRigidbodyRef(rbHandle).GetAttachedColliders();
 			for (auto collider : colliders)
 			{
 				SubmitColliderShape(list, collider, color);
@@ -606,7 +629,7 @@ namespace QuantaRenderer::Demos
 
 		void SubmitSoftbodyColliderShapes(RenderList& list, Quanta::SoftbodyHandle sbHandle, Color color)
 		{
-			const auto colliders = physicsWorld.GetAttachedColliders(sbHandle);
+			const auto colliders = physicsWorld.GetSoftbodyRef(sbHandle).GetAttachedColliders();
 			for (auto collider : colliders)
 			{
 				SubmitColliderShape(list, collider, color);
@@ -615,7 +638,7 @@ namespace QuantaRenderer::Demos
 
 		void SubmitLabel(RenderList& list, Quanta::Math::Vector3 position, std::string text, Color color) const
 		{
-			list.labels.push_back(LabelItem{ *reinterpret_cast<Vector3*>(&position), text, color });
+			list.labels.push_back(LabelItem{ ToRaylib(position), text, color });
 		}
 
 	private:
@@ -624,6 +647,68 @@ namespace QuantaRenderer::Demos
 
 		float stepMilliseconds = 0.0f;
 		float lastStepMilliseconds = 0.0f;
+
+		// ---- Throwing: B throws a ball from the camera toward the mouse ----
+
+		static constexpr int kMaxThrownBalls = 100;   // The oldest goes when another is thrown
+		static constexpr float kThrowStartDistance = 2.0f;   // m from the camera to the ball's surface
+		static constexpr Color kThrownBallColor = { 230, 70, 70, 255 };
+
+		// A thrown ball and its own shape, removed with it.
+		struct ThrownBall
+		{
+			Quanta::RigidbodyHandle body;
+			Quanta::ShapeHandle shape;
+		};
+
+		std::vector<ThrownBall> thrownBalls;   // Oldest first
+		float throwRadius = 0.3f;
+		float throwMass = 10.0f;
+		float throwSpeed = 30.0f;
+
+		void ThrowBall()
+		{
+			using namespace Quanta;
+
+			if ((int)thrownBalls.size() >= kMaxThrownBalls)
+			{
+				RemoveThrownBall(thrownBalls.front());
+				thrownBalls.erase(thrownBalls.begin());
+			}
+
+			// Starts a little ahead of the camera, so it's seen leaving rather than filling the view.
+			const Ray ray = GetScreenToWorldRay(GetMousePosition(), Application::context.camera.Get());
+			const Math::Vector3 direction = Math::Vector3(ray.direction.x, ray.direction.y, ray.direction.z).Normalized();
+			const Math::Vector3 start = Math::Vector3(ray.position.x, ray.position.y, ray.position.z) + (throwRadius + kThrowStartDistance) * direction;
+
+			RigidbodyDescription desc = {};
+			desc.SetMass(throwMass);
+
+			ThrownBall ball;
+			ball.body = physicsWorld.AddRigidbody(desc, Math::Pose(start, Math::Quaternion::Identity()));
+			ball.shape = physicsWorld.AddSphereShape(SphereDescription(throwRadius));
+			physicsWorld.AddCollider(ColliderDescription(ball.body, ball.shape, Math::Pose::Identity()));
+			physicsWorld.GetRigidbodyRef(ball.body).SetLinearVelocity(throwSpeed * direction);
+
+			thrownBalls.push_back(ball);
+		}
+
+		// Removing the body removes its collider; the shape is the ball's own, so it goes too.
+		void RemoveThrownBall(const ThrownBall& ball)
+		{
+			if (physicsWorld.RigidbodyExists(ball.body))
+				physicsWorld.RemoveRigidbody(ball.body);
+
+			physicsWorld.RemoveShape(ball.shape);
+		}
+
+		void ClearThrownBalls()
+		{
+			for (const ThrownBall& ball : thrownBalls)
+				RemoveThrownBall(ball);
+
+			thrownBalls.clear();
+		}
 
 		float grabCompliance = 0.005f;              // 0: rigid; higher: a softer, springy pull
 		bool grabbing = false;
@@ -638,7 +723,7 @@ namespace QuantaRenderer::Demos
 
 		static Quanta::Math::Ray ToEngineRay(const Ray& r)
 		{
-			// Unlimited length, direction normalised by the constructor.
+			// Unlimited length, direction normalized by the constructor.
 			return Quanta::Math::Ray(
 				Quanta::Math::Vector3(r.position.x, r.position.y, r.position.z),
 				Quanta::Math::Vector3(r.direction.x, r.direction.y, r.direction.z));
@@ -784,9 +869,8 @@ namespace QuantaRenderer::Demos
 			if (!grabbing || !GrabStillHeld())
 				return;
 
-			const Quanta::Math::Vector3 held = GrabbedPoint();
-			DrawLine3D({ held.x, held.y, held.z }, { grabTarget.x, grabTarget.y, grabTarget.z }, GREEN);
-			DrawSphere({ grabTarget.x, grabTarget.y, grabTarget.z }, 0.04f, GREEN);
+			DrawLine3D(ToRaylib(GrabbedPoint()), ToRaylib(grabTarget), GREEN);
+			DrawSphere(ToRaylib(grabTarget), 0.04f, GREEN);
 		}
 	};
 

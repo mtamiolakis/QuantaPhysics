@@ -16,7 +16,7 @@ namespace QuantaRenderer::Demos
 		SoftbodyMeshRamp();
 		~SoftbodyMeshRamp();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoDebug() override;
 		void DrawDemoGUI() override;
@@ -30,13 +30,13 @@ namespace QuantaRenderer::Demos
 			Model model;
 		};
 
-		Model rampModel = {};
 		Quanta::ShapeHandle rampShape = {};
 		Quanta::ColliderHandle ramp;
 
 		// The torus, loaded once: the description every spawn is added from, and its surface mesh's embedding (one per mesh).
 		bool torusValid = false;
 		Quanta::SoftbodyDescription torusDesc;
+		Quanta::SoftbodyBuildOutput torusBuild;   // The surface triangles in shapeIndices
 		std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> torusEmbeddings;
 
 		std::vector<Instance> instances;

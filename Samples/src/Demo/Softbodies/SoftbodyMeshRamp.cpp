@@ -16,9 +16,6 @@ namespace QuantaRenderer::Demos
 		constexpr const char* kRampPath = "./resources/Ramp.glb";
 		constexpr int kRampMeshIndex = 0;     // The ramp is the file's first mesh. Placed and scaled in Blender: used as it is.
 
-		constexpr float kFloorSize = 60.0f;
-		constexpr float kFloorDepth = 1.0f;   // below the ramp's lowest point (y = 0)
-
 		constexpr const char* kTorusTetMeshPath = "./resources/Torus.msh";
 		constexpr const char* kTorusSurfacePath = "./resources/Torus.glb";
 		constexpr float kTorusScale = 0.6f;
@@ -29,11 +26,6 @@ namespace QuantaRenderer::Demos
 
 		constexpr float kDistanceCompliance = 0.04f;
 		constexpr float kVolumeCompliance = 0.00000001f;
-
-		::Vector3 ToRaylib(const qm::Vector3& v)
-		{
-			return { v.x, v.y, v.z };
-		}
 	}
 
 	SoftbodyMeshRamp::SoftbodyMeshRamp()
@@ -50,7 +42,7 @@ namespace QuantaRenderer::Demos
 
 		// The ramp, welded: an importer may split vertices along seams, and the collision mesh needs triangles that
 		// share their vertices to find which edges are inner edges.
-		rampModel = LoadModel(kRampPath);
+		Model rampModel = LoadModel(kRampPath);
 
 		Mesh& mesh = rampModel.meshes[kRampMeshIndex];
 
@@ -62,6 +54,7 @@ namespace QuantaRenderer::Demos
 			desc.indices.push_back(mesh.indices != nullptr ? (uint32_t)mesh.indices[i] : (uint32_t)i);
 
 		desc.Weld();
+		UnloadModel(rampModel);
 
 		// Static: a collider without a body.
 		rampShape = physicsWorld.AddTriangleMeshShape(desc);
@@ -75,14 +68,12 @@ namespace QuantaRenderer::Demos
 	{
 		for (Instance& instance : instances)
 			UnloadModel(instance.model);
-
-		UnloadModel(rampModel);
 	}
 
 	void SoftbodyMeshRamp::LoadTorus()
 	{
 		torusValid = false;
-		if (!Utilities::ImportSoftbody(kTorusTetMeshPath, kTorusScale, kTorusMass, torusDesc))
+		if (!Utilities::ImportSoftbody(kTorusTetMeshPath, kTorusScale, kTorusMass, torusDesc, &torusBuild))
 			return;
 
 		for (Quanta::SoftPhysicsMaterialDescription& material : torusDesc.physicsMaterials)
@@ -124,7 +115,7 @@ namespace QuantaRenderer::Demos
 		instance.body = physicsWorld.AddSoftbody(torusDesc, qm::Pose(kSpawnPosition, qm::Quaternion::Identity()));
 
 		// Its surface triangles collide: the mesh against their corners.
-		instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, 0.01f));
+		instance.shape = physicsWorld.AddSoftbodyTrianglesShape(SoftbodyTrianglesShapeDescription(instance.body, torusBuild.shapeIndices, 0.01f));
 		physicsWorld.AddCollider(ColliderDescription(instance.body, instance.shape));
 
 		// Its own copy of the surface mesh, welded like the one the embedding was bound to.
@@ -137,7 +128,7 @@ namespace QuantaRenderer::Demos
 
 	void SoftbodyMeshRamp::RemoveTori()
 	{
-		// Removing softbody and its collider's shape
+		// Removing a softbody removes its collider; its shape is its own, so it goes too.
 		for (Instance& instance : instances)
 		{
 			physicsWorld.RemoveSoftbody(instance.body);
@@ -148,7 +139,7 @@ namespace QuantaRenderer::Demos
 		instances.clear();
 	}
 
-	void SoftbodyMeshRamp::Submit(RenderList& list)
+	void SoftbodyMeshRamp::SubmitDemo(RenderList& list)
 	{
 		if (showRamp)
 			SubmitColliderShape(list, ramp, GRAY);
@@ -198,7 +189,8 @@ namespace QuantaRenderer::Demos
 	{
 		ImGui::SeparatorText("Description");
 
-		ImGui::TextWrapped("Soft tori stood up like wheels on a U-shaped triangle mesh ramp: they roll down one side and up the other.");
+		ImGui::TextWrapped("Soft tori stood up like wheels on a U-shaped triangle mesh ramp: they roll down one side and up the other. "
+			"Their surface triangles collide with the mesh. Spawn more to watch them collide with each other too.");
 	}
 
 	void SoftbodyMeshRamp::DrawDemoGUI()

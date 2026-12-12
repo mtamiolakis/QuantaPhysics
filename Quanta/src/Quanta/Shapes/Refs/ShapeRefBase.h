@@ -11,22 +11,30 @@ namespace Quanta
 {
 	class PhysicsWorld;
 
-	// Base class for all static shape refs
-	// A shape is only editable when it belongs to at most one user.
-	// In other cases it is read-only.
+	/**
+	 * @brief The base of the shape refs, which read and change a shape.
+	 *
+	 * Get a ref from the `Get...ShapeRef` functions of PhysicsWorld. A ref pairs the shape's handle with the world, so it's cheap to copy.
+	 * When the shape doesn't exist, getters return a default value and setters do nothing.
+	 * A shape used by more than one collider is read-only: setters assert and do nothing, so give the collider its own shape to edit it.
+	 * Changing a shape updates its collider at once: its bounds, its rigidbody's mass properties, and it wakes the body.
+	 * @ingroup Shapes
+	 */
 	class QUANTA_API ShapeRefBase
 	{
 	public:
 		virtual ~ShapeRefBase() = default;
 
+		/** @brief Gets the shape's handle. */
 		ShapeHandle GetHandle() const { return handle; }
+
+		/** @brief Gets the shape's type. */
 		ShapeType GetType() const { return handle.GetShapeType(); }
 
-		// Does the shape still exist.
+		/** @brief Returns `true` if the shape still exists, `false` otherwise. */
 		virtual bool IsValid() const = 0;
 
-		// How many colliders use the shape. 
-		// Above 1, it's read-only.
+		/** @brief Gets how many colliders use the shape. Above 1, the shape is read-only. */
 		int GetColliderCount() const;
 
 	protected:

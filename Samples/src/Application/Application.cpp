@@ -285,7 +285,7 @@ namespace QuantaRenderer
 		if (ImGui::DockBuilderGetNode(dockId) == nullptr)
 			BuildDefaultLayout(dockId);
 
-		// Passthrough: the centre stays empty and shows the 3D scene behind it.
+		// Passthrough: the center stays empty and shows the 3D scene behind it.
 		ImGui::DockSpaceOverViewport(dockId, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 	}
 
@@ -393,9 +393,14 @@ namespace QuantaRenderer
 			ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "%s", status.c_str());
 		}
 
-		const char* stats = TextFormat("%d FPS  %.2f ms", GetFPS(), 1000.0f * GetFrameTime());
+		// The physics step next to the FPS. Only PhysicsWorld::TimeStep is timed, not the demo's own work or rendering.
+		const char* stats = context.physicsWorld != nullptr
+			? TextFormat("Step %.2f ms   %d FPS", context.stepMilliseconds, GetFPS())
+			: TextFormat("%d FPS", GetFPS());
 		ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(stats).x - 16.0f);
 		ImGui::TextUnformatted(stats);
+		if (context.physicsWorld != nullptr)
+			ImGui::SetItemTooltip("Step: PhysicsWorld::TimeStep alone, smoothed over the last ~20 steps. Holds its last value while paused.");
 
 		ImGui::EndMainMenuBar();
 	}

@@ -137,7 +137,7 @@ namespace Quanta
 
 			Vector anchorsA[kPoints], anchorsB[kPoints];
 			Mask touching[kPoints];
-			Vector centreA = Vector::Zero(), centreB = Vector::Zero();
+			Vector centerA = Vector::Zero(), centerB = Vector::Zero();
 			F lambdaSum = zero, touchCount = zero;
 
 			for (int i = 0; i < kPoints; i++)
@@ -148,8 +148,8 @@ namespace Quanta
 				anchorsA[i] = a.position + Simd::Rotate(a.rotation, Load<F>(data.points[i].anchorA));
 				anchorsB[i] = b.position + Simd::Rotate(b.rotation, Load<F>(data.points[i].anchorB));
 
-				centreA += Simd::Select(touching[i], anchorsA[i], Vector::Zero());
-				centreB += Simd::Select(touching[i], anchorsB[i], Vector::Zero());
+				centerA += Simd::Select(touching[i], anchorsA[i], Vector::Zero());
+				centerB += Simd::Select(touching[i], anchorsB[i], Vector::Zero());
 				lambdaSum = lambdaSum + Simd::Select(touching[i], lambdaN, zero);
 				touchCount = touchCount + Simd::Select(touching[i], one, zero);
 			}
@@ -158,12 +158,12 @@ namespace Quanta
 			if (Simd::Any(any))
 			{
 				const F invCount = one / Simd::Select(any, touchCount, one);
-				centreA = centreA * invCount;
-				centreB = centreB * invCount;
+				centerA = centerA * invCount;
+				centerB = centerB * invCount;
 				const Mask hasPatch = any;
 
 				// Along the surface only: how far A slid over B since anchoring.
-				const Vector gap = centreA - centreB;
+				const Vector gap = centerA - centerB;
 				const Vector gapTangent = gap - n * Simd::Dot(gap, n);
 				const F gapLength = Simd::Length(gapTangent);
 				const F maxLambda = Ops::Load(data.material.staticFriction) * lambdaSum;
@@ -171,14 +171,14 @@ namespace Quanta
 				const Mask hasGap = Simd::And(hasPatch, Simd::GreaterEqual(gapLength, Ops::Splat(1e-7f)));
 				const Vector t = gapTangent * (one / Simd::Select(hasGap, gapLength, one));
 
-				const Arm<F> armA = LinearArm(a, centreA - a.position, t);
-				const Arm<F> armB = LinearArm(b, centreB - b.position, t);
+				const Arm<F> armA = LinearArm(a, centerA - a.position, t);
+				const Arm<F> armB = LinearArm(b, centerB - b.position, t);
 				const F w = armA.w + armB.w;
 
 				const Mask movable = Simd::And(hasGap, Simd::GreaterEqual(w, Ops::Splat(1e-12f)));
 				const F closing = gapLength / Simd::Select(movable, w, one);
 
-				// Stick: pull the centres back together.
+				// Stick: pull the centers back together.
 				const Mask stick = Simd::And(movable, Simd::Less(closing, maxLambda));
 				const F lambda = Simd::Select(stick, -closing, zero);
 				ApplyArm(a, armA, t, lambda, stick);
@@ -195,7 +195,7 @@ namespace Quanta
 					}
 				}
 
-				// Twist: how far A's anchors turned about the normal around their centre, relative to B's.
+				// Twist: how far A's anchors turned about the normal around their center, relative to B's.
 				// Held up to the same budget, at the patch's radius. Not while slipping, and not when nothing can move.
 				const Mask immovable = Simd::AndNot(hasGap, movable);
 				const Mask twist = Simd::And(Simd::AndNot(Simd::AndNot(hasPatch, slip), immovable), Simd::Greater(touchCount, one));
@@ -204,8 +204,8 @@ namespace Quanta
 					F cross = zero, radiusSqr = zero;
 					for (int i = 0; i < kPoints; i++)
 					{
-						const Vector dA = anchorsA[i] - centreA;
-						const Vector dB = anchorsB[i] - centreB;
+						const Vector dA = anchorsA[i] - centerA;
+						const Vector dB = anchorsB[i] - centerB;
 						cross = cross + Simd::Select(touching[i], Simd::Dot(n, Simd::Cross(dB, dA)), zero);
 						radiusSqr = radiusSqr + Simd::Select(touching[i], Simd::LengthSquared(dB), zero);
 					}

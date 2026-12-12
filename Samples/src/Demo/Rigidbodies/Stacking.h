@@ -6,13 +6,15 @@
 namespace QuantaRenderer::Demos
 {
 
-	// Cube Stacking, showcasing contact stability.
+	// A tower of cubes, showcasing stable stacking.
 	class Stacking : public PhysicsDemo
 	{
 	public:
 		Stacking();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
 		Quanta::ColliderHandle floor;

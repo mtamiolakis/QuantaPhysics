@@ -9,7 +9,7 @@
 
 namespace Quanta
 {
-	// GJK from the sphere's centre to the hull. A centre inside the hull goes out through the nearest face.
+	// GJK from the sphere's center to the hull. A center inside the hull goes out through the nearest face.
 	inline bool Test(const Sphere& a, const Math::Pose& poseA, const ConvexHull& b, const Math::Pose& poseB, float margin, ContactManifold& out)
 	{
 		using Math::Vector3;

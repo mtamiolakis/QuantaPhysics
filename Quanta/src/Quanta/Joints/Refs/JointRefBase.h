@@ -15,33 +15,58 @@ namespace Quanta
 	struct RigidbodyState;
 	struct RigidbodyVelocity;
 
+	/**
+	 * @brief The parts every joint ref shares: the handle, breaking and the reaction force.
+	 *
+	 * Changing a joint through a ref wakes its bodies, except for its damping and break limits.
+	 * @ingroup JointRefs
+	 */
 	class QUANTA_API JointRefBase
 	{
 	public:
 		virtual ~JointRefBase() = default;
 
+		/** @brief Gets the joint's handle. */
 		JointHandle GetHandle() const { return handle; }
+
+		/** @brief Gets the joint's type. */
 		virtual JointType GetType() const = 0;
 
-		// Is the joint still in the world?
+		/** @brief Returns whether the ref points to an existing joint of its type. */
 		virtual bool IsValid() const;
 
 		// --- Breaking ---
 
-		// The force above which the joint reports a break.
-		// Note that the joint only reports the break, the user must handle it (destroy the joint) if needed.
+		/** @brief Gets the force above which the joint reports a break. */
 		float GetBreakForce() const;
+
+		/**
+		 * @brief Sets the force above which the joint reports a break.
+		 *
+		 * The joint isn't removed when it breaks. Remove it on its break event if needed.
+		 *
+		 * @param force The force. Must be non-negative. `FLT_MAX` never breaks.
+		 * @see PhysicsWorld::GetJointEvents
+		 */
 		void SetBreakForce(float force) const;
 
-		// The torque above which the joint reports a break.
-		// Note that the joint only reports the break, the user must handle it (destroy the joint) if needed.
+		/** @brief Gets the torque above which the joint reports a break. */
 		float GetBreakTorque() const;
+
+		/**
+		 * @brief Sets the torque above which the joint reports a break.
+		 *
+		 * The joint isn't removed when it breaks. Remove it on its break event if needed.
+		 *
+		 * @param torque The torque. Must be non-negative. `FLT_MAX` never breaks.
+		 * @see PhysicsWorld::GetJointEvents
+		 */
 		void SetBreakTorque(float torque) const;
 
-		// The force the joint applied to its first side, averaged over the last step. Zero while it sleeps.
+		/** @brief Gets the force the joint applied to its main body, averaged over the last step, in world space. Zero while it sleeps. */
 		Math::Vector3 GetReactionForce() const;
 
-		// The torque the joint applied to its first side, averaged over the last step. Zero while it sleeps.
+		/** @brief Gets the torque the joint applied to its main body, averaged over the last step, in world space. Zero while it sleeps. */
 		Math::Vector3 GetReactionTorque() const;
 
 	protected:

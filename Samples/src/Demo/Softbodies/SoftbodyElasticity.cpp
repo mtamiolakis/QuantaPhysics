@@ -14,11 +14,11 @@ namespace QuantaRenderer::Demos
 		constexpr const char* kJellyMeshPath = "./resources/Jelly.glb";
 		constexpr float kJellyScale = 0.3f;
 		constexpr float kJellyMass = 1.0f;
-		constexpr float kContactRadius = 0.03f;
+		constexpr float kContactRadius = 0.01f;
 		constexpr float kSpacing = 1.5f;
 
 		// The file is z-up: stood up so that z points up the world's y.
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 		constexpr float kSpawnHeight = 0.5f;
 
 		constexpr float kDistanceCompliance = 0.2f;
@@ -46,7 +46,6 @@ namespace QuantaRenderer::Demos
 		volumeOptions.contactRadius = kContactRadius;
 		volumeOptions.distanceCompliance = kDistanceCompliance;
 		volumeOptions.volumeCompliance = kVolumeCompliance;
-		volumeOptions.contactRadius = 0.01f;
 
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, kJellyPath, kJellyMeshPath, kJellyScale, kJellyMass,
 			qm::Pose(qm::Vector3(-0.5f * kSpacing, kSpawnHeight, 0.0f), kStandUp), ::SKYBLUE, volumeJelly, volumeOptions);
@@ -59,7 +58,6 @@ namespace QuantaRenderer::Demos
 		elasticityOptions.contactRadius = kContactRadius;
 		elasticityOptions.youngModulus = kYoungModulus;
 		elasticityOptions.poissonRatio = kPoissonRatio;
-		elasticityOptions.contactRadius = 0.01f;
 
 		Utilities::SpawnSkinnedSoftbody(physicsWorld, kJellyPath, kJellyMeshPath, kJellyScale, kJellyMass,
 			qm::Pose(qm::Vector3(0.5f * kSpacing, kSpawnHeight, 0.0f), kStandUp), ::PINK, elasticityJelly, elasticityOptions);
@@ -71,7 +69,7 @@ namespace QuantaRenderer::Demos
 		UnloadModel(elasticityJelly.model);
 	}
 
-	void SoftbodyElasticity::Submit(RenderList& list)
+	void SoftbodyElasticity::SubmitDemo(RenderList& list)
 	{
 		SubmitColliderShape(list, floor, GRAY);
 

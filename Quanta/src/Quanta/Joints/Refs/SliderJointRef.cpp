@@ -114,40 +114,40 @@ namespace Quanta
 		WakeAffectedBodies();
 	}
 
-	float SliderJointRef::GetLinearDamping() const
+	float SliderJointRef::GetDamping() const
 	{
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalJoint().linearDamping;
+		return GetInternalJoint().damping;
 	}
 
-	void SliderJointRef::SetLinearDamping(float damping) const
+	void SliderJointRef::SetDamping(float damping) const
 	{
 		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
 
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		physicsWorld->joints.EditJoint<SliderJoint>(handle).linearDamping = damping;
+		physicsWorld->joints.EditJoint<SliderJoint>(handle).damping = damping;
 	}
 
-	float SliderJointRef::GetAngularDamping() const
+	float SliderJointRef::GetFreeDamping() const
 	{
 		if (!IsValid())
 			return 0.0f;
 
-		return GetInternalJoint().angularDamping;
+		return GetInternalJoint().freeDamping;
 	}
 
-	void SliderJointRef::SetAngularDamping(float damping) const
+	void SliderJointRef::SetFreeDamping(float damping) const
 	{
 		QT_ASSERT(Validation::IsNonNegative(damping), "The joint damping can't be negative");
 
 		if (!IsValid() || damping < 0.0f)
 			return;
 
-		physicsWorld->joints.EditJoint<SliderJoint>(handle).angularDamping = damping;
+		physicsWorld->joints.EditJoint<SliderJoint>(handle).freeDamping = damping;
 	}
 
 	void SliderJointRef::SetCollisionEnabled(bool enabled) const
@@ -226,7 +226,7 @@ namespace Quanta
 
 	void SliderJointRef::SetMotor(const JointMotor& motor) const
 	{
-		QT_ASSERT(Validation::IsValidMotor(motor), "The motor target must be finite, with max force, compliance and damping >= 0");
+		QT_ASSERT(Validation::IsValidMotor(motor), "The motor target must be finite, with max force and compliance >= 0");
 
 		if (!IsValid() || motor.maxForce < 0.0f || motor.compliance < 0.0f)
 			return;

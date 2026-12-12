@@ -13,7 +13,7 @@ namespace QuantaRenderer::Demos
 		Ropes();
 		~Ropes();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 
 	private:

@@ -10,6 +10,7 @@
 #include <Quanta/Handles/JointHandle.h>
 #include <Quanta/Handles/ColliderHandle.h>
 #include <Quanta/Rigidbodies/InertiaTensor.h>
+#include <Quanta/Rigidbodies/MotionLockBits.h>
 
 #include <Quanta/ActivityManager/BodyActivity.h>
 #include <Quanta/Solver/ConstraintSolvers.h>
@@ -106,7 +107,7 @@ namespace Quanta {
 			const Math::Vector3 massPosition = Math::Pose(spawnPose.position, bodyRotation).LocalToWorld(desc.centerOfMass);
 			const Math::Quaternion massRotation = (bodyRotation * desc.inertia.inertiaTensorRotation).Normalized();
 
-			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia, desc.motionLocks.ToBits(), desc.linearDamping, desc.angularDamping, desc.gravityScale });
+			currState.push_back(RigidbodyState{ massPosition, invMass, massRotation, invInertia, MotionLockBits::Pack(desc.motionLocks), desc.linearDamping, desc.angularDamping, desc.gravityScale });
 			vel.push_back(RigidbodyVelocity{ desc.linearVelocity, desc.angularVelocity });
 			forces.push_back({ Math::Vector3::Zero(), Math::Vector3::Zero() });
 			prevPose.push_back(Math::Pose(massPosition, massRotation));

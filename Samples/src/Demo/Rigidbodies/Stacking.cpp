@@ -6,10 +6,10 @@ namespace QuantaRenderer::Demos
 {
 	namespace
 	{
-		// The box size used for towers.
+		// Each box in the tower.
 		const Quanta::Math::Vector3 kTowerBoxSize(1.0f, 1.0f, 1.0f);
 
-		// The width&length of the floor box
+		// Width and length of the floor.
 		constexpr float kFloorSize = 30.0f;
 	}
 
@@ -18,7 +18,7 @@ namespace QuantaRenderer::Demos
 	{
 		using namespace Quanta;
 
-		// Where the camera starts: beside the row.
+		// Where the camera starts.
 		Application::context.cameraView.position = { 0.0f , 15.0f, 35.0f };
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
@@ -32,7 +32,7 @@ namespace QuantaRenderer::Demos
 		SpawnTower(Math::Pose({0.0f, 0.01f, 0.0f}, Math::Quaternion::Identity()), 20);
 	}
 
-	void Stacking::Submit(RenderList& list)
+	void Stacking::SubmitDemo(RenderList& list)
 	{
 		// Floor
 		SubmitColliderShape(list, floor, GRAY);
@@ -43,7 +43,13 @@ namespace QuantaRenderer::Demos
 			SubmitRigidbodyColliderShapes(list, boxes[i], ORANGE);
 		}
 	}
-		
+
+	void Stacking::DrawDescription()
+	{
+		ImGui::SeparatorText("Description");
+		ImGui::TextWrapped("A tower of 20 cubes, solved with 6 substeps. It stands still without swaying or creeping.");
+	}
+
 	void Stacking::SpawnTower(const Quanta::Math::Pose& spawnPose, int towerHeight)
 	{
 		using namespace Quanta;
@@ -54,7 +60,7 @@ namespace QuantaRenderer::Demos
 
 		for (int i = 0; i < towerHeight; i++)
 		{
-			// In the tower's own frame: standing on y = 0, centred on its axis.
+			// In the tower's own frame: standing on y = 0, centered on its axis.
 			const Math::Vector3 local(0.0f, 0.5f * kTowerBoxSize.y + gapY + i * stepY, 0.0f);
 
 			const Math::Pose pose(spawnPose.LocalToWorld(local), spawnPose.rotation);

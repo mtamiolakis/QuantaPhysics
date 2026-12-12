@@ -44,12 +44,6 @@ namespace Quanta::ConstraintSolvers
 
 	// ----- Velocity pass -----
 
-	// A motor that acts in the velocity pass: a velocity drive, or a damped position drive.
-	inline bool MotorActs(const JointMotor& motor)
-	{
-		return motor.mode == JointMotor::Mode::Velocity || (motor.mode == JointMotor::Mode::Position && motor.damping > 0.0f);
-	}
-
 	inline void SolveJointVelocity(const DistanceJoint_RigidRigid& joint, const VelocityBody& va, const VelocityBody& vb, float h)
 	{
 		using Math::Vector3;
@@ -70,60 +64,60 @@ namespace Quanta::ConstraintSolvers
 	{
 		using Math::Vector3;
 
-		if (joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+		if (joint.damping <= 0.0f)
 			return;
 
 		const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
 		const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
 
-		DampJoint(va, rA, vb, rB, joint.linearDamping, joint.angularDamping, h);
+		DampJoint(va, rA, vb, rB, joint.damping, joint.damping, h);
 	}
 
 	inline void SolveJointVelocity(const BallJoint& joint, const VelocityBody& va, const VelocityBody& vb, float h)
 	{
 		using Math::Vector3;
 
-		if (joint.linearDamping <= 0.0f)
+		if (joint.damping <= 0.0f && joint.freeDamping <= 0.0f)
 			return;
 
 		const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
 		const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
 
-		DampJoint(va, rA, vb, rB, joint.linearDamping, 0.0f, h);
+		// The anchors are held together; all the rotation is free.
+		DampJoint(va, rA, vb, rB, joint.damping, joint.freeDamping, h);
 	}
 
 	inline void SolveJointVelocity(const HingeJoint& joint, const VelocityBody& va, const VelocityBody& vb, float h)
 	{
 		using Math::Vector3;
 
-		if (!MotorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+		if (joint.motor.mode != JointMotor::Mode::Velocity && joint.freeDamping <= 0.0f && joint.damping <= 0.0f)
 			return;
 
 		const Math::Quaternion qA = va.IsBody() ? va.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
 		const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 
+		// Damp before driving: a motor overcomes the drag up to its max torque.
+		if (joint.freeDamping > 0.0f)
+			DampAngularAlongAxis(va, vb, axis, joint.freeDamping, h);
+
 		if (joint.motor.mode == JointMotor::Mode::Velocity)
 			DriveAngularVelocity(va, vb, axis, joint.motor.target, joint.motor.maxForce * h);
 
-		else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-			DampAngularAlongAxis(va, vb, axis, joint.motor.damping, h);
-
-		if (joint.linearDamping > 0.0f)
+		if (joint.damping > 0.0f)
 		{
 			const Vector3 rA = va.IsBody() ? va.state->rotation.Rotate(joint.localAnchorA.position) : Vector3::Zero();
 			const Vector3 rB = vb.IsBody() ? vb.state->rotation.Rotate(joint.localAnchorB.position) : Vector3::Zero();
-			DampJoint(va, rA, vb, rB, joint.linearDamping, 0.0f, h);
+			DampJoint(va, rA, vb, rB, joint.damping, 0.0f, h);
+			DampAngularPerpendicular(va, vb, axis, joint.damping, h);
 		}
-
-		if (joint.angularDamping > 0.0f)
-			DampAngularPerpendicular(va, vb, axis, joint.angularDamping, h);
 	}
 
 	inline void SolveJointVelocity(const SliderJoint& joint, const VelocityBody& va, const VelocityBody& vb, float h)
 	{
 		using Math::Vector3;
 
-		if (!MotorActs(joint.motor) && joint.linearDamping <= 0.0f && joint.angularDamping <= 0.0f)
+		if (joint.motor.mode != JointMotor::Mode::Velocity && joint.freeDamping <= 0.0f && joint.damping <= 0.0f)
 			return;
 
 		const Vector3 pA = va.IsBody() ? LocalToWorldPoint(*va.state, joint.localAnchorA.position) : joint.localAnchorA.position;
@@ -131,17 +125,18 @@ namespace Quanta::ConstraintSolvers
 		const Math::Quaternion qA = va.IsBody() ? va.state->rotation * joint.localAnchorA.rotation : joint.localAnchorA.rotation;
 		const Vector3 axis = qA.Rotate(Vector3(1.0f, 0.0f, 0.0f));
 
+		// Damp before driving: a motor overcomes the drag up to its max force.
+		if (joint.freeDamping > 0.0f)
+			DampLinearAlongAxis(va, pA, vb, pB, axis, joint.freeDamping, h);
+
 		if (joint.motor.mode == JointMotor::Mode::Velocity)
 			DriveLinearVelocity(va, pA, vb, pB, axis, joint.motor.target, joint.motor.maxForce * h);
 
-		else if (joint.motor.mode == JointMotor::Mode::Position && joint.motor.damping > 0.0f)
-			DampLinearAlongAxis(va, pA, vb, pB, axis, joint.motor.damping, h);
-
-		if (joint.linearDamping > 0.0f)
-			DampLinearPerpendicular(va, pA, vb, pB, axis, joint.linearDamping, h);
-
-		if (joint.angularDamping > 0.0f)
-			DampJoint(va, va.Offset(pA), vb, vb.Offset(pB), 0.0f, joint.angularDamping, h);
+		if (joint.damping > 0.0f)
+		{
+			DampLinearPerpendicular(va, pA, vb, pB, axis, joint.damping, h);
+			DampJoint(va, va.Offset(pA), vb, vb.Offset(pB), 0.0f, joint.damping, h);
+		}
 	}
 
 	inline void SolveJointVelocity(const DistanceJoint_ParticleRigid& joint, const Particle& particle, Math::Vector3& velocity, const VelocityBody& b, float h)

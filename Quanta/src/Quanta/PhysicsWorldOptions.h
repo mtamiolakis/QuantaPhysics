@@ -5,41 +5,49 @@
 
 namespace Quanta
 {
+	/**
+	 * @brief The simulation settings of a world. They can change between steps. See PhysicsWorld::SetWorldOptions.
+	 *
+	 * Quanta is tuned to work best in SI units (metres, kilograms, seconds), and the default tolerances are tuned for objects
+	 * from about 0.1 to 10 metres. Use PhysicsWorldOptions::Default() for the recommended options, tuned to work best with generic simulations.
+	 * @ingroup World
+	 */
 	struct PhysicsWorldOptions
 	{
-		Math::Vector3 gravity = {};
+		Math::Vector3 gravity = {};		///< The gravity acceleration, in world space.
 
-		int solverSubsteps = 1;
+		int solverSubsteps = 1;			///< How many substeps each step is split into. More substeps are stiffer and more stable, but slower.
 		
 		// Softbody Options
-		bool solveDistanceConstraints = true;
-		bool solveTetrahedronVolumeConstraints = true;
-		bool solveDihedralBendConstraints = true;
-		bool solveSegmentBendConstraints = true;
-		bool solveTetrahedronElasticityConstraints = true;
+		bool solveDistanceConstraints = true;				///< Whether softbody distance (edge) constraints are solved.
+		bool solveTetrahedronVolumeConstraints = true;		///< Whether softbody tetrahedron volume constraints are solved.
+		bool solveTetrahedronElasticityConstraints = true;	///< Whether softbody tetrahedron elasticity constraints are solved.
+		bool solveDihedralBendConstraints = true;			///< Whether cloth bend constraints are solved.
+		bool solveSegmentBendConstraints = true;			///< Whether rope bend constraints are solved.
 
 		// Collision Options
-		float broadPhaseMargin = 0.1f;      // Broad phase: how far a collider can move before its tree bounds are updated.
-		float speculativeDistance = 0.02f;	// Narrow phase: contacts this close are made before they touch, for the contact solve's own pushes
-		float softSpeculativeDistance = 0.01f;	// The same for softbody contacts. They are rebuilt every substep, so they need less room than rigid ones (once per step).
-		float contactReuseDistance = 0.002f;	// If the relative position of two bodies compared to the last step is less than this, the narrow phase will be skipped and the last contact data will be reused.
-		float contactReuseAngle = 2.0f * Math::kDegToRad;	// If the relative angle of two bodies compared to the last step is less than this, the narrow phase will be skipped and the last contact data will be reused.
+		float broadPhaseMargin = 0.1f;				///< How far a collider can move before its broad phase bounds are updated. Larger is fewer updates but more pairs to test.
+		float speculativeDistance = 0.02f;			///< Rigid contacts this close are made before they touch, so they're caught before they overlap.
+		float softSpeculativeDistance = 0.01f;		///< Soft contacts this close are made before they touch, so they're caught before they overlap. The particles' motion during the step is added on top, so this is safe to stay small.
+		float contactReuseDistance = 0.002f;		///< Two bodies that moved more than this relative to each other since the last step recreate their contacts.
+		float contactReuseAngle = 2.0f * Math::kDegToRad;	///< Two bodies that turned more than this, in radians, relative to each other since the last step recreate their contacts.
 
-		CollisionMatrix collisionMatrix;
+		CollisionMatrix collisionMatrix;			///< Which collision layers collide with each other.
 
 		// Stability Options
-		float maxLinearVelocity = FLT_MAX;		// m/s
-		float maxAngularVelocity = FLT_MAX;		// rad/s
-		float maxParticleVelocity = FLT_MAX;	// m/s - Max velocity for softbody particles. 
-		float restitutionThreshold = 1.0f;		// m/s - Contacts with relative velocity below this will not bounce. Should not be set below 2 * |gravity| * substepTime, so resting contacts don't jitter.
-		float maxDepenetrationVelocity = 10.0f; // m/s - The fastest a contact pushes overlapping bodies apart. Lower calms overconstrained systems, higher resolves deep penetration faster.
+		float maxLinearVelocity = FLT_MAX;			///< Rigidbodies' speeds are clamped to this.
+		float maxAngularVelocity = FLT_MAX;			///< Rigidbodies' angular speeds are clamped to this, in radians per second.
+		float maxParticleVelocity = FLT_MAX;		///< Softbody particles' speeds are clamped to this.
+		float restitutionThreshold = 1.0f;			///< Contacts slower than this don't bounce. Keep it above about `2 * |gravity| * substep time`, so resting contacts don't jitter.
+		float maxDepenetrationVelocity = 10.0f;		///< The fastest a contact pushes overlapping bodies apart. Lower calms crowded piles, higher resolves deep overlaps faster.
 
 		// Sleeping Options
-		bool enableSleeping = true;
+		bool enableSleeping = true;					///< Whether still bodies fall asleep. Sleeping bodies cost almost nothing.
 
 		// Extra options
-		bool useGyroscopicTerm = false;
+		bool useGyroscopicTerm = false;				///< Whether spinning rigidbodies get the gyroscopic effect, so long thin or flat bodies tumble realistically. Costs a little more.
 
+		/** @brief Gets the recommended options: Earth gravity, 4 substeps, clamped velocities and sleeping on. */
 		static PhysicsWorldOptions Default()
 		{
 			PhysicsWorldOptions pw;
@@ -50,9 +58,9 @@ namespace Quanta
 
 			pw.solveDistanceConstraints = true;
 			pw.solveTetrahedronVolumeConstraints = true;
+			pw.solveTetrahedronElasticityConstraints = true;
 			pw.solveDihedralBendConstraints = true;
 			pw.solveSegmentBendConstraints = true;
-			pw.solveTetrahedronElasticityConstraints = true;
 
 			pw.broadPhaseMargin = 0.02f;
 			pw.speculativeDistance = 0.01f;

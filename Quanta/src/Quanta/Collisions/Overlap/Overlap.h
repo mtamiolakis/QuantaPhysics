@@ -164,7 +164,7 @@ namespace Quanta
 	inline bool TestOverlap(const Box& shape, const Math::Pose& shapePose, const Math::Vector3& a, const Math::Vector3& b, const Math::Vector3& c, float thickness)
 	{
 		// From Real-Time Collision Detection, Christer Ericson, 5.2.9
-		// Separating axis test in the box's frame, where the box is axis-aligned and centred at the origin. 13 axes:
+		// Separating axis test in the box's frame, where the box is axis-aligned and centered at the origin. 13 axes:
 		// the box's 3 face normals, the triangle's normal, and the 9 cross products of their edges.
 		// The thickness is added to the box's projection on every axis: exact on the face axes,
 		// slightly generous at the box's edges and corners (never misses a real overlap).
@@ -187,7 +187,7 @@ namespace Quanta
 
 		const Vector3 edges[3] = { v1 - v0, v2 - v1, v0 - v2 };
 
-		// The triangle's normal: the box's centre (the origin) against the triangle's plane.
+		// The triangle's normal: the box's center (the origin) against the triangle's plane.
 		{
 			const Vector3 n = Vector3::Cross(edges[0], edges[1]);
 			const float nLength = n.Length();

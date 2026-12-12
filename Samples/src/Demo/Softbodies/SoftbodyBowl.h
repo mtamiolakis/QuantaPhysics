@@ -11,8 +11,8 @@
 namespace QuantaRenderer::Demos
 {
 	// A bowl of four static, inclined boxes (an upside-down pyramid without its tip) on the floor,
-	// filled with softbodies (jellies, tori and balls), each drawn with a surface mesh embedded in its tetrahedra.
-	// Softbodies are fed in from above a few at a time until the chosen count is reached, and the step time is shown.
+	// filled with softbodies (pentapuses, tori and balls), each drawn with a surface mesh embedded in its tetrahedra.
+	// Softbodies are fed in from above a few at a time until the chosen count is reached.
 	class SoftbodyBowl : public PhysicsDemo
 	{
 	public:
@@ -20,7 +20,7 @@ namespace QuantaRenderer::Demos
 		~SoftbodyBowl();
 
 		void PreStep(float dt) override;
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;
 
@@ -33,6 +33,7 @@ namespace QuantaRenderer::Demos
 		{
 			bool valid = false;
 			Quanta::SoftbodyDescription desc;
+			Quanta::SoftbodyBuildOutput build;   // The surface triangles (shapeIndices) and surface particles
 			std::vector<Quanta::Utilities::TetrahedralMeshEmbedding> embeddings;
 		};
 
@@ -52,12 +53,12 @@ namespace QuantaRenderer::Demos
 		std::vector<Instance> instances;
 
 		// Spawn settings, applied to the next spawns.
-		int selectedType = 1;            // an index into the types, or kTypeCount: random
-		int collisionType = 2;                    // Surface Triangles
+		int selectedType = 1;                     // an index into the types, or kTypeCount: random
+		int collisionType = 2;                    // an index into kCollisionTypeNames: surface triangles
 		float contactRadius = 0.005f;
 
 		int targetCount = 50;                     // the slider: how many the Spawn button fills the bowl up to
-		int spawnTarget = 50;                      // what's being filled up to now (0: not spawning)
+		int spawnTarget = 50;                     // what's being filled up to now (0: not spawning)
 		float spawnTimer = 0.0f;                  // seconds of simulation until the next try
 
 		std::mt19937 random{ 12345 };             // seeded: the same choices every run
@@ -72,7 +73,7 @@ namespace QuantaRenderer::Demos
 		// Adds up to 'count' softbodies, in the free spots above the bowl. Returns how many it added.
 		int SpawnSoftbodies(int count);
 
-		// Adds one softbody of the type, centred at 'center', turned at random.
+		// Adds one softbody of the type, centered at 'center', turned at random.
 		void SpawnSoftbody(int typeIndex, const Quanta::Math::Vector3& center);
 
 		// Removes every softbody, and stops any spawning in progress.

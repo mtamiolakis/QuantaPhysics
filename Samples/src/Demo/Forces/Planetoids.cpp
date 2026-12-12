@@ -8,7 +8,7 @@ namespace QuantaRenderer::Demos
 
 	namespace
 	{
-		const qm::Quaternion kStandUp = qm::Quaternion::Euler(-90.0f, 0.0f, 0.0f);
+		const qm::Quaternion kStandUp = qm::Quaternion::FromEulerDegrees(-90.0f, 0.0f, 0.0f);
 	}
 
 	Planetoids::Planetoids()
@@ -29,9 +29,13 @@ namespace QuantaRenderer::Demos
 		SpawnBodies(qm::Vector3(-5.0f, 9.0f, 0.0f), 3.5f, 10);
 		SpawnFlipRoom();
 
+
+		QuantaRenderer::Demos::Utilities::SkinnedSoftbodyOptions bodyOpts = {};
+		bodyOpts.distanceCompliance = .5f;
+		bodyOpts.volumeCompliance = 0.0f;
 		softbodies.resize(1);
-		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly_low.msh", "./resources/Jelly.glb", 0.3f, 1.0f,
-			qm::Pose(qm::Vector3(5.0f, 11.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[0]);
+		Utilities::SpawnSkinnedSoftbody(physicsWorld, "./resources/Jelly.msh", "./resources/Jelly.glb", 0.3f, 1.0f,
+			qm::Pose(qm::Vector3(5.0f, 11.0f, 0.0f), kStandUp), Color{ 230, 90, 140, 255 }, softbodies[0], bodyOpts);
 	}
 
 	Planetoids::~Planetoids()
@@ -48,7 +52,7 @@ namespace QuantaRenderer::Demos
 		const ShapeHandle shape = physicsWorld.AddSphereShape(SphereDescription(radius));
 		planet.collider = physicsWorld.AddCollider(ColliderDescription(shape, qm::Pose(center, qm::Quaternion::Identity()), 0, 0, false));
 
-		// Replaces world gravity near the planet with a pull towards its centre.
+		// Replaces world gravity near the planet with a pull towards its center.
 		const ForceFieldHandle field = physicsWorld.AddForceField(ForceFieldDescription(FieldRegion::Sphere(center, reach), FieldEffect::RadialGravity(-gravity)));
 		planet.field = physicsWorld.GetForceFieldRef(field);
 
@@ -76,8 +80,8 @@ namespace QuantaRenderer::Demos
 		using namespace Quanta;
 
 		// A ceiling to land on, and gravity pointing up. Priority 1 wins wherever it overlaps a planet.
-		const qm::Vector3 top = flipRoom.pose.position + qm::Vector3(0.0f, flipRoom.halfExtents.y + 0.1f, 0.0f);
-		const ShapeHandle ceiling = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(2.0f * flipRoom.halfExtents.x, 0.2f, 2.0f * flipRoom.halfExtents.z)));
+		const qm::Vector3 top = flipRoom.GetPose().position + qm::Vector3(0.0f, 0.5f * flipRoom.GetExtents().y + 0.1f, 0.0f);
+		const ShapeHandle ceiling = physicsWorld.AddBoxShape(BoxDescription(qm::Vector3(flipRoom.GetExtents().x, 0.2f, flipRoom.GetExtents().z)));
 		staticColliders.push_back(physicsWorld.AddCollider(ColliderDescription(ceiling, qm::Pose(top, qm::Quaternion::Identity()), 0, 0, false)));
 
 		physicsWorld.AddForceField(ForceFieldDescription(flipRoom, FieldEffect::Gravity(qm::Vector3(0.0f, gravity, 0.0f), 1)));
@@ -86,7 +90,7 @@ namespace QuantaRenderer::Demos
 			flippedBodies.push_back(Utilities::SpawnCube(&physicsWorld, qm::Pose(qm::Vector3(-0.8f + 0.8f * i, 0.2f, 0.0f), qm::Quaternion::Identity()), qm::Vector3(0.4f, 0.4f, 0.4f)));
 	}
 
-	void Planetoids::Submit(RenderList& list)
+	void Planetoids::SubmitDemo(RenderList& list)
 	{
 		bool first = true;
 		for (const auto col : staticColliders)
@@ -116,13 +120,13 @@ namespace QuantaRenderer::Demos
 		for (const Planet& planet : planets)
 		{
 			const Quanta::FieldRegion region = planet.field.GetRegion();
-			const qm::Vector3& c = region.pose.position;
-			DrawSphereWires({ c.x, c.y, c.z }, region.radius, 8, 12, Fade(SKYBLUE, 0.3f));
+			const qm::Vector3& c = region.GetPose().position;
+			DrawSphereWires(ToRaylib(c), region.GetRadius(), 8, 12, Fade(SKYBLUE, 0.3f));
 		}
 
-		const qm::Vector3& c = flipRoom.pose.position;
-		const qm::Vector3 size = 2.0f * flipRoom.halfExtents;
-		DrawCubeWires({ c.x, c.y, c.z }, size.x, size.y, size.z, Fade(ORANGE, 0.5f));
+		const qm::Vector3& c = flipRoom.GetPose().position;
+		const qm::Vector3 size = flipRoom.GetExtents();
+		DrawCubeWires(ToRaylib(c), size.x, size.y, size.z, Fade(ORANGE, 0.5f));
 	}
 
 	void Planetoids::DrawDescription()

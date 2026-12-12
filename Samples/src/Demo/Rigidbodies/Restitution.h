@@ -5,25 +5,21 @@
 
 namespace QuantaRenderer::Demos
 {
-	// Balls rolling, showcasing rolling resistance between surfaces.
+	// Balls dropped on the floor, showcasing restitution (bounciness).
 	class Restitution : public PhysicsDemo
 	{
 	public:
 		Restitution();
 
-		void Submit(RenderList& list) override;
+		void SubmitDemo(RenderList& list) override;
+
+		void DrawDescription() override;
 
 	private:
-		struct Label
-		{
-			Quanta::Math::Vector3 position;
-			std::string text;
-		};
-
 		Quanta::ColliderHandle floor;
 
 		std::vector<Quanta::RigidbodyHandle> balls = {};
-		std::vector<Label> labels = {};
+		std::vector<std::string> labels = {};   // Drawn above each ball
 	};
 
 }
