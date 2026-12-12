@@ -1,6 +1,8 @@
 PROJECT_NAME           = "Quanta"
-PROJECT_BRIEF          = "A fast multi-body physics engine for games"
+PROJECT_BRIEF          = "Rigid and soft body physics for games"
 PROJECT_NUMBER         = 0.9.0
+PROJECT_LOGO           = docs/media/logo.svg
+PROJECT_ICON           = docs/media/favicon.ico
 LAYOUT_FILE            = docs/DoxygenLayout.xml
 OUTPUT_DIRECTORY       = build/docs
 
@@ -113,6 +115,7 @@ HTML_EXTRA_FILES       = docs/doxygen-awesome-css/doxygen-awesome-darkmode-toggl
 HTML_EXTRA_STYLESHEET  = docs/doxygen-awesome-css/doxygen-awesome.css \
                          docs/doxygen-awesome-css/doxygen-awesome-sidebar-only.css
 HTML_EXTRA_STYLESHEET += docs/doxygen-awesome-css/doxygen-awesome-sidebar-only-darkmode-toggle.css
+HTML_EXTRA_STYLESHEET += docs/quanta.css
 
 HTML_COLORSTYLE        = LIGHT
 DISABLE_INDEX          = NO

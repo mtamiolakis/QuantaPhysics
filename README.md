@@ -1,4 +1,9 @@
-# Quanta
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo_wordmark_dark.svg">
+    <img width="480" alt="Quanta" src="docs/media/logo_wordmark_light.svg">
+  </picture>
+</p>
 
 A multithreaded XPBD physics engine for games, written in C++17.
 Quanta simulates rigidbodies, softbodies, cloth and ropes in a single world, and is built for large scenes.

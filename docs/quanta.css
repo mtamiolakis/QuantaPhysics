@@ -1,0 +1,22 @@
+html {
+    --primary-color: #b85000;
+    --primary-dark-color: #8a3c00;
+    --primary-light-color: #ffb866;
+    --on-primary-color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not(.light-mode) {
+        --primary-color: #ff9500;
+        --primary-dark-color: #ffb866;
+        --primary-light-color: #a86200;
+        --on-primary-color: #212121;
+    }
+}
+
+html.dark-mode {
+    --primary-color: #ff9500;
+    --primary-dark-color: #ffb866;
+    --primary-light-color: #a86200;
+    --on-primary-color: #212121;
+}
