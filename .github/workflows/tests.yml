@@ -22,11 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config: [debug, release]
+        config: [Debug, Release]
 
     steps:
       - uses: actions/checkout@v7
 
-      # Configures without the samples, builds and runs the tests.
-      - name: Build and test
-        run: cmake --workflow --preset ci-${{ matrix.config }}
+      - name: Configure
+        run: cmake -B build -DQUANTA_BUILD_SAMPLES=OFF
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure

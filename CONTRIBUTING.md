@@ -33,17 +33,20 @@ If your employer owns the rights to your work, they need to approve your contrib
 
 ## Building and testing
 
-You need a C++17 compiler and CMake 3.25 or newer. The presets build the engine and the unit tests without the samples:
+You need a C++17 compiler and CMake 3.25 or newer. These commands build the engine and the unit tests without the samples, and run the tests:
 
-<!-- ```
-cmake --workflow --preset ci-debug
-cmake --workflow --preset ci-release
-``` -->
+```
+cmake -B build -DQUANTA_BUILD_SAMPLES=OFF
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
 
-These are the same steps CI runs on every pull request, and both must pass.
+Repeat the last two with `Release`. CI runs the same steps on every pull request, and both configurations must pass.
+
+On Windows, `generate_projects.bat` generates a Visual Studio solution with the samples in the `build` folder, and `build.bat` builds everything.
 
 - Add or update tests in `Tests/` for any change in behavior. The tests use [doctest](https://github.com/doctest/doctest).
-- For changes that affect the simulation, also run the samples (`cmake --preset default`) and check the demos that use the feature.
+- For changes that affect the simulation, also run the samples and check the demos that use the feature.
 - For changes that affect performance, compare the Benchmarks demos in a Release build before and after.
   See the [performance page](https://mtamiolakis.github.io/QuantaPhysics/performance.html) for how to measure.
 
