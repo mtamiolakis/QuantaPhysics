@@ -6,8 +6,6 @@
         {
             "name": "base",
             "hidden": true,
-            "generator": "Visual Studio 18 2026",
-            "architecture": { "value": "x64", "strategy": "set" },
             "binaryDir": "${sourceDir}/build/${presetName}"
         },
         {
