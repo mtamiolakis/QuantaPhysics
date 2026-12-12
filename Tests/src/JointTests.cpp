@@ -139,6 +139,6 @@ TEST_SUITE("Joints")
 		ctx.world.RemoveRigidbody(box);
 
 		CHECK(ctx.world.GetJointCount() == 0);
-		CHECK_FALSE(ctx.world.GetBallJointRef(joint).IsValid());
+		CHECK_FALSE(ctx.world.JointExists(joint));
 	}
 }
