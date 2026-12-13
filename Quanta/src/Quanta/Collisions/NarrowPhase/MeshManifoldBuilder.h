@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <vector>
 
 namespace Quanta
 {
@@ -13,37 +14,13 @@ namespace Quanta
 	class MeshManifoldBuilder
 	{
 	public:
-		void Add(const NonConvexManifoldPoint& point)
-		{
-			// The same contact from two triangles on their shared edge or corner, we keep the deeper
-			for (int i = 0; i < count; i++)
-			{
-				NonConvexManifoldPoint& other = points[i];
-				if ((other.point - point.point).LengthSqr() < kMergeDistanceSqr && Math::Vector3::Dot(other.normal, point.normal) > kMergeNormalDot)
-				{
-					if (point.depth > other.depth)
-						other = point;
-					return;
-				}
-			}
+		MeshManifoldBuilder() : points(GetPoints()) { points.clear(); }
 
-			if (count < kCapacity)
-			{
-				points[count++] = point;
-				return;
-			}
+		// Every point is kept: a duplicate from two triangles on a shared edge or corner is never picked twice by Reduce,
+		// as it's no distance from the first.
+		void Add(const NonConvexManifoldPoint& point) { points.push_back(point); }
 
-			// Full: it replaces the shallowest, if it's deeper.
-			int shallowest = 0;
-			for (int i = 1; i < count; i++)
-				if (points[i].depth < points[shallowest].depth)
-					shallowest = i;
-
-			if (point.depth > points[shallowest].depth)
-				points[shallowest] = point;
-		}
-
-		int Count() const { return count; }
+		int Count() const { return (int)points.size(); }
 
 		// Farthest point sampling. The first point is the deepest touching one, with a slight preference for points further along a
 		// fixed axis, so near ties go the same way every step. Each next point is the one farthest from all kept points, where a
@@ -53,6 +30,7 @@ namespace Quanta
 		{
 			using Math::Vector3;
 
+			const int count = (int)points.size();
 			if (count <= 4)
 			{
 				for (int i = 0; i < count; i++)
@@ -102,9 +80,8 @@ namespace Quanta
 			kept[keptCount++] = first;
 
 			// Per point: its smallest separation from the kept points so far. Negative once it's kept.
-			float nearest[kCapacity];
-			for (int i = 0; i < count; i++)
-				nearest[i] = FLT_MAX;
+			std::vector<float>& nearest = GetNearest();
+			nearest.assign(count, FLT_MAX);
 			nearest[first] = -1.0f;
 
 			while (keptCount < 4)
@@ -150,17 +127,16 @@ namespace Quanta
 			return std::max(kMinDepthWeight, 1.0f + depth / kDepthFalloff);
 		}
 
-		static constexpr int kCapacity = 32;
-		static constexpr float kMergeDistanceSqr = 0.001f * 0.001f;   // 1 mm
-		static constexpr float kMergeNormalDot = 0.99f;
-
 		static constexpr float kTieSlope = 0.01f;         // Depth bonus per metre along the tie axis: 1 cm across a metre
 		static constexpr float kNormalWeight = 1.0f;      // A right angle between normals counts as much as the manifold's radius
 		static constexpr float kDepthFalloff = 0.005f;    // 5 mm
 		static constexpr float kMinDepthWeight = 0.05f;   // Speculative points are never ruled out entirely
 		static constexpr float kMinSeparation = 1e-6f;    // Relative: closer than this to a kept point adds nothing
 
-		NonConvexManifoldPoint points[kCapacity];
-		int count = 0;
+		// Per worker: a large shape on a fine mesh can touch hundreds of triangles.
+		static std::vector<NonConvexManifoldPoint>& GetPoints() { thread_local std::vector<NonConvexManifoldPoint> scratch; return scratch; }
+		static std::vector<float>& GetNearest() { thread_local std::vector<float> scratch; return scratch; }
+
+		std::vector<NonConvexManifoldPoint>& points;
 	};
 }
