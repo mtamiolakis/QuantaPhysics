@@ -92,11 +92,11 @@ namespace QuantaRenderer
 				const float fixedDt = std::max(context.fixedDt, 0.001f);
 
 				accumulator += dt;
-				while (accumulator >= fixedDt)
+				if (accumulator >= fixedDt)
 				{
 					if (demo)
 						demo->FixedUpdate();
-					accumulator -= fixedDt;
+					accumulator = std::min(accumulator - fixedDt, fixedDt);
 				}
 			}
 
