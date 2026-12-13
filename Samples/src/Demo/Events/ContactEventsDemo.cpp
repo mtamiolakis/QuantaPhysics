@@ -15,7 +15,7 @@ namespace QuantaRenderer::Demos
 	{
 		constexpr float kFloorSize = 20.0f;
 
-		const char* kSoftbodyPath = "./resources/QLow.msh";
+		const char* kSoftbodyPath = "./resources/Q.msh";
 		const char* kSoftbodyMeshPath = "./resources/Q.glb";
 
 		const char* kClothPath = "./resources/ClothLargeLow.glb";

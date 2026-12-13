@@ -11,7 +11,7 @@ namespace QuantaRenderer::Demos
 		const qm::Pose kSpawnPose(qm::Vector3(0.0f, 5.0f, 0.0f), qm::Quaternion::Identity());
 
 		// Simulated with the coarse tetrahedra, drawn with the detailed surface.
-		constexpr const char* kTetMeshPath = "./resources/QLow.msh";
+		constexpr const char* kTetMeshPath = "./resources/Q.msh";
 		constexpr const char* kSurfaceMeshPath = "./resources/Q.glb";
 	}
 
