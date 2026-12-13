@@ -1,6 +1,17 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Quanta VERSION 0.9.0 LANGUAGES CXX)
+# The version is in Version.h. To change it: python Tools/bump_version.py <version>
+set(QUANTA_VERSION_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/Quanta/src/Quanta/Diagnostics/Version.h")
+file(READ "${QUANTA_VERSION_HEADER}" QUANTA_VERSION_TEXT)
+foreach(PART MAJOR MINOR PATCH)
+    if(NOT QUANTA_VERSION_TEXT MATCHES "#define QT_VERSION_${PART} ([0-9]+)")
+        message(FATAL_ERROR "QT_VERSION_${PART} wasn't found in ${QUANTA_VERSION_HEADER}")
+    endif()
+    set(QUANTA_VERSION_${PART} ${CMAKE_MATCH_1})
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${QUANTA_VERSION_HEADER}")
+
+project(Quanta VERSION ${QUANTA_VERSION_MAJOR}.${QUANTA_VERSION_MINOR}.${QUANTA_VERSION_PATCH} LANGUAGES CXX)
 
 # Only when Quanta is the top-level project: a project that includes it keeps its own configurations.
 if(PROJECT_IS_TOP_LEVEL)
