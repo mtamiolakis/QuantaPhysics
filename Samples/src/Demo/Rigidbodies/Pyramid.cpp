@@ -23,7 +23,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.target = { 0.0f, 5.0f, 0.0f };
 
 		Quanta::PhysicsWorldOptions options = physicsWorld.GetWorldOptions();
-		options.solverSubsteps = 12;
+		options.solverSubsteps = 8;
 		physicsWorld.SetWorldOptions(options);
 
 		// Floor
