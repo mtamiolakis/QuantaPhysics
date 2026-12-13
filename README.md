@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
 A multithreaded XPBD physics engine for games, written in C++17.
 Quanta simulates rigidbodies, softbodies, cloth and ropes in a single world, and is built for large scenes.
 
