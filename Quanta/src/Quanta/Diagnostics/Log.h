@@ -40,7 +40,7 @@ namespace Quanta
 #define QT_LOG_WARNING(...) ::Quanta::Log(::Quanta::LogLevel::Warning, __VA_ARGS__)
 #define QT_LOG_ERROR(...)   ::Quanta::Log(::Quanta::LogLevel::Error, __VA_ARGS__)
 #else
-#define QT_LOG_INFO(...)
-#define QT_LOG_WARNING(...)
-#define QT_LOG_ERROR(...)
+#define QT_LOG_INFO(...)    ((void)0)
+#define QT_LOG_WARNING(...) ((void)0)
+#define QT_LOG_ERROR(...)   ((void)0)
 #endif
