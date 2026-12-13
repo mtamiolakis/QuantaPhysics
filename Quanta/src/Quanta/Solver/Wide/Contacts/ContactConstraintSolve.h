@@ -86,10 +86,20 @@ namespace Quanta::ContactConstraintSolve
 		body.rotation = Simd::Select(mask, body.rotation, before);
 	}
 
-	// Pushes one point out along its normal, at most maxPush per substep, and records the size of the push.
+	// One point's push along its normal, worked out but not applied yet.
 	template <typename F>
-	inline void SolveNormal(ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
-		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const bool firstSubstep, const float maxPush)
+	struct NormalPush
+	{
+		Arm<F> armA;
+		Arm<F> armB;
+		F lambda;
+		typename Simd::WideOps<F>::Mask push;
+	};
+
+	// Works out how far one point must be pushed out along its normal, at most maxPush per substep.
+	template <typename F>
+	inline NormalPush<F> ComputeNormal(const ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
+		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, const RigidbodyWide<F>& a, const RigidbodyWide<F>& b, const float maxPush)
 	{
 		using Ops = Simd::WideOps<F>;
 		using Vector = Simd::Vector3Wide<F>;
@@ -113,16 +123,39 @@ namespace Quanta::ContactConstraintSolve
 		const auto push = Simd::And(Simd::GreaterEqual(depth, Ops::Splat(1e-6f)), Simd::GreaterEqual(w, Ops::Splat(1e-12f)));
 		const F lambda = Simd::Select(push, -depth / Simd::Select(push, w, one), zero);
 
-		ApplyArm(a, armA, n, lambda, push);
-		ApplyArm(b, armB, n, -lambda, push);
+		return { armA, armB, lambda, push };
+	}
 
-		const F size = Simd::Abs(lambda);
+	// Pushes one point out along its normal, at most maxPush per substep. Returns the size of the push.
+	template <typename F>
+	inline F PushNormal(const ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
+		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const float maxPush)
+	{
+		const NormalPush<F> p = ComputeNormal<F>(point, n, turnA, turnB, a, b, maxPush);
+		ApplyArm(a, p.armA, n, p.lambda, p.push);
+		ApplyArm(b, p.armB, n, -p.lambda, p.push);
+		return Simd::Abs(p.lambda);
+	}
+
+	// Records a point's push for this substep and the step.
+	template <typename F>
+	inline void RecordNormal(ContactConstraintPointLanes<Simd::kLanes<F>>& point, const F size, const bool firstSubstep)
+	{
 		Simd::StoreUnaligned(size, point.lambda);
 
 		// The push over the whole step: the first substep starts it over.
-		const F total = firstSubstep ? size : size + Ops::Load(point.totalLambda);
+		const F total = firstSubstep ? size : size + Simd::WideOps<F>::Load(point.totalLambda);
 		Simd::StoreUnaligned(total, point.totalLambda);
 	}
+
+	// Pushes one point out along its normal, at most maxPush per substep, and records the size of the push.
+	template <typename F>
+	inline void SolveNormal(ContactConstraintPointLanes<Simd::kLanes<F>>& point, const Simd::Vector3Wide<F>& n,
+		const Simd::Vector3Wide<F>& turnA, const Simd::Vector3Wide<F>& turnB, RigidbodyWide<F>& a, RigidbodyWide<F>& b, const bool firstSubstep, const float maxPush)
+	{
+		RecordNormal<F>(point, PushNormal<F>(point, n, turnA, turnB, a, b, maxPush), firstSubstep);
+	}
+
 
 	// ---- Velocity pass ----
 
