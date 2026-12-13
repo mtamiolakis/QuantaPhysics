@@ -331,7 +331,7 @@ namespace Quanta
 		if (!IsValid())
 			return 0;
 
-		return GetInternalBody().physicsMaterials.size();
+		return (int)GetInternalBody().physicsMaterials.size();
 	}
 
 	SoftPhysicsMaterialDescription SoftbodyRef::GetMaterial(int index) const
