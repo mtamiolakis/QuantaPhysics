@@ -14,6 +14,7 @@
 #include <Demo/Rigidbodies/RigidbodyPile.h>
 #include <Demo/Rigidbodies/TerrainMesh.h>
 #include <Demo/Rigidbodies/ConvexHull.h>
+#include <Demo/Rigidbodies/HeightField.h>
 #include <Demo/Rigidbodies/AxisLocks.h>
 
 // Softbodies
@@ -54,6 +55,7 @@ namespace QuantaRenderer::Demos
 		{ "Rigidbodies", "Pyramid", &Create<Pyramid> },
 		{ "Rigidbodies", "Restitution", &Create<Restitution>,},
 		{ "Rigidbodies", "Terrain Mesh", &Create<TerrainMesh> },
+		{ "Rigidbodies", "Height Field", &Create<HeightField> },
 		{ "Rigidbodies", "RollingResistance", &Create<RollingResistance>,},
 		{ "Rigidbodies", "DzhanibekovEffect", &Create<DzhanibekovEffect>,},
 		{ "Rigidbodies", "CollisionFiltering", &Create<CollisionFiltering> },
