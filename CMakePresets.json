@@ -4,73 +4,22 @@
 
     "configurePresets": [
         {
-            "name": "base",
-            "hidden": true,
+            "name": "default",
+            "displayName": "Engine, tests and samples",
             "generator": "Visual Studio 18 2026",
             "architecture": { "value": "x64", "strategy": "set" },
             "binaryDir": "${sourceDir}/build/${presetName}"
-        },
-        {
-            "name": "default",
-            "displayName": "Engine, tests and samples",
-            "inherits": "base"
-        },
-        {
-            "name": "headless",
-            "displayName": "Engine and tests (no raylib)",
-            "inherits": "base",
-            "cacheVariables": {
-                "QUANTA_BUILD_SAMPLES": "OFF"
-            }
-        },
-        {
-            "name": "engine",
-            "displayName": "Engine only",
-            "inherits": "base",
-            "cacheVariables": {
-                "QUANTA_BUILD_TESTS": "OFF",
-                "QUANTA_BUILD_SAMPLES": "OFF"
-            }
         }
     ],
 
     "buildPresets": [
-        { "name": "debug",            "configurePreset": "default",  "configuration": "Debug" },
-        { "name": "release",          "configurePreset": "default",  "configuration": "Release" },
-        { "name": "profile",          "configurePreset": "default",  "configuration": "Profile" },
-        { "name": "headless-debug",   "configurePreset": "headless", "configuration": "Debug" },
-        { "name": "headless-release", "configurePreset": "headless", "configuration": "Release" },
-        { "name": "engine-debug",     "configurePreset": "engine",   "configuration": "Debug" },
-        { "name": "engine-release",   "configurePreset": "engine",   "configuration": "Release" }
+        { "name": "debug",   "configurePreset": "default", "configuration": "Debug" },
+        { "name": "release", "configurePreset": "default", "configuration": "Release" },
+        { "name": "profile", "configurePreset": "default", "configuration": "Profile" }
     ],
 
     "testPresets": [
-        {
-            "name": "base-test",
-            "hidden": true,
-            "output": { "outputOnFailure": true }
-        },
-        { "name": "debug",            "inherits": "base-test", "configurePreset": "default",  "configuration": "Debug" },
-        { "name": "headless-debug",   "inherits": "base-test", "configurePreset": "headless", "configuration": "Debug" },
-        { "name": "headless-release", "inherits": "base-test", "configurePreset": "headless", "configuration": "Release" }
-    ],
-
-    "workflowPresets": [
-        {
-            "name": "ci-debug",
-            "steps": [
-                { "type": "configure", "name": "headless" },
-                { "type": "build",     "name": "headless-debug" },
-                { "type": "test",      "name": "headless-debug" }
-            ]
-        },
-        {
-            "name": "ci-release",
-            "steps": [
-                { "type": "configure", "name": "headless" },
-                { "type": "build",     "name": "headless-release" },
-                { "type": "test",      "name": "headless-release" }
-            ]
-        }
+        { "name": "debug",   "configurePreset": "default", "configuration": "Debug",   "output": { "outputOnFailure": true } },
+        { "name": "release", "configurePreset": "default", "configuration": "Release", "output": { "outputOnFailure": true } }
     ]
 }
