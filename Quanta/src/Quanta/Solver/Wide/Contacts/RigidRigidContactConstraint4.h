@@ -124,11 +124,28 @@ namespace Quanta
 			const Vector turnB = TurnSince(b, Load<F>(data.rotationB));
 			const Vector n = Load<F>(data.normal);
 
-			// In alternating order: with one pass, the point solved last tilts the body its way.
-			for (int k = 0; k < kPoints; k++)
+			// We use a jacobi solve with over-relaxation to solve the 2 contact points together, so that we avoid side to side rocking.
+			// 4 points-overconstraint the plane so we use averaging with over-relaxation so that we don't add instabilities, while keeping convergence speed reasonable.
 			{
-				const int i = context.reversePoints ? kPoints - 1 - k : k;
-				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b, context.firstSubstep, context.maxPush);
+				const F one = Ops::Splat(1.0f);
+				NormalPush<F> pushes[kPoints];
+				F pushCount = Ops::Zero();
+
+				for (int i = 0; i < kPoints; i++)
+				{
+					pushes[i] = ComputeNormal<F>(data.points[i], n, turnA, turnB, a, b, context.maxPush);
+					pushCount = pushCount + Simd::Select(pushes[i].push, one, Ops::Zero());
+				}
+
+				// Over-relaxation with capping the push: Never more than a point's own push.
+				const F share = Simd::Min(Ops::Splat(2.0f) / Simd::Max(pushCount, one), one);
+				for (int i = 0; i < kPoints; i++)
+				{
+					const F lambda = pushes[i].lambda * share;
+					ApplyArm(a, pushes[i].armA, n, lambda, pushes[i].push);
+					ApplyArm(b, pushes[i].armB, n, -lambda, pushes[i].push);
+					RecordNormal<F>(data.points[i], Simd::Abs(lambda), context.firstSubstep);
+				}
 			}
 
 			// ---- Patch friction, at the middle of the touching points ----
