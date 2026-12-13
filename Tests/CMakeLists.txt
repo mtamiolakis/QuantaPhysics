@@ -32,5 +32,5 @@ doctest_discover_tests(QuantaTests)
 
 # The documentations's examples, compiled so we can catch API update errors to them early on.
 file(GLOB QUANTA_EXAMPLE_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/docs/examples/*.cpp)
-add_library(QuantaExamples OBJECT ${QUANTA_EXAMPLE_SOURCES})
-target_link_libraries(QuantaExamples PRIVATE Quanta)
+add_library(QuantaDocsExamples OBJECT ${QUANTA_EXAMPLE_SOURCES})
+target_link_libraries(QuantaDocsExamples PRIVATE Quanta)
