@@ -39,7 +39,7 @@ namespace QuantaRenderer::Demos
 		// The files are z-up; spawns are turned so that z points up the world's y.
 		const SoftbodyTypeInfo kTypes[] =
 		{
-			{ "Pentapus", "./resources/PentapusLow.msh", "./resources/Pentapus.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), MAGENTA },
+			{ "Pentapus", "./resources/Pentapus.msh", "./resources/Pentapus.glb", 0.3f, 1.0f, qm::Vector3(0.0f, 0.0f, 1.084f), MAGENTA },
 			{ "Torus", "./resources/Torus.msh", "./resources/Torus.glb", 0.35f, 0.6f, qm::Vector3(0.0f, 0.0f, 0.0f), LIME },
 			{ "Ball",  "./resources/Ball.msh",  "./resources/Ball.glb",  0.5f, 1.0f, qm::Vector3(0.0f, 0.0f, 0.0f), ORANGE },
 		};
