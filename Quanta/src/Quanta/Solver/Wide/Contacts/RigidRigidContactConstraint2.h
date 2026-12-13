@@ -124,11 +124,20 @@ namespace Quanta
 			const Vector turnB = TurnSince(b, Load<F>(data.rotationB));
 			const Vector n = Load<F>(data.normal);
 
-			// In alternating order: with one pass, the point solved last tilts the body its way.
-			for (int k = 0; k < kPoints; k++)
+
+			// We use a jacobi solve with over-relaxation to solve the 2 contact points together, so that we avoid side to side rocking.
+			// 2 points pin a line, so each point applies its full push without over-constraining the bodies. So this is stable.
 			{
-				const int i = context.reversePoints ? kPoints - 1 - k : k;
-				SolveNormal<F>(data.points[i], n, turnA, turnB, a, b, context.firstSubstep, context.maxPush);
+				NormalPush<F> pushes[kPoints];
+				for (int i = 0; i < kPoints; i++)
+					pushes[i] = ComputeNormal<F>(data.points[i], n, turnA, turnB, a, b, context.maxPush);
+
+				for (int i = 0; i < kPoints; i++)
+				{
+					ApplyArm(a, pushes[i].armA, n, pushes[i].lambda, pushes[i].push);
+					ApplyArm(b, pushes[i].armB, n, -pushes[i].lambda, pushes[i].push);
+					RecordNormal<F>(data.points[i], Simd::Abs(pushes[i].lambda), context.firstSubstep);
+				}
 			}
 
 			// ---- Patch friction, at the middle of the touching points ----

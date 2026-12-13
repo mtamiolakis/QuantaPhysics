@@ -200,66 +200,35 @@ namespace QuantaRenderer::Demos::Utilities
 		return physicsWorld->AddCollider(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
 	}
 
-	// Spawns a heightfield from an image. 'holesPath' is an optional, additional mask image for specifying holes.
-	inline Quanta::ColliderHandle SpawnHeightField(Quanta::PhysicsWorld* physicsWorld, const char* path, float cellSize, float height, Quanta::Math::Vector3 position,
-		const char* holesPath = nullptr, float activeEdgeAngle = 10.0f * Quanta::Math::kDegToRad, int layer = 0, Quanta::SurfaceMaterialHandle material = 0)
+	// Loads a height field description from a square .r16 file: 16-bit little-endian heights, no header. Empty if the file can't be used.
+	inline Quanta::HeightFieldDescription LoadHeightField(const char* path, float cellSize, float height, float activeEdgeAngle = 10.0f * Quanta::Math::kDegToRad)
 	{
 		using namespace Quanta;
 
-		Image image = LoadImage(path);
-		if (image.data == nullptr || image.width < 2 || image.height < 2)
+		HeightFieldDescription desc;
+
+		int size = 0;
+		unsigned char* data = LoadFileData(path, &size);
+		const int count = (int)std::lround(std::sqrt(size / 2));
+
+		if (data == nullptr || count < 2 || count * count * 2 != size)
 		{
-			printf("Couldn't load a height map from %s\n", path);
-			UnloadImage(image);
-			return {};
+			printf("Couldn't load a square .r16 height map from %s\n", path);
+			UnloadFileData(data);
+			return desc;
 		}
 
-		// RGBA8 whatever the file's format: a 16-bit map is cut to 8 bits here.
-		::Color* pixels = LoadImageColors(image);
-
-		HeightFieldDescription desc;
-		desc.countX = image.width;
-		desc.countZ = image.height;
+		desc.countX = count;
+		desc.countZ = count;
 		desc.scale = Math::Vector3(cellSize, height, cellSize);
 		desc.activeEdgeAngle = activeEdgeAngle;
-		desc.heights.resize((size_t)desc.countX * desc.countZ);
+		desc.heights.resize((size_t)count * count);
 
 		for (size_t i = 0; i < desc.heights.size(); i++)
-			desc.heights[i] = (float)pixels[i].r / 255.0f;
+			desc.heights[i] = (float)(data[2 * i] | (data[2 * i + 1] << 8)) / 65535.0f;
 
-		UnloadImageColors(pixels);
-		UnloadImage(image);
-
-		if (holesPath != nullptr)
-		{
-			Image mask = LoadImage(holesPath);
-			const int cellsX = desc.countX - 1;
-			const int cellsZ = desc.countZ - 1;
-
-			const bool perCell = mask.width == cellsX && mask.height == cellsZ;
-			const bool perSample = mask.width == desc.countX && mask.height == desc.countZ;
-
-			if (mask.data != nullptr && (perCell || perSample))
-			{
-				::Color* maskPixels = LoadImageColors(mask);
-				desc.holes.resize((size_t)cellsX * cellsZ);
-
-				for (int z = 0; z < cellsZ; z++)
-					for (int x = 0; x < cellsX; x++)
-						desc.holes[(size_t)z * cellsX + x] = maskPixels[(size_t)z * mask.width + x].r < 128 ? 1 : 0;
-
-				UnloadImageColors(maskPixels);
-			}
-			else
-			{
-				printf("Couldn't use the hole mask %s: it must be %dx%d or %dx%d\n", holesPath, cellsX, cellsZ, desc.countX, desc.countZ);
-			}
-
-			UnloadImage(mask);
-		}
-
-		const ShapeHandle shape = physicsWorld->AddHeightFieldShape(desc);
-		return physicsWorld->AddCollider(ColliderDescription(shape, Math::Pose(position, Math::Quaternion::Identity()), material, layer, false));
+		UnloadFileData(data);
+		return desc;
 	}
 
 	// A dynamic body with one collider of 'shape', its inertia from the shape and mass.

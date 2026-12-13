@@ -141,7 +141,7 @@ namespace Quanta
 			for (size_t i = 0; i < bodySegments.size(); i++)
 			{
 				const uint32_t particle = bodySegments[i];
-				QT_ASSERT(particle < view.positions.Size(), "Segment end out of range");
+				QT_ASSERT(particle < (uint32_t)view.positions.Size(), "Segment end out of range");
 
 				if (vertexOf[particle] == UINT32_MAX)
 				{

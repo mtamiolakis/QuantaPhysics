@@ -7,9 +7,6 @@ namespace QuantaRenderer::Demos
 {
 	namespace
 	{
-		constexpr const char* kTerrain = "./resources/SimpleTerrain.glb";
-		constexpr float kTerrainScale = 0.5f;
-
 		constexpr const char* kModelPath = "./resources/Rock.glb";
 		constexpr const float kModelScale = .4f;
 		const Quanta::Math::Pose kSpawnPose = { {0.0f, 2.5f, 0.0f}, Quanta::Math::Quaternion::Identity()};
@@ -26,7 +23,7 @@ namespace QuantaRenderer::Demos
 		Application::context.cameraView.target = { 0.0f, 2.0f, 0.0f };
 
 		// Terrain
-		floor = Utilities::SpawnTriangleMesh(&physicsWorld, kTerrain, kTerrainScale, { 0.0f, 0.0f, 0.0f }, 20.0f * Math::kDegToRad);
+		floor = Utilities::SpawnFloor(&physicsWorld, Math::Vector3::Zero(), 50.0f, 50.0f);
 
 		// One hull shape from the rock model, shared by every rock.
 		Model m = LoadModel(kModelPath);
@@ -47,7 +44,7 @@ namespace QuantaRenderer::Demos
 	void ConvexHull::SubmitDemo(RenderList& list)
 	{
 		// Floor
-		SubmitColliderShape(list, floor, DARKGREEN);
+		SubmitColliderShape(list, floor, GRAY);
 
 		if (!showMesh)
 			return;
@@ -55,7 +52,7 @@ namespace QuantaRenderer::Demos
 		// Rocks
 		for (int i = 0; i < bodies.size(); i++)
 		{
-			SubmitRigidbodyColliderShapes(list, bodies[i], BROWN);
+			SubmitRigidbodyColliderShapes(list, bodies[i], ORANGE);
 		}
 	}
 
@@ -80,7 +77,7 @@ namespace QuantaRenderer::Demos
 	void ConvexHull::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("Rocks with convex hull shapes, built from a model's vertices with ConvexHullBuilder, dropped on a triangle mesh terrain.");
+		ImGui::TextWrapped("Rocks with convex hull shapes, built from a model's vertices with ConvexHullBuilder.");
 		ImGui::TextWrapped("Choose how many layers of rocks and press Spawn to drop another grid of them.");
 	}
 

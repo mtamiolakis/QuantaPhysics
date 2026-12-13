@@ -25,7 +25,7 @@ namespace Quanta {
 
 		uint32_t Size() const
 		{
-			return bodies.size();
+			return (uint32_t)bodies.size();
 		}
 
 		void ReserveCapacity(uint32_t expectedBodyCount)
@@ -41,7 +41,7 @@ namespace Quanta {
 
 		uint32_t Add(const SoftbodyDescription& desc, Math::Pose spawnPose, SoftbodyHandle handle)
 		{
-			uint32_t index = indexToHandle.size();
+			uint32_t index = (uint32_t)indexToHandle.size();
 
 			bodies.push_back(Softbody(desc, spawnPose));
 			indexToHandle.push_back(handle);
@@ -65,7 +65,7 @@ namespace Quanta {
 		// Removes the body at 'index' by moving the last body into its place. 'swappedBody' gets the moved body's handle, if any.
 		bool RemoveAtSwapBack(int index, SoftbodyHandle& swappedBody)
 		{
-			if (index >= Size())
+			if ((uint32_t)index >= Size())
 			{
 				return false;
 			}

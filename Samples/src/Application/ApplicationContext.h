@@ -11,7 +11,7 @@ namespace QuantaRenderer
 	struct ApplicationContext
 	{
 		float dt = 0;		// Update's dt
-		float fixedDt = 0.02f;	// Fixed Update's dt. The application steps with this; the Physics World panel edits it.
+		float fixedDt = 1.0f / 60;	// Fixed Update's dt. The application steps with this; the Physics World panel edits it.
 
 		CameraController camera;
 

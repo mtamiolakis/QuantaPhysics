@@ -76,6 +76,9 @@ namespace Quanta
 			case (int)JointType::SliderJoint:
 				return AddFrom(source.GetTypeSet<SliderJoint>(), sourceIndex);
 			}
+
+			QT_ASSERT(false, "Unknown joint type");
+			return 0u;
 		}
 
 		template <typename T>
@@ -105,6 +108,9 @@ namespace Quanta
 			case (int)JointType::SliderJoint:
 				return RemoveAtSwapBack<SliderJoint>(index, swappedJoint);
 			}
+
+			QT_ASSERT(false, "Unknown joint type");
+			return false;
 		}
 
 		// Calls f(JointHandle) for every joint in the set.
