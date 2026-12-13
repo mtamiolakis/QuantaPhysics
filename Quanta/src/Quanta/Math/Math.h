@@ -23,7 +23,7 @@ namespace Quanta::Math
 		float y;	///< The Y component.
 		float z;	///< The Z component.
 
-		/** @brief Creates a vector with uninitialized components. `Vector3()` with parentheses is zero. */
+		/** @brief Creates a vector with uninitialized components.*/
 		Vector3() = default;
 
 		/** @brief Creates a vector from its components. */
@@ -33,7 +33,7 @@ namespace Quanta::Math
 		/** @brief Returns (0, 0, 0). */
 		static Vector3 Zero()
 		{
-			return Vector3();
+			return Vector3(0.0f, 0.0f, 0.0f);
 		}
 
 		/** @brief Returns (1, 1, 1). */

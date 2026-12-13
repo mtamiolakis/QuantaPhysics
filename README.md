@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
 A multithreaded XPBD physics engine for games, written in C++17.
 Quanta simulates rigidbodies, softbodies, cloth and ropes in a single world, and is built for large scenes.
 
@@ -79,11 +84,16 @@ Build it from a clone of this repository:
 ```
 git clone https://github.com/mtamiolakis/QuantaPhysics.git
 cd QuantaPhysics
-cmake -B build
+cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-Run `QuantaSamples` from the build folder. The first configure downloads raylib and Dear ImGui.
+On Windows you can run one of these scripts instead of the two CMake commands:
+
+- `build.bat` builds the engine, the tests and the samples in Release.
+- `generate_vs_projects.bat` generates a Visual Studio solution in the `build` folder.
+
+The samples app is `QuantaSamples`, in `build/bin` (`build/bin/Release` with Visual Studio). The first configure downloads raylib and Dear ImGui.
 See the [samples page](https://mtamiolakis.github.io/QuantaPhysics/samples.html) for the controls and some videos.
 
 ## Documentation
