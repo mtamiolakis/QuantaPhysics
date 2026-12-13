@@ -241,7 +241,7 @@ namespace Quanta
 				// Add constraints into one big set.
 				for (int i = 0; i < desc.distanceConstraints.size(); i++)
 				{
-					index = distanceConstraints.size();
+					index = (int)distanceConstraints.size();
 					distDesc = &desc.distanceConstraints[i];
 					distanceConstraintHandleToIndex.push_back(index);
 
@@ -258,7 +258,7 @@ namespace Quanta
 				// Add constraints into one big set.
 				for (int i = 0; i < desc.tetrahedronVolumeConstraints.size(); i++)
 				{
-					index = tetrahedronVolumeConstraints.size();
+					index = (int)tetrahedronVolumeConstraints.size();
 					volDesc = &desc.tetrahedronVolumeConstraints[i];
 					tetrahedronVolumeConstraintHandleToIndex.push_back(index);
 
@@ -275,7 +275,7 @@ namespace Quanta
 				// Add constraints into one big set.
 				for (int i = 0; i < desc.dihedralBendConstraints.size(); i++)
 				{
-					index = dihedralConstraints.size();
+					index = (int)dihedralConstraints.size();
 					cdesc = &desc.dihedralBendConstraints[i];
 					dihedralConstraintHandleToIndex.push_back(index);
 
@@ -291,7 +291,7 @@ namespace Quanta
 
 				for (int i = 0; i < desc.segmentBendConstraints.size(); i++)
 				{
-					index = segmentBendConstraints.size();
+					index = (int)segmentBendConstraints.size();
 					cdesc = &desc.segmentBendConstraints[i];
 					segmentBendConstraintHandleToIndex.push_back(index);
 
@@ -323,7 +323,7 @@ namespace Quanta
 			}
 
 			// Generate neighbor data
-			neighbors.Build(distanceConstraints, particles.size());
+			neighbors.Build(distanceConstraints, (uint32_t)particles.size());
 		}
 
 		inline int ParticleCount() const
