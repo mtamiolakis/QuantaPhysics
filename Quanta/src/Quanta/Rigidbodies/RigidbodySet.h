@@ -56,7 +56,7 @@ namespace Quanta {
 
 		uint32_t Size() const
 		{
-			return indexToHandle.size();
+			return (uint32_t)indexToHandle.size();
 		}
 
 		void ReserveCapacity(uint32_t expectedBodyCount)
@@ -155,7 +155,7 @@ namespace Quanta {
 		// Removes the body at 'index' by moving the last body into its place. 'swappedBody' gets the moved body's handle, if any.
 		bool RemoveAtSwapBack(int index, RigidbodyHandle& swappedBody)
 		{
-			if (index >= Size())
+			if ((uint32_t)index >= Size())
 			{
 				return false;
 			}

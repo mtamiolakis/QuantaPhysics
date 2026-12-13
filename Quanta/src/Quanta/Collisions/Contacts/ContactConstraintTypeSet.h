@@ -16,12 +16,12 @@ namespace Quanta
 
 		uint32_t Size() const
 		{
-			return indexToHandle.size();
+			return (uint32_t)indexToHandle.size();
 		}
 
 		uint32_t Add(const T& joint, ContactConstraintHandle handle)
 		{
-			const int index = constraints.size();
+			const int index = (int)constraints.size();
 
 			constraints.push_back(joint);
 			indexToHandle.push_back(handle);
@@ -50,7 +50,7 @@ namespace Quanta
 
 		bool RemoveAtSwapBack(int index, ContactConstraintHandle& swappedContact)
 		{
-			if (index >= Size())
+			if ((uint32_t)index >= Size())
 			{
 				return false;
 			}
