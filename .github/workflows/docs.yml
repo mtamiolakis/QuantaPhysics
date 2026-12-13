@@ -30,6 +30,9 @@ jobs:
         with:
           submodules: true
 
+      - name: Check the version
+        run: python3 Tools/bump_version.py --check
+
       # The Ubuntu package is older than the version the docs are written with.
       - name: Install Doxygen
         run: |
