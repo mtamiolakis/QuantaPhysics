@@ -77,7 +77,7 @@ namespace QuantaRenderer::Demos
 	void ConvexHull::DrawDescription()
 	{
 		ImGui::SeparatorText("Description");
-		ImGui::TextWrapped("Rocks with convex hull shapes, built from a model's vertices with ConvexHullBuilder, dropped on a triangle mesh terrain.");
+		ImGui::TextWrapped("Rocks with convex hull shapes, built from a model's vertices with ConvexHullBuilder.");
 		ImGui::TextWrapped("Choose how many layers of rocks and press Spawn to drop another grid of them.");
 	}
 
