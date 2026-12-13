@@ -44,13 +44,15 @@ The step time in the top right corner is the time of @ref Quanta::PhysicsWorld::
 @endhtmlonly
 
 - **Dominoes:** a long line of dominoes toppling.
-- **Pyramid** and **Stacking:** tall stacks and pyramids of boxes that stay standing.
+- **Pyramid:** a pyramid of 1275 boxes that stands still under its own weight.
+- **Stacking:** a tower of cubes, a log cabin tower of beams and a tower of capsules lying on their side, all standing still.
 - **Rigid Joints:** one exhibit per joint type, a rope bridge and a pile of ragdolls.
 - **Friction:** boxes sliding down ramps with different friction.
 - **Restitution:** balls bouncing with different restitution.
 - **Rolling Resistance:** balls rolling to a stop at different rates.
-- **Convex Shapes:** rocks with convex hull shapes dropped on triangle mesh terrain.
+- **Convex Shapes:** rocks with convex hull shapes, built from a model's vertices.
 - **Terrain Mesh:** spheres dropped on a static triangle mesh.
+- **Height Field:** rocks dropped on a height field terrain built from a 16-bit height map, with a hole they can fall through.
 - **Collision Filtering:** bodies on different layers that pass through each other.
 - **Axis Locks:** shapes locked to a plane, and boxes locked on one axis each.
 - **Dzhanibekov Effect:** a spinning body in zero gravity flipping over and over, with the gyroscopic term on.
