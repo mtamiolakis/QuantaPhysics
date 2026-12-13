@@ -33,5 +33,5 @@ namespace Quanta
 #define QT_ASSERT(expression, ...) \
 		do { if (!(expression) && ::Quanta::Detail::AssertFailed(#expression, ::Quanta::Detail::AssertMessage(__VA_ARGS__), __FILE__, __LINE__)) QT_BREAKPOINT; } while (false)
 #else
-#define QT_ASSERT(...)
+#define QT_ASSERT(...) ((void)0)
 #endif
