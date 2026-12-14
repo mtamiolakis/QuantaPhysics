@@ -16,7 +16,6 @@ namespace QuantaRenderer::Demos
 		RigidJoints();
 
 		void SubmitDemo(RenderList& list) override;
-		void DrawDemoDebug() override;
 		void DrawDescription() override;
 		void DrawDemoGUI() override;
 
@@ -54,8 +53,6 @@ namespace QuantaRenderer::Demos
 
 		int droppedBoxes = 0;
 		int droppedRagdolls = 0;
-
-		bool showJoints = true;
 
 		// ---- Scene building ----
 

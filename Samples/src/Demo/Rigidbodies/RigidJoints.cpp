@@ -77,7 +77,6 @@ namespace QuantaRenderer::Demos
 		const Color kConcreteColor = { 150, 150, 145, 255 };
 		const Color kPlankColor = { 150, 105, 60, 255 };
 		const Color kDropBoxColor = { 200, 70, 60, 255 };
-		const Color kGrabbedColor = { 120, 210, 120, 255 };
 		const Color kRagdollColors[] =
 		{
 			{ 230, 190, 150, 255 }, { 120, 170, 220, 255 }, { 220, 120, 120, 255 }, { 140, 200, 120, 255 }, { 220, 200, 100, 255 },
@@ -395,67 +394,11 @@ namespace QuantaRenderer::Demos
 
 		for (const Body& body : bodies)
 		{
-			SubmitRigidbodyColliderShapes(list, body.handle, IsGrabbed(body.handle) ? kGrabbedColor : body.color);
+			SubmitRigidbodyColliderShapes(list, body.handle, body.color);
 		}
 
 		for (const Label& label : labels)
 			SubmitLabel(list, label.position, label.text, WHITE);
-	}
-
-	void RigidJoints::DrawDemoDebug()
-	{
-		auto worldAnchor = [&](Quanta::RigidbodyHandle body, const qm::Vector3& anchor)
-			{
-				return body.IsValid() ? physicsWorld.GetRigidbodyRef(body).GetPose().LocalToWorld(anchor) : anchor;
-			};
-
-		if (showJoints)
-		{
-			for (const JointVisual& joint : jointVisuals)
-			{
-				const qm::Vector3 a = worldAnchor(joint.bodyA, joint.anchorA);
-				const qm::Vector3 b = worldAnchor(joint.bodyB, joint.anchorB);
-
-				// Distance joints: a line between the anchors. Welds and ball joints: a dot where the anchors meet (a red gap means stretching).
-				switch (joint.kind)
-				{
-				case JointKind::Distance:
-					DrawLine3D(ToRaylib(a), ToRaylib(b), YELLOW);
-					DrawSphere(ToRaylib(a), 0.03f, YELLOW);
-					DrawSphere(ToRaylib(b), 0.03f, YELLOW);
-					break;
-				case JointKind::Fixed:
-					DrawSphere(ToRaylib(a), 0.05f, SKYBLUE);
-					DrawLine3D(ToRaylib(a), ToRaylib(b), RED);
-					break;
-				case JointKind::Ball:
-					DrawSphereWires(ToRaylib(a), 0.06f, 6, 8, MAGENTA);
-					DrawLine3D(ToRaylib(a), ToRaylib(b), RED);
-					break;
-				case JointKind::Hinge:
-				{
-					// The hinge axis through the anchor.
-					const qm::Vector3 axis = (physicsWorld.GetRigidbodyRef(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
-					DrawLine3D(ToRaylib(a - 0.3f * axis), ToRaylib(a + 0.3f * axis), ORANGE);
-					DrawSphere(ToRaylib(a), 0.03f, ORANGE);
-					DrawLine3D(ToRaylib(a), ToRaylib(b), RED);
-					break;
-				}
-				case JointKind::Slider:
-				{
-					// The slide axis through the holder's anchor, and both anchors: they may be apart, but only along the axis.
-					const qm::Vector3 axis = (physicsWorld.GetRigidbodyRef(joint.bodyA).GetPose().rotation * joint.frameA).Rotate(qm::Vector3(1.0f, 0.0f, 0.0f));
-					DrawLine3D(ToRaylib(b - 1.0f * axis), ToRaylib(b + 1.0f * axis), SKYBLUE);
-					DrawSphere(ToRaylib(a), 0.04f, SKYBLUE);
-					DrawSphere(ToRaylib(b), 0.04f, BLUE);
-					break;
-				}
-				}
-
-				if (!joint.bodyB.IsValid())
-					DrawCubeWires(ToRaylib(b), 0.15f, 0.15f, 0.15f, DARKGRAY);   // the world anchor
-			}
-		}
 	}
 
 	void RigidJoints::DrawDescription()
@@ -483,9 +426,5 @@ namespace QuantaRenderer::Demos
 			DropRagdoll(droppedRagdolls, kRagdollFirstHeight + kRagdollCount * kRagdollSpacing + 1.0f);
 		ImGui::SameLine();
 		ImGui::Text("%d ragdolls", droppedRagdolls);
-
-		ImGui::SeparatorText("Visualization");
-		ImGui::Checkbox("Show joints", &showJoints);
-		ImGui::TextDisabled("Yellow: distance joints. Blue dot: a weld. Magenta: a ball joint. Orange: a hinge axis. Light blue: a slider axis. A red line means a joint is stretching.");
 	}
 }
