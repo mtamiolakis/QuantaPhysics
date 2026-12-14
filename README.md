@@ -7,6 +7,8 @@
 
 <p align="center">
   <a href="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://mtamiolakis.github.io/QuantaPhysics"><img alt="Docs" src="https://github.com/mtamiolakis/QuantaPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
+  <a href="https://cla-assistant.io/mtamiolakis/QuantaPhysics"><img alt="CLA assistant" src="https://cla-assistant.io/readme/badge/mtamiolakis/QuantaPhysics"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
