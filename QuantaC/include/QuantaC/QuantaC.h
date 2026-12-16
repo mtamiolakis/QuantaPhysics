@@ -9,3 +9,7 @@
 #include <QuantaC/qphMath.h>
 #include <QuantaC/qphHandles.h>
 #include <QuantaC/qphWorld.h>
+#include <QuantaC/qphShapes.h>
+#include <QuantaC/qphSurfaceMaterials.h>
+#include <QuantaC/qphColliders.h>
+#include <QuantaC/qphQueries.h>
