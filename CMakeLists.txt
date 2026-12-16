@@ -34,6 +34,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(QUANTA_BUILD_SAMPLES "Build the demo app (needs raylib)" ${PROJECT_IS_TOP_LEVEL})
 option(QUANTA_BUILD_TESTS   "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(QUANTA_BUILD_C_API   "Build the C API (QuantaC shared library)" ${PROJECT_IS_TOP_LEVEL})
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
@@ -46,6 +47,10 @@ set_property(CACHE QUANTA_SIMD PROPERTY STRINGS scalar sse4 avx2 avx512)
 option(QUANTA_BUILD_SHARED "Build Quanta as a shared library" ${BUILD_SHARED_LIBS})
 
 add_subdirectory(Quanta)
+
+if(QUANTA_BUILD_C_API)
+    add_subdirectory(QuantaC)
+endif()
 
 if(QUANTA_BUILD_TESTS)
     enable_testing()
