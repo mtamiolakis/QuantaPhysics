@@ -68,6 +68,15 @@ QPH_CHECK_FIELD(qphSurfaceMaterialDescription, Quanta::SurfaceMaterialDescriptio
 static_assert(sizeof(Quanta::CombineMode) == sizeof(uint8_t), "CombineMode must stay 1 byte");
 static_assert((int)Quanta::CombineMode::Maximum == qphCombineMode_Maximum, "qphCombineMode must match CombineMode");
 
+static_assert(sizeof(qphMotionLocks) == sizeof(Quanta::MotionLocks), "qphMotionLocks must match MotionLocks");
+QPH_CHECK_FIELD(qphMotionLocks, Quanta::MotionLocks, linearX);
+QPH_CHECK_FIELD(qphMotionLocks, Quanta::MotionLocks, angularZ);
+static_assert(sizeof(qphInertiaTensor) == sizeof(Quanta::InertiaTensor), "qphInertiaTensor must match InertiaTensor");
+QPH_CHECK_FIELD(qphInertiaTensor, Quanta::InertiaTensor, inertiaTensor);
+QPH_CHECK_FIELD(qphInertiaTensor, Quanta::InertiaTensor, inertiaTensorRotation);
+static_assert(sizeof(Quanta::CollisionDetectionMode) == sizeof(uint8_t), "CollisionDetectionMode must stay 1 byte");
+static_assert((int)Quanta::CollisionDetectionMode::Speculative == qphCollisionDetectionMode_Speculative, "qphCollisionDetectionMode must match CollisionDetectionMode");
+
 /** Copies the bits of one type into another of the same size: handles, whose C++ value may be private. */
 template<typename To, typename From>
 inline To BitCast(const From& from)
@@ -89,7 +98,10 @@ inline const qphWorldOptions& ToC(const Quanta::PhysicsWorldOptions& options) { 
 // Math
 inline const Quanta::Math::Vector3& ToCpp(const qphVec3& v) { return reinterpret_cast<const Quanta::Math::Vector3&>(v); }
 inline const qphVec3& ToC(const Quanta::Math::Vector3& v) { return reinterpret_cast<const qphVec3&>(v); }
+inline const Quanta::Math::Quaternion& ToCpp(const qphQuat& q) { return reinterpret_cast<const Quanta::Math::Quaternion&>(q); }
+inline const qphQuat& ToC(const Quanta::Math::Quaternion& q) { return reinterpret_cast<const qphQuat&>(q); }
 inline const Quanta::Math::Pose& ToCpp(const qphPose& p) { return reinterpret_cast<const Quanta::Math::Pose&>(p); }
+inline const qphPose& ToC(const Quanta::Math::Pose& p) { return reinterpret_cast<const qphPose&>(p); }
 
 // Builds the ray with its constructor, which normalizes the direction.
 inline Quanta::Math::Ray ToCpp(const qphRay& r) { return Quanta::Math::Ray(ToCpp(r.origin), ToCpp(r.direction), r.distance); }
@@ -101,6 +113,8 @@ inline Quanta::ColliderHandle ToCpp(qphColliderHandle h) { return BitCast<Quanta
 inline qphColliderHandle ToC(Quanta::ColliderHandle h) { return BitCast<qphColliderHandle>(h); }
 inline Quanta::SurfaceMaterialHandle ToCpp(qphSurfaceMaterialHandle h) { return BitCast<Quanta::SurfaceMaterialHandle>(h); }
 inline qphSurfaceMaterialHandle ToC(Quanta::SurfaceMaterialHandle h) { return BitCast<qphSurfaceMaterialHandle>(h); }
+inline Quanta::RigidbodyHandle ToCpp(qphRigidbodyHandle h) { return BitCast<Quanta::RigidbodyHandle>(h); }
+inline qphRigidbodyHandle ToC(Quanta::RigidbodyHandle h) { return BitCast<qphRigidbodyHandle>(h); }
 
 // Shapes
 inline const Quanta::BoxDescription& ToCpp(const qphBoxDescription& d) { return reinterpret_cast<const Quanta::BoxDescription&>(d); }
@@ -111,13 +125,43 @@ inline const Quanta::CapsuleDescription& ToCpp(const qphCapsuleDescription& d) {
 inline const Quanta::SurfaceMaterialDescription& ToCpp(const qphSurfaceMaterialDescription& d) { return reinterpret_cast<const Quanta::SurfaceMaterialDescription&>(d); }
 inline const qphSurfaceMaterialDescription& ToC(const Quanta::SurfaceMaterialDescription& d) { return reinterpret_cast<const qphSurfaceMaterialDescription&>(d); }
 
+// Rigidbodies
+inline const Quanta::MotionLocks& ToCpp(const qphMotionLocks& l) { return reinterpret_cast<const Quanta::MotionLocks&>(l); }
+inline const qphMotionLocks& ToC(const Quanta::MotionLocks& l) { return reinterpret_cast<const qphMotionLocks&>(l); }
+inline const qphInertiaTensor& ToC(const Quanta::InertiaTensor& t) { return reinterpret_cast<const qphInertiaTensor&>(t); }
+
+// The C++ description keeps some fields private, so it's built through its setters.
+inline Quanta::RigidbodyDescription ToCpp(const qphRigidbodyDescription& d)
+{
+	Quanta::RigidbodyDescription desc;
+	desc.SetMass(d.mass);
+	desc.SetKinematic(d.isKinematic);
+	if (!d.automaticCenterOfMass)
+		desc.SetCenterOfMass(ToCpp(d.centerOfMass));
+	if (!d.automaticInertiaTensor)
+		desc.SetInertiaTensor(ToCpp(d.inertia.inertiaTensor), ToCpp(d.inertia.inertiaTensorRotation));
+	desc.SetCollisionDetectionMode((Quanta::CollisionDetectionMode)d.collisionDetectionMode);
+
+	desc.linearVelocity = ToCpp(d.linearVelocity);
+	desc.angularVelocity = ToCpp(d.angularVelocity);
+	desc.linearDamping = d.linearDamping;
+	desc.angularDamping = d.angularDamping;
+	desc.gravityScale = d.gravityScale;
+	desc.motionLocks = ToCpp(d.motionLocks);
+	desc.sleepVelocityThreshold = d.sleepVelocityThreshold;
+	desc.sleepTime = d.sleepTime;
+	return desc;
+}
+
 // Colliders
 inline Quanta::LayerMask ToCpp(qphLayerMask m) { return BitCast<Quanta::LayerMask>(m); }
 
 // The C++ collider description keeps its fields private, so it's built through its constructor.
 inline Quanta::ColliderDescription ToCpp(const qphColliderDescription& d)
 {
-	Quanta::ColliderDescription desc(ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger);
+	Quanta::ColliderDescription desc = d.rigidbody.value != QPH_INVALID_HANDLE
+		? Quanta::ColliderDescription(ToCpp(d.rigidbody), ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger)
+		: Quanta::ColliderDescription(ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger);
 	desc.SetContactEventsEnabled(d.enableContactEvents);
 	return desc;
 }

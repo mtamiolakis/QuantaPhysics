@@ -11,5 +11,6 @@
 #include <QuantaC/qphWorld.h>
 #include <QuantaC/qphShapes.h>
 #include <QuantaC/qphSurfaceMaterials.h>
+#include <QuantaC/qphRigidbodies.h>
 #include <QuantaC/qphColliders.h>
 #include <QuantaC/qphQueries.h>

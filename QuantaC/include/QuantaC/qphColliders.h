@@ -13,6 +13,7 @@ typedef struct qphLayerMask { uint32_t value; } qphLayerMask;
 /** @brief The settings a collider is created with. Start from qphDefaultColliderDescription(). */
 typedef struct qphColliderDescription
 {
+	qphRigidbodyHandle rigidbody;				///< The rigidbody the collider is attached to. Invalid (QPH_INVALID_HANDLE) for a static collider.
 	qphShapeHandle shape;						///< The collider's shape.
 	qphPose pose;								///< Where the collider is: in world space for a static collider, relative to its owner otherwise.
 	qphSurfaceMaterialHandle surfaceMaterial;	///< The surface material. 0 is the default material.
@@ -21,7 +22,7 @@ typedef struct qphColliderDescription
 	bool enableContactEvents;					///< If true, its contacts report begin and end events.
 } qphColliderDescription;
 
-/** @brief Gets a description with no shape, an identity pose, the default material, layer 0, solid and without contact events. */
+/** @brief Gets a static description with no shape, an identity pose, the default material, layer 0, solid and without contact events. */
 QPH_API qphColliderDescription qphDefaultColliderDescription(void);
 
 /** @brief Adds a collider. Without an owner it's static, fixed in the world. */

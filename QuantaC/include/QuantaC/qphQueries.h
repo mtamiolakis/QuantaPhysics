@@ -25,6 +25,6 @@ typedef struct qphRaycastResult
  * @param outHit The nearest hit. Only written if there is one.
  * @return true if the ray hit a collider.
  */
-QPH_API bool qphWorld_Raycast(qphWorld* world, const qphRay* ray, qphLayerMask layerMask, bool hitTriggers, qphRaycastResult* outHit);
+QPH_API bool qphWorld_Raycast(qphWorld* world, qphRay ray, qphLayerMask layerMask, bool hitTriggers, qphRaycastResult* outHit);
 
 QPH_EXTERN_C_END

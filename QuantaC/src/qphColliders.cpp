@@ -3,6 +3,7 @@
 qphColliderDescription qphDefaultColliderDescription(void)
 {
 	qphColliderDescription desc = {};
+	desc.rigidbody.value = QPH_INVALID_HANDLE;
 	desc.pose.rotation.w = 1.0f;
 	return desc;
 }
