@@ -230,4 +230,19 @@ QPH_API float qphRigidbody_GetSleepTime(const qphWorld* world, qphRigidbodyHandl
 /** @brief Sets how long, in seconds, the body must stay below the sleep speed to become a sleep candidate. Wakes it. */
 QPH_API void qphRigidbody_SetSleepTime(qphWorld* world, qphRigidbodyHandle body, float sleepTime);
 
+// ---- Bulk ----
+
+/** @brief A read-only list of rigidbody handles owned by the world. Same layout as Quanta::Collections::Span<RigidbodyHandle>. */
+typedef struct qphRigidbodyHandleSpan
+{
+	const qphRigidbodyHandle* data;	///< The first handle.
+	int32_t count;					///< The number of handles.
+} qphRigidbodyHandleSpan;
+
+/** @brief Gets the awake rigidbodies. Valid until the next step, or until a rigidbody is added, removed, put to sleep or woken. */
+QPH_API qphRigidbodyHandleSpan qphWorld_GetActiveRigidbodies(const qphWorld* world);
+
+/** @brief Gets the poses of the bodies' origins, in world space. */
+QPH_API void qphWorld_GetRigidbodyPoses(const qphWorld* world, const qphRigidbodyHandle* bodies, int32_t count, qphPose* outPoses);
+
 QPH_EXTERN_C_END

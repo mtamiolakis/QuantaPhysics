@@ -76,6 +76,9 @@ QPH_CHECK_FIELD(qphInertiaTensor, Quanta::InertiaTensor, inertiaTensor);
 QPH_CHECK_FIELD(qphInertiaTensor, Quanta::InertiaTensor, inertiaTensorRotation);
 static_assert(sizeof(Quanta::CollisionDetectionMode) == sizeof(uint8_t), "CollisionDetectionMode must stay 1 byte");
 static_assert((int)Quanta::CollisionDetectionMode::Speculative == qphCollisionDetectionMode_Speculative, "qphCollisionDetectionMode must match CollisionDetectionMode");
+static_assert(sizeof(qphRigidbodyHandleSpan) == sizeof(Quanta::Collections::Span<Quanta::RigidbodyHandle>), "qphRigidbodyHandleSpan must match Span<RigidbodyHandle>");
+QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, data);
+QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, count);
 
 /** Copies the bits of one type into another of the same size: handles, whose C++ value may be private. */
 template<typename To, typename From>
@@ -129,6 +132,7 @@ inline const qphSurfaceMaterialDescription& ToC(const Quanta::SurfaceMaterialDes
 inline const Quanta::MotionLocks& ToCpp(const qphMotionLocks& l) { return reinterpret_cast<const Quanta::MotionLocks&>(l); }
 inline const qphMotionLocks& ToC(const Quanta::MotionLocks& l) { return reinterpret_cast<const qphMotionLocks&>(l); }
 inline const qphInertiaTensor& ToC(const Quanta::InertiaTensor& t) { return reinterpret_cast<const qphInertiaTensor&>(t); }
+inline qphRigidbodyHandleSpan ToC(Quanta::Collections::Span<Quanta::RigidbodyHandle> s) { return BitCast<qphRigidbodyHandleSpan>(s); }
 
 // The C++ description keeps some fields private, so it's built through its setters.
 inline Quanta::RigidbodyDescription ToCpp(const qphRigidbodyDescription& d)

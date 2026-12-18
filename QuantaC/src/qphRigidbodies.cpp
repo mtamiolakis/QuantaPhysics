@@ -91,3 +91,11 @@ float qphRigidbody_GetSleepVelocityThreshold(const qphWorld* world, qphRigidbody
 void qphRigidbody_SetSleepVelocityThreshold(qphWorld* world, qphRigidbodyHandle body, float threshold) { Ref(world, body).SetSleepVelocityThreshold(threshold); }
 float qphRigidbody_GetSleepTime(const qphWorld* world, qphRigidbodyHandle body) { return Ref(world, body).GetSleepTime(); }
 void qphRigidbody_SetSleepTime(qphWorld* world, qphRigidbodyHandle body, float sleepTime) { Ref(world, body).SetSleepTime(sleepTime); }
+
+qphRigidbodyHandleSpan qphWorld_GetActiveRigidbodies(const qphWorld* world) { return ToC(ToCpp(world)->GetActiveRigidbodies()); }
+
+void qphWorld_GetRigidbodyPoses(const qphWorld* world, const qphRigidbodyHandle* bodies, int32_t count, qphPose* outPoses)
+{
+	for (int32_t i = 0; i < count; i++)
+		outPoses[i] = ToC(Ref(world, bodies[i]).GetPose());
+}
