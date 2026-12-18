@@ -6,28 +6,7 @@ namespace
 	Quanta::RigidbodyRef Ref(const qphWorld* world, qphRigidbodyHandle body) { return const_cast<Quanta::PhysicsWorld*>(ToCpp(world))->GetRigidbodyRef(ToCpp(body)); }
 }
 
-qphRigidbodyDescription qphDefaultRigidbodyDescription(void)
-{
-	const Quanta::RigidbodyDescription cpp;
-
-	qphRigidbodyDescription desc = {};
-	desc.mass = cpp.GetMass();
-	desc.isKinematic = cpp.IsKinematic();
-	desc.automaticCenterOfMass = cpp.HasAutomaticCenterOfMass();
-	desc.centerOfMass = ToC(cpp.GetCenterOfMass());
-	desc.automaticInertiaTensor = cpp.HasAutomaticInertiaTensor();
-	desc.inertia = ToC(cpp.GetInertiaTensor());
-	desc.collisionDetectionMode = (uint8_t)cpp.GetCollisionDetectionMode();
-	desc.linearVelocity = ToC(cpp.linearVelocity);
-	desc.angularVelocity = ToC(cpp.angularVelocity);
-	desc.linearDamping = cpp.linearDamping;
-	desc.angularDamping = cpp.angularDamping;
-	desc.gravityScale = cpp.gravityScale;
-	desc.motionLocks = ToC(cpp.motionLocks);
-	desc.sleepVelocityThreshold = cpp.sleepVelocityThreshold;
-	desc.sleepTime = cpp.sleepTime;
-	return desc;
-}
+qphRigidbodyDescription qphDefaultRigidbodyDescription(void) { return ToC(Quanta::RigidbodyDescription()); }
 
 qphRigidbodyHandle qphWorld_AddRigidbody(qphWorld* world, const qphRigidbodyDescription* desc, qphPose spawnPose) { return ToC(ToCpp(world)->AddRigidbody(ToCpp(*desc), ToCpp(spawnPose))); }
 void qphWorld_RemoveRigidbody(qphWorld* world, qphRigidbodyHandle body) { ToCpp(world)->RemoveRigidbody(ToCpp(body)); }

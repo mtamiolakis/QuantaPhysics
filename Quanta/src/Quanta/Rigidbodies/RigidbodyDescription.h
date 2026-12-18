@@ -23,6 +23,7 @@ namespace Quanta
 		friend class RigidbodyCollection;
 		friend struct RigidbodySet;
 		friend class PhysicsWorld;    // Input checks
+		friend struct RigidbodyDescriptionLayout;	// The C API's layout checks
 
 	private:
 		float mass = 1.0f;

@@ -80,9 +80,29 @@ static_assert(sizeof(qphRigidbodyHandleSpan) == sizeof(Quanta::Collections::Span
 QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, data);
 QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, count);
 
-// The results keep some fields private, so they're checked from a friend.
+// These keep some fields private, so they're checked from a friend.
 namespace Quanta
 {
+	struct RigidbodyDescriptionLayout
+	{
+		static_assert(sizeof(qphRigidbodyDescription) == sizeof(RigidbodyDescription), "qphRigidbodyDescription must match RigidbodyDescription");
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, mass);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, isKinematic);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, automaticCenterOfMass);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, centerOfMass);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, automaticInertiaTensor);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, inertia);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, collisionDetectionMode);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, linearVelocity);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, angularVelocity);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, linearDamping);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, angularDamping);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, gravityScale);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, motionLocks);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, sleepVelocityThreshold);
+		QPH_CHECK_FIELD(qphRigidbodyDescription, RigidbodyDescription, sleepTime);
+	};
+
 	struct QueryResultLayout
 	{
 		static_assert(sizeof(OwnerHandle) == sizeof(uint32_t), "OwnerHandle must stay 4 bytes");
@@ -156,28 +176,8 @@ inline const qphMotionLocks& ToC(const Quanta::MotionLocks& l) { return reinterp
 inline const qphInertiaTensor& ToC(const Quanta::InertiaTensor& t) { return reinterpret_cast<const qphInertiaTensor&>(t); }
 inline qphRigidbodyHandleSpan ToC(Quanta::Collections::Span<Quanta::RigidbodyHandle> s) { return BitCast<qphRigidbodyHandleSpan>(s); }
 
-// The C++ description keeps some fields private, so it's built through its setters.
-inline Quanta::RigidbodyDescription ToCpp(const qphRigidbodyDescription& d)
-{
-	Quanta::RigidbodyDescription desc;
-	desc.SetMass(d.mass);
-	desc.SetKinematic(d.isKinematic);
-	if (!d.automaticCenterOfMass)
-		desc.SetCenterOfMass(ToCpp(d.centerOfMass));
-	if (!d.automaticInertiaTensor)
-		desc.SetInertiaTensor(ToCpp(d.inertia.inertiaTensor), ToCpp(d.inertia.inertiaTensorRotation));
-	desc.SetCollisionDetectionMode((Quanta::CollisionDetectionMode)d.collisionDetectionMode);
-
-	desc.linearVelocity = ToCpp(d.linearVelocity);
-	desc.angularVelocity = ToCpp(d.angularVelocity);
-	desc.linearDamping = d.linearDamping;
-	desc.angularDamping = d.angularDamping;
-	desc.gravityScale = d.gravityScale;
-	desc.motionLocks = ToCpp(d.motionLocks);
-	desc.sleepVelocityThreshold = d.sleepVelocityThreshold;
-	desc.sleepTime = d.sleepTime;
-	return desc;
-}
+inline const Quanta::RigidbodyDescription& ToCpp(const qphRigidbodyDescription& d) { return reinterpret_cast<const Quanta::RigidbodyDescription&>(d); }
+inline const qphRigidbodyDescription& ToC(const Quanta::RigidbodyDescription& d) { return reinterpret_cast<const qphRigidbodyDescription&>(d); }
 
 // Colliders
 inline Quanta::LayerMask ToCpp(qphLayerMask m) { return BitCast<Quanta::LayerMask>(m); }
