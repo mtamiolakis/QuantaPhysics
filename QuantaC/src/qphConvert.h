@@ -80,6 +80,28 @@ static_assert(sizeof(qphRigidbodyHandleSpan) == sizeof(Quanta::Collections::Span
 QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, data);
 QPH_CHECK_FIELD(qphRigidbodyHandleSpan, Quanta::Collections::Span<Quanta::RigidbodyHandle>, count);
 
+// The results keep some fields private, so they're checked from a friend.
+namespace Quanta
+{
+	struct QueryResultLayout
+	{
+		static_assert(sizeof(OwnerHandle) == sizeof(uint32_t), "OwnerHandle must stay 4 bytes");
+		static_assert(sizeof(ShapeFeature) == sizeof(uint8_t), "ShapeFeature must stay 1 byte");
+
+		static_assert(sizeof(qphRaycastResult) == sizeof(RaycastResult), "qphRaycastResult must match RaycastResult");
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, world);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, collider);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, owner);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, shape);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, feature);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, index);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, barycentric);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, distance);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, worldPosition);
+		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, worldNormal);
+	};
+}
+
 /** Copies the bits of one type into another of the same size: handles, whose C++ value may be private. */
 template<typename To, typename From>
 inline To BitCast(const From& from)
@@ -170,8 +192,5 @@ inline Quanta::ColliderDescription ToCpp(const qphColliderDescription& d)
 	return desc;
 }
 
-// Queries: the C++ result holds a world pointer and private fields, so it's read through its getters.
-inline qphRaycastResult ToC(const Quanta::RaycastResult& hit)
-{
-	return { ToC(hit.GetCollider()), ToC(hit.GetShape()), hit.distance, ToC(hit.worldPosition), ToC(hit.worldNormal) };
-}
+// Queries
+inline Quanta::RaycastResult* ToCpp(qphRaycastResult* r) { return reinterpret_cast<Quanta::RaycastResult*>(r); }

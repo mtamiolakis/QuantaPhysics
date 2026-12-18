@@ -11,15 +11,12 @@ qphRigidbodyDescription qphDefaultRigidbodyDescription(void)
 	const Quanta::RigidbodyDescription cpp;
 
 	qphRigidbodyDescription desc = {};
-
-	// The C++ description keeps these private, so these are its defaults.
-	desc.mass = 1.0f;
-	desc.isKinematic = false;
-	desc.automaticCenterOfMass = true;
-	desc.automaticInertiaTensor = true;
-	desc.inertia.inertiaTensor = { 1.0f, 1.0f, 1.0f };
-	desc.inertia.inertiaTensorRotation.w = 1.0f;
-
+	desc.mass = cpp.GetMass();
+	desc.isKinematic = cpp.IsKinematic();
+	desc.automaticCenterOfMass = cpp.HasAutomaticCenterOfMass();
+	desc.centerOfMass = ToC(cpp.GetCenterOfMass());
+	desc.automaticInertiaTensor = cpp.HasAutomaticInertiaTensor();
+	desc.inertia = ToC(cpp.GetInertiaTensor());
 	desc.collisionDetectionMode = (uint8_t)cpp.GetCollisionDetectionMode();
 	desc.linearVelocity = ToC(cpp.linearVelocity);
 	desc.angularVelocity = ToC(cpp.angularVelocity);

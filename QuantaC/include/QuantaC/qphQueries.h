@@ -11,8 +11,13 @@ QPH_EXTERN_C_BEGIN
 /** @brief A raycast hit. */
 typedef struct qphRaycastResult
 {
+	const void* world;			///< Internal: the world the query ran in.
 	qphColliderHandle collider;	///< The collider that was hit.
+	uint32_t owner;				///< Internal: what the collider is attached to.
 	qphShapeHandle shape;		///< The hit collider's shape.
+	uint8_t feature;			///< Internal: which kind of part was hit.
+	int32_t index;				///< Internal: the triangle, particle or segment that was hit.
+	qphVec3 barycentric;		///< Internal: the hit element's corner weights.
 	float distance;				///< How far along the ray the hit is.
 	qphVec3 worldPosition;		///< The hit point on the collider's surface, in world space.
 	qphVec3 worldNormal;		///< The surface normal at the hit, pointing out of the collider, in world space.
