@@ -564,7 +564,7 @@ namespace QuantaRenderer::UI
 			body.SetCollisionDetectionMode((CollisionDetectionMode)detectionMode);
 
 		// Center of mass: relative to the body's origin. Editing it makes it custom.
-		bool automaticCenter = body.IsAutomaticCenterOfMass();
+		bool automaticCenter = body.HasAutomaticCenterOfMass();
 		if (ImGui::Checkbox("Automatic center of mass", &automaticCenter))
 			body.SetAutomaticCenterOfMass(automaticCenter);
 		ImGui::SetItemTooltip("On: follows the colliders. Off: kept where it is (or where you set it).");
@@ -579,7 +579,7 @@ namespace QuantaRenderer::UI
 		Row("World center", "%.3f %.3f %.3f", worldCenter.x, worldCenter.y, worldCenter.z);
 
 		// Inertia: about the center of mass, the mass included. Editing it makes it custom.
-		bool automaticInertia = body.IsAutomaticInertiaTensor();
+		bool automaticInertia = body.HasAutomaticInertiaTensor();
 		if (ImGui::Checkbox("Automatic inertia tensor", &automaticInertia))
 			body.SetAutomaticInertiaTensor(automaticInertia);
 		ImGui::SetItemTooltip("On: follows the colliders and the mass. Off: kept as it is (or as you set it).");

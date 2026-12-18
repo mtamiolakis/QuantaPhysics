@@ -101,7 +101,7 @@ namespace Quanta
 		Math::Vector3 GetWorldCenterOfMass() const;
 
 		/** @brief Returns whether the center of mass is computed from the colliders. */
-		bool IsAutomaticCenterOfMass() const;
+		bool HasAutomaticCenterOfMass() const;
 
 		/**
 		 * @brief Turns the automatic center of mass on or off.
@@ -128,7 +128,7 @@ namespace Quanta
 		InertiaTensor GetInertiaTensor() const;
 
 		/** @brief Returns whether the inertia is computed from the colliders and the mass. */
-		bool IsAutomaticInertiaTensor() const;
+		bool HasAutomaticInertiaTensor() const;
 
 		/**
 		 * @brief Turns the automatic inertia on or off.

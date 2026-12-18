@@ -170,7 +170,7 @@ namespace Quanta
 		return physicsWorld->rigidbodies.GetInternalState(handle).position;
 	}
 
-	bool RigidbodyRef::IsAutomaticCenterOfMass() const
+	bool RigidbodyRef::HasAutomaticCenterOfMass() const
 	{
 		if (!IsValid())
 			return false;
@@ -235,7 +235,7 @@ namespace Quanta
 		return { moments, physicsWorld->rigidbodies.GetInternalLocalMassPose(handle).rotation };
 	}
 
-	bool RigidbodyRef::IsAutomaticInertiaTensor() const
+	bool RigidbodyRef::HasAutomaticInertiaTensor() const
 	{
 		if (!IsValid())
 			return false;

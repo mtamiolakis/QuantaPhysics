@@ -86,6 +86,12 @@ namespace Quanta
 			isKinematic = kinematic;
 		}
 
+		/** @brief Returns whether the body is kinematic. */
+		bool IsKinematic() const
+		{
+			return isKinematic;
+		}
+
 		/**
 		 * @brief Sets the body's mass.
 		 * @param mass The mass. Must be positive.
@@ -95,10 +101,20 @@ namespace Quanta
 			this->mass = mass;
 		}
 
-		/** @brief Computes the center of mass from the colliders (the default). Undoes SetCenterOfMass. */
-		void SetAutomaticCenterOfMass()
+		/** @brief Gets the body's mass. */
+		float GetMass() const
 		{
-			automaticCenterOfMass = true;
+			return mass;
+		}
+
+		/**
+		 * @brief Turns the automatic center of mass on or off. On by default.
+		 * @param enabled `true` to compute it from the colliders, undoing SetCenterOfMass.
+		 *                `false` to use the center given to SetCenterOfMass, or the body's origin if none was.
+		 */
+		void SetAutomaticCenterOfMass(bool enabled = true)
+		{
+			automaticCenterOfMass = enabled;
 		}
 
 		/**
@@ -111,10 +127,26 @@ namespace Quanta
 			this->centerOfMass = centerOfMass;
 		}
 
-		/** @brief Computes the inertia from the colliders and the mass (the default). Undoes SetInertiaTensor. */
-		void SetAutomaticInertiaTensor()
+		/** @brief Returns whether the center of mass is computed from the colliders. */
+		bool HasAutomaticCenterOfMass() const
 		{
-			automaticInertiaTensor = true;
+			return automaticCenterOfMass;
+		}
+
+		/** @brief Gets the fixed center of mass, relative to the body's origin. Unused while it's automatic. */
+		Math::Vector3 GetCenterOfMass() const
+		{
+			return centerOfMass;
+		}
+
+		/**
+		 * @brief Turns the automatic inertia on or off. On by default.
+		 * @param enabled `true` to compute it from the colliders and the mass, undoing SetInertiaTensor.
+		 *                `false` to use the inertia given to SetInertiaTensor, or (1, 1, 1) if none was.
+		 */
+		void SetAutomaticInertiaTensor(bool enabled = true)
+		{
+			automaticInertiaTensor = enabled;
 		}
 
 		/**
@@ -128,6 +160,18 @@ namespace Quanta
 			this->inertia = { inertiaTensor, inertiaTensorRotation };
 
 			automaticInertiaTensor = false;
+		}
+
+		/** @brief Returns whether the inertia is computed from the colliders and the mass. */
+		bool HasAutomaticInertiaTensor() const
+		{
+			return automaticInertiaTensor;
+		}
+
+		/** @brief Gets the fixed inertia. Unused while it's automatic. */
+		InertiaTensor GetInertiaTensor() const
+		{
+			return inertia;
 		}
 
 		/**

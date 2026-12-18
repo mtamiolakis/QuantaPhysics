@@ -97,7 +97,7 @@ QPH_API qphVec3 qphRigidbody_GetCenterOfMass(const qphWorld* world, qphRigidbody
 QPH_API qphVec3 qphRigidbody_GetWorldCenterOfMass(const qphWorld* world, qphRigidbodyHandle body);
 
 /** @brief Returns whether the center of mass is computed from the colliders. */
-QPH_API bool qphRigidbody_IsAutomaticCenterOfMass(const qphWorld* world, qphRigidbodyHandle body);
+QPH_API bool qphRigidbody_HasAutomaticCenterOfMass(const qphWorld* world, qphRigidbodyHandle body);
 
 /** @brief Turns the automatic center of mass on, or off to keep the current one as custom. */
 QPH_API void qphRigidbody_SetAutomaticCenterOfMass(qphWorld* world, qphRigidbodyHandle body, bool enabled);
@@ -109,7 +109,7 @@ QPH_API void qphRigidbody_SetCenterOfMass(qphWorld* world, qphRigidbodyHandle bo
 QPH_API qphInertiaTensor qphRigidbody_GetInertiaTensor(const qphWorld* world, qphRigidbodyHandle body);
 
 /** @brief Returns whether the inertia is computed from the colliders and the mass. */
-QPH_API bool qphRigidbody_IsAutomaticInertiaTensor(const qphWorld* world, qphRigidbodyHandle body);
+QPH_API bool qphRigidbody_HasAutomaticInertiaTensor(const qphWorld* world, qphRigidbodyHandle body);
 
 /** @brief Turns the automatic inertia on, or off to keep the current one as custom. */
 QPH_API void qphRigidbody_SetAutomaticInertiaTensor(qphWorld* world, qphRigidbodyHandle body, bool enabled);

@@ -45,11 +45,11 @@ float qphRigidbody_GetMass(const qphWorld* world, qphRigidbodyHandle body) { ret
 void qphRigidbody_SetMass(qphWorld* world, qphRigidbodyHandle body, float mass) { Ref(world, body).SetMass(mass); }
 qphVec3 qphRigidbody_GetCenterOfMass(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetCenterOfMass()); }
 qphVec3 qphRigidbody_GetWorldCenterOfMass(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetWorldCenterOfMass()); }
-bool qphRigidbody_IsAutomaticCenterOfMass(const qphWorld* world, qphRigidbodyHandle body) { return Ref(world, body).IsAutomaticCenterOfMass(); }
+bool qphRigidbody_HasAutomaticCenterOfMass(const qphWorld* world, qphRigidbodyHandle body) { return Ref(world, body).HasAutomaticCenterOfMass(); }
 void qphRigidbody_SetAutomaticCenterOfMass(qphWorld* world, qphRigidbodyHandle body, bool enabled) { Ref(world, body).SetAutomaticCenterOfMass(enabled); }
 void qphRigidbody_SetCenterOfMass(qphWorld* world, qphRigidbodyHandle body, qphVec3 centerOfMass) { Ref(world, body).SetCenterOfMass(ToCpp(centerOfMass)); }
 qphInertiaTensor qphRigidbody_GetInertiaTensor(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetInertiaTensor()); }
-bool qphRigidbody_IsAutomaticInertiaTensor(const qphWorld* world, qphRigidbodyHandle body) { return Ref(world, body).IsAutomaticInertiaTensor(); }
+bool qphRigidbody_HasAutomaticInertiaTensor(const qphWorld* world, qphRigidbodyHandle body) { return Ref(world, body).HasAutomaticInertiaTensor(); }
 void qphRigidbody_SetAutomaticInertiaTensor(qphWorld* world, qphRigidbodyHandle body, bool enabled) { Ref(world, body).SetAutomaticInertiaTensor(enabled); }
 void qphRigidbody_SetInertiaTensor(qphWorld* world, qphRigidbodyHandle body, qphVec3 moments, qphQuat rotation) { Ref(world, body).SetInertiaTensor(ToCpp(moments), ToCpp(rotation)); }
 
