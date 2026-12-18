@@ -129,7 +129,7 @@ namespace Quanta
 		friend class SoftbodyTrianglesShapeRef;
 		friend class ForceFieldRef;
 		friend class ForceFieldEvaluator;
-		friend struct QueryResult;
+		friend struct QueryHelpers;
 		friend int GetColliderElementSoftbodyParticles(const PhysicsWorld& world, ColliderHandle collider, ShapeFeature feature, int index, int outParticles[3]);
 		friend bool GetColliderElementTriangle(const PhysicsWorld& world, ColliderHandle collider, ShapeFeature feature, int index,
 			Math::Vector3& outA, Math::Vector3& outB, Math::Vector3& outC);

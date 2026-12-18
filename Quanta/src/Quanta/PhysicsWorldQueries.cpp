@@ -8,6 +8,20 @@
 
 namespace Quanta
 {
+	// The kind of part a query hits on a shape type. Convex shapes are hit as a whole.
+	static ShapeFeature FeatureOf(ShapeType type)
+	{
+		switch (type)
+		{
+		case ShapeType::TriangleMesh:
+		case ShapeType::HeightField:        return ShapeFeature::Triangle;
+		case ShapeType::SoftbodyParticles:  return ShapeFeature::SoftParticle;
+		case ShapeType::SoftbodySegments:   return ShapeFeature::SoftSegment;
+		case ShapeType::SoftbodyTriangles:  return ShapeFeature::SoftTriangle;
+		default:                            return ShapeFeature::Convex;
+		}
+	}
+
 	bool PhysicsWorld::RaycastCollider(const Math::Ray& r, const ColliderHandle colHandle, const Collider& col, RaycastResult& hit)
 	{
 		RayShapeHit shapeHit;
@@ -21,7 +35,7 @@ namespace Quanta
 		hit.distance = shapeHit.distance;
 		hit.worldPosition = shapeHit.worldPosition;
 		hit.worldNormal = shapeHit.worldNormal;
-		hit.feature = QueryResult::FeatureOf(col.shape.GetShapeType());
+		hit.feature = FeatureOf(col.shape.GetShapeType());
 		hit.index = shapeHit.index;
 		hit.barycentric = shapeHit.barycentric;
 
@@ -98,7 +112,7 @@ namespace Quanta
 				hit.worldNormal = shapeHit.normal;
 				hit.startedOverlapping = shapeHit.startedOverlapping;
 				hit.depth = shapeHit.depth;
-				hit.feature = QueryResult::FeatureOf(col.shape.GetShapeType());
+				hit.feature = FeatureOf(col.shape.GetShapeType());
 				hit.index = shapeHit.index;
 				hit.barycentric = shapeHit.barycentric;
 
