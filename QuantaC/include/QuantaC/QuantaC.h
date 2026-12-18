@@ -14,3 +14,5 @@
 #include <QuantaC/qphRigidbodies.h>
 #include <QuantaC/qphColliders.h>
 #include <QuantaC/qphQueries.h>
+#include <QuantaC/qphSoftbodies.h>
+#include <QuantaC/qphSoftbodyBuilders.h>
