@@ -13,9 +13,10 @@ typedef struct qphLayerMask { uint32_t value; } qphLayerMask;
 /** @brief The settings a collider is created with. Start from qphDefaultColliderDescription(). */
 typedef struct qphColliderDescription
 {
-	qphRigidbodyHandle rigidbody;				///< The rigidbody the collider is attached to. Invalid (QPH_INVALID_HANDLE) for a static collider.
+	qphRigidbodyHandle rigidbody;				///< The rigidbody the collider is attached to, or QPH_INVALID_HANDLE.
+	qphSoftbodyHandle softbody;					///< The softbody the collider is attached to, or QPH_INVALID_HANDLE. Set at most one of rigidbody and softbody: neither makes a static collider.
 	qphShapeHandle shape;						///< The collider's shape.
-	qphPose pose;								///< Where the collider is: in world space for a static collider, relative to its owner otherwise.
+	qphPose pose;								///< Where the collider is: in world space for a static collider, relative to its rigidbody otherwise. Ignored for a softbody.
 	qphSurfaceMaterialHandle surfaceMaterial;	///< The surface material. 0 is the default material.
 	int32_t layer;								///< The collision layer, from 0 to 31.
 	bool isTrigger;								///< If true, it reports trigger events instead of colliding.
@@ -33,5 +34,12 @@ QPH_API bool qphWorld_ColliderExists(const qphWorld* world, qphColliderHandle co
 
 /** @brief Removes the collider. Its shape isn't removed. */
 QPH_API void qphWorld_RemoveCollider(qphWorld* world, qphColliderHandle collider);
+
+/** @brief A read-only list of collider handles owned by the world. Same layout as Quanta::Collections::Span<ColliderHandle>. */
+typedef struct qphColliderHandleSpan
+{
+	const qphColliderHandle* data;	///< The first handle.
+	int32_t count;					///< The number of handles.
+} qphColliderHandleSpan;
 
 QPH_EXTERN_C_END

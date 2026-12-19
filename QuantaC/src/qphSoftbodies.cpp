@@ -13,6 +13,10 @@ namespace
 			std::memcpy(out, found.data(), sizeof(uint32_t) * (size_t)written);
 		return count;
 	}
+
+	// The C++ ref of a body. Getters take a const world in C; the ref only reads in them.
+	Quanta::SoftbodyRef Ref(const qphWorld* world, qphSoftbodyHandle body) { return const_cast<Quanta::PhysicsWorld*>(ToCpp(world))->GetSoftbodyRef(ToCpp(body)); }
+	Quanta::ParticleRef ParticleAt(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return Ref(world, body).GetParticleRef(particle); }
 }
 
 // Description
@@ -86,3 +90,65 @@ void qphWorld_RemoveSoftbody(qphWorld* world, qphSoftbodyHandle body) { ToCpp(wo
 bool qphWorld_SoftbodyExists(const qphWorld* world, qphSoftbodyHandle body) { return ToCpp(world)->SoftbodyExists(ToCpp(body)); }
 int32_t qphWorld_GetSoftbodyCount(const qphWorld* world) { return ToCpp(world)->GetSoftbodyCount(); }
 qphSoftbodyHandleSpan qphWorld_GetActiveSoftbodies(const qphWorld* world) { return ToC(ToCpp(world)->GetActiveSoftbodies()); }
+
+// Softbody
+float qphSoftbody_GetDamping(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetDamping(); }
+void qphSoftbody_SetDamping(qphWorld* world, qphSoftbodyHandle body, float damping) { Ref(world, body).SetDamping(damping); }
+float qphSoftbody_GetGravityScale(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetGravityScale(); }
+void qphSoftbody_SetGravityScale(qphWorld* world, qphSoftbodyHandle body, float scale) { Ref(world, body).SetGravityScale(scale); }
+void qphSoftbody_StopMotion(qphWorld* world, qphSoftbodyHandle body) { Ref(world, body).StopMotion(); }
+void qphSoftbody_MovePinnedParticles(qphWorld* world, qphSoftbodyHandle body, qphPose transform, float dt) { Ref(world, body).MovePinnedParticles(ToCpp(transform), dt); }
+void qphSoftbody_MovePinnedParticleList(qphWorld* world, qphSoftbodyHandle body, const uint32_t* particles, int32_t count, qphPose transform, float dt) { Ref(world, body).MovePinnedParticles(SpanOf<uint32_t>(particles, count), ToCpp(transform), dt); }
+
+int32_t qphSoftbody_GetParticleCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetParticleCount(); }
+int32_t qphSoftbody_GetDistanceConstraintCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetDistanceConstraintCount(); }
+int32_t qphSoftbody_GetTetrahedronVolumeConstraintCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetTetrahedronVolumeConstraintCount(); }
+int32_t qphSoftbody_GetDihedralBendConstraintCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetDihedralBendConstraintCount(); }
+int32_t qphSoftbody_GetSegmentBendConstraintCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetSegmentBendConstraintCount(); }
+int32_t qphSoftbody_GetTetrahedronElasticityConstraintCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetTetrahedronElasticityConstraintCount(); }
+
+bool qphSoftbody_IsSleepCandidate(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).IsSleepCandidate(); }
+bool qphSoftbody_IsSleeping(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).IsSleeping(); }
+void qphSoftbody_WakeUp(qphWorld* world, qphSoftbodyHandle body) { Ref(world, body).WakeUp(); }
+float qphSoftbody_GetSleepVelocityThreshold(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetSleepVelocityThreshold(); }
+void qphSoftbody_SetSleepVelocityThreshold(qphWorld* world, qphSoftbodyHandle body, float threshold) { Ref(world, body).SetSleepVelocityThreshold(threshold); }
+float qphSoftbody_GetSleepTime(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetSleepTime(); }
+void qphSoftbody_SetSleepTime(qphWorld* world, qphSoftbodyHandle body, float time) { Ref(world, body).SetSleepTime(time); }
+
+int32_t qphSoftbody_GetMaterialCount(const qphWorld* world, qphSoftbodyHandle body) { return Ref(world, body).GetMaterialCount(); }
+qphSoftPhysicsMaterialDescription qphSoftbody_GetMaterial(const qphWorld* world, qphSoftbodyHandle body, int32_t index) { return ToC(Ref(world, body).GetMaterial(index)); }
+void qphSoftbody_SetMaterial(qphWorld* world, qphSoftbodyHandle body, int32_t index, const qphSoftPhysicsMaterialDescription* material) { Ref(world, body).SetMaterial(index, ToCpp(*material)); }
+
+void qphSoftbody_ApplyForce(qphWorld* world, qphSoftbodyHandle body, qphVec3 force, bool wake) { Ref(world, body).ApplyForce(ToCpp(force), wake); }
+qphVec3 qphSoftbody_GetAppliedForce(const qphWorld* world, qphSoftbodyHandle body) { return ToC(Ref(world, body).GetAppliedForce()); }
+void qphSoftbody_ApplyImpulse(qphWorld* world, qphSoftbodyHandle body, qphVec3 impulse, bool wake) { Ref(world, body).ApplyImpulse(ToCpp(impulse), wake); }
+
+int32_t qphSoftbody_QuerySphereParticles(const qphWorld* world, qphSoftbodyHandle body, const qphSphereDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity)
+{
+	return Ref(world, body).QueryParticles(ToCpp(*shape), ToCpp(pose), particleRadius, outParticles, capacity);
+}
+
+int32_t qphSoftbody_QueryBoxParticles(const qphWorld* world, qphSoftbodyHandle body, const qphBoxDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity)
+{
+	return Ref(world, body).QueryParticles(ToCpp(*shape), ToCpp(pose), particleRadius, outParticles, capacity);
+}
+
+int32_t qphSoftbody_QueryCapsuleParticles(const qphWorld* world, qphSoftbodyHandle body, const qphCapsuleDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity)
+{
+	return Ref(world, body).QueryParticles(ToCpp(*shape), ToCpp(pose), particleRadius, outParticles, capacity);
+}
+
+qphColliderHandleSpan qphSoftbody_GetAttachedColliders(const qphWorld* world, qphSoftbodyHandle body) { return ToC(Ref(world, body).GetAttachedColliders()); }
+
+// Particle
+bool qphParticle_IsPinned(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return ParticleAt(world, body, particle).IsPinned(); }
+void qphParticle_SetPinned(qphWorld* world, qphSoftbodyHandle body, int32_t particle, bool pinned) { ParticleAt(world, body, particle).SetPinned(pinned); }
+void qphParticle_MovePinned(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 target, float dt) { ParticleAt(world, body, particle).MovePinned(ToCpp(target), dt); }
+float qphParticle_GetMass(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return ParticleAt(world, body, particle).GetMass(); }
+void qphParticle_SetMass(qphWorld* world, qphSoftbodyHandle body, int32_t particle, float mass) { ParticleAt(world, body, particle).SetMass(mass); }
+qphVec3 qphParticle_GetPosition(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return ToC(ParticleAt(world, body, particle).GetPosition()); }
+void qphParticle_SetPosition(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 position) { ParticleAt(world, body, particle).SetPosition(ToCpp(position)); }
+qphVec3 qphParticle_GetVelocity(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return ToC(ParticleAt(world, body, particle).GetVelocity()); }
+void qphParticle_SetVelocity(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 velocity) { ParticleAt(world, body, particle).SetVelocity(ToCpp(velocity)); }
+void qphParticle_ApplyForce(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 force, bool wake) { ParticleAt(world, body, particle).ApplyForce(ToCpp(force), wake); }
+void qphParticle_ApplyImpulse(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 impulse, bool wake) { ParticleAt(world, body, particle).ApplyImpulse(ToCpp(impulse), wake); }

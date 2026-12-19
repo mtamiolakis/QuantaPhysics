@@ -94,6 +94,9 @@ QPH_CHECK_FIELD(qphFloatSpan, Quanta::Collections::Span<float>, count);
 static_assert(sizeof(qphSoftbodyHandleSpan) == sizeof(Quanta::Collections::Span<Quanta::SoftbodyHandle>), "qphSoftbodyHandleSpan must match SoftbodyHandle>");
 QPH_CHECK_FIELD(qphSoftbodyHandleSpan, Quanta::Collections::Span<Quanta::SoftbodyHandle>, data);
 QPH_CHECK_FIELD(qphSoftbodyHandleSpan, Quanta::Collections::Span<Quanta::SoftbodyHandle>, count);
+static_assert(sizeof(qphColliderHandleSpan) == sizeof(Quanta::Collections::Span<Quanta::ColliderHandle>), "qphColliderHandleSpan must match Span<ColliderHandle>");
+QPH_CHECK_FIELD(qphColliderHandleSpan, Quanta::Collections::Span<Quanta::ColliderHandle>, data);
+QPH_CHECK_FIELD(qphColliderHandleSpan, Quanta::Collections::Span<Quanta::ColliderHandle>, count);
 
 static_assert(sizeof(qphParticleDescription) == sizeof(Quanta::ParticleDescription), "qphParticleDescription must match ParticleDescription");
 QPH_CHECK_FIELD(qphParticleDescription, Quanta::ParticleDescription, position);
@@ -257,11 +260,35 @@ inline Quanta::LayerMask ToCpp(qphLayerMask m) { return BitCast<Quanta::LayerMas
 // The C++ collider description keeps its fields private, so it's built through its constructor.
 inline Quanta::ColliderDescription ToCpp(const qphColliderDescription& d)
 {
-	Quanta::ColliderDescription desc = d.rigidbody.value != QPH_INVALID_HANDLE
+	const bool rigid = d.rigidbody.value != QPH_INVALID_HANDLE;
+	const bool soft = d.softbody.value != QPH_INVALID_HANDLE;
+	QT_ASSERT(!(rigid && soft), "A collider can't be attached to both a rigidbody and a softbody");
+
+	Quanta::ColliderDescription desc = rigid
 		? Quanta::ColliderDescription(ToCpp(d.rigidbody), ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger)
-		: Quanta::ColliderDescription(ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger);
+		: soft
+			? Quanta::ColliderDescription(ToCpp(d.softbody), ToCpp(d.shape), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger)
+			: Quanta::ColliderDescription(ToCpp(d.shape), ToCpp(d.pose), ToCpp(d.surfaceMaterial), d.layer, d.isTrigger);
 	desc.SetContactEventsEnabled(d.enableContactEvents);
 	return desc;
+}
+
+// The C++ soft shape descriptions own their index vectors, so the C arrays are copied into them.
+inline std::vector<uint32_t> ToVector(qphUInt32Span s) { return std::vector<uint32_t>(s.data, s.data + s.count); }
+
+inline Quanta::SoftbodyParticlesShapeDescription ToCpp(const qphSoftbodyParticlesShapeDescription& d)
+{
+	return Quanta::SoftbodyParticlesShapeDescription(ToCpp(d.body), ToVector(d.particles), d.particleRadius, d.selfCollision);
+}
+
+inline Quanta::SoftbodySegmentsShapeDescription ToCpp(const qphSoftbodySegmentsShapeDescription& d)
+{
+	return Quanta::SoftbodySegmentsShapeDescription(ToCpp(d.body), ToVector(d.segments), d.contactRadius, d.selfCollision);
+}
+
+inline Quanta::SoftbodyTrianglesShapeDescription ToCpp(const qphSoftbodyTrianglesShapeDescription& d)
+{
+	return Quanta::SoftbodyTrianglesShapeDescription(ToCpp(d.body), ToVector(d.triangles), d.contactRadius, d.selfCollision, d.doubleSided);
 }
 
 // Queries
@@ -278,6 +305,7 @@ inline qphSoftbodyBuildOutput* ToC(Quanta::SoftbodyBuildOutput* o) { return rein
 inline const qphSoftPhysicsMaterialDescription& ToC(const Quanta::SoftPhysicsMaterialDescription& m) { return reinterpret_cast<const qphSoftPhysicsMaterialDescription&>(m); }
 inline const Quanta::SoftPhysicsMaterialDescription& ToCpp(const qphSoftPhysicsMaterialDescription& m) { return reinterpret_cast<const Quanta::SoftPhysicsMaterialDescription&>(m); }
 inline qphSoftbodyHandleSpan ToC(Quanta::Collections::Span<Quanta::SoftbodyHandle> s) { return BitCast<qphSoftbodyHandleSpan>(s); }
+inline qphColliderHandleSpan ToC(Quanta::Collections::Span<Quanta::ColliderHandle> s) { return BitCast<qphColliderHandleSpan>(s); }
 inline qphUInt32Span ToC(const std::vector<uint32_t>& v) { return { v.data(), (int32_t)v.size() }; }
 
 inline const Quanta::RopeOptions& ToCpp(const qphRopeOptions& o) { return reinterpret_cast<const Quanta::RopeOptions&>(o); }

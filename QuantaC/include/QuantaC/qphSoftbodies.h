@@ -4,6 +4,8 @@
 #include <QuantaC/qphMath.h>
 #include <QuantaC/qphHandles.h>
 #include <QuantaC/qphWorld.h>
+#include <QuantaC/qphShapes.h>
+#include <QuantaC/qphColliders.h>
 
 QPH_EXTERN_C_BEGIN
 
@@ -130,5 +132,110 @@ typedef struct qphSoftbodyHandleSpan
 
 /** @brief Gets the awake softbodies. Valid until the next step, or until a softbody is added, removed, put to sleep or woken. */
 QPH_API qphSoftbodyHandleSpan qphWorld_GetActiveSoftbodies(const qphWorld* world);
+
+// ---- Softbody ----
+
+/** @brief Gets how much the particles' velocity is damped. */
+QPH_API float qphSoftbody_GetDamping(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Sets how much the particles' velocity is damped. Can't be negative. */
+QPH_API void qphSoftbody_SetDamping(qphWorld* world, qphSoftbodyHandle body, float damping);
+
+/** @brief Gets the multiplier on the world's gravity. */
+QPH_API float qphSoftbody_GetGravityScale(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Sets the multiplier on the world's gravity. 0 turns gravity off. */
+QPH_API void qphSoftbody_SetGravityScale(qphWorld* world, qphSoftbodyHandle body, float scale);
+
+/** @brief Stops every particle. */
+QPH_API void qphSoftbody_StopMotion(qphWorld* world, qphSoftbodyHandle body);
+
+/** @brief Moves every pinned particle by a rigid transform, in world space, over the next step. To follow a pose, pass newPose * inverse(oldPose). */
+QPH_API void qphSoftbody_MovePinnedParticles(qphWorld* world, qphSoftbodyHandle body, qphPose transform, float dt);
+
+/** @brief Moves the listed pinned particles by a rigid transform, in world space, over the next step. The particles must be pinned. */
+QPH_API void qphSoftbody_MovePinnedParticleList(qphWorld* world, qphSoftbodyHandle body, const uint32_t* particles, int32_t count, qphPose transform, float dt);
+
+/** @brief Gets the number of particles. */
+QPH_API int32_t qphSoftbody_GetParticleCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets the number of distance constraints. */
+QPH_API int32_t qphSoftbody_GetDistanceConstraintCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets the number of tetrahedron volume constraints. */
+QPH_API int32_t qphSoftbody_GetTetrahedronVolumeConstraintCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets the number of dihedral bend constraints. */
+QPH_API int32_t qphSoftbody_GetDihedralBendConstraintCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets the number of segment bend constraints. */
+QPH_API int32_t qphSoftbody_GetSegmentBendConstraintCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets the number of tetrahedron elasticity constraints. */
+QPH_API int32_t qphSoftbody_GetTetrahedronElasticityConstraintCount(const qphWorld* world, qphSoftbodyHandle body);
+
+/** @brief Returns whether the body has been still for its sleep time. It falls asleep once every body in its island is a candidate. */
+QPH_API bool qphSoftbody_IsSleepCandidate(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Returns whether the body is asleep. */
+QPH_API bool qphSoftbody_IsSleeping(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Wakes the body, and the bodies it touches or is joined to, at the start of the next step. */
+QPH_API void qphSoftbody_WakeUp(qphWorld* world, qphSoftbodyHandle body);
+
+/** @brief Gets the particles' average speed below which the body may fall asleep. */
+QPH_API float qphSoftbody_GetSleepVelocityThreshold(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Sets the particles' average speed below which the body may fall asleep. Can't be negative. */
+QPH_API void qphSoftbody_SetSleepVelocityThreshold(qphWorld* world, qphSoftbodyHandle body, float threshold);
+
+/** @brief Gets how long the body must stay below its sleep speed to become a sleep candidate, in seconds. */
+QPH_API float qphSoftbody_GetSleepTime(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Sets how long the body must stay below its sleep speed to become a sleep candidate, in seconds. Can't be negative. */
+QPH_API void qphSoftbody_SetSleepTime(qphWorld* world, qphSoftbodyHandle body, float time);
+
+/** @brief Gets the number of materials. */
+QPH_API int32_t qphSoftbody_GetMaterialCount(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Gets a material. */
+QPH_API qphSoftPhysicsMaterialDescription qphSoftbody_GetMaterial(const qphWorld* world, qphSoftbodyHandle body, int32_t index);
+/** @brief Replaces a material. The constraints using it change stiffness from the next step. */
+QPH_API void qphSoftbody_SetMaterial(qphWorld* world, qphSoftbodyHandle body, int32_t index, const qphSoftPhysicsMaterialDescription* material);
+
+/** @brief Applies a force to the whole body during the next step, spread over its particles by mass. Pinned particles ignore it. */
+QPH_API void qphSoftbody_ApplyForce(qphWorld* world, qphSoftbodyHandle body, qphVec3 force, bool wake);
+/** @brief Gets the force applied to the whole body so far for the next step. */
+QPH_API qphVec3 qphSoftbody_GetAppliedForce(const qphWorld* world, qphSoftbodyHandle body);
+/** @brief Applies an impulse to the whole body, spread over its particles by mass, changing their velocity at once. */
+QPH_API void qphSoftbody_ApplyImpulse(qphWorld* world, qphSoftbodyHandle body, qphVec3 impulse, bool wake);
+
+/** @brief Finds the particles inside a sphere at the pose, in world space. particleRadius 0 tests their centers. Stops once outParticles is full and returns how many it wrote. */
+QPH_API int32_t qphSoftbody_QuerySphereParticles(const qphWorld* world, qphSoftbodyHandle body, const qphSphereDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity);
+/** @brief Finds the particles inside a box at the pose, in world space. particleRadius 0 tests their centers. Stops once outParticles is full and returns how many it wrote. */
+QPH_API int32_t qphSoftbody_QueryBoxParticles(const qphWorld* world, qphSoftbodyHandle body, const qphBoxDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity);
+/** @brief Finds the particles inside a capsule at the pose, in world space. particleRadius 0 tests their centers. Stops once outParticles is full and returns how many it wrote. */
+QPH_API int32_t qphSoftbody_QueryCapsuleParticles(const qphWorld* world, qphSoftbodyHandle body, const qphCapsuleDescription* shape, qphPose pose, float particleRadius, uint32_t* outParticles, int32_t capacity);
+
+/** @brief Gets the colliders attached to the body. Valid until one is added to or removed from it. */
+QPH_API qphColliderHandleSpan qphSoftbody_GetAttachedColliders(const qphWorld* world, qphSoftbodyHandle body);
+
+// ---- Particle ----
+// A particle is a body and its index, from 0 to the particle count.
+
+/** @brief Returns whether the particle is pinned. */
+QPH_API bool qphParticle_IsPinned(const qphWorld* world, qphSoftbodyHandle body, int32_t particle);
+/** @brief Pins or unpins the particle. A pinned particle ignores forces and constraints, and moves only with qphParticle_MovePinned. */
+QPH_API void qphParticle_SetPinned(qphWorld* world, qphSoftbodyHandle body, int32_t particle, bool pinned);
+/** @brief Moves a pinned particle to the target, in world space, over the next step. The velocity is kept, so call it every step while following a path. */
+QPH_API void qphParticle_MovePinned(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 target, float dt);
+
+/** @brief Gets the particle's mass. Pinned particles keep theirs for when they're unpinned. */
+QPH_API float qphParticle_GetMass(const qphWorld* world, qphSoftbodyHandle body, int32_t particle);
+/** @brief Sets the particle's mass. Must be positive. */
+QPH_API void qphParticle_SetMass(qphWorld* world, qphSoftbodyHandle body, int32_t particle, float mass);
+
+/** @brief Gets the particle's position, in world space. */
+QPH_API qphVec3 qphParticle_GetPosition(const qphWorld* world, qphSoftbodyHandle body, int32_t particle);
+/** @brief Moves the particle to the position, in world space, without giving it velocity. */
+QPH_API void qphParticle_SetPosition(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 position);
+
+/** @brief Gets the particle's velocity, in world space. */
+QPH_API qphVec3 qphParticle_GetVelocity(const qphWorld* world, qphSoftbodyHandle body, int32_t particle);
+/** @brief Sets the particle's velocity, in world space. */
+QPH_API void qphParticle_SetVelocity(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 velocity);
+
+/** @brief Applies a force to the particle during the next step. Ignored on pinned particles. */
+QPH_API void qphParticle_ApplyForce(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 force, bool wake);
+/** @brief Applies an impulse to the particle, changing its velocity at once. Ignored on pinned particles. */
+QPH_API void qphParticle_ApplyImpulse(qphWorld* world, qphSoftbodyHandle body, int32_t particle, qphVec3 impulse, bool wake);
 
 QPH_EXTERN_C_END
