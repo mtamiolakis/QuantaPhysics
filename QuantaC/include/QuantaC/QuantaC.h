@@ -16,3 +16,4 @@
 #include <QuantaC/qphQueries.h>
 #include <QuantaC/qphSoftbodies.h>
 #include <QuantaC/qphSoftbodyBuilders.h>
+#include <QuantaC/qphSoftbodyConstraints.h>
