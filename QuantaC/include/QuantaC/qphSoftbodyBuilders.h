@@ -2,6 +2,7 @@
 
 #include <QuantaC/qphBase.h>
 #include <QuantaC/qphMath.h>
+#include <QuantaC/qphSpans.h>
 #include <QuantaC/qphSoftbodies.h>
 
 QPH_EXTERN_C_BEGIN

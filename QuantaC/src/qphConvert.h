@@ -91,6 +91,11 @@ QPH_CHECK_FIELD(qphUInt32Span, Quanta::Collections::Span<uint32_t>, count);
 static_assert(sizeof(qphFloatSpan) == sizeof(Quanta::Collections::Span<float>), "qphFloatSpan must match Span<float>");
 QPH_CHECK_FIELD(qphFloatSpan, Quanta::Collections::Span<float>, data);
 QPH_CHECK_FIELD(qphFloatSpan, Quanta::Collections::Span<float>, count);
+
+static_assert(sizeof(qphVec3StridedSpan) == sizeof(Quanta::Collections::StridedSpan<Quanta::Math::Vector3>), "qphVec3StridedSpan must match StridedSpan<Vector3>");
+QPH_CHECK_FIELD(qphVec3StridedSpan, Quanta::Collections::StridedSpan<Quanta::Math::Vector3>, data);
+QPH_CHECK_FIELD(qphVec3StridedSpan, Quanta::Collections::StridedSpan<Quanta::Math::Vector3>, stride);
+QPH_CHECK_FIELD(qphVec3StridedSpan, Quanta::Collections::StridedSpan<Quanta::Math::Vector3>, count);
 static_assert(sizeof(qphSoftbodyHandleSpan) == sizeof(Quanta::Collections::Span<Quanta::SoftbodyHandle>), "qphSoftbodyHandleSpan must match SoftbodyHandle>");
 QPH_CHECK_FIELD(qphSoftbodyHandleSpan, Quanta::Collections::Span<Quanta::SoftbodyHandle>, data);
 QPH_CHECK_FIELD(qphSoftbodyHandleSpan, Quanta::Collections::Span<Quanta::SoftbodyHandle>, count);
@@ -306,6 +311,7 @@ inline const qphSoftPhysicsMaterialDescription& ToC(const Quanta::SoftPhysicsMat
 inline const Quanta::SoftPhysicsMaterialDescription& ToCpp(const qphSoftPhysicsMaterialDescription& m) { return reinterpret_cast<const Quanta::SoftPhysicsMaterialDescription&>(m); }
 inline qphSoftbodyHandleSpan ToC(Quanta::Collections::Span<Quanta::SoftbodyHandle> s) { return BitCast<qphSoftbodyHandleSpan>(s); }
 inline qphColliderHandleSpan ToC(Quanta::Collections::Span<Quanta::ColliderHandle> s) { return BitCast<qphColliderHandleSpan>(s); }
+inline qphVec3StridedSpan ToC(Quanta::Collections::StridedSpan<Quanta::Math::Vector3> s) { return BitCast<qphVec3StridedSpan>(s); }
 inline qphUInt32Span ToC(const std::vector<uint32_t>& v) { return { v.data(), (int32_t)v.size() }; }
 
 inline const Quanta::RopeOptions& ToCpp(const qphRopeOptions& o) { return reinterpret_cast<const Quanta::RopeOptions&>(o); }

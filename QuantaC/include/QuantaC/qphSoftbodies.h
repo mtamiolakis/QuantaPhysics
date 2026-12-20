@@ -2,6 +2,7 @@
 
 #include <QuantaC/qphBase.h>
 #include <QuantaC/qphMath.h>
+#include <QuantaC/qphSpans.h>
 #include <QuantaC/qphHandles.h>
 #include <QuantaC/qphWorld.h>
 #include <QuantaC/qphShapes.h>
@@ -207,6 +208,12 @@ QPH_API int32_t qphSoftbody_QueryCapsuleParticles(const qphWorld* world, qphSoft
 
 /** @brief Gets the colliders attached to the body. Valid until one is added to or removed from it. */
 QPH_API qphColliderHandleSpan qphSoftbody_GetAttachedColliders(const qphWorld* world, qphSoftbodyHandle body);
+
+/**
+ * @brief Gets the particles' positions, in world space, in the description's order. Read element i at `(const char*)data + i * stride`.
+ * @return The positions, valid until the next step, or until the body is removed, put to sleep or woken. Empty for an invalid handle.
+ */
+QPH_API qphVec3StridedSpan qphSoftbody_GetParticlePositions(const qphWorld* world, qphSoftbodyHandle body);
 
 // ---- Particle ----
 // A particle is a body and its index, from 0 to the particle count.

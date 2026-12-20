@@ -139,6 +139,7 @@ int32_t qphSoftbody_QueryCapsuleParticles(const qphWorld* world, qphSoftbodyHand
 }
 
 qphColliderHandleSpan qphSoftbody_GetAttachedColliders(const qphWorld* world, qphSoftbodyHandle body) { return ToC(Ref(world, body).GetAttachedColliders()); }
+qphVec3StridedSpan qphSoftbody_GetParticlePositions(const qphWorld* world, qphSoftbodyHandle body) { return ToC(Ref(world, body).GetParticlePositions()); }
 
 // Particle
 bool qphParticle_IsPinned(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return ParticleAt(world, body, particle).IsPinned(); }

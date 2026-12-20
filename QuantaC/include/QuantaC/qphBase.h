@@ -38,25 +38,4 @@ QPH_API qphVersion qphGetVersion(void);
 /** @brief Gets the version of the loaded library as a string, like "0.9.0". */
 QPH_API const char* qphGetVersionString(void);
 
-/** @brief A read-only list of ints. Same layout as Quanta::Collections::Span<int>. */
-typedef struct qphInt32Span
-{
-	const int32_t* data;	///< The first element.
-	int32_t count;			///< The number of elements.
-} qphInt32Span;
-
-/** @brief A read-only list of unsigned ints. Same layout as Quanta::Collections::Span<uint32_t>. */
-typedef struct qphUInt32Span
-{
-	const uint32_t* data;	///< The first element.
-	int32_t count;			///< The number of elements.
-} qphUInt32Span;
-
-/** @brief A read-only list of floats. Same layout as Quanta::Collections::Span<float>. */
-typedef struct qphFloatSpan
-{
-	const float* data;		///< The first element.
-	int32_t count;			///< The number of elements.
-} qphFloatSpan;
-
 QPH_EXTERN_C_END

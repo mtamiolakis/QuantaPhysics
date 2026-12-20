@@ -2,6 +2,7 @@
 
 #include <QuantaC/qphBase.h>
 #include <QuantaC/qphMath.h>
+#include <QuantaC/qphSpans.h>
 #include <QuantaC/qphHandles.h>
 #include <QuantaC/qphWorld.h>
 
