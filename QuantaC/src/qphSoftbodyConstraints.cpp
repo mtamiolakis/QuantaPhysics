@@ -4,11 +4,11 @@ namespace
 {
 	// The C++ ref of a constraint. Getters take a const world in C; the ref only reads in them.
 	Quanta::SoftbodyRef Body(const qphWorld* world, qphSoftbodyHandle body) { return const_cast<Quanta::PhysicsWorld*>(ToCpp(world))->GetSoftbodyRef(ToCpp(body)); }
-	Quanta::DistanceConstraintRef DistanceConstraint(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetDistanceConstraintRef(constraint); }
-	Quanta::TetrahedronVolumeConstraintRef TetrahedronVolumeConstraint(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetTetrahedronVolumeConstraintRef(constraint); }
-	Quanta::DihedralBendConstraintRef DihedralBendConstraint(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetDihedralBendConstraintRef(constraint); }
-	Quanta::SegmentBendConstraintRef SegmentBendConstraint(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetSegmentBendConstraintRef(constraint); }
-	Quanta::TetrahedronElasticityConstraintRef TetrahedronElasticityConstraint(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetTetrahedronElasticityConstraintRef(constraint); }
+	Quanta::DistanceConstraintRef DistanceConstraintAt(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetDistanceConstraintRef(constraint); }
+	Quanta::TetrahedronVolumeConstraintRef TetrahedronVolumeConstraintAt(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetTetrahedronVolumeConstraintRef(constraint); }
+	Quanta::DihedralBendConstraintRef DihedralBendConstraintAt(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetDihedralBendConstraintRef(constraint); }
+	Quanta::SegmentBendConstraintRef SegmentBendConstraintAt(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetSegmentBendConstraintRef(constraint); }
+	Quanta::TetrahedronElasticityConstraintRef TetrahedronElasticityConstraintAt(const qphWorld* world, qphSoftbodyHandle body, int32_t constraint) { return Body(world, body).GetTetrahedronElasticityConstraintRef(constraint); }
 }
 
 // Distance constraint
