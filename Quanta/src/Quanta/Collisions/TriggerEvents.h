@@ -55,6 +55,7 @@ namespace Quanta
 
 	private:
 		friend class TriggerSystem;
+		friend struct EventLayout;	// The C API's layout checks
 
 		TriggerBeginEvent(PhysicsWorld* world, const ColliderHandle trigger, const ColliderHandle visitor)
 			: world(world), trigger(trigger), visitor(visitor)
@@ -80,6 +81,7 @@ namespace Quanta
 
 	private:
 		friend class TriggerSystem;
+		friend struct EventLayout;	// The C API's layout checks
 
 		TriggerEndEvent(const ColliderHandle trigger, const ColliderHandle visitor)
 			: trigger(trigger), visitor(visitor)

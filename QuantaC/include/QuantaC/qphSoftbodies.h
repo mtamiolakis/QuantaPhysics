@@ -215,6 +215,9 @@ QPH_API qphColliderHandleSpan qphSoftbody_GetAttachedColliders(const qphWorld* w
  */
 QPH_API qphVec3StridedSpan qphSoftbody_GetParticlePositions(const qphWorld* world, qphSoftbodyHandle body);
 
+/** @brief Computes the bounds of the body's particles, in world space. */
+QPH_API qphBounds qphSoftbody_ComputeBounds(const qphWorld* world, qphSoftbodyHandle body);
+
 // ---- Particle ----
 // A particle is a body and its index, from 0 to the particle count.
 

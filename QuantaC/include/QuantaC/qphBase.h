@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 // Exports the C API from QuantaC, and imports it in code using it.
 #if defined(_WIN32)

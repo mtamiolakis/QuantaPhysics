@@ -41,6 +41,7 @@ namespace Quanta
 
 	private:
 		friend class ContactPairCache;
+		friend struct EventLayout;	// The C API's layout checks
 
 		ContactBeginEvent(const PhysicsWorld* world, const ColliderPair pair)
 			: world(world), pair(pair)
@@ -70,6 +71,7 @@ namespace Quanta
 
 	private:
 		friend class ContactPairCache;
+		friend struct EventLayout;	// The C API's layout checks
 
 		explicit ContactEndEvent(const ColliderPair pair)
 			: pair(pair)

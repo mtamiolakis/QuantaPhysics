@@ -4,6 +4,7 @@
 #include <QuantaC/qphMath.h>
 #include <QuantaC/qphHandles.h>
 #include <QuantaC/qphWorld.h>
+#include <QuantaC/qphColliders.h>
 
 QPH_EXTERN_C_BEGIN
 
@@ -244,5 +245,28 @@ QPH_API qphRigidbodyHandleSpan qphWorld_GetActiveRigidbodies(const qphWorld* wor
 
 /** @brief Gets the poses of the bodies' origins, in world space. */
 QPH_API void qphWorld_GetRigidbodyPoses(const qphWorld* world, const qphRigidbodyHandle* bodies, int32_t count, qphPose* outPoses);
+
+// ---- Forces ----
+// Forces last for the next step and are then cleared. `wake` wakes a sleeping body; without it a sleeping body ignores the force.
+
+/** @brief Adds a force at the center of mass, in world space. */
+QPH_API void qphRigidbody_ApplyForce(qphWorld* world, qphRigidbodyHandle body, qphVec3 force, bool wake);
+/** @brief Adds a force at a point in world space, which also turns the body. */
+QPH_API void qphRigidbody_ApplyForceAtPoint(qphWorld* world, qphRigidbodyHandle body, qphVec3 force, qphVec3 worldPoint, bool wake);
+/** @brief Adds a torque, in world space. */
+QPH_API void qphRigidbody_ApplyTorque(qphWorld* world, qphRigidbodyHandle body, qphVec3 torque, bool wake);
+/** @brief Gets the force added for the next step. */
+QPH_API qphVec3 qphRigidbody_GetAppliedForce(const qphWorld* world, qphRigidbodyHandle body);
+/** @brief Gets the torque added for the next step. */
+QPH_API qphVec3 qphRigidbody_GetAppliedTorque(const qphWorld* world, qphRigidbodyHandle body);
+/** @brief Changes the velocity at once by impulse / mass. */
+QPH_API void qphRigidbody_ApplyLinearImpulse(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, bool wake);
+/** @brief Changes the angular velocity at once, by the inverse inertia times the impulse. */
+QPH_API void qphRigidbody_ApplyAngularImpulse(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, bool wake);
+/** @brief Applies an impulse at a point in world space, changing both velocities at once. */
+QPH_API void qphRigidbody_ApplyImpulseAtPoint(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, qphVec3 worldPoint, bool wake);
+
+/** @brief Gets the colliders attached to the body. Valid until one is added to or removed from it. */
+QPH_API qphColliderHandleSpan qphRigidbody_GetAttachedColliders(const qphWorld* world, qphRigidbodyHandle body);
 
 QPH_EXTERN_C_END

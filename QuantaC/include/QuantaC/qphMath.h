@@ -36,4 +36,11 @@ typedef struct qphRay
 	float distance;
 } qphRay;
 
+/** @brief An axis-aligned box, stored as its corners. Same layout as Quanta::Math::Bounds. */
+typedef struct qphBounds
+{
+	qphVec3 min;	///< The corner with the smallest coordinates.
+	qphVec3 max;	///< The corner with the largest coordinates.
+} qphBounds;
+
 QPH_EXTERN_C_END

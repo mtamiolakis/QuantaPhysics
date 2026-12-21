@@ -75,3 +75,14 @@ void qphWorld_GetRigidbodyPoses(const qphWorld* world, const qphRigidbodyHandle*
 	for (int32_t i = 0; i < count; i++)
 		outPoses[i] = ToC(Ref(world, bodies[i]).GetPose());
 }
+
+void qphRigidbody_ApplyForce(qphWorld* world, qphRigidbodyHandle body, qphVec3 force, bool wake) { Ref(world, body).ApplyForce(ToCpp(force), wake); }
+void qphRigidbody_ApplyForceAtPoint(qphWorld* world, qphRigidbodyHandle body, qphVec3 force, qphVec3 worldPoint, bool wake) { Ref(world, body).ApplyForceAtPoint(ToCpp(force), ToCpp(worldPoint), wake); }
+void qphRigidbody_ApplyTorque(qphWorld* world, qphRigidbodyHandle body, qphVec3 torque, bool wake) { Ref(world, body).ApplyTorque(ToCpp(torque), wake); }
+qphVec3 qphRigidbody_GetAppliedForce(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetAppliedForce()); }
+qphVec3 qphRigidbody_GetAppliedTorque(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetAppliedTorque()); }
+void qphRigidbody_ApplyLinearImpulse(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, bool wake) { Ref(world, body).ApplyLinearImpulse(ToCpp(impulse), wake); }
+void qphRigidbody_ApplyAngularImpulse(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, bool wake) { Ref(world, body).ApplyAngularImpulse(ToCpp(impulse), wake); }
+void qphRigidbody_ApplyImpulseAtPoint(qphWorld* world, qphRigidbodyHandle body, qphVec3 impulse, qphVec3 worldPoint, bool wake) { Ref(world, body).ApplyImpulseAtPoint(ToCpp(impulse), ToCpp(worldPoint), wake); }
+
+qphColliderHandleSpan qphRigidbody_GetAttachedColliders(const qphWorld* world, qphRigidbodyHandle body) { return ToC(Ref(world, body).GetAttachedColliders()); }

@@ -10,6 +10,7 @@ namespace Quanta
     struct ColliderPair
     {
     private:
+        friend struct EventLayout;	// The C API's layout checks
         ColliderHandle first;
         ColliderHandle second;
 

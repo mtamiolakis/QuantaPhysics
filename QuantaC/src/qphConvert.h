@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <type_traits>
 
 // The C types are the C++ types seen from C, so they're cast, not copied.
 static_assert(sizeof(qphVec3) == sizeof(Quanta::Math::Vector3), "qphVec3 must match Vector3");
@@ -14,6 +15,9 @@ static_assert(sizeof(qphQuat) == sizeof(Quanta::Math::Quaternion), "qphQuat must
 static_assert(offsetof(qphQuat, w) == offsetof(Quanta::Math::Quaternion, w), "qphQuat must match Quaternion");
 static_assert(sizeof(qphPose) == sizeof(Quanta::Math::Pose), "qphPose must match Pose");
 static_assert(offsetof(qphPose, rotation) == offsetof(Quanta::Math::Pose, rotation), "qphPose must match Pose");
+static_assert(sizeof(qphBounds) == sizeof(Quanta::Math::Bounds), "qphBounds must match Bounds");
+static_assert(offsetof(qphBounds, max) == offsetof(Quanta::Math::Bounds, max), "qphBounds must match Bounds");
+static_assert(std::is_same<int32_t, int>::value, "int32_t* outputs are passed to int& parameters");
 
 static_assert(sizeof(qphRigidbodyHandle) == sizeof(Quanta::RigidbodyHandle), "Handles must match");
 static_assert(sizeof(qphColliderHandle) == sizeof(Quanta::ColliderHandle), "Handles must match");
@@ -91,6 +95,12 @@ QPH_CHECK_FIELD(qphUInt32Span, Quanta::Collections::Span<uint32_t>, count);
 static_assert(sizeof(qphFloatSpan) == sizeof(Quanta::Collections::Span<float>), "qphFloatSpan must match Span<float>");
 QPH_CHECK_FIELD(qphFloatSpan, Quanta::Collections::Span<float>, data);
 QPH_CHECK_FIELD(qphFloatSpan, Quanta::Collections::Span<float>, count);
+static_assert(sizeof(qphUInt8Span) == sizeof(Quanta::Collections::Span<uint8_t>), "qphUInt8Span must match Span<uint8_t>");
+QPH_CHECK_FIELD(qphUInt8Span, Quanta::Collections::Span<uint8_t>, data);
+QPH_CHECK_FIELD(qphUInt8Span, Quanta::Collections::Span<uint8_t>, count);
+static_assert(sizeof(qphVec3Span) == sizeof(Quanta::Collections::Span<Quanta::Math::Vector3>), "qphVec3Span must match Span<Vector3>");
+QPH_CHECK_FIELD(qphVec3Span, Quanta::Collections::Span<Quanta::Math::Vector3>, data);
+QPH_CHECK_FIELD(qphVec3Span, Quanta::Collections::Span<Quanta::Math::Vector3>, count);
 
 static_assert(sizeof(qphVec3StridedSpan) == sizeof(Quanta::Collections::StridedSpan<Quanta::Math::Vector3>), "qphVec3StridedSpan must match StridedSpan<Vector3>");
 QPH_CHECK_FIELD(qphVec3StridedSpan, Quanta::Collections::StridedSpan<Quanta::Math::Vector3>, data);
@@ -158,6 +168,107 @@ QPH_CHECK_FIELD(qphVolumetricBuildOptions, Quanta::VolumetricBuildOptions, conne
 QPH_CHECK_FIELD(qphVolumetricBuildOptions, Quanta::VolumetricBuildOptions, glueMaterialIndex);
 QPH_CHECK_FIELD(qphVolumetricBuildOptions, Quanta::VolumetricBuildOptions, surfaceTriangles);
 
+static_assert((int)Quanta::ShapeType::SoftbodyTriangles == qphShapeType_SoftbodyTriangles, "qphShapeType must match ShapeType");
+static_assert((int)Quanta::ConvexHullResult::Degenerate == qphConvexHullResult_Degenerate, "qphConvexHullResult must match ConvexHullResult");
+
+static_assert((int)Quanta::OwnerType::Softbody == qphOwnerType_Softbody, "qphOwnerType must match OwnerType");
+static_assert((int)Quanta::ShapeFeature::SoftTriangle == qphShapeFeature_SoftTriangle, "qphShapeFeature must match ShapeFeature");
+
+// Forces
+static_assert(sizeof(qphFluidFlow) == sizeof(Quanta::FluidFlow), "qphFluidFlow must match FluidFlow");
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, velocity);
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, density);
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, drag);
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, lift);
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, maxSpeed);
+QPH_CHECK_FIELD(qphFluidFlow, Quanta::FluidFlow, angularDrag);
+static_assert(sizeof(qphExplosion) == sizeof(Quanta::Explosion), "qphExplosion must match Explosion");
+QPH_CHECK_FIELD(qphExplosion, Quanta::Explosion, position);
+QPH_CHECK_FIELD(qphExplosion, Quanta::Explosion, radius);
+QPH_CHECK_FIELD(qphExplosion, Quanta::Explosion, falloff);
+QPH_CHECK_FIELD(qphExplosion, Quanta::Explosion, impulsePerArea);
+QPH_CHECK_FIELD(qphExplosion, Quanta::Explosion, layerMask);
+static_assert(sizeof(Quanta::FieldEffect::Type) == sizeof(int32_t), "FieldEffect::Type must stay 4 bytes");
+static_assert((int)Quanta::FieldEffect::Type::Fluid == qphFieldEffectType_Fluid, "qphFieldEffectType must match FieldEffect::Type");
+static_assert((int)Quanta::FieldRegion::Type::Box == qphFieldRegionType_Box, "qphFieldRegionType must match FieldRegion::Type");
+static_assert((int)Quanta::FieldFalloff::Linear == qphFieldFalloff_Linear, "qphFieldFalloff must match FieldFalloff");
+static_assert(sizeof(qphFieldEffect) == sizeof(Quanta::FieldEffect), "qphFieldEffect must match FieldEffect");
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, type);
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, vector);
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, strength);
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, priority);
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, flow);
+QPH_CHECK_FIELD(qphFieldEffect, Quanta::FieldEffect, buoyancy);
+
+// Joints
+static_assert(sizeof(qphJointHandleSpan) == sizeof(Quanta::Collections::Span<Quanta::JointHandle>), "qphJointHandleSpan must match Span<JointHandle>");
+static_assert((int)Quanta::JointType::SliderJoint == qphJointType_Slider, "qphJointType must match JointType");
+static_assert(sizeof(qphJointLimit) == sizeof(Quanta::JointLimit), "qphJointLimit must match JointLimit");
+QPH_CHECK_FIELD(qphJointLimit, Quanta::JointLimit, enabled);
+QPH_CHECK_FIELD(qphJointLimit, Quanta::JointLimit, restitution);
+QPH_CHECK_FIELD(qphJointLimit, Quanta::JointLimit, limit);
+QPH_CHECK_FIELD(qphJointLimit, Quanta::JointLimit, compliance);
+static_assert(sizeof(Quanta::JointMotor::Mode) == sizeof(uint8_t), "JointMotor::Mode must stay 1 byte");
+static_assert((int)Quanta::JointMotor::Mode::Position == qphJointMotorMode_Position, "qphJointMotorMode must match JointMotor::Mode");
+static_assert(sizeof(qphJointMotor) == sizeof(Quanta::JointMotor), "qphJointMotor must match JointMotor");
+QPH_CHECK_FIELD(qphJointMotor, Quanta::JointMotor, mode);
+QPH_CHECK_FIELD(qphJointMotor, Quanta::JointMotor, target);
+QPH_CHECK_FIELD(qphJointMotor, Quanta::JointMotor, maxForce);
+QPH_CHECK_FIELD(qphJointMotor, Quanta::JointMotor, compliance);
+static_assert(sizeof(Quanta::DistanceJointEnd::Kind) == sizeof(uint8_t), "DistanceJointEnd::Kind must stay 1 byte");
+static_assert((int)Quanta::DistanceJointEnd::Kind::Particle == qphDistanceJointEndKind_Particle, "qphDistanceJointEndKind must match DistanceJointEnd::Kind");
+static_assert(sizeof(qphDistanceJointEnd) == sizeof(Quanta::DistanceJointEnd), "qphDistanceJointEnd must match DistanceJointEnd");
+QPH_CHECK_FIELD(qphDistanceJointEnd, Quanta::DistanceJointEnd, kind);
+QPH_CHECK_FIELD(qphDistanceJointEnd, Quanta::DistanceJointEnd, rigidbody);
+QPH_CHECK_FIELD(qphDistanceJointEnd, Quanta::DistanceJointEnd, softbody);
+QPH_CHECK_FIELD(qphDistanceJointEnd, Quanta::DistanceJointEnd, particle);
+QPH_CHECK_FIELD(qphDistanceJointEnd, Quanta::DistanceJointEnd, anchor);
+static_assert(sizeof(Quanta::BallJointDescription::SwingShape) == sizeof(uint8_t), "SwingShape must stay 1 byte");
+static_assert((int)Quanta::BallJointDescription::SwingShape::Pyramid == qphSwingShape_Pyramid, "qphSwingShape must match SwingShape");
+
+// Events
+static_assert(sizeof(qphContactEvents) == sizeof(Quanta::ContactEvents), "qphContactEvents must match ContactEvents");
+QPH_CHECK_FIELD(qphContactEvents, Quanta::ContactEvents, begin);
+QPH_CHECK_FIELD(qphContactEvents, Quanta::ContactEvents, end);
+static_assert(sizeof(qphContactBeginEventSpan) == sizeof(Quanta::Collections::Span<Quanta::ContactBeginEvent>), "qphContactBeginEventSpan must match Span<ContactBeginEvent>");
+static_assert(sizeof(qphTriggerEvents) == sizeof(Quanta::TriggerEvents), "qphTriggerEvents must match TriggerEvents");
+QPH_CHECK_FIELD(qphTriggerEvents, Quanta::TriggerEvents, begin);
+QPH_CHECK_FIELD(qphTriggerEvents, Quanta::TriggerEvents, end);
+static_assert(sizeof(qphJointEvents) == sizeof(Quanta::JointEvents), "qphJointEvents must match JointEvents");
+static_assert(sizeof(qphJointBreakEvent) == sizeof(Quanta::JointBreakEvent), "qphJointBreakEvent must match JointBreakEvent");
+static_assert(sizeof(qphContactFeature) == sizeof(Quanta::ContactFeature), "qphContactFeature must match ContactFeature");
+QPH_CHECK_FIELD(qphContactFeature, Quanta::ContactFeature, feature);
+QPH_CHECK_FIELD(qphContactFeature, Quanta::ContactFeature, index);
+QPH_CHECK_FIELD(qphContactFeature, Quanta::ContactFeature, barycentric);
+static_assert(sizeof(qphContactPointInfo) == sizeof(Quanta::ContactPointInfo), "qphContactPointInfo must match ContactPointInfo");
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, position);
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, normal);
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, separation);
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, normalImpulse);
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, featureA);
+QPH_CHECK_FIELD(qphContactPointInfo, Quanta::ContactPointInfo, featureB);
+static_assert(sizeof(qphTriggerElement) == sizeof(Quanta::TriggerElement), "qphTriggerElement must match TriggerElement");
+QPH_CHECK_FIELD(qphTriggerElement, Quanta::TriggerElement, feature);
+QPH_CHECK_FIELD(qphTriggerElement, Quanta::TriggerElement, index);
+
+// World
+static_assert(sizeof(qphJobSystem) == sizeof(Quanta::JobSystem), "qphJobSystem must match JobSystem");
+QPH_CHECK_FIELD(qphJobSystem, Quanta::JobSystem, enqueueJob);
+QPH_CHECK_FIELD(qphJobSystem, Quanta::JobSystem, finishJob);
+QPH_CHECK_FIELD(qphJobSystem, Quanta::JobSystem, userContext);
+static_assert(std::is_same<qphEnqueueJobCallback, Quanta::EnqueueJobCallback>::value, "qphEnqueueJobCallback must match EnqueueJobCallback");
+static_assert(std::is_same<qphFinishJobCallback, Quanta::FinishJobCallback>::value, "qphFinishJobCallback must match FinishJobCallback");
+static_assert(sizeof(qphWorldConfiguration) == sizeof(Quanta::PhysicsWorldConfiguration), "qphWorldConfiguration must match PhysicsWorldConfiguration");
+QPH_CHECK_FIELD(qphWorldConfiguration, Quanta::PhysicsWorldConfiguration, initialRigidbodyAllocationSize);
+QPH_CHECK_FIELD(qphWorldConfiguration, Quanta::PhysicsWorldConfiguration, initialSoftbodyAllocationSize);
+QPH_CHECK_FIELD(qphWorldConfiguration, Quanta::PhysicsWorldConfiguration, workerCount);
+QPH_CHECK_FIELD(qphWorldConfiguration, Quanta::PhysicsWorldConfiguration, jobSystem);
+static_assert(sizeof(qphContactPairCacheStats) == sizeof(Quanta::ContactPairCacheStats), "qphContactPairCacheStats must match ContactPairCacheStats");
+QPH_CHECK_FIELD(qphContactPairCacheStats, Quanta::ContactPairCacheStats, reusedContacts);
+static_assert(sizeof(qphSolverColorStats) == sizeof(Quanta::SolverColorStats), "qphSolverColorStats must match SolverColorStats");
+QPH_CHECK_FIELD(qphSolverColorStats, Quanta::SolverColorStats, items);
+QPH_CHECK_FIELD(qphSolverColorStats, Quanta::SolverColorStats, largestColor);
+
 // These keep some fields private, so they're checked from a friend.
 namespace Quanta
 {
@@ -197,6 +308,41 @@ namespace Quanta
 		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, distance);
 		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, worldPosition);
 		QPH_CHECK_FIELD(qphRaycastResult, RaycastResult, worldNormal);
+
+		static_assert(sizeof(qphShapecastResult) == sizeof(ShapecastResult), "qphShapecastResult must match ShapecastResult");
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, world);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, collider);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, owner);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, shape);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, feature);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, index);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, barycentric);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, distance);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, worldPosition);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, worldNormal);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, startedOverlapping);
+		QPH_CHECK_FIELD(qphShapecastResult, ShapecastResult, depth);
+	};
+
+	struct EventLayout
+	{
+		static_assert(sizeof(qphContactBeginEvent) == sizeof(ContactBeginEvent), "qphContactBeginEvent must match ContactBeginEvent");
+		QPH_CHECK_FIELD(qphContactBeginEvent, ContactBeginEvent, world);
+		static_assert(offsetof(qphContactBeginEvent, colliderA) == offsetof(ContactBeginEvent, pair) + offsetof(ColliderPair, first), "qphContactBeginEvent must match ContactBeginEvent: colliderA");
+		static_assert(offsetof(qphContactBeginEvent, colliderB) == offsetof(ContactBeginEvent, pair) + offsetof(ColliderPair, second), "qphContactBeginEvent must match ContactBeginEvent: colliderB");
+
+		static_assert(sizeof(qphContactEndEvent) == sizeof(ContactEndEvent), "qphContactEndEvent must match ContactEndEvent");
+		static_assert(offsetof(qphContactEndEvent, colliderA) == offsetof(ContactEndEvent, pair) + offsetof(ColliderPair, first), "qphContactEndEvent must match ContactEndEvent: colliderA");
+		static_assert(offsetof(qphContactEndEvent, colliderB) == offsetof(ContactEndEvent, pair) + offsetof(ColliderPair, second), "qphContactEndEvent must match ContactEndEvent: colliderB");
+
+		static_assert(sizeof(qphTriggerBeginEvent) == sizeof(TriggerBeginEvent), "qphTriggerBeginEvent must match TriggerBeginEvent");
+		QPH_CHECK_FIELD(qphTriggerBeginEvent, TriggerBeginEvent, world);
+		QPH_CHECK_FIELD(qphTriggerBeginEvent, TriggerBeginEvent, trigger);
+		QPH_CHECK_FIELD(qphTriggerBeginEvent, TriggerBeginEvent, visitor);
+
+		static_assert(sizeof(qphTriggerEndEvent) == sizeof(TriggerEndEvent), "qphTriggerEndEvent must match TriggerEndEvent");
+		QPH_CHECK_FIELD(qphTriggerEndEvent, TriggerEndEvent, trigger);
+		QPH_CHECK_FIELD(qphTriggerEndEvent, TriggerEndEvent, visitor);
 	};
 }
 
@@ -225,6 +371,9 @@ inline const Quanta::Math::Quaternion& ToCpp(const qphQuat& q) { return reinterp
 inline const qphQuat& ToC(const Quanta::Math::Quaternion& q) { return reinterpret_cast<const qphQuat&>(q); }
 inline const Quanta::Math::Pose& ToCpp(const qphPose& p) { return reinterpret_cast<const Quanta::Math::Pose&>(p); }
 inline const qphPose& ToC(const Quanta::Math::Pose& p) { return reinterpret_cast<const qphPose&>(p); }
+inline const qphBounds& ToC(const Quanta::Math::Bounds& b) { return reinterpret_cast<const qphBounds&>(b); }
+inline Quanta::Math::Vector3* ToCpp(qphVec3* v) { return reinterpret_cast<Quanta::Math::Vector3*>(v); }
+inline const Quanta::Math::Vector3* ToCpp(const qphVec3* v) { return reinterpret_cast<const Quanta::Math::Vector3*>(v); }
 
 // Builds the ray with its constructor, which normalizes the direction.
 inline Quanta::Math::Ray ToCpp(const qphRay& r) { return Quanta::Math::Ray(ToCpp(r.origin), ToCpp(r.direction), r.distance); }
@@ -240,6 +389,10 @@ inline Quanta::RigidbodyHandle ToCpp(qphRigidbodyHandle h) { return BitCast<Quan
 inline qphRigidbodyHandle ToC(Quanta::RigidbodyHandle h) { return BitCast<qphRigidbodyHandle>(h); }
 inline Quanta::SoftbodyHandle ToCpp(qphSoftbodyHandle h) { return BitCast<Quanta::SoftbodyHandle>(h); }
 inline qphSoftbodyHandle ToC(Quanta::SoftbodyHandle h) { return BitCast<qphSoftbodyHandle>(h); }
+inline Quanta::JointHandle ToCpp(qphJointHandle h) { return BitCast<Quanta::JointHandle>(h); }
+inline qphJointHandle ToC(Quanta::JointHandle h) { return BitCast<qphJointHandle>(h); }
+inline Quanta::ForceFieldHandle ToCpp(qphForceFieldHandle h) { return BitCast<Quanta::ForceFieldHandle>(h); }
+inline qphForceFieldHandle ToC(Quanta::ForceFieldHandle h) { return BitCast<qphForceFieldHandle>(h); }
 
 // Shapes
 inline const Quanta::BoxDescription& ToCpp(const qphBoxDescription& d) { return reinterpret_cast<const Quanta::BoxDescription&>(d); }
@@ -261,6 +414,7 @@ inline const qphRigidbodyDescription& ToC(const Quanta::RigidbodyDescription& d)
 
 // Colliders
 inline Quanta::LayerMask ToCpp(qphLayerMask m) { return BitCast<Quanta::LayerMask>(m); }
+inline qphLayerMask ToC(Quanta::LayerMask m) { return BitCast<qphLayerMask>(m); }
 
 // The C++ collider description keeps its fields private, so it's built through its constructor.
 inline Quanta::ColliderDescription ToCpp(const qphColliderDescription& d)
@@ -296,8 +450,206 @@ inline Quanta::SoftbodyTrianglesShapeDescription ToCpp(const qphSoftbodyTriangle
 	return Quanta::SoftbodyTrianglesShapeDescription(ToCpp(d.body), ToVector(d.triangles), d.contactRadius, d.selfCollision, d.doubleSided);
 }
 
+// The static environment descriptions own their arrays, so the C arrays are copied into them.
+inline std::vector<Quanta::Math::Vector3> ToVector(qphVec3Span s) { return std::vector<Quanta::Math::Vector3>(ToCpp(s.data), ToCpp(s.data) + s.count); }
+inline std::vector<uint8_t> ToVector(qphUInt8Span s) { return std::vector<uint8_t>(s.data, s.data + s.count); }
+
+inline Quanta::TriangleMeshDescription ToCpp(const qphTriangleMeshDescription& d)
+{
+	Quanta::TriangleMeshDescription desc(ToVector(d.vertices), ToVector(d.indices), d.weldVertices, d.weldDistance);
+	desc.activeEdgeAngle = d.activeEdgeAngle;
+	return desc;
+}
+
+inline Quanta::HeightFieldDescription ToCpp(const qphHeightFieldDescription& d)
+{
+	Quanta::HeightFieldDescription desc;
+	desc.countX = d.countX;
+	desc.countZ = d.countZ;
+	desc.heights.assign(d.heights.data, d.heights.data + d.heights.count);
+	desc.scale = ToCpp(d.scale);
+	desc.holes = ToVector(d.holes);
+	desc.activeEdgeAngle = d.activeEdgeAngle;
+	return desc;
+}
+
+inline Quanta::ConvexHullDescription ToCpp(const qphConvexHullDescription& d)
+{
+	return Quanta::ConvexHullDescription(ToVector(d.vertices), ToVector(d.faceVertexCounts), ToVector(d.faceIndices));
+}
+
+// Forces
+inline const Quanta::FluidFlow& ToCpp(const qphFluidFlow& f) { return reinterpret_cast<const Quanta::FluidFlow&>(f); }
+inline const qphFluidFlow& ToC(const Quanta::FluidFlow& f) { return reinterpret_cast<const qphFluidFlow&>(f); }
+inline const Quanta::Explosion& ToCpp(const qphExplosion& e) { return reinterpret_cast<const Quanta::Explosion&>(e); }
+inline const qphExplosion& ToC(const Quanta::Explosion& e) { return reinterpret_cast<const qphExplosion&>(e); }
+inline const Quanta::FieldEffect& ToCpp(const qphFieldEffect& e) { return reinterpret_cast<const Quanta::FieldEffect&>(e); }
+inline const qphFieldEffect& ToC(const Quanta::FieldEffect& e) { return reinterpret_cast<const qphFieldEffect&>(e); }
+
+// The C++ region keeps its fields private, so it's read through its getters and built with its factories.
+inline qphFieldRegion ToC(const Quanta::FieldRegion& r)
+{
+	qphFieldRegion region = {};
+	region.type = (int32_t)r.GetType();
+	region.pose = ToC(r.GetPose());
+	if (r.GetType() == Quanta::FieldRegion::Type::Sphere)
+		region.radius = r.GetRadius();
+	else if (r.GetType() == Quanta::FieldRegion::Type::Box)
+		region.extents = ToC(r.GetExtents());
+	return region;
+}
+
+inline Quanta::FieldRegion ToCpp(const qphFieldRegion& r)
+{
+	switch ((Quanta::FieldRegion::Type)r.type)
+	{
+	case Quanta::FieldRegion::Type::Sphere:
+		return Quanta::FieldRegion::Sphere(ToCpp(r.pose.position), Quanta::SphereDescription(r.radius));
+	case Quanta::FieldRegion::Type::Box:
+		return Quanta::FieldRegion::Box(ToCpp(r.pose), Quanta::BoxDescription(ToCpp(r.extents)));
+	default:
+		return Quanta::FieldRegion::Infinite(ToCpp(r.pose.rotation));
+	}
+}
+
+inline qphForceFieldDescription ToC(const Quanta::ForceFieldDescription& d)
+{
+	return { ToC(d.region), ToC(d.effect), (int32_t)d.falloff, ToC(d.layerMask) };
+}
+
+inline Quanta::ForceFieldDescription ToCpp(const qphForceFieldDescription& d)
+{
+	return Quanta::ForceFieldDescription(ToCpp(d.region), ToCpp(d.effect), (Quanta::FieldFalloff)d.falloff, ToCpp(d.layerMask));
+}
+
+// Joints
+inline const Quanta::JointLimit& ToCpp(const qphJointLimit& l) { return reinterpret_cast<const Quanta::JointLimit&>(l); }
+inline const qphJointLimit& ToC(const Quanta::JointLimit& l) { return reinterpret_cast<const qphJointLimit&>(l); }
+inline const Quanta::JointMotor& ToCpp(const qphJointMotor& m) { return reinterpret_cast<const Quanta::JointMotor&>(m); }
+inline const qphJointMotor& ToC(const Quanta::JointMotor& m) { return reinterpret_cast<const qphJointMotor&>(m); }
+inline const Quanta::DistanceJointEnd& ToCpp(const qphDistanceJointEnd& e) { return reinterpret_cast<const Quanta::DistanceJointEnd&>(e); }
+inline const qphDistanceJointEnd& ToC(const Quanta::DistanceJointEnd& e) { return reinterpret_cast<const qphDistanceJointEnd&>(e); }
+inline qphJointHandleSpan ToC(Quanta::Collections::Span<Quanta::JointHandle> s) { return BitCast<qphJointHandleSpan>(s); }
+
+// The C++ joint descriptions keep their bodies and frames private, so they're built with their constructors and read with their getters.
+template <typename To, typename From>
+inline void CopyCommonJointFields(To& to, const From& from)
+{
+	to.damping = from.damping;
+	to.enableCollision = from.enableCollision;
+	to.breakForce = from.breakForce;
+	to.breakTorque = from.breakTorque;
+}
+
+template <typename C, typename Cpp>
+inline C FramedJointToC(const Cpp& d)
+{
+	C desc = {};
+	desc.body = ToC(d.GetBody());
+	desc.anchor = ToC(d.GetAnchor());
+	desc.connectedBody = ToC(d.GetConnectedBody());
+	desc.connectedAnchor = ToC(d.GetConnectedAnchor());
+	desc.compliance = d.GetCompliance();
+	CopyCommonJointFields(desc, d);
+	return desc;
+}
+
+// An invalid connected body joins the main body to the world, as the C++ world constructor does.
+template <typename Cpp, typename C>
+inline Cpp FramedJointToCpp(const C& d)
+{
+	Cpp desc(ToCpp(d.body), ToCpp(d.anchor), ToCpp(d.connectedBody), ToCpp(d.connectedAnchor), d.compliance);
+	CopyCommonJointFields(desc, d);
+	return desc;
+}
+
+inline qphDistanceJointDescription ToC(const Quanta::DistanceJointDescription& d)
+{
+	qphDistanceJointDescription desc = {};
+	desc.end = ToC(d.GetEnd());
+	desc.connectedEnd = ToC(d.GetConnectedEnd());
+	desc.minDistance = d.minDistance;
+	desc.maxDistance = d.maxDistance;
+	desc.compliance = d.compliance;
+	CopyCommonJointFields(desc, d);
+	return desc;
+}
+
+inline Quanta::DistanceJointDescription ToCpp(const qphDistanceJointDescription& d)
+{
+	Quanta::DistanceJointDescription desc(ToCpp(d.end), ToCpp(d.connectedEnd), d.maxDistance);
+	desc.minDistance = d.minDistance;
+	desc.maxDistance = d.maxDistance;
+	desc.compliance = d.compliance;
+	CopyCommonJointFields(desc, d);
+	return desc;
+}
+
+inline qphFixedJointDescription ToC(const Quanta::FixedJointDescription& d) { return FramedJointToC<qphFixedJointDescription>(d); }
+inline Quanta::FixedJointDescription ToCpp(const qphFixedJointDescription& d) { return FramedJointToCpp<Quanta::FixedJointDescription>(d); }
+
+inline qphBallJointDescription ToC(const Quanta::BallJointDescription& d)
+{
+	qphBallJointDescription desc = FramedJointToC<qphBallJointDescription>(d);
+	desc.freeDamping = d.freeDamping;
+	desc.swingShape = (uint8_t)d.swingShape;
+	desc.swingYMin = ToC(d.swingYMin);
+	desc.swingYMax = ToC(d.swingYMax);
+	desc.swingZMin = ToC(d.swingZMin);
+	desc.swingZMax = ToC(d.swingZMax);
+	desc.twistMin = ToC(d.twistMin);
+	desc.twistMax = ToC(d.twistMax);
+	return desc;
+}
+
+inline Quanta::BallJointDescription ToCpp(const qphBallJointDescription& d)
+{
+	Quanta::BallJointDescription desc = FramedJointToCpp<Quanta::BallJointDescription>(d);
+	desc.freeDamping = d.freeDamping;
+	desc.swingShape = (Quanta::BallJointDescription::SwingShape)d.swingShape;
+	desc.swingYMin = ToCpp(d.swingYMin);
+	desc.swingYMax = ToCpp(d.swingYMax);
+	desc.swingZMin = ToCpp(d.swingZMin);
+	desc.swingZMax = ToCpp(d.swingZMax);
+	desc.twistMin = ToCpp(d.twistMin);
+	desc.twistMax = ToCpp(d.twistMax);
+	return desc;
+}
+
+// Hinges and sliders share their fields.
+template <typename C, typename Cpp>
+inline C AxisJointToC(const Cpp& d)
+{
+	C desc = FramedJointToC<C>(d);
+	desc.freeDamping = d.freeDamping;
+	desc.minLimit = ToC(d.minLimit);
+	desc.maxLimit = ToC(d.maxLimit);
+	desc.motor = ToC(d.motor);
+	return desc;
+}
+
+template <typename Cpp, typename C>
+inline Cpp AxisJointToCpp(const C& d)
+{
+	Cpp desc = FramedJointToCpp<Cpp>(d);
+	desc.freeDamping = d.freeDamping;
+	desc.minLimit = ToCpp(d.minLimit);
+	desc.maxLimit = ToCpp(d.maxLimit);
+	desc.motor = ToCpp(d.motor);
+	return desc;
+}
+
+inline qphHingeJointDescription ToC(const Quanta::HingeJointDescription& d) { return AxisJointToC<qphHingeJointDescription>(d); }
+inline Quanta::HingeJointDescription ToCpp(const qphHingeJointDescription& d) { return AxisJointToCpp<Quanta::HingeJointDescription>(d); }
+inline qphSliderJointDescription ToC(const Quanta::SliderJointDescription& d) { return AxisJointToC<qphSliderJointDescription>(d); }
+inline Quanta::SliderJointDescription ToCpp(const qphSliderJointDescription& d) { return AxisJointToCpp<Quanta::SliderJointDescription>(d); }
+
 // Queries
 inline Quanta::RaycastResult* ToCpp(qphRaycastResult* r) { return reinterpret_cast<Quanta::RaycastResult*>(r); }
+inline const Quanta::RaycastResult* ToCpp(const qphRaycastResult* r) { return reinterpret_cast<const Quanta::RaycastResult*>(r); }
+inline Quanta::ShapecastResult* ToCpp(qphShapecastResult* r) { return reinterpret_cast<Quanta::ShapecastResult*>(r); }
+inline const Quanta::ShapecastResult* ToCpp(const qphShapecastResult* r) { return reinterpret_cast<const Quanta::ShapecastResult*>(r); }
+inline Quanta::ColliderHandle* ToCpp(qphColliderHandle* h) { return reinterpret_cast<Quanta::ColliderHandle*>(h); }
 
 // Softbodies: the description and build output own vectors, so C only holds pointers to them.
 inline Quanta::SoftbodyDescription* ToCpp(qphSoftbodyDescription* d) { return reinterpret_cast<Quanta::SoftbodyDescription*>(d); }
@@ -313,6 +665,9 @@ inline qphSoftbodyHandleSpan ToC(Quanta::Collections::Span<Quanta::SoftbodyHandl
 inline qphColliderHandleSpan ToC(Quanta::Collections::Span<Quanta::ColliderHandle> s) { return BitCast<qphColliderHandleSpan>(s); }
 inline qphVec3StridedSpan ToC(Quanta::Collections::StridedSpan<Quanta::Math::Vector3> s) { return BitCast<qphVec3StridedSpan>(s); }
 inline qphUInt32Span ToC(const std::vector<uint32_t>& v) { return { v.data(), (int32_t)v.size() }; }
+inline qphUInt8Span ToC(const std::vector<uint8_t>& v) { return { v.data(), (int32_t)v.size() }; }
+inline qphVec3Span ToC(const std::vector<Quanta::Math::Vector3>& v) { return { reinterpret_cast<const qphVec3*>(v.data()), (int32_t)v.size() }; }
+inline qphVec3Span ToC(Quanta::Collections::Span<Quanta::Math::Vector3> s) { return BitCast<qphVec3Span>(s); }
 
 inline const Quanta::RopeOptions& ToCpp(const qphRopeOptions& o) { return reinterpret_cast<const Quanta::RopeOptions&>(o); }
 inline const qphRopeOptions& ToC(const Quanta::RopeOptions& o) { return reinterpret_cast<const qphRopeOptions&>(o); }
