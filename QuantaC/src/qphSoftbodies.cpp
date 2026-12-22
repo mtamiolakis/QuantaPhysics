@@ -14,6 +14,19 @@ namespace
 		return count;
 	}
 
+	// A view of a description's list, to edit in place.
+	template <typename SpanC, typename C, typename Cpp>
+	SpanC EditSpan(std::vector<Cpp>& list) { return { reinterpret_cast<C*>(list.data()), (int32_t)list.size() }; }
+
+	// Replaces a description's list with a copy of the array. The new list is built first, so the array may be the old one.
+	template <typename Cpp, typename C>
+	void Assign(std::vector<Cpp>& list, const C* data, int32_t count)
+	{
+		static_assert(sizeof(C) == sizeof(Cpp), "The C struct must match the C++ one");
+		const Cpp* first = reinterpret_cast<const Cpp*>(data);
+		list = count > 0 ? std::vector<Cpp>(first, first + count) : std::vector<Cpp>();
+	}
+
 	// The C++ ref of a body. Getters take a const world in C; the ref only reads in them.
 	Quanta::SoftbodyRef Ref(const qphWorld* world, qphSoftbodyHandle body) { return const_cast<Quanta::PhysicsWorld*>(ToCpp(world))->GetSoftbodyRef(ToCpp(body)); }
 	Quanta::ParticleRef ParticleAt(const qphWorld* world, qphSoftbodyHandle body, int32_t particle) { return Ref(world, body).GetParticleRef(particle); }
@@ -30,6 +43,34 @@ qphParticleDescriptionSpan qphSoftbodyDescription_GetParticles(qphSoftbodyDescri
 	std::vector<Quanta::ParticleDescription>& particles = ToCpp(desc)->particles;
 	return { reinterpret_cast<qphParticleDescription*>(particles.data()), (int32_t)particles.size() };
 }
+
+void qphSoftbodyDescription_SetParticles(qphSoftbodyDescription* desc, const qphParticleDescription* particles, int32_t count) { Assign(ToCpp(desc)->particles, particles, count); }
+
+qphDistanceConstraintDescriptionSpan qphSoftbodyDescription_GetDistanceConstraints(qphSoftbodyDescription* desc) { return EditSpan<qphDistanceConstraintDescriptionSpan, qphDistanceConstraintDescription>(ToCpp(desc)->distanceConstraints); }
+void qphSoftbodyDescription_SetDistanceConstraints(qphSoftbodyDescription* desc, const qphDistanceConstraintDescription* constraints, int32_t count) { Assign(ToCpp(desc)->distanceConstraints, constraints, count); }
+qphTetrahedronVolumeConstraintDescriptionSpan qphSoftbodyDescription_GetTetrahedronVolumeConstraints(qphSoftbodyDescription* desc) { return EditSpan<qphTetrahedronVolumeConstraintDescriptionSpan, qphTetrahedronVolumeConstraintDescription>(ToCpp(desc)->tetrahedronVolumeConstraints); }
+void qphSoftbodyDescription_SetTetrahedronVolumeConstraints(qphSoftbodyDescription* desc, const qphTetrahedronVolumeConstraintDescription* constraints, int32_t count) { Assign(ToCpp(desc)->tetrahedronVolumeConstraints, constraints, count); }
+qphDihedralBendConstraintDescriptionSpan qphSoftbodyDescription_GetDihedralBendConstraints(qphSoftbodyDescription* desc) { return EditSpan<qphDihedralBendConstraintDescriptionSpan, qphDihedralBendConstraintDescription>(ToCpp(desc)->dihedralBendConstraints); }
+void qphSoftbodyDescription_SetDihedralBendConstraints(qphSoftbodyDescription* desc, const qphDihedralBendConstraintDescription* constraints, int32_t count) { Assign(ToCpp(desc)->dihedralBendConstraints, constraints, count); }
+qphSegmentBendConstraintDescriptionSpan qphSoftbodyDescription_GetSegmentBendConstraints(qphSoftbodyDescription* desc) { return EditSpan<qphSegmentBendConstraintDescriptionSpan, qphSegmentBendConstraintDescription>(ToCpp(desc)->segmentBendConstraints); }
+void qphSoftbodyDescription_SetSegmentBendConstraints(qphSoftbodyDescription* desc, const qphSegmentBendConstraintDescription* constraints, int32_t count) { Assign(ToCpp(desc)->segmentBendConstraints, constraints, count); }
+qphTetrahedronElasticityConstraintDescriptionSpan qphSoftbodyDescription_GetTetrahedronElasticityConstraints(qphSoftbodyDescription* desc) { return EditSpan<qphTetrahedronElasticityConstraintDescriptionSpan, qphTetrahedronElasticityConstraintDescription>(ToCpp(desc)->tetrahedronElasticityConstraints); }
+void qphSoftbodyDescription_SetTetrahedronElasticityConstraints(qphSoftbodyDescription* desc, const qphTetrahedronElasticityConstraintDescription* constraints, int32_t count) { Assign(ToCpp(desc)->tetrahedronElasticityConstraints, constraints, count); }
+
+int32_t qphSoftbodyDescription_GetParticleGroupCount(const qphSoftbodyDescription* desc) { return (int32_t)ToCpp(desc)->particleGroups.size(); }
+qphUInt32Span qphSoftbodyDescription_GetParticleGroup(const qphSoftbodyDescription* desc, int32_t groupIndex) { return ToC(ToCpp(desc)->particleGroups[groupIndex].particles); }
+
+int32_t qphSoftbodyDescription_AddParticleGroup(qphSoftbodyDescription* desc, const uint32_t* particles, int32_t count)
+{
+	Quanta::ParticleGroupDescription group;
+	Assign(group.particles, particles, count);
+
+	std::vector<Quanta::ParticleGroupDescription>& groups = ToCpp(desc)->particleGroups;
+	groups.push_back(std::move(group));
+	return (int32_t)groups.size() - 1;
+}
+
+void qphSoftbodyDescription_ClearParticleGroups(qphSoftbodyDescription* desc) { ToCpp(desc)->particleGroups.clear(); }
 
 void qphSoftbodyDescription_PinParticles(qphSoftbodyDescription* desc, const uint32_t* indices, int32_t count) { ToCpp(desc)->PinParticles(SpanOf<uint32_t>(indices, count)); }
 

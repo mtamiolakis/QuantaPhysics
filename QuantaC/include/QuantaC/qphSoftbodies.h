@@ -30,6 +30,94 @@ typedef struct qphParticleDescriptionSpan
 	int32_t count;					///< The number of particles.
 } qphParticleDescriptionSpan;
 
+/** @brief A distance constraint of a softbody description: it keeps two particles at a rest distance. Same layout as Quanta::DistanceConstraintDescription. */
+typedef struct qphDistanceConstraintDescription
+{
+	int32_t particleAIndex;	///< The first particle.
+	int32_t particleBIndex;	///< The second particle.
+	float restDistance;	///< The distance to keep. Can't be negative.
+	int32_t physicsMaterialIndex;	///< The material, an index into the description's materials.
+} qphDistanceConstraintDescription;
+
+/** @brief An editable list of a description's distance constraints. Valid until they're set, rebuilt or cleared, or the description is destroyed. */
+typedef struct qphDistanceConstraintDescriptionSpan
+{
+	qphDistanceConstraintDescription* data;	///< The first constraint.
+	int32_t count;	///< The number of constraints.
+} qphDistanceConstraintDescriptionSpan;
+
+/** @brief A tetrahedron volume constraint of a softbody description: it keeps a tetrahedron of four particles at its rest volume. Same layout as Quanta::TetrahedronVolumeConstraintDescription. */
+typedef struct qphTetrahedronVolumeConstraintDescription
+{
+	int32_t particleAIndex;	///< The first corner.
+	int32_t particleBIndex;	///< The second corner.
+	int32_t particleCIndex;	///< The third corner.
+	int32_t particleDIndex;	///< The fourth corner.
+	float restVolume;	///< The volume to keep.
+	int32_t physicsMaterialIndex;	///< The material, an index into the description's materials.
+} qphTetrahedronVolumeConstraintDescription;
+
+/** @brief An editable list of a description's tetrahedron volume constraints. Valid until they're set, rebuilt or cleared, or the description is destroyed. */
+typedef struct qphTetrahedronVolumeConstraintDescriptionSpan
+{
+	qphTetrahedronVolumeConstraintDescription* data;	///< The first constraint.
+	int32_t count;	///< The number of constraints.
+} qphTetrahedronVolumeConstraintDescriptionSpan;
+
+/** @brief A dihedral bend constraint of a softbody description: it keeps two triangles, (A, B, C) and (A, B, D), at a rest angle. Same layout as Quanta::DihedralBendConstraintDescription. */
+typedef struct qphDihedralBendConstraintDescription
+{
+	int32_t particleAIndex;	///< The first particle on the shared edge.
+	int32_t particleBIndex;	///< The second particle on the shared edge.
+	int32_t particleCIndex;	///< The first triangle's opposite corner.
+	int32_t particleDIndex;	///< The second triangle's opposite corner.
+	float restAngle;	///< The signed angle between the triangles at rest, in radians, in [-pi, pi]. 0 is flat.
+	int32_t physicsMaterialIndex;	///< The material, an index into the description's materials.
+} qphDihedralBendConstraintDescription;
+
+/** @brief An editable list of a description's dihedral bend constraints. Valid until they're set, rebuilt or cleared, or the description is destroyed. */
+typedef struct qphDihedralBendConstraintDescriptionSpan
+{
+	qphDihedralBendConstraintDescription* data;	///< The first constraint.
+	int32_t count;	///< The number of constraints.
+} qphDihedralBendConstraintDescriptionSpan;
+
+/** @brief A segment bend constraint of a softbody description: it keeps two segments, A-B and B-C, at a rest bend. Same layout as Quanta::SegmentBendConstraintDescription. */
+typedef struct qphSegmentBendConstraintDescription
+{
+	int32_t particleAIndex;	///< The first end particle.
+	int32_t particleBIndex;	///< The middle particle, shared by the two segments.
+	int32_t particleCIndex;	///< The second end particle.
+	float restHeight;	///< The middle particle's distance from the three particles' center at rest. Can't be negative. 0 is straight.
+	int32_t physicsMaterialIndex;	///< The material, an index into the description's materials.
+} qphSegmentBendConstraintDescription;
+
+/** @brief An editable list of a description's segment bend constraints. Valid until they're set, rebuilt or cleared, or the description is destroyed. */
+typedef struct qphSegmentBendConstraintDescriptionSpan
+{
+	qphSegmentBendConstraintDescription* data;	///< The first constraint.
+	int32_t count;	///< The number of constraints.
+} qphSegmentBendConstraintDescriptionSpan;
+
+/** @brief A tetrahedron elasticity constraint of a softbody description: it makes a tetrahedron resist stretching, shearing and compression from its rest shape. Same layout as Quanta::TetrahedronElasticityConstraintDescription. */
+typedef struct qphTetrahedronElasticityConstraintDescription
+{
+	int32_t particleAIndex;	///< The first corner.
+	int32_t particleBIndex;	///< The second corner.
+	int32_t particleCIndex;	///< The third corner.
+	int32_t particleDIndex;	///< The fourth corner.
+	qphVec3 invRestEdges[3];	///< The inverse of the rest edge matrix [b - a, c - a, d - a], as columns.
+	float restVolume;	///< The volume at rest. Must be positive.
+	int32_t physicsMaterialIndex;	///< The material, an index into the description's materials.
+} qphTetrahedronElasticityConstraintDescription;
+
+/** @brief An editable list of a description's tetrahedron elasticity constraints. Valid until they're set, rebuilt or cleared, or the description is destroyed. */
+typedef struct qphTetrahedronElasticityConstraintDescriptionSpan
+{
+	qphTetrahedronElasticityConstraintDescription* data;	///< The first constraint.
+	int32_t count;	///< The number of constraints.
+} qphTetrahedronElasticityConstraintDescriptionSpan;
+
 /** @brief How stiff a softbody's constraints are. Same layout as Quanta::SoftPhysicsMaterialDescription. A compliance is the inverse of stiffness: 0 is rigid. */
 typedef struct qphSoftPhysicsMaterialDescription
 {
@@ -64,6 +152,43 @@ QPH_API void qphSoftbodyDescription_ClearGeometry(qphSoftbodyDescription* desc);
 
 /** @brief Gets the particles, to read or edit them in place. */
 QPH_API qphParticleDescriptionSpan qphSoftbodyDescription_GetParticles(qphSoftbodyDescription* desc);
+
+/** @brief Replaces the particles with a copy of the array. The constraints and groups keep their particle indices. */
+QPH_API void qphSoftbodyDescription_SetParticles(qphSoftbodyDescription* desc, const qphParticleDescription* particles, int32_t count);
+
+/** @brief Gets the distance constraints, to read or edit them in place. */
+QPH_API qphDistanceConstraintDescriptionSpan qphSoftbodyDescription_GetDistanceConstraints(qphSoftbodyDescription* desc);
+/** @brief Replaces the distance constraints with a copy of the array. */
+QPH_API void qphSoftbodyDescription_SetDistanceConstraints(qphSoftbodyDescription* desc, const qphDistanceConstraintDescription* constraints, int32_t count);
+
+/** @brief Gets the tetrahedron volume constraints, to read or edit them in place. */
+QPH_API qphTetrahedronVolumeConstraintDescriptionSpan qphSoftbodyDescription_GetTetrahedronVolumeConstraints(qphSoftbodyDescription* desc);
+/** @brief Replaces the tetrahedron volume constraints with a copy of the array. */
+QPH_API void qphSoftbodyDescription_SetTetrahedronVolumeConstraints(qphSoftbodyDescription* desc, const qphTetrahedronVolumeConstraintDescription* constraints, int32_t count);
+
+/** @brief Gets the dihedral bend constraints, to read or edit them in place. */
+QPH_API qphDihedralBendConstraintDescriptionSpan qphSoftbodyDescription_GetDihedralBendConstraints(qphSoftbodyDescription* desc);
+/** @brief Replaces the dihedral bend constraints with a copy of the array. */
+QPH_API void qphSoftbodyDescription_SetDihedralBendConstraints(qphSoftbodyDescription* desc, const qphDihedralBendConstraintDescription* constraints, int32_t count);
+
+/** @brief Gets the segment bend constraints, to read or edit them in place. */
+QPH_API qphSegmentBendConstraintDescriptionSpan qphSoftbodyDescription_GetSegmentBendConstraints(qphSoftbodyDescription* desc);
+/** @brief Replaces the segment bend constraints with a copy of the array. */
+QPH_API void qphSoftbodyDescription_SetSegmentBendConstraints(qphSoftbodyDescription* desc, const qphSegmentBendConstraintDescription* constraints, int32_t count);
+
+/** @brief Gets the tetrahedron elasticity constraints, to read or edit them in place. */
+QPH_API qphTetrahedronElasticityConstraintDescriptionSpan qphSoftbodyDescription_GetTetrahedronElasticityConstraints(qphSoftbodyDescription* desc);
+/** @brief Replaces the tetrahedron elasticity constraints with a copy of the array. */
+QPH_API void qphSoftbodyDescription_SetTetrahedronElasticityConstraints(qphSoftbodyDescription* desc, const qphTetrahedronElasticityConstraintDescription* constraints, int32_t count);
+
+/** @brief Gets the number of particle groups. The volumetric builder makes one per submesh. */
+QPH_API int32_t qphSoftbodyDescription_GetParticleGroupCount(const qphSoftbodyDescription* desc);
+/** @brief Gets a group's particles. Valid until a group is added, or the groups are rebuilt or cleared. */
+QPH_API qphUInt32Span qphSoftbodyDescription_GetParticleGroup(const qphSoftbodyDescription* desc, int32_t groupIndex);
+/** @brief Adds a group with a copy of the particle indices and returns its index. */
+QPH_API int32_t qphSoftbodyDescription_AddParticleGroup(qphSoftbodyDescription* desc, const uint32_t* particles, int32_t count);
+/** @brief Removes all the particle groups. */
+QPH_API void qphSoftbodyDescription_ClearParticleGroups(qphSoftbodyDescription* desc);
 
 /** @brief Pins particles, so they stay where they spawn. */
 QPH_API void qphSoftbodyDescription_PinParticles(qphSoftbodyDescription* desc, const uint32_t* indices, int32_t count);

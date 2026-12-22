@@ -118,6 +118,44 @@ QPH_CHECK_FIELD(qphParticleDescription, Quanta::ParticleDescription, position);
 QPH_CHECK_FIELD(qphParticleDescription, Quanta::ParticleDescription, mass);
 QPH_CHECK_FIELD(qphParticleDescription, Quanta::ParticleDescription, pinned);
 
+static_assert(sizeof(qphDistanceConstraintDescription) == sizeof(Quanta::DistanceConstraintDescription), "qphDistanceConstraintDescription must match DistanceConstraintDescription");
+QPH_CHECK_FIELD(qphDistanceConstraintDescription, Quanta::DistanceConstraintDescription, particleAIndex);
+QPH_CHECK_FIELD(qphDistanceConstraintDescription, Quanta::DistanceConstraintDescription, particleBIndex);
+QPH_CHECK_FIELD(qphDistanceConstraintDescription, Quanta::DistanceConstraintDescription, restDistance);
+QPH_CHECK_FIELD(qphDistanceConstraintDescription, Quanta::DistanceConstraintDescription, physicsMaterialIndex);
+
+static_assert(sizeof(qphTetrahedronVolumeConstraintDescription) == sizeof(Quanta::TetrahedronVolumeConstraintDescription), "qphTetrahedronVolumeConstraintDescription must match TetrahedronVolumeConstraintDescription");
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, particleAIndex);
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, particleBIndex);
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, particleCIndex);
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, particleDIndex);
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, restVolume);
+QPH_CHECK_FIELD(qphTetrahedronVolumeConstraintDescription, Quanta::TetrahedronVolumeConstraintDescription, physicsMaterialIndex);
+
+static_assert(sizeof(qphDihedralBendConstraintDescription) == sizeof(Quanta::DihedralBendConstraintDescription), "qphDihedralBendConstraintDescription must match DihedralBendConstraintDescription");
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, particleAIndex);
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, particleBIndex);
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, particleCIndex);
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, particleDIndex);
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, restAngle);
+QPH_CHECK_FIELD(qphDihedralBendConstraintDescription, Quanta::DihedralBendConstraintDescription, physicsMaterialIndex);
+
+static_assert(sizeof(qphSegmentBendConstraintDescription) == sizeof(Quanta::SegmentBendConstraintDescription), "qphSegmentBendConstraintDescription must match SegmentBendConstraintDescription");
+QPH_CHECK_FIELD(qphSegmentBendConstraintDescription, Quanta::SegmentBendConstraintDescription, particleAIndex);
+QPH_CHECK_FIELD(qphSegmentBendConstraintDescription, Quanta::SegmentBendConstraintDescription, particleBIndex);
+QPH_CHECK_FIELD(qphSegmentBendConstraintDescription, Quanta::SegmentBendConstraintDescription, particleCIndex);
+QPH_CHECK_FIELD(qphSegmentBendConstraintDescription, Quanta::SegmentBendConstraintDescription, restHeight);
+QPH_CHECK_FIELD(qphSegmentBendConstraintDescription, Quanta::SegmentBendConstraintDescription, physicsMaterialIndex);
+
+static_assert(sizeof(qphTetrahedronElasticityConstraintDescription) == sizeof(Quanta::TetrahedronElasticityConstraintDescription), "qphTetrahedronElasticityConstraintDescription must match TetrahedronElasticityConstraintDescription");
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, particleAIndex);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, particleBIndex);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, particleCIndex);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, particleDIndex);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, invRestEdges);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, restVolume);
+QPH_CHECK_FIELD(qphTetrahedronElasticityConstraintDescription, Quanta::TetrahedronElasticityConstraintDescription, physicsMaterialIndex);
+
 static_assert(sizeof(qphSoftPhysicsMaterialDescription) == sizeof(Quanta::SoftPhysicsMaterialDescription), "qphSoftPhysicsMaterialDescription must match SoftPhysicsMaterialDescription");
 QPH_CHECK_FIELD(qphSoftPhysicsMaterialDescription, Quanta::SoftPhysicsMaterialDescription, tetrahedronVolumeConstraintCompliance);
 QPH_CHECK_FIELD(qphSoftPhysicsMaterialDescription, Quanta::SoftPhysicsMaterialDescription, distanceConstraintCompliance);
